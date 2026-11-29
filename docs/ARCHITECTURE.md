@@ -122,6 +122,7 @@ plugins sont indépendants entre eux** et ne communiquent que par QML.
 | `LibertineLauncher` | Lance une app Libertine via `lomiri-app-launch` | Core, Qml, Quick, DBus | `Home` |
 | `CalculatorHelper` | Mini-calculatrice (regex puis `QJSEngine`) | Core, Qml, Quick, DBus | `Home`, `widgets/Calculator` |
 | `Platform` | Dépendances réellement présentes (fichiers, binaires du `PATH`, providers, un seul service D-Bus évalué paresseusement) et texte de diagnostic | Core, Qml, Quick, DBus | `Main`, `Home`, `Help`, `Pagemanagement`, `home/Settings`, `SearchContact`, `FavoriteContact` |
+| `SecureStore` | Chiffrement AES-256-GCM des mots de passe persistés, clé locale 0600 séparée de la configuration | Core, Qml, OpenSSL | `Main`, pages Kodi/TVHeadend, réglages Nextcloud |
 
 Hors plugins : `WindowController` (plein écran), utilisé par `Clock` et
 `Picture`.
@@ -171,6 +172,8 @@ pages/
 | `Notes` + `notes/` | Notes locales (LocalStorage), barre supérieure (rafraîchir, nouvelle note, réglages, aide), éditeur Markdown avec aperçu, rafraîchissement Nextcloud, suppression locale et distante, aide Markdown groupée (tableaux inclus) |
 | `NextcloudFolders` | Client WebDAV maison (`XMLHttpRequest` PROPFIND, auth Basic) |
 | `NextcloudCalendar` | CalDAV (`NextcloudCalendarModel`), vues jour/semaine/mois/année, cache local des événements pour l'affichage immédiat |
+| `TvGuide` + `tvguide/` | Grille EPG TVHeadend 4.3 (`/api/epg/events/grid`), réglages serveur/compte dans la page |
+| `Kodi` + `kodi/` | Télécommande JSON-RPC Kodi (navigation, lecture, volume), réglages serveur/compte |
 
 ### 6.3 Widgets, singletons, composants
 
@@ -449,7 +452,7 @@ add_subdirectory(plugins)
 # plugins/CMakeLists.txt — une ligne par plugin
 add_subdirectory(AppHandler)
 # ... (MySettings, NetworkHelper, Terminalaccess, ContactHelper,
-#      LibertineLauncher, CalculatorHelper, Platform)
+#      LibertineLauncher, CalculatorHelper, Platform, SecureStore)
 ```
 
 Chaque plugin s'installe avec son propre `CMakeLists.txt` (le modèle à
@@ -500,8 +503,9 @@ Pas de dépendance C++ vers un autre plugin.
 Liste complète, détails et priorités : `KNOWN_ISSUES.md`.
 
 - Sécurité : exécution de commandes shell et `sudo -S` ;
-  identifiants Nextcloud en clair ; `Qt.openUrlExternally` sur les actions
-  d'icônes personnalisées ; évaluation JS dans `CalculatorHelper`.
+  identifiants Nextcloud/Kodi/TVHeadend chiffrés mais clé locale à côté ;
+  `Qt.openUrlExternally` sur les actions d'icônes personnalisées ; évaluation
+  JS dans `CalculatorHelper`.
 - Robustesse : lancement Libertine synchrone dans le thread GUI ; `Terminalaccess`
   bloquant et mono-processus ; propriété `rssFeedChanged` non déclarée ;
   pointeurs bruts `AppInfo` ; sauvegarde uniquement à la destruction.

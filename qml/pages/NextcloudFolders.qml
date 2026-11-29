@@ -55,6 +55,7 @@ Item {
         // Legacy: pages created before the uid stored their account here.
         if (pageIndex >= 0 && pageIndex < launchermodular.pageModel.count) {
             var data = launchermodular.pageModel.get(pageIndex).data
+            data = launchermodular.revealSecrets(data, "data")
             if (data && typeof data === "object")
                 return data
         }
@@ -67,7 +68,7 @@ Item {
         var config = pageConfig()
         accountUrl = config.nextcloudUrl || launchermodular.settings.nextcloudUrl || ""
         accountUser = config.nextcloudUser || launchermodular.settings.nextcloudUser || ""
-        accountPassword = config.nextcloudPassword || launchermodular.settings.nextcloudPassword || ""
+        accountPassword = config.nextcloudPassword || launchermodular.getNextcloudPassword() || ""
         var base = config.nextcloudBasePath || launchermodular.settings.nextcloudBasePath || "/"
         if (accountBasePath !== base) {
             accountBasePath = base

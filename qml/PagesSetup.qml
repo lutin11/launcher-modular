@@ -90,6 +90,18 @@ SettingsPage {
             needsSetup: false
         },
         {
+            file: "TvGuide.qml",
+            title: i18n.tr("TV guide"),
+            description: i18n.tr("Programme grid from TVHeadend."),
+            needsSetup: false
+        },
+        {
+            file: "Kodi.qml",
+            title: i18n.tr("Kodi"),
+            description: i18n.tr("Remote control for Kodi."),
+            needsSetup: false
+        },
+        {
             file: "NextcloudFolders.qml",
             title: i18n.tr("Nextcloud files"),
             description: i18n.tr("Browse a Nextcloud account."),
@@ -278,7 +290,7 @@ SettingsPage {
         // none of its own.
         return hasValue(launchermodular.settings.nextcloudUrl)
                 && hasValue(launchermodular.settings.nextcloudUser)
-                && hasValue(launchermodular.settings.nextcloudPassword)
+                && hasValue(launchermodular.getNextcloudPassword())
     }
 
     function nextcloudCalendarConfigured(uid) {
@@ -289,11 +301,11 @@ SettingsPage {
                 && hasValue(config.nextcloudPassword))
             return true
         // Same global fallback as the calendar settings page.
-        if (accountsConfigured(launchermodular.settings.nextcloudAccountsJson))
+        if (accountsConfigured(launchermodular.getNextcloudAccountsJson()))
             return true
         return hasValue(launchermodular.settings.nextcloudUrl)
                 && hasValue(launchermodular.settings.nextcloudUser)
-                && hasValue(launchermodular.settings.nextcloudPassword)
+                && hasValue(launchermodular.getNextcloudPassword())
     }
 
     function isConfigured(page) {

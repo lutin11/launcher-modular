@@ -41,11 +41,12 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
    mechanism breaks on any account other than `phablet`. Fragile by design;
    at minimum remove the default password from the placeholder, ideally
    restrict commands to an allow-list and drop the `sudo` path.
-2. **Nextcloud credentials in clear text**: `nextcloudUser` /
-   `nextcloudPassword` live in `Qt.labs.settings` (world-readable file in the
-   user profile) and are sent as an `Authorization: Basic` header over WebDAV;
-   `https` is not enforced in `qml/pages/nextcloudfolders/Settings.qml`.
-   Recommend an *app password* and consider not persisting the secret.
+2. **Stored credentials**: Nextcloud, Kodi and TVHeadend passwords are
+   encrypted with `SecureStore` (AES-256-GCM); the 0600 key file lives next to
+   the settings, so a local attacker able to read the whole profile can still
+   decrypt them. Credentials are sent as `Authorization: Basic` over WebDAV /
+   JSON-RPC; `https` is not enforced in the settings pages. Recommend an app
+   password where the server supports one.
 3. **JavaScript evaluation of user input** (`plugins/CalculatorHelper/`):
    the expression is filtered by a restricted regex before
    `QJSEngine::evaluate`, which limits the risk, but "eval on user input"

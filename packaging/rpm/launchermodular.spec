@@ -3,7 +3,7 @@
 
 Name:           launchermodular
 Version:        2.5.0
-Release:        16%{?dist}
+Release:        17%{?dist}
 Summary:        Alternative full-screen launcher for Ubuntu Touch / Lomiri
 
 License:        GPL-3.0-or-later
@@ -72,6 +72,12 @@ install -Dpm0644 launchermodular.svg \
 %{_datadir}/icons/hicolor/scalable/apps/launchermodular.svg
 
 %changelog
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-17
+- Add the TV guide page for TVHeadend 4.3 and its settings page.
+- Add the Kodi remote-control page and its settings page.
+- Add SecureStore (AES-256-GCM) and encrypt persisted Nextcloud, Kodi and
+  TVHeadend passwords; migrate existing plain values at startup.
+
 * Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-16
 - Notes: remove the large grey dialog dim layer behind the Markdown help;
   the black help card keeps its modal behavior.

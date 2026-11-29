@@ -36,6 +36,7 @@ Page {
         // Legacy: pages created before the uid stored their account here.
         if (pageIndex >= 0 && pageIndex < launchermodular.pageModel.count) {
             var data = launchermodular.pageModel.get(pageIndex).data
+            data = launchermodular.revealSecrets(data, "data")
             if (data && typeof data === "object")
                 return data
         }
@@ -46,7 +47,7 @@ Page {
         var config = pageConfig()
         serverUrlField.text = config.nextcloudUrl || launchermodular.settings.nextcloudUrl || ""
         usernameField.text = config.nextcloudUser || launchermodular.settings.nextcloudUser || ""
-        appPasswordField.text = config.nextcloudPassword || launchermodular.settings.nextcloudPassword || ""
+        appPasswordField.text = config.nextcloudPassword || launchermodular.getNextcloudPassword() || ""
         basePathField.text = config.nextcloudBasePath || launchermodular.settings.nextcloudBasePath || "/"
     }
 
@@ -61,15 +62,15 @@ Page {
         }
         if (pageUid.length > 0) {
             launchermodular.setPageConfig(pageUid, config)
-            // Legacy copy, for builds reading the page data.
-            if (pageIndex >= 0 && pageIndex < launchermodular.pageModel.count)
-                launchermodular.pageModel.setProperty(pageIndex, "data", config)
         } else if (pageIndex >= 0 && pageIndex < launchermodular.pageModel.count) {
-            launchermodular.pageModel.setProperty(pageIndex, "data", config)
+            // No stable uid: keep the legacy page data for this page. The
+            // password is encrypted before it is written.
+            launchermodular.pageModel.setProperty(pageIndex, "data",
+                launchermodular.protectSecrets(config, "data"))
         } else {
             launchermodular.settings.nextcloudUrl = serverUrlField.text
             launchermodular.settings.nextcloudUser = usernameField.text
-            launchermodular.settings.nextcloudPassword = appPasswordField.text
+            launchermodular.setNextcloudPassword(appPasswordField.text)
             launchermodular.settings.nextcloudBasePath = basePathField.text.length > 0 ? basePathField.text : "/"
         }
     }

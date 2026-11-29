@@ -74,7 +74,7 @@ QtObject {
         return {
             url: launchermodular.settings.nextcloudUrl || "",
             user: launchermodular.settings.nextcloudUser || "",
-            password: launchermodular.settings.nextcloudPassword || ""
+            password: launchermodular.getNextcloudPassword() || ""
         }
     }
 
@@ -82,7 +82,7 @@ QtObject {
     // page data second). The global settings are not used here: they are
     // listed as a separate choice.
     function pageAccount(page) {
-        var data = page.data || {}
+        var data = launchermodular.revealSecrets(page.data || {}, "data")
         var config = (page.uid && page.uid.length > 0)
                 ? launchermodular.getPageConfig(page.uid) : ({})
         return {

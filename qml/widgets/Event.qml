@@ -156,7 +156,7 @@ Item {
             var page = launchermodular.pageModel.get(index)
             if (page.name !== "NextcloudCalendar.qml")
                 continue
-            var data = page.data || {}
+            var data = launchermodular.revealSecrets(page.data || {}, "data")
             // Configuration by stable uid, with the page data as legacy.
             var config = (page.uid && page.uid.length > 0)
                     ? launchermodular.getPageConfig(page.uid) : ({})
@@ -179,14 +179,14 @@ Item {
                               name: "" })
             }
         }
-        if (stored.length === 0 && launchermodular.settings.nextcloudAccountsJson.length > 0) {
-            try { stored = JSON.parse(launchermodular.settings.nextcloudAccountsJson) } catch (error) { stored = [] }
+        if (stored.length === 0 && launchermodular.getNextcloudAccountsJson().length > 0) {
+            try { stored = JSON.parse(launchermodular.getNextcloudAccountsJson()) } catch (error) { stored = [] }
         }
         if (stored.length === 0 && launchermodular.settings.nextcloudUrl
-                && launchermodular.settings.nextcloudUser && launchermodular.settings.nextcloudPassword) {
+                && launchermodular.settings.nextcloudUser && launchermodular.getNextcloudPassword()) {
             stored.push({ url: launchermodular.settings.nextcloudUrl,
                           user: launchermodular.settings.nextcloudUser,
-                          password: launchermodular.settings.nextcloudPassword,
+                          password: launchermodular.getNextcloudPassword(),
                           href: launchermodular.settings.nextcloudCalendarHref || "", name: "" })
         }
         var list = expandAccounts(stored)

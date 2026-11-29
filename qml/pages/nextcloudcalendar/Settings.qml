@@ -36,6 +36,7 @@ Page {
         // Legacy: pages created before the uid stored their account here.
         if (pageIndex >= 0 && pageIndex < launchermodular.pageModel.count) {
             var data = launchermodular.pageModel.get(pageIndex).data
+            data = launchermodular.revealSecrets(data, "data")
             if (data && typeof data === "object")
                 return data
         }
@@ -61,7 +62,7 @@ Page {
             loaded = [{
                 url: config.nextcloudUrl || launchermodular.settings.nextcloudUrl || "",
                 user: config.nextcloudUser || launchermodular.settings.nextcloudUser || "",
-                password: config.nextcloudPassword || launchermodular.settings.nextcloudPassword || "",
+                password: config.nextcloudPassword || launchermodular.getNextcloudPassword() || "",
                 href: config.nextcloudCalendarHref || launchermodular.settings.nextcloudCalendarHref || "",
                 name: ""
             }]
@@ -189,25 +190,16 @@ Page {
     function persist() {
         // Global copy: the page data is not serialised by the settings backend,
         // a string is. It also feeds the Event widget.
-        launchermodular.settings.nextcloudAccountsJson = JSON.stringify(accounts)
+        launchermodular.setNextcloudAccountsJson(JSON.stringify(accounts))
         if (pageUid.length > 0) {
             var config = pageConfig()
             config.nextcloudAccountsJson = JSON.stringify(accounts)
             launchermodular.setPageConfig(pageUid, config)
         }
-        if (pageIndex >= 0 && pageIndex < launchermodular.pageModel.count) {
-            var data = pageConfig()
-            var copy = {}
-            for (var key in data)
-                copy[key] = data[key]
-            // Nested lists/maps are lost by the settings backend: the list is
-            // stored as a JSON string, which serialises reliably.
-            copy.nextcloudAccountsJson = JSON.stringify(accounts)
-            launchermodular.pageModel.setProperty(pageIndex, "data", copy)
-        } else if (pageUid.length === 0) {
+        if (pageUid.length === 0) {
             launchermodular.settings.nextcloudUrl = serverUrlField.text
             launchermodular.settings.nextcloudUser = usernameField.text
-            launchermodular.settings.nextcloudPassword = appPasswordField.text
+            launchermodular.setNextcloudPassword(appPasswordField.text)
         }
     }
 

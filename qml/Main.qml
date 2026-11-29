@@ -13,6 +13,7 @@ import QtQuick.Controls 2.2
 import Lomiri.Components.Popups 1.3
 import Lomiri.Components.Themes 1.3
 import Platform 1.0
+import SecureStore 1.0
 import "components"
 import "helpers/PageRequirements.js" as PageRequirements
 
@@ -63,6 +64,133 @@ MainView {
         return "p" + Date.now().toString(36) + Math.floor(Math.random() * 1679616).toString(36);
     }
 
+    // Credentials at rest. SecureStore encrypts the strings before they enter
+    // Qt.labs.Settings; legacy plain strings are still accepted.
+    function protectSecrets(value, key) {
+        if (value === null || value === undefined)
+            return value;
+        if (typeof value === "string") {
+            if (key && key.toLowerCase().indexOf("password") !== -1)
+                return SecureStore.encrypt(value);
+            if (key === "nextcloudAccountsJson") {
+                try {
+                    var accounts = JSON.parse(value);
+                    for (var index = 0; index < accounts.length; index++) {
+                        if (accounts[index] && accounts[index].password)
+                            accounts[index].password = SecureStore.encrypt(accounts[index].password)
+                    }
+                    return JSON.stringify(accounts);
+                } catch (error) { return value; }
+            }
+            return value;
+        }
+        if (Array.isArray(value)) {
+            var list = [];
+            for (var item = 0; item < value.length; item++)
+                list.push(protectSecrets(value[item], key));
+            return list;
+        }
+        if (typeof value === "object") {
+            var copy = {};
+            for (var name in value)
+                copy[name] = protectSecrets(value[name], name);
+            return copy;
+        }
+        return value;
+    }
+
+    function revealSecrets(value, key) {
+        if (value === null || value === undefined)
+            return value;
+        if (typeof value === "string") {
+            if (key && key.toLowerCase().indexOf("password") !== -1)
+                return SecureStore.decrypt(value);
+            if (key === "nextcloudAccountsJson") {
+                try {
+                    var accounts = JSON.parse(value);
+                    for (var index = 0; index < accounts.length; index++) {
+                        if (accounts[index] && accounts[index].password)
+                            accounts[index].password = SecureStore.decrypt(accounts[index].password)
+                    }
+                    return JSON.stringify(accounts);
+                } catch (error) { return value; }
+            }
+            return value;
+        }
+        if (Array.isArray(value)) {
+            var list = [];
+            for (var item = 0; item < value.length; item++)
+                list.push(revealSecrets(value[item], key));
+            return list;
+        }
+        if (typeof value === "object") {
+            var copy = {};
+            for (var name in value)
+                copy[name] = revealSecrets(value[name], name);
+            return copy;
+        }
+        return value;
+    }
+
+    function getNextcloudPassword() {
+        return SecureStore.decrypt(launchermodular.settings.nextcloudPassword)
+    }
+
+    function setNextcloudPassword(value) {
+        launchermodular.settings.nextcloudPassword = SecureStore.encrypt(value)
+    }
+
+    function secretValue(value) {
+        return SecureStore.decrypt(value)
+    }
+
+    // Encrypt credentials already stored in clear text by older versions.
+    // Page data from before pageConfigsJson is left readable for old build
+    // compatibility; new values are written through setPageConfig().
+    function migrateCredentials() {
+        var password = launchermodular.settings.nextcloudPassword
+        if (password.length > 0 && password.indexOf("enc:v1:") !== 0)
+            setNextcloudPassword(getNextcloudPassword())
+        var accounts = launchermodular.settings.nextcloudAccountsJson
+        if (accounts.length > 0 && accounts.indexOf("enc:v1:") !== 0)
+            setNextcloudAccountsJson(getNextcloudAccountsJson())
+        var all
+        try { all = JSON.parse(launchermodular.settings.pageConfigsJson || "{}") } catch (error) { all = {} }
+        if (!all || typeof all !== "object")
+            all = {}
+        var changed = false
+        for (var uid in all) {
+            var protectedConfig = protectSecrets(all[uid])
+            if (JSON.stringify(protectedConfig) !== JSON.stringify(all[uid])) {
+                all[uid] = protectedConfig
+                changed = true
+            }
+        }
+        if (changed)
+            launchermodular.settings.pageConfigsJson = JSON.stringify(all)
+        // Legacy page data (before the stable uid) can also contain an
+        // account password. Encrypt it once; readers reveal it through
+        // revealSecrets().
+        for (var pageIndex = 0; pageIndex < launchermodular.pageModel.count; pageIndex++) {
+            var data = launchermodular.pageModel.get(pageIndex).data
+            if (!data || typeof data !== "object")
+                continue
+            var protectedData = protectSecrets(data, "data")
+            if (JSON.stringify(protectedData) !== JSON.stringify(data))
+                launchermodular.pageModel.setProperty(pageIndex, "data", protectedData)
+        }
+    }
+
+    function getNextcloudAccountsJson() {
+        return revealSecrets(launchermodular.settings.nextcloudAccountsJson,
+                             "nextcloudAccountsJson")
+    }
+
+    function setNextcloudAccountsJson(value) {
+        launchermodular.settings.nextcloudAccountsJson =
+                protectSecrets(value || "", "nextcloudAccountsJson")
+    }
+
     function getPageConfig(uid) {
         if (!uid) return ({});
         var all;
@@ -70,7 +198,7 @@ MainView {
         if (!all || typeof all !== "object")
             all = {};
         var config = all[uid];
-        return (config && typeof config === "object") ? config : ({});
+        return (config && typeof config === "object") ? revealSecrets(config) : ({});
     }
 
     function setPageConfig(uid, config) {
@@ -79,7 +207,7 @@ MainView {
         try { all = JSON.parse(launchermodular.settings.pageConfigsJson || "{}"); } catch (error) { all = {}; }
         if (!all || typeof all !== "object")
             all = {};
-        all[uid] = config;
+        all[uid] = protectSecrets(config);
         launchermodular.settings.pageConfigsJson = JSON.stringify(all);
     }
 
@@ -478,6 +606,8 @@ MainView {
                 // before they existed must be the same on the next run, or the
                 // configuration stored for it would be lost.
                 launchermodular.settings.page = getPageArray();
+
+                migrateCredentials()
 
                 // The list is complete: the pages can be instantiated once.
                 launchermodular.pagesReady = true;
