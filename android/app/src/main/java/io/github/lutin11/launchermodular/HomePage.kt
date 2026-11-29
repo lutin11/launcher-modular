@@ -22,6 +22,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -53,6 +54,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
@@ -69,6 +71,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -77,6 +80,9 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -507,7 +513,10 @@ private fun HomeContent(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.Top
+                verticalAlignment = if (weatherExpanded)
+                    Alignment.Top
+                else
+                    Alignment.CenterVertically
             ) {
                 ClockWidget(
                     modifier = Modifier.weight(1f),
@@ -560,7 +569,8 @@ private fun HomeContent(
                     if (settings.showAlarms) {
                         WidgetSection(
                             title = stringResource(R.string.next_alarm),
-                            icon = Icons.Default.Notifications
+                            icon = Icons.Default.Notifications,
+                            onClick = { openAlarmSettings(context) }
                         ) {
                             if (summaries.alarms.isEmpty()) {
                                 EmptyWidgetText(stringResource(R.string.no_alarm))
@@ -909,72 +919,88 @@ private fun WeatherCard(
     onOpenSettings: () -> Unit
 ) {
     val configured = settings.weatherApiKey.isNotBlank() && settings.weatherCity.isNotBlank()
-    Column(
+    BoxWithConstraints(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .clickable {
                 if (configured) onToggle() else onOpenSettings()
             }
             .padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        contentAlignment = Alignment.Center
     ) {
-        when {
-            !configured -> Column(
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = stringResource(R.string.weather_not_configured),
+        // The icon follows the width of the weather column: it stays
+        // proportional to the analog clock and a little smaller when the
+        // Home page uses the digital clock.
+        val iconSize = if (settings.analogClock)
+            (maxWidth.value * 0.30f).coerceIn(44f, 72f)
+        else
+            (maxWidth.value * 0.22f).coerceIn(36f, 54f)
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            when {
+                !configured -> Column(
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = stringResource(R.string.weather_not_configured),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    TextButton(onClick = onOpenSettings) {
+                        Text(stringResource(R.string.configure), fontSize = 11.sp)
+                    }
+                }
+                weather != null -> Column(
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = weatherEmoji(weather.iconCode),
+                        fontSize = iconSize.sp
+                    )
+                    Text(
+                        text = weather.temperature,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = weather.city,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = weather.description,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 10.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    if (expanded) {
+                        Spacer(Modifier.height(8.dp))
+                        WeatherDetail(stringResource(R.string.feels_like), weather.feelsLike)
+                        WeatherDetail(stringResource(R.string.humidity), weather.humidity)
+                        if (weather.wind.isNotEmpty())
+                            WeatherDetail(stringResource(R.string.wind), weather.wind)
+                        WeatherDetail(stringResource(R.string.pressure), weather.pressure)
+                    }
+                }
+                else -> Text(
+                    text = stringResource(
+                        if (unavailable) R.string.weather_unavailable
+                        else R.string.weather_loading
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 11.sp,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    modifier = Modifier.padding(vertical = 8.dp)
                 )
-                TextButton(onClick = onOpenSettings) {
-                    Text(stringResource(R.string.configure), fontSize = 11.sp)
-                }
             }
-            weather != null -> Column(
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(text = weatherEmoji(weather.iconCode), fontSize = 30.sp)
-                Text(
-                    text = weather.temperature,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Medium
-                )
-                Text(
-                    text = weather.city,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = weather.description,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 10.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                )
-                if (expanded) {
-                    Spacer(Modifier.height(8.dp))
-                    WeatherDetail(stringResource(R.string.feels_like), weather.feelsLike)
-                    WeatherDetail(stringResource(R.string.humidity), weather.humidity)
-                    if (weather.wind.isNotEmpty())
-                        WeatherDetail(stringResource(R.string.wind), weather.wind)
-                    WeatherDetail(stringResource(R.string.pressure), weather.pressure)
-                }
-            }
-            else -> Text(
-                text = stringResource(
-                    if (unavailable) R.string.weather_unavailable
-                    else R.string.weather_loading
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 11.sp,
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
         }
     }
 }
@@ -1004,9 +1030,21 @@ private fun WeatherDetail(label: String, value: String) {
 private fun WidgetSection(
     title: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (onClick != null)
+                    Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onClick() }
+                else
+                    Modifier
+            )
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1094,9 +1132,14 @@ private fun WidgetEntry(entry: SummaryEntry) {
 
 @Composable
 private fun EventWidgetEntry(entry: SummaryEntry) {
+    val context = LocalContext.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .clickable {
+                openCalendarEvent(context, entry.eventId, entry.eventBegin)
+            }
             .height(IntrinsicSize.Min)
             .padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -1273,11 +1316,27 @@ private fun ContactFlipTile(
     }
 }
 
+private object ContactPhotoCache {
+
+    private val photos = mutableMapOf<String, ImageBitmap>()
+
+    fun get(uri: String?): ImageBitmap? = uri?.let { photos[it] }
+
+    fun put(uri: String, bitmap: ImageBitmap) {
+        if (photos.size >= 64)
+            photos.clear()
+        photos[uri] = bitmap
+    }
+}
+
 @Composable
 private fun ContactAvatar(contact: ContactEntry, size: Int) {
     val context = LocalContext.current
-    val photo by produceState<ImageBitmap?>(initialValue = null, contact.photoUri) {
-        value = withContext(Dispatchers.IO) {
+    val cached = remember(contact.photoUri) { ContactPhotoCache.get(contact.photoUri) }
+    val photo by produceState<ImageBitmap?>(initialValue = cached, contact.photoUri) {
+        if (value != null)
+            return@produceState
+        val loaded = withContext(Dispatchers.IO) {
             contact.photoUri?.let { uri ->
                 runCatching {
                     context.contentResolver.openInputStream(Uri.parse(uri))?.use { stream ->
@@ -1286,6 +1345,9 @@ private fun ContactAvatar(contact: ContactEntry, size: Int) {
                 }.getOrNull()
             }
         }
+        if (loaded != null && contact.photoUri != null)
+            ContactPhotoCache.put(contact.photoUri, loaded)
+        value = loaded
     }
     val bitmap = photo
     if (bitmap != null) {
@@ -1378,6 +1440,7 @@ fun HomeSettingsScreen(
     onChooseWallpaper: () -> Unit,
     onRemoveWallpaper: () -> Unit,
     onBack: () -> Unit,
+    onReplayOnboarding: () -> Unit,
     onRequestPermissions: (Array<String>) -> Unit
 ) {
     val context = LocalContext.current
@@ -1385,8 +1448,36 @@ fun HomeSettingsScreen(
     var city by remember(settings.weatherCity) { mutableStateOf(settings.weatherCity) }
     var apiKey by remember(settings.weatherApiKey) { mutableStateOf(settings.weatherApiKey) }
     var showFavoriteApps by remember { mutableStateOf(false) }
+    var infoPage by rememberSaveable { mutableStateOf<String?>(null) }
+    val version = remember { appVersionName(context) }
+    val settingsScroll = rememberScrollState()
+    var defaultLauncher by remember { mutableStateOf(isDefaultLauncher(context)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
 
-    BackHandler { onBack() }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME)
+                defaultLauncher = isDefaultLauncher(context)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    BackHandler {
+        if (infoPage != null)
+            infoPage = null
+        else
+            onBack()
+    }
+
+    if (infoPage != null) {
+        when (infoPage) {
+            "new" -> NewFeaturesScreen(version = version, onClose = { infoPage = null })
+            "about" -> AboutScreen(onBack = { infoPage = null })
+            "contributors" -> ContributorsScreen(onBack = { infoPage = null })
+        }
+        return
+    }
 
     Column(
         modifier = Modifier
@@ -1418,7 +1509,7 @@ fun HomeSettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(settingsScroll)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -1599,6 +1690,43 @@ fun HomeSettingsScreen(
                 onRequestPermissions = onRequestPermissions
             )
 
+            SettingsSectionTitle(stringResource(R.string.launcher))
+            SettingsActionRow(
+                icon = if (defaultLauncher) Icons.Default.Check else Icons.Default.Settings,
+                title = stringResource(R.string.default_launcher),
+                subtitle = if (defaultLauncher)
+                    stringResource(R.string.default_launcher_active)
+                else
+                    stringResource(R.string.default_launcher_set),
+                onClick = {
+                    if (!defaultLauncher)
+                        requestDefaultLauncher(context)
+                }
+            )
+
+            SettingsSectionTitle(stringResource(R.string.help_and_information))
+            SettingsActionRow(
+                icon = Icons.Default.Refresh,
+                title = stringResource(R.string.help),
+                subtitle = stringResource(R.string.replay_welcome),
+                onClick = onReplayOnboarding
+            )
+            SettingsActionRow(
+                icon = Icons.Default.Star,
+                title = stringResource(R.string.whats_new),
+                onClick = { infoPage = "new" }
+            )
+            SettingsActionRow(
+                icon = Icons.Default.Info,
+                title = stringResource(R.string.about),
+                onClick = { infoPage = "about" }
+            )
+            SettingsActionRow(
+                icon = Icons.Default.Person,
+                title = stringResource(R.string.contributors),
+                onClick = { infoPage = "contributors" }
+            )
+
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -1625,6 +1753,47 @@ private fun SettingsSectionTitle(text: String) {
         fontWeight = FontWeight.Medium,
         modifier = Modifier.padding(top = 8.dp)
     )
+}
+
+@Composable
+private fun SettingsActionRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String? = null,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable { onClick() }
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(22.dp)
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 12.dp)
+        ) {
+            Text(
+                text = title,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp
+                )
+            }
+        }
+    }
 }
 
 @Composable

@@ -12,8 +12,8 @@ android {
         applicationId = "io.github.lutin11.launchermodular"
         minSdk = 26
         targetSdk = 35
-        versionCode = 26
-        versionName = "0.15.0"
+        versionCode = 28
+        versionName = "0.15.2"
     }
 
     buildTypes {

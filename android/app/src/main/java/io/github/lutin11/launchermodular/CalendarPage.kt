@@ -289,7 +289,7 @@ fun CalendarPage(onRequestPermissions: (Array<String>) -> Unit) {
                 contentPadding = PaddingValues(vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                items(events, key = { "${it.eventId}:${it.begin}" }) { event ->
+                items(events) { event ->
                     EventRow(
                         event = event,
                         onClick = { openEvent(event) }
@@ -553,7 +553,7 @@ private fun formatEventDate(context: Context, event: DeviceEvent): String {
     val zone = if (event.allDay) ZoneOffset.UTC else ZoneId.systemDefault()
     val date = Date(event.begin)
     val format = SimpleDateFormat("EEE d MMM", Locale.getDefault())
-    format.timeZone = java.util.TimeZone.getTimeZone(zone)
+    format.timeZone = java.util.TimeZone.getTimeZone(zone.id)
     return format.format(date)
 }
 

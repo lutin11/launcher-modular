@@ -170,6 +170,38 @@ class NextcloudNotesClient(private val settings: NotesSyncSettings) {
         }
     }
 
+    /**
+     * Deletes the remote Markdown file of a note. A missing file is treated
+     * as already deleted, so the local copy can be removed safely.
+     */
+    fun delete(note: Note): ConnectionResult {
+        if (!settings.configured)
+            return ConnectionResult(false, SyncFailure.CONFIGURATION)
+        if (!base.startsWith("http://") && !base.startsWith("https://"))
+            return ConnectionResult(false, SyncFailure.CONFIGURATION)
+        if (note.remoteName.isBlank())
+            return ConnectionResult(true)
+        return try {
+            val response = request("DELETE", folderUrl + encode(note.remoteName))
+            if (response.code == 200 || response.code == 204 || response.code == 404) {
+                ConnectionResult(true)
+            } else {
+                ConnectionResult(
+                    false,
+                    if (response.code == 401 || response.code == 403)
+                        SyncFailure.AUTHENTICATION
+                    else
+                        SyncFailure.HTTP,
+                    response.code
+                )
+            }
+        } catch (error: SyncException) {
+            ConnectionResult(false, error.failure, error.httpCode)
+        } catch (error: Exception) {
+            ConnectionResult(false, SyncFailure.NETWORK)
+        }
+    }
+
     private fun ensureFolder() {
         val url = "$davRoot${encode(folder)}"
         repeat(3) { attempt ->

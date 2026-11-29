@@ -3,6 +3,7 @@ package io.github.lutin11.launchermodular
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
 
 data class Note(
     val id: String,
@@ -60,10 +61,72 @@ class NotesStore(context: Context) {
         preferences.edit().putString(KEY_NOTES, array.toString()).apply()
     }
 
+    /**
+     * The Markdown demo is seeded once. The flag survives its deletion so it
+     * never comes back unless the application data is cleared.
+     */
+    fun isDemoSeeded(): Boolean = preferences.getBoolean(KEY_DEMO_SEEDED, false)
+
+    fun markDemoSeeded() {
+        preferences.edit().putBoolean(KEY_DEMO_SEEDED, true).apply()
+    }
+
     private companion object {
         const val KEY_NOTES = "notes"
+        const val KEY_DEMO_SEEDED = "markdown_demo_seeded"
     }
 }
+
+fun createMarkdownDemoNote(title: String): Note = Note(
+    id = UUID.randomUUID().toString(),
+    title = title,
+    body = MARKDOWN_DEMO_BODY,
+    updatedAt = System.currentTimeMillis()
+)
+
+/**
+ * Lorem ipsum showcase of every Markdown element supported by the notes
+ * preview. The placeholder text is intentionally not translated.
+ */
+private val MARKDOWN_DEMO_BODY = """
+    # Lorem ipsum dolor sit amet
+
+    Lorem ipsum dolor sit amet, **consectetur adipiscing elit**, *sed do eiusmod tempor* et ~~incididunt ut labore~~. `lorem ipsum` dolor sit amet.
+
+    ## Consectetur adipiscing elit
+
+    - Lorem ipsum dolor sit amet
+    - Consectetur adipiscing elit
+    - Sed do eiusmod tempor
+
+    1. Lorem ipsum dolor sit amet
+    2. Consectetur adipiscing elit
+    3. Sed do eiusmod tempor
+
+    - [ ] Lorem ipsum faciendum
+    - [x] Lorem ipsum perfectum
+
+    > Lorem ipsum dolor sit amet, consectetur adipiscing elit.
+
+    ### Lorem ipsum table
+
+    | Lorem | Ipsum |
+    | --- | --- |
+    | **Dolor** | Sit |
+    | Amet | Consectetur |
+
+    [Lorem ipsum](https://www.lipsum.com/)
+
+    ---
+
+    ### Lorem ipsum code
+
+    ```kotlin
+    fun loremIpsum() {
+        println("Lorem ipsum dolor sit amet")
+    }
+    ```
+""".trimIndent()
 
 data class NotesSyncSettings(
     val url: String = "",

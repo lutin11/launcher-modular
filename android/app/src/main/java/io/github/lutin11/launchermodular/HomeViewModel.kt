@@ -53,7 +53,9 @@ data class SummaryEntry(
     val meta: String = "",
     val direction: CallDirection? = null,
     val action: SummaryAction? = null,
-    val address: String = ""
+    val address: String = "",
+    val eventId: Long = 0L,
+    val eventBegin: Long = 0L
 )
 
 data class HomeSummaries(
@@ -303,7 +305,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val projection = arrayOf(
             CalendarContract.Instances.TITLE,
             CalendarContract.Instances.BEGIN,
-            CalendarContract.Instances.ALL_DAY
+            CalendarContract.Instances.ALL_DAY,
+            CalendarContract.Instances.EVENT_ID
         )
         context.contentResolver.query(
             uri,
@@ -318,13 +321,22 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 val begin = cursor.getLong(1)
                 val allDay = cursor.getInt(2) != 0
+                val eventId = cursor.getLong(3)
                 val date = Date(begin)
                 val day = DateFormat.getDateFormat(context).format(date)
                 val time = if (allDay)
                     context.getString(R.string.all_day)
                 else
                     DateFormat.getTimeFormat(context).format(date)
-                results.add(SummaryEntry(title, time, day))
+                results.add(
+                    SummaryEntry(
+                        title = title,
+                        subtitle = time,
+                        meta = day,
+                        eventId = eventId,
+                        eventBegin = begin
+                    )
+                )
             }
         }
         return results

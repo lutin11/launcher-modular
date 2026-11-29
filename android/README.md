@@ -6,6 +6,26 @@ is not modified.
 
 ## Status
 
+**Help and information** — settings pages:
+
+- Help replays the welcome presentation;
+- What's new is shown automatically when the application version changes and
+  lists the new features and fixes for that version;
+- About shows the version, the GPL-3.0 license link, the GitHub repository,
+  the issue tracker and the original project;
+- Contributors lists the original author, the maintainer and the historical
+  translators of the Ubuntu Touch project.
+
+**Welcome** — first-launch onboarding:
+
+- a three-step welcome screen presenting the page/widget concepts and the
+  Home features (search and calculator, widgets, favourites, wallpaper);
+- the last step lets the user choose which pages to add; Home is always
+  included. Existing pages are preselected, and Skip keeps the current pages;
+- when a Nextcloud page is selected, the same step offers the shared
+  Nextcloud URL/user/app-password fields; the Nextcloud calendar page still
+  asks for its calendars on first open.
+
 **M1C** — Home widgets:
 
 - search bar for applications, contacts (with permission) and the web, with
@@ -14,19 +34,23 @@ is not modified.
 - clock and date side by side with the weather: minimal analog clock (a
   simple circle with hour, minute and second hands) by default, tap to switch
   to digital, also selectable in the Home settings;
-  the weather block has no card background and blends into the Home
-  background; it shows the current conditions instantly and expands to feels
-  like, humidity, wind and pressure on tap (OpenWeatherMap city, API key and
-  units in the Home settings);
+  the weather block has no card background, blends into the Home background
+  and is centred with the clock when collapsed; its icon scales with the
+  clock width, and it expands to feels like, humidity, wind and pressure on
+  tap (OpenWeatherMap city, API key and units in the Home settings);
 - two-column widget area modelled on the Lomiri Home: alarms, last calls and
   last messages on the left, events on the right; each section has an icon,
   a title and up to **3 items** by default (1–5 in the Home settings); call
   direction uses the font arrows `↙` (green, incoming) and `↗` (red,
   outgoing); tapping a call opens the dialer with its number, tapping a
-  message opens the SMS conversation with its sender;
+  message opens the SMS conversation with its sender; tapping the next alarm
+  opens the system alarm list (even without the Clock page), and tapping an
+  event opens it in the system calendar application;
 - favorite contacts (starred contacts, with their photo when available):
   tapping a contact flips its avatar (450 ms) to a larger 64 dp action panel
-  with call and SMS buttons, and closes again after 2.5 s; favorite
+  with call and SMS buttons, and closes again after 2.5 s; contact photos are
+  kept in an in-memory cache so returning to Home does not decode them again;
+  favorite
   applications (selected in the Home settings);
 - a grid of **all installed applications** below the favorites, sorted by
   name: tap to launch, long-press for the system application info; it can be
@@ -51,10 +75,20 @@ is not modified.
   refused);
 - page types: **Home** (clock and date), **Clock** (large clock),
   **Notes** (Markdown editor with Nextcloud sync), **Nextcloud folders**
-  (WebDAV browser), **Nextcloud calendar** (read-only CalDAV agenda),
+  (WebDAV browser), **Nextcloud calendar** (read-only day/week/month CalDAV
+  calendar),
   **Calendar** (read-only system agenda), **Todo**, **RSS**, **Music**,
   **Videos**, **Pictures** and **Folders** (SAF browser);
 - French and English resources.
+- Settings include a **default launcher** action: Android shows its own
+  confirmation/settings screen; the application cannot replace the current
+  home app silently.
+
+**Clock.** The settings list the current font and all six original DSEG7
+variants (regular, bold, italic, bold italic, light, light italic) as live
+`88:88` previews instead of names, with normal/bold/italic/bold italic/light/
+light italic styles, size, colour, and a date visibility switch. The default
+colour is the original Lomiri orange. The full-screen clock remains available.
 
 **Nextcloud folders.** The page browses one folder of the shared Nextcloud
 account over WebDAV, with back navigation, refresh, multi-selection of files,
@@ -84,15 +118,28 @@ show or hide the app password and tests the connection (URL, credentials and
 folder access) before saving the configuration; a failed test keeps the dialog
 open. The Notes page shows a persistent sync status (not configured, never
 synchronised, last sync time), a progress bar while synchronising and the last
-result or error. The sync is manual, uploads local notes, downloads files
-created elsewhere and never deletes remote files. The app password is stored
-in `SharedPreferences` in clear text, like the desktop version.
+result or error. The sync is manual, uploads local notes and downloads files
+created elsewhere. Long-pressing a note in the list offers to delete it: with
+a configured Nextcloud account and a synced note, the Markdown file is
+deleted over WebDAV before the local note is removed; an unsynced note is
+removed locally. The app password is stored in `SharedPreferences` in clear
+text, like the desktop version.
 
 All the original page types now have an Android screen. The newer pages are
 first functional versions:
 
-- **Nextcloud calendar** is a read-only agenda; recurring events are not
-  expanded and time zones are partially handled. No event creation/editing.
+- **Nextcloud calendar** is a read-only calendar with **Day**, **Week** and
+  **Month** views (month by default), previous/next period and Today
+  navigation. The day view lists the events, the week view is a time grid with
+  an all-day strip, and the month view shows event titles in a 6-week grid.
+  It keeps its own per-page CalDAV address, user and password settings (the
+  shared Nextcloud account fills them by default), plus calendar selection.
+  With no selected calendar it does not load events and opens its settings;
+  at least one calendar must be checked. It loads 60 days back and 180 days
+  forward. Synchronisation skips the calendar-home discovery on refresh,
+  queries the selected calendars in parallel and keeps the last events in
+  memory while refreshing. Recurring events are not expanded and time zones
+  are partially handled. No event creation/editing.
 - **Calendar** is a read-only agenda using `CalendarContract.Instances`, with
   a day limit and calendar selection.
 - **Todo** supports add, complete and delete, stored locally.
@@ -113,15 +160,24 @@ Nextcloud data will be added later. The notes are stored locally in
 `SharedPreferences`; the Nextcloud for Notes is the WebDAV exchange described
 above.
 
-Tested on an Android 11 (API 30) and a first smoke test on Android 8.0
-(API 26, Google APIs x86_64) emulators: set as home application,
+Tested on Android 11 (API 30) and Android 8.0 (API 26, Google APIs x86_64)
+emulators: first-launch welcome (page selection, Nextcloud account, keyboard
+insets, Finish and Skip), set as home application,
 page creation from the management dialog, page reordering and removal, note
 creation and Markdown preview, Nextcloud sync configuration (password
 visibility, connection test blocking a failed save, greyed-out refresh,
 forget), sync status and last-sync display, and the network error path, Home
-search, arithmetic
-evaluation, Home settings, favorite application selection (checkbox and row,
-add and remove), permission grants, application launch and back navigation.
+search, arithmetic evaluation, Home settings, favorite application selection
+(checkbox and row, add and remove), permission grants, application launch and
+back navigation, clock full-screen mode, alarm and event shortcuts from Home,
+note deletion from the list, the Help replay, and the What's new/About/
+Contributors settings pages. The What's new page appeared once, saved the
+version and did not reappear after relaunch. The Nextcloud calendar month,
+day and week views were checked with mock events, including previous/next
+week and Today navigation; the calendar page issues a direct REPORT on
+refresh instead of a calendar-home PROPFIND. The collapsed weather block was
+checked without an API key (centred with the clock). An event was inserted in
+the emulator CalendarProvider to test the calendar shortcut.
 The Nextcloud WebDAV exchange and Notes sync were validated against a local
 mock (MKCOL, PROPFIND, PUT, GET, connection test before saving), and the
 Nextcloud calendar against a mock CalDAV REPORT. They have not yet been run
@@ -146,7 +202,7 @@ The project is built with the Gradle wrapper. From this directory:
 ./gradlew assembleDebug
 ```
 
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk` (0.15.0 at the time of writing).
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk` (0.15.2 at the time of writing).
 
 On a device, install it with:
 

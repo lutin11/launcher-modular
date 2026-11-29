@@ -112,10 +112,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withContext
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.UUID
 
 @Composable
@@ -125,6 +121,78 @@ fun LauncherApp() {
     val pages = remember {
         mutableStateListOf<LauncherPage>().apply { addAll(repository.loadPages()) }
     }
+
+    val versionName = remember { appVersionName(context) }
+    val releaseNotesStore = remember { ReleaseNotesStore(context) }
+    val onboardingStore = remember { OnboardingStore(context) }
+    var onboardingCompleted by remember { mutableStateOf(onboardingStore.isCompleted()) }
+    if (!onboardingCompleted) {
+        val initialAccount = remember { NextcloudAccountStore(context).load() }
+        OnboardingScreen(
+            initialSelected = pages
+                .map { it.type }
+                .filter { it != PageType.HOME }
+                .toSet(),
+            initialAccount = initialAccount,
+            onFinish = { selected, account ->
+                val pageConfigs = PageConfigStore(context)
+                pages
+                    .filter { it.type != PageType.HOME && it.type !in selected }
+                    .forEach {
+                        pageConfigs.remove(it.id)
+                        clearNextcloudCalendarCache(context, it.id)
+                    }
+
+                val home = pages.firstOrNull { it.type == PageType.HOME }
+                    ?: LauncherPage(UUID.randomUUID().toString(), PageType.HOME)
+                val existing = pages
+                    .filter { it.type != PageType.HOME }
+                    .associateBy { it.type }
+                val orderedExisting = pages
+                    .map { it.type }
+                    .filter { it != PageType.HOME && it in selected }
+                    .distinct()
+                val newTypes = PageType.values().filter {
+                    it != PageType.HOME && it in selected && it !in orderedExisting
+                }
+                val updated = buildList {
+                    add(home)
+                    orderedExisting.forEach { type -> existing[type]?.let { add(it) } }
+                    newTypes.forEach { add(LauncherPage(UUID.randomUUID().toString(), it)) }
+                }
+                pages.clear()
+                pages.addAll(updated)
+                repository.savePages(updated)
+                repository.saveCurrentPage(0)
+                account?.let { NextcloudAccountStore(context).save(it) }
+                onboardingStore.complete()
+                releaseNotesStore.markSeen(versionName)
+                onboardingCompleted = true
+            },
+            onSkip = {
+                repository.savePages(pages)
+                onboardingStore.complete()
+                releaseNotesStore.markSeen(versionName)
+                onboardingCompleted = true
+            }
+        )
+        return
+    }
+
+    var showNewFeatures by remember {
+        mutableStateOf(releaseNotesStore.lastSeen() != versionName)
+    }
+    if (showNewFeatures) {
+        NewFeaturesScreen(
+            version = versionName,
+            onClose = {
+                releaseNotesStore.markSeen(versionName)
+                showNewFeatures = false
+            }
+        )
+        return
+    }
+
     val initialPage = remember {
         repository.loadCurrentPage().coerceIn(0, (pages.size - 1).coerceAtLeast(0))
     }
@@ -173,6 +241,7 @@ fun LauncherApp() {
 
     var showDrawer by rememberSaveable { mutableStateOf(false) }
     var showHomeSettings by rememberSaveable { mutableStateOf(false) }
+    var clockFullScreenSettings by remember { mutableStateOf<ClockSettings?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var showManagePages by remember { mutableStateOf(false) }
     var pageToRemove by remember { mutableStateOf<LauncherPage?>(null) }
@@ -227,6 +296,7 @@ fun LauncherApp() {
         val index = pages.indexOf(page)
         pages.remove(page)
         PageConfigStore(context).remove(page.id)
+        clearNextcloudCalendarCache(context, page.id)
         if (pages.isEmpty())
             pages.add(LauncherPage(UUID.randomUUID().toString(), PageType.HOME))
         repository.savePages(pages)
@@ -275,6 +345,10 @@ fun LauncherApp() {
                     wallpaperUri = null
                 },
                 onBack = { showHomeSettings = false },
+                onReplayOnboarding = {
+                    showHomeSettings = false
+                    onboardingCompleted = false
+                },
                 onRequestPermissions = requestPermissions
             )
         } else if (showDrawer) {
@@ -306,7 +380,8 @@ fun LauncherApp() {
                             homeViewModel = homeViewModel,
                             apps = apps,
                             onOpenSettings = { showHomeSettings = true },
-                            onRequestPermissions = requestPermissions
+                            onRequestPermissions = requestPermissions,
+                            onEnterClockFullScreen = { clockFullScreenSettings = it }
                         )
                 }
                 LauncherBar(
@@ -315,6 +390,13 @@ fun LauncherApp() {
                     onManagePages = { showManagePages = true }
                 )
             }
+        }
+
+        clockFullScreenSettings?.let { settings ->
+            ClockFullScreenOverlay(
+                settings = settings,
+                onClose = { clockFullScreenSettings = null }
+            )
         }
     }
 
@@ -355,7 +437,8 @@ private fun PageContent(
     homeViewModel: HomeViewModel,
     apps: List<AppEntry>,
     onOpenSettings: () -> Unit,
-    onRequestPermissions: (Array<String>) -> Unit
+    onRequestPermissions: (Array<String>) -> Unit,
+    onEnterClockFullScreen: (ClockSettings) -> Unit
 ) {
     when (page.type) {
         PageType.HOME -> HomePage(
@@ -364,7 +447,7 @@ private fun PageContent(
             onOpenSettings = onOpenSettings,
             onRequestPermissions = onRequestPermissions
         )
-        PageType.CLOCK -> ClockPage()
+        PageType.CLOCK -> ClockPage(onEnterFullScreen = onEnterClockFullScreen)
         PageType.NOTES -> NotesPage()
         PageType.NEXTCLOUD_FOLDERS -> NextcloudFoldersPage(page.id)
         PageType.TODO -> TodoPage()
@@ -375,46 +458,6 @@ private fun PageContent(
         PageType.RSS -> RssPage()
         PageType.FOLDERS -> FoldersPage()
         PageType.NEXTCLOUD_CALENDAR -> NextcloudCalendarPage(page.id)
-    }
-}
-
-@Composable
-private fun rememberNow(): LocalDateTime {
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(1000)
-            now = LocalDateTime.now()
-        }
-    }
-    return now
-}
-
-@Composable
-private fun ClockPage() {
-    val now = rememberNow()
-    val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).format(now)
-    val date = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).format(now)
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = time,
-                fontSize = 88.sp,
-                fontWeight = FontWeight.Light,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Text(
-                text = date,
-                fontSize = 18.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
     }
 }
 
@@ -432,6 +475,27 @@ private fun NotesPage() {
     var syncMessage by remember { mutableStateOf<String?>(null) }
     var syncFailed by remember { mutableStateOf(false) }
     var lastSyncAt by remember { mutableStateOf(syncStore.loadLastSync()) }
+    var noteToDelete by remember { mutableStateOf<Note?>(null) }
+    val tutorialStore = remember { MarkdownTutorialStore(context) }
+    var showMarkdownHelp by remember { mutableStateOf(!tutorialStore.hasSeen()) }
+
+    fun closeMarkdownHelp() {
+        tutorialStore.markSeen()
+        showMarkdownHelp = false
+    }
+
+    LaunchedEffect(Unit) {
+        if (store.isDemoSeeded())
+            return@LaunchedEffect
+        val demoTitle = context.getString(R.string.markdown_demo_title)
+        val seeded = if (notes.any { it.title == demoTitle })
+            notes
+        else
+            notes + createMarkdownDemoNote(demoTitle)
+        notes = seeded
+        store.save(seeded)
+        store.markDemoSeeded()
+    }
 
     fun upsertNote(updated: Note): List<Note> {
         val stamped = updated.copy(updatedAt = System.currentTimeMillis())
@@ -472,6 +536,33 @@ private fun NotesPage() {
                 syncMessage = syncErrorMessage(context, result)
             }
             syncing = false
+        }
+    }
+
+    fun deleteNote(note: Note) {
+        if (syncing)
+            return
+        if (syncSettings.configured && note.remoteName.isNotBlank()) {
+            scope.launch {
+                syncing = true
+                syncMessage = null
+                val result = withContext(Dispatchers.IO) {
+                    NextcloudNotesClient(syncSettings).delete(note)
+                }
+                if (result.success) {
+                    notes = notes.filterNot { it.id == note.id }
+                    store.save(notes)
+                    syncFailed = false
+                    syncMessage = context.getString(R.string.note_deleted)
+                } else {
+                    syncFailed = true
+                    syncMessage = syncErrorMessage(context, result.failure, result.httpCode)
+                }
+                syncing = false
+            }
+        } else {
+            notes = notes.filterNot { it.id == note.id }
+            store.save(notes)
         }
     }
 
@@ -529,6 +620,13 @@ private fun NotesPage() {
                 Icon(
                     imageVector = Icons.Default.MoreVert,
                     contentDescription = stringResource(R.string.nextcloud_sync),
+                    tint = MaterialTheme.colorScheme.onBackground
+                )
+            }
+            IconButton(onClick = { showMarkdownHelp = true }) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_help),
+                    contentDescription = stringResource(R.string.markdown_help),
                     tint = MaterialTheme.colorScheme.onBackground
                 )
             }
@@ -607,7 +705,11 @@ private fun NotesPage() {
             ) {
                 items(count = notes.size, key = { notes[it].id }) { index ->
                     val note = notes[index]
-                    NoteCard(note = note, onClick = { editingNote = note })
+                    NoteCard(
+                        note = note,
+                        onClick = { editingNote = note },
+                        onLongClick = { noteToDelete = note }
+                    )
                 }
             }
         }
@@ -649,6 +751,44 @@ private fun NotesPage() {
             },
             onDismiss = { showSyncSettings = false }
         )
+    }
+
+    noteToDelete?.let { note ->
+        val remoteDeletion =
+            syncSettings.configured && note.remoteName.isNotBlank()
+        AlertDialog(
+            onDismissRequest = { noteToDelete = null },
+            title = { Text(stringResource(R.string.delete_note_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        if (remoteDeletion)
+                            R.string.delete_note_text_remote
+                        else
+                            R.string.delete_note_text
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        noteToDelete = null
+                        deleteNote(note)
+                    }
+                ) {
+                    Text(stringResource(R.string.delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { noteToDelete = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showMarkdownHelp) {
+        MarkdownTutorialDialog(onDismiss = { closeMarkdownHelp() })
     }
 }
 
@@ -879,15 +1019,23 @@ private fun NotesSyncSettingsDialog(
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NoteCard(note: Note, onClick: () -> Unit) {
+private fun NoteCard(
+    note: Note,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable { onClick() }
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -1150,7 +1298,7 @@ private fun LauncherBar(
                             .size(48.dp)
                             .clip(CircleShape)
                             .clickable {
-                                scope.launch { pagerState.animateScrollToPage(index) }
+                                scope.launch { pagerState.scrollToPage(index) }
                             },
                         contentAlignment = Alignment.Center
                     ) {
@@ -1327,7 +1475,7 @@ private fun ManagePagesDialog(
 }
 
 @Composable
-private fun pageTypeLabel(type: PageType): String = stringResource(
+internal fun pageTypeLabel(type: PageType): String = stringResource(
     when (type) {
         PageType.HOME -> R.string.page_home
         PageType.CLOCK -> R.string.page_clock
@@ -1344,7 +1492,7 @@ private fun pageTypeLabel(type: PageType): String = stringResource(
     }
 )
 
-private fun pageIconRes(type: PageType): Int = when (type) {
+internal fun pageIconRes(type: PageType): Int = when (type) {
     PageType.HOME -> R.drawable.ic_page_home
     PageType.CLOCK -> R.drawable.ic_page_clock
     PageType.NOTES -> R.drawable.ic_page_notes

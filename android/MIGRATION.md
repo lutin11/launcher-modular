@@ -10,6 +10,15 @@ sources are `qml/pages/*.qml`, their `Settings.qml`, `qml/widgets/` and
 - Kotlin + Jetpack Compose, `minSdk 26`, `compileSdk/targetSdk 35`.
 - `LauncherApp.kt` hosts the horizontal pager, the page types and the shared
   UI (page bar, dialogs, application drawer).
+- `Onboarding.kt` contains the first-launch welcome, the page selection and
+  the optional Nextcloud account form. `OnboardingStore` keeps the completed
+  flag so the welcome is shown only once.
+- `InfoPages.kt` contains the release notes, the About page and the historical
+  contributors page. `ReleaseNotesStore` records the last version whose
+  release notes were shown.
+- `Alarms.kt` centralises the system alarm intents used by the Clock page and
+  by the Home alarm widget. `CalendarIntents.kt` opens an event in the system
+  calendar application.
 - `PageType` and `LauncherPage` describe the persisted pages; `PageContent`
   maps a type to its composable.
 - A page owns its data unless it is shared (Home settings, Nextcloud account).
@@ -42,6 +51,33 @@ sources are `qml/pages/*.qml`, their `Settings.qml`, `qml/widgets/` and
 ## What was done for Home
 
 - Native launcher (`HOME`/`DEFAULT`) with a horizontal page pager.
+- First-launch welcome screen with three steps: application concepts, Home
+  features and page selection. The last step offers the shared Nextcloud
+  account fields when Notes, Nextcloud folders or Nextcloud calendar is
+  selected. Existing pages are preselected and keep their identifiers; the
+  Skip action keeps the current pages unchanged.
+- Home alarm widget: tapping the next alarm opens the system alarm list, the
+  same destination as the Clock page bell, even when the Clock page is not
+  selected. Creating an alarm needs the normal
+  `com.android.alarm.permission.SET_ALARM` permission.
+- Home event widget: tapping an event opens the system calendar application
+  on the event (with a fallback to the calendar view at the event start).
+- Notes list: a single tap opens the note; a long press offers deletion. When
+  Nextcloud is configured and the note has a remote file, the Markdown file is
+  deleted through WebDAV before the local note is removed. A local-only note
+  is removed locally without a network call.
+- The weather block is vertically centred with the clock when its details are
+  collapsed. Its emoji follows the weather-column width: larger with the
+  analog clock, a little smaller with the digital clock.
+- Settings now include a Help action (replays the welcome), What's new, About
+  (version, GPL link, GitHub/issues/original project), Contributors
+  (historical maintainer and translator credits) and a default launcher
+  action. On API 29+ it requests the HOME role; on older versions it opens
+  the system Home settings. Android always asks the user to confirm.
+- The What's new page is shown once when `versionName` changes. It lists new
+  features and fixes for the current version; `RELEASE_NOTES` must be updated
+  for each release. A fresh installation sees the welcome instead and marks
+  the release as seen.
 - Home search for applications, contacts and the web, with arithmetic
   evaluation.
 - Minimal analog clock (simple circle) or digital clock, selectable.
@@ -70,15 +106,43 @@ Home patterns to reuse:
 
 ## Page status
 
-- **Home** — done and tested.
-- **Clock** — done.
+- **Home** — done and tested: search, clock/weather, widgets, favourites,
+  application grid, wallpaper, welcome screen, alarm and event shortcuts.
+- **Clock** — done: double-tap or the full-screen icon enters an immersive
+  clock, screen timeout disabled while it is open. The current font and all
+  six original DSEG7 variants (regular, bold, italic, bold italic, light,
+  light italic) are listed with live `88:88` previews rather than names.
+  Normal/bold/italic/bold italic/light/light italic styles are selectable;
+  with a DSEG variant the style selector switches to the matching font file.
+  Size, colour (Lomiri orange by default, with a reset action), date
+  visibility, alarm list and creation through the system clock application
+  are available.
 - **Notes** — done: full-screen Markdown editor, local autosave, explicit
-  save-and-sync, Nextcloud WebDAV sync.
+  save-and-sync, Nextcloud WebDAV sync, long-press deletion local and remote.
+  A syntax help lightbox opens on the first visit; the **?** action in the
+  Notes top bar reopens it. Each syntax group shows its rendered result in
+  place, and the renderer supports headings, lists, task lists, bold, italic,
+  strikethrough, inline code, fenced code, tables, quotes, horizontal rules and
+  links. `MarkdownTutorialStore` keeps the seen flag. Images and nested lists
+  are still not rendered.
 - **Nextcloud folders** — done: shared account, WebDAV browse, nested folders,
   selection, download, FileProvider share. Tested on API 30 with a mock.
-- **Nextcloud calendar** — first version: read-only agenda from CalDAV,
-  calendar selection, shared account. No event creation/editing, recurrence
-  expansion or full time-zone handling. Tested against a mock REPORT.
+- **Nextcloud calendar** — read-only day, week and month views:
+  day list, week time grid with an all-day strip, and month grid with event
+  titles. Month is the default; previous/next period and Today navigation are
+  available. The load window is 60 days back and 180 days forward, like the
+  Lomiri page. Per-page CalDAV address/user/password settings (prefilled from
+  the shared account) and calendar selection remain. The page opens its
+  settings and skips event loading until at least one calendar is saved.
+  Synchronisation skips the calendar-home PROPFIND on refresh, fetches the
+  selected calendars in parallel and keeps the last events in memory while
+  refreshing. The last successful result is also written as JSON to
+  `filesDir/nextcloud_calendar_cache` (internal storage) and read when the
+  page is next created, so it is not empty while the server refreshes. The
+  cache is keyed by page, endpoint, user and selected calendars; it is
+  removed when the page is removed. No event creation/editing, recurrence
+  expansion or full time-zone handling. Tested against a mock REPORT,
+  including duplicate events.
 - **Calendar** — first version: read-only system agenda from
   `CalendarContract.Instances`, day limit and calendar selection.
 - **Todo** — done: add, complete, delete, local persistence. Tested on the
@@ -112,3 +176,58 @@ device (API 26–32) and on API 33+ with the granular media permissions.
   font scale and back navigation.
 - For F-Droid, keep the full launcher features and `READ_CALL_LOG`/`READ_SMS`.
   A Google Play variant would need those widgets removed or reworked.
+
+Recent validation (API 26 and API 30 emulators):
+
+- Welcome screen: three steps, page selection with existing pages
+  preselected, Nextcloud account fields, keyboard+IME insets, Finish and
+  Skip. Finishing saved the expected pages and account; Skip kept the current
+  page list.
+- Home alarm widget: with an alarm set, tapping it opened the system alarm
+  list; the bell state on the Clock page followed the same alarm.
+- Home event widget: a local calendar event was inserted through the
+  CalendarProvider; tapping it launched the installed calendar application.
+- Notes: WebDAV sync downloaded a mock note; a long press proposed deletion,
+  sent `DELETE` to the mock server and removed the local note. A local-only
+  note showed the local deletion message and was removed without a request.
+  The Markdown tutorial appeared on the first Notes visit, scrolling worked,
+  each syntax group showed its rendered result, tables, task lists and
+  strikethrough rendered, closing it saved the seen flag, it did not reappear
+  after leaving and returning, and the **?** action reopened it.
+- Nextcloud calendar on API 26: settings opened automatically with no saved
+  calendar, calendars loaded from the mock, and duplicate `Mock meeting`
+  entries displayed without a crash.
+- Clock on API 30: double-tap and the full-screen icon open the immersive
+  overlay; `FLAG_KEEP_SCREEN_ON` is set while it is visible, system bars are
+  hidden, and the close action restores them.
+- Settings: Help replayed the welcome; What's new, About and Contributors
+  opened from the settings and Back returned to the settings at the same
+  scroll position; the GPL/GitHub/Weblate rows are tappable.
+- What's new: displayed automatically on an existing installation (no release
+  flag), saved `last_seen_version`, and did not appear again after relaunch.
+- Nextcloud calendar on API 26: after removing the calendar-home discovery
+  from the page load, the mock log showed a direct REPORT (no calendar
+  PROPFIND). The month grid, day list and week time grid displayed the mocked
+  events; previous/next week and Today navigation worked; tapping a block
+  opened the event details.
+- Weather: with no API key, the collapsed weather block is vertically centred
+  with the analog clock. The configured-weather icon size was not visually
+  checked (no API key on the emulator).
+- Nextcloud calendar cache: after a successful mock load, the mock server was
+  stopped and the application process restarted. The page still displayed the
+  cached events (with the network error above them) instead of an empty
+  page.
+- Home: the page-bar action uses `scrollToPage` instead of the pager
+  animation, and contact photos use an in-memory cache. The instant page jump
+  was checked on the emulator; the photo cache could not be exercised because
+  the emulator contact list was empty.
+- Clock: all seven font choices were displayed as previews, the DSEG bold
+  variant and the italic style switched the stored font correctly, the date
+  toggle removed the date, and a cleared clock preference produced the orange
+  default. The default-launcher row opened the Android 8 Home settings; the
+  API 29+ role prompt was not run on this emulator session.
+- Still not validated: a physical device, a real Nextcloud/CalDAV server, and
+  media pages with real MediaStore content. The welcome is shown once to
+  existing installations too (the completed flag did not exist before this
+  version); it can be skipped. The release notes list and the Android
+  `versionName` must be updated together for each published release.
