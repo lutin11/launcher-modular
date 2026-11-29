@@ -330,12 +330,21 @@ MainView {
         // Accounts of the Nextcloud calendar page(s), as JSON: nested lists in
         // the page data are not serialised by the settings backend.
         property string nextcloudAccountsJson: ''
+        // Last events fetched from Nextcloud, so a calendar page can display
+        // its previous content while the network refresh runs.
+        property string nextcloudCalendarCacheJson: ''
         // Set when a feed is added in the RSS settings; the RSS page reloads.
         property bool rssFeedChanged: false
         // Per-page configurations, indexed by the stable page uid and stored as
         // JSON because the settings backend does not serialise nested maps.
         property string pageConfigsJson: '{}'
         property string nextcloudCalendarName: ''
+        // Set once the Markdown help of the Notes page has been closed: the
+        // lightbox then only opens from the "?" button.
+        property bool launcher_markdown_help: false
+        // Set when the Notes page is first set up, so the "Le Markdown" sample
+        // note is created once and never recreated after the user deletes it.
+        property bool launcher_notes_sample: false
 
     }//settings
 
@@ -358,6 +367,40 @@ MainView {
         Page {
             id: pageLauncher
             anchors.fill: parent
+
+            // Creates the component of a page from the stable context of this
+            // Page, not from the context of a Loader delegate: the page model
+            // can grow or shrink while the launcher runs, and a component
+            // created in a delegate context becomes invalid when the Repeater
+            // recreates its delegates. Components are cached by QML file and
+            // shared by the circular-paging entries.
+            function pageComponent(page) {
+                var key = page.directory + page.name
+                if (launchermodular.pageComponents[key])
+                    return launchermodular.pageComponents[key]
+
+                var comp
+                if (page.directory === "pages/"
+                        && !PageRequirements.isAvailable(Platform, page.name)) {
+                    comp = pageUnavailableComponent
+                } else {
+                    comp = Qt.createComponent(page.directory + page.name)
+                    if (comp.status === Component.Error) {
+                        console.error("Failed to load component: " + page.directory + page.name + ", error: " + comp.errorString())
+                        comp = pageUnavailableComponent
+                    }
+                }
+                launchermodular.pageComponents[key] = comp
+                return comp
+            }
+
+            // Shown instead of a page that cannot be loaded, most of the time
+            // because an external module is missing. Kept at the Page level so
+            // pageComponent() can return it from its stable context.
+            Component {
+                id: pageUnavailableComponent
+                PageUnavailable { }
+            }
 
             Component.onCompleted: {
 
@@ -523,13 +566,6 @@ MainView {
                     anchors.fill: parent
                     color: "transparent"
 
-                    // Shown instead of a page that cannot be loaded, most of the
-                    // time because an external module is missing.
-                    Component {
-                        id: pageUnavailableComponent
-                        PageUnavailable { }
-                    }
-
                     /* ******************************** LES PAGES COMMENCE ICI ******************************** */
                     SwipeView {
                         id: view
@@ -581,14 +617,27 @@ MainView {
                                     var distance = Math.abs(index - view.currentIndex)
                                     return Math.min(distance, total - distance)
                                 }
-                                // The Music page owns the running Audio
-                                // object: keep it alive when another page is
-                                // shown, otherwise leaving the page destroys
-                                // the player and stops the music.
+                                // Home stays alive, but only its real entry, not
+                                // the circular clone: two active Home instances
+                                // drew their widgets twice. Music keeps the
+                                // running Audio object alive.
                                 readonly property bool keepAlive: {
                                     if (realIndex < 0 || realIndex >= launchermodular.pageModel.count)
                                         return false
-                                    return launchermodular.pageModel.get(realIndex).name === "Music.qml"
+                                    var name = launchermodular.pageModel.get(realIndex).name
+                                    if (name === "Music.qml")
+                                        return true
+                                    if (name !== "Home.qml")
+                                        return false
+                                    var homeIndex = -1
+                                    for (var pageIndex = 0; pageIndex < launchermodular.pageModel.count; pageIndex++) {
+                                        if (launchermodular.pageModel.get(pageIndex).name === "Home.qml") {
+                                            homeIndex = pageIndex
+                                            break
+                                        }
+                                    }
+                                    return homeIndex === realIndex
+                                            && index === launchermodular.realToDisplay(homeIndex)
                                 }
                                 active: displayDistance <= 1 || keepAlive
                                 // Parsing a page is expensive on the phones
@@ -640,22 +689,7 @@ MainView {
                                         return launchermodular.pageComponents[key]
                                     if (!active)
                                         return null
-                                    var comp
-                                    // A page that needs a missing module cannot be loaded at
-                                    // all: show an empty state naming the missing module
-                                    // instead of a blank page.
-                                    if (page.directory === "pages/"
-                                            && !PageRequirements.isAvailable(Platform, page.name)) {
-                                        comp = pageUnavailableComponent
-                                    } else {
-                                        comp = Qt.createComponent(page.directory + page.name);
-                                        if (comp.status === Component.Error) {
-                                            console.error("Failed to load component: " + page.directory + page.name + ", error: " + comp.errorString());
-                                            comp = pageUnavailableComponent
-                                        }
-                                    }
-                                    launchermodular.pageComponents[key] = comp
-                                    return comp;
+                                    return pageLauncher.pageComponent(page)
                                 }
                             }
                         }
@@ -1330,6 +1364,14 @@ MainView {
                 }
 
                 onFinished: launchermodular.tutorialRequested = false
+
+                // "Get started" does not just close the tour: it opens the
+                // page chooser. The pages are added by PagesSetup.qml, which
+                // also offers the settings of the Nextcloud pages.
+                onSetupRequested: {
+                    launchermodular.tutorialRequested = false
+                    pageStack.push(Qt.resolvedUrl("PagesSetup.qml"))
+                }
             }
 
             /* Gives the launcher the time to settle before the tour is asked

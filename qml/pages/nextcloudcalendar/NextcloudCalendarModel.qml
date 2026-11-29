@@ -21,6 +21,10 @@ QtObject {
     property bool syncing: false
     property bool ready: false
     property string lastError: ""
+    // JSON snapshot supplied by the calendar page from settings. A singleton
+    // does not see the launchermodular id of Main.qml, so the page owns the
+    // persistence and sets/reads this property.
+    property string cacheJson: ""
 
     // uid, etag, href, summary, description, location, start, end, allDay, account
     property ListModel events: ListModel {}
@@ -61,11 +65,66 @@ QtObject {
                 clean.push({ url: account.url, user: account.user, password: account.password,
                              href: account.href || "", name: account.name || "" })
         }
-        if (JSON.stringify(clean) === JSON.stringify(accounts))
+        if (JSON.stringify(clean) === JSON.stringify(accounts)) {
+            if (events.count === 0)
+                restoreCache()
             return
+        }
         accounts = clean
         events.clear()
         ready = false
+        restoreCache()
+    }
+
+    // Persistent snapshot of the last received events. It is keyed by the
+    // account URLs/users (never by passwords), so changing the configured
+    // account does not display events from the previous one. The page can
+    // render the snapshot immediately while refresh() runs.
+    function cacheKey() {
+        var parts = []
+        for (var index = 0; index < accounts.length; index++) {
+            var account = accounts[index]
+            parts.push(account.url + "|" + account.user)
+        }
+        return parts.join("\n")
+    }
+
+    function restoreCache() {
+        var raw = cacheJson
+        if (!raw || raw.length === 0 || accounts.length === 0)
+            return
+        try {
+            var cache = JSON.parse(raw)
+            if (cache.key !== cacheKey() || !cache.events)
+                return
+            events.clear()
+            for (var index = 0; index < cache.events.length; index++)
+                events.append(cache.events[index])
+            ready = true
+            updated()
+        } catch (error) {
+            // A malformed cache is ignored; the network refresh will rebuild it.
+        }
+    }
+
+    function persistCache() {
+        var list = []
+        for (var index = 0; index < events.count; index++) {
+            var event = events.get(index)
+            list.push({
+                uid: event.uid,
+                etag: event.etag,
+                href: event.href,
+                summary: event.summary,
+                description: event.description,
+                location: event.location,
+                start: event.start,
+                end: event.end,
+                allDay: event.allDay,
+                account: event.account
+            })
+        }
+        cacheJson = JSON.stringify({ key: cacheKey(), events: list })
     }
 
     function setAccountHref(index, href, name) {
@@ -126,7 +185,10 @@ QtObject {
 
     function syncAccount(index, daysBack, daysForward) {
         if (index >= accounts.length) {
-            fill(collected)
+            // A refresh that received no event because of a network/server
+            // error must not erase the snapshot or the events already shown.
+            if (collected.length > 0 || lastError.length === 0)
+                fill(collected)
             collected = []
             syncing = false
             return
@@ -202,6 +264,7 @@ QtObject {
             })
         }
         ready = true
+        persistCache()
         updated()
     }
 

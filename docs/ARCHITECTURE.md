@@ -134,7 +134,8 @@ Cœur de l'application : bloc `Settings` (≈65 propriétés persistées), trois
 `ListModel` persistés, `SwipeView` des pages, barre de navigation, panneau de
 réglages du bord bas, dialogue de création d'icône personnalisée et masque
 pédagogique (`Tutorial`, présenté au premier lancement et relançable depuis
-l'aide). C'est aussi le principal point de couplage : presque toutes les pages,
+l'aide) et écran de choix des pages (`PagesSetup.qml`, ouvert par « Get
+started » à la fin de la visite). C'est aussi le principal point de couplage : presque toutes les pages,
 widgets et composants référencent `launchermodular`, `settings` et les
 `ListModel` racine. Le fond des pages a quatre modes : système (AccountsService
 ou session de bureau), fond embarqué, image personnalisée, ou aucune image ;
@@ -167,7 +168,9 @@ pages/
 | `Rss` + `rss/` | Singleton `RssModel` (LocalStorage), workers, cache U1db, `NetworkHelper` |
 | `Todo` + `todo/` | Singleton `TodoModel` (LocalStorage) |
 | `Folders` | Fichiers/dossiers, Content Hub |
+| `Notes` + `notes/` | Notes locales (LocalStorage), barre supérieure (rafraîchir, nouvelle note, réglages, aide), éditeur Markdown avec aperçu, rafraîchissement Nextcloud, suppression locale et distante, aide Markdown groupée (tableaux inclus) |
 | `NextcloudFolders` | Client WebDAV maison (`XMLHttpRequest` PROPFIND, auth Basic) |
+| `NextcloudCalendar` | CalDAV (`NextcloudCalendarModel`), vues jour/semaine/mois/année, cache local des événements pour l'affichage immédiat |
 
 ### 6.3 Widgets, singletons, composants
 
@@ -175,11 +178,29 @@ pages/
   (OpenWeatherMap, clé API utilisateur), `Lastcall`, `Lastmessage`, `Event`,
   `Alarm`, `Calculator`, `FavoriteApp`, `FavoriteContact`, `SearchContact`.
 - Singletons QML (`pragma Singleton`, via `qmldir`) : `RssModel`, `TodoModel`.
+- `pages/Notes.qml` : barre supérieure avec rafraîchissement Nextcloud, nouvelle
+  note, réglages de la page et aide Markdown. L'aide est une `Dialog` ouverte au
+  premier affichage puis par le bouton `?` ; sa fermeture écrit
+  `settings.launcher_markdown_help`. Les exemples sont groupés par usage
+  (niveaux de titres dans une seule carte, code en dernier) et chaque carte
+  affiche directement son rendu. `pages/notes/markdown.js` gère aussi les
+  tableaux, le texte barré et la règle horizontale. Le voile gris de la
+  `Dialog` est rendu transparent (`__dimBackgroundColor`), tout en gardant le
+  comportement modal. L'éditeur propose rafraîchissement, bascule œil/crayon et
+  suppression locale + Nextcloud.
+  À la première mise en place d'une page Notes sans note, une note d'exemple
+  « Le Markdown » reprend tous les styles avec du Lorem ipsum ; elle est
+  supprimable et `settings.launcher_notes_sample` empêche sa recréation.
 - `qml/components/` : `FeedsModel`, `Feed`, `FeedItem`, `RssChannel`,
   `RssChannelItems`, `PageUnavailable` (état vide d'une page non chargeable).
   `Tutorial` (masque pédagogique « visite guidée », instancié par `Main.qml` ;
   voit l'application à travers les ids que `Main.qml` lui passe et la propriété
   `tutorialTargets` de la page affichée).
+  `qml/PagesSetup.qml` : écran de fin de visite guidée. Il propose un catalogue
+  explicite des pages embarquées absentes du lanceur, ajoute les pages cochées,
+  enregistre immédiatement `settings.page`, puis propose d'ouvrir les réglages
+  des pages Nextcloud qui demandent un compte. Les pages déjà présentes et
+  celles dont un module manque ne sont pas proposées.
   `qml/helpers/` : `CachedHttpRequest` (worker + cache U1db),
   `PageRequirements.js` (table page embarquée → modules extérieurs requis).
 
@@ -217,11 +238,14 @@ Le premier écran est la page Home. Tout ce qui n'est pas visible ne doit pas
 être payé au démarrage, surtout sur les téléphones anciens :
 
 - `Main.qml` ne compile un composant de page que lorsque son `Loader` devient
-  actif (page courante, ses deux voisines, ou la page Music gardée en vie pour
-  la lecture). Les composants déjà compilés sont mémorisés dans
-  `pageComponents` et partagés par les deux entrées du défilement circulaire ;
-  une page n'est donc ni parsée ni compilée deux fois. Les voisines sont
-  chargées avec `asynchronous: true`.
+  actif (page courante, ses deux voisines, ou les pages Home et Music gardées en
+  vie). Seule l'entrée réelle de Home est gardée en vie, pas son clone du
+  défilement circulaire : deux Home actives superposaient leurs widgets. Home
+  garde ainsi sa grille et ses widgets, ce qui supprime le délai au retour
+  depuis une autre page ; Music garde le lecteur Audio. Les
+  composants déjà compilés sont mémorisés dans `pageComponents` et partagés par
+  les deux entrées du défilement circulaire ; une page n'est donc ni parsée ni
+  compilée deux fois. Les voisines sont chargées avec `asynchronous: true`.
 - `Home` ne crée un widget que si son réglage est actif. Les widgets qui
   interrogent les contacts, l'agenda, les alarmes ou le réseau sont chargés en
   asynchrone. Le cas critique est `Weather` : ses deux `XmlListModel` lancent
@@ -237,6 +261,12 @@ Le premier écran est la page Home. Tout ce qui n'est pas visible ne doit pas
   dimension utile de la fenêtre ; le `FastBlur` n'est rendu que si le rayon de
   flou est supérieur à zéro. Les icônes de la grille sont décodées en
   asynchrone à leur taille d'affichage.
+- `NextcloudCalendarModel` conserve un instantané JSON des derniers événements
+  dans `settings.nextcloudCalendarCacheJson`, indexé par URL/utilisateur (sans
+  mot de passe). La page l'affiche aussitôt, puis `refresh()` remplace le cache
+  par les données du serveur ; un échec réseau conserve l'instantané et les
+  événements déjà affichés, et un compte changé ou un cache invalide n'affiche
+  aucun événement de l'ancien compte.
 
 Mesure de référence sur le bureau de développement (Mageia, X11, AppImage,
 une seule page Home, météo désactivée) : fin de chargement du premier écran
@@ -362,7 +392,10 @@ propriétés pour les recevoir sans avertissement.
    Le `Loader` de `Main.qml` instancie `Qt.createComponent(model.directory +
    model.name)` ; l'entrée par défaut créée au premier lancement est
    `{"name": "Home.qml", "icon": "pages/home/assets/icon.svg", "data": {},
-   "directory": "pages/"}`.
+   "directory": "pages/"}`. La création passe par
+   `pageLauncher.pageComponent()` et `pageComponents` : le composant est créé
+   depuis le contexte stable de la page et réutilisé, y compris quand le modèle
+   de pages change pendant que le lanceur tourne.
 3. Ajouter les chaînes avec `i18n.tr(...)` ; les `.po` sont régénérés via la
    cible CMake `generate_pot`, pas à la main.
 4. Vérifier que tout import QML utilisé existe sur le framework cible. Si la
@@ -370,8 +403,10 @@ propriétés pour les recevoir sans avertissement.
    `Lomiri.Content`, `QtMultimedia`…), l'inscrire dans
    `qml/helpers/PageRequirements.js` : la liste « ajouter une page » la retirera
    et `Main.qml` affichera `PageUnavailable` là où elle est déjà configurée
-   (§6.4).
-4. Vérifier que tout import QML utilisé existe sur le framework cible.
+   (§6.4). Si elle doit être proposée à la fin de la visite guidée, l'ajouter
+   aussi au catalogue de `qml/PagesSetup.qml` (fichier, titre, description,
+   `needsSetup`) ; une page absente de ce catalogue reste disponible via
+   « Gérer les pages ».
 5. Facultatif — offrir la visite guidée (`qml/components/Tutorial.qml`) :
    exposer à la racine de la page une carte `tutorialTargets` dont les clés sont
    citées par les étapes et les valeurs les éléments à encadrer.
@@ -388,7 +423,9 @@ propriétés pour les recevoir sans avertissement.
    que les étapes sans cible (bienvenue, gestion des pages). Le nom
    `main.bottomBar` désigne la barre de navigation que `Main.qml` passe à
    `Tutorial`, commune à toutes les pages ; un autre nom en `main.` ne
-   correspond à rien et son étape est écartée.
+   correspond à rien et son étape est écartée. La dernière étape ouvre
+   `qml/PagesSetup.qml` : l'utilisateur y choisit les pages à ajouter et peut
+   compléter le compte des pages Nextcloud juste après leur ajout.
 
 ### Ajouter un widget
 Créer `widgets/Nom.qml` et `widgets/nom/Settings.qml`, puis l'intégrer à

@@ -276,7 +276,8 @@ Page {
                     }
                 }
 
-                // Automatic send after the Save button of the editor.
+                // Automatic send when the editor is left. The editor has no
+                // download/save button: refresh handles the explicit sync.
                 Rectangle {
                     width: settingsColumn.width - units.gu(4)
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -295,7 +296,7 @@ Page {
                         anchors.verticalCenter: parent.verticalCenter
                         wrapMode: Text.WordWrap
                         color: "#FFFFFF"
-                        text: i18n.tr("Send the note automatically when Save is pressed")
+                        text: i18n.tr("Send the note automatically when leaving the editor")
                     }
 
                     Switch {

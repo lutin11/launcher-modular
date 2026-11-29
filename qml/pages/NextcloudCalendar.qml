@@ -166,6 +166,9 @@ Item {
         accounts = expandAccounts(stored)
         if (targetAccount >= accounts.length)
             targetAccount = 0
+        // The model is a singleton and cannot read Main.qml's settings
+        // directly: give it the cached snapshot before it restores its events.
+        NextcloudCalendarModel.cacheJson = launchermodular.settings.nextcloudCalendarCacheJson
         NextcloudCalendarModel.configureAccounts(accounts)
     }
 
@@ -190,6 +193,9 @@ Item {
         function onUpdated() {
             calendarPage.refreshDayModel()
             calendarPage.rebuildWeekModels()
+        }
+        function onCacheJsonChanged() {
+            launchermodular.settings.nextcloudCalendarCacheJson = NextcloudCalendarModel.cacheJson
         }
     }
 

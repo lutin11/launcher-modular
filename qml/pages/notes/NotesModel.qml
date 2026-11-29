@@ -32,12 +32,13 @@ QtObject {
         itemModel.clear()
         try {
             db.transaction(function (tx) {
-                var results = tx.executeSql('SELECT note_id, title, updated_date FROM notes ORDER BY updated_date DESC')
+                var results = tx.executeSql('SELECT note_id, title, body, updated_date FROM notes ORDER BY updated_date DESC')
                 for (var i = 0; i < results.rows.length; i++) {
                     var row = results.rows.item(i)
                     itemModel.append({
                         id: row.note_id,
                         title: row.title,
+                        summary: row.body || "",
                         updatedDate: row.updated_date
                     })
                 }

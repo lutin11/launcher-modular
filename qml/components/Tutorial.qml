@@ -21,7 +21,8 @@ import Lomiri.Components.Themes 1.3
  * favorite app yet, keeps its step and shows it without highlight.
  *
  * Main.qml owns `visible`: this component only asks for the tour to end, with
- * `finished()`.
+ * `finished()`, or, from the last step, for the page chooser to open, with
+ * `setupRequested()`.
  */
 Item {
     id: tutorial
@@ -34,6 +35,9 @@ Item {
 
     /// Emitted when the user leaves the tour, on the skip button or the last step
     signal finished()
+    /// Emitted from the last step: the tour is over and the user wants to
+    /// choose the pages to add. Main.qml opens the setup screen.
+    signal setupRequested()
 
     /// The steps of the tour, built when it starts, see buildSteps()
     property var steps: []
@@ -136,7 +140,7 @@ Item {
             {
                 key: "managePages",
                 title: i18n.tr("Configuring the pages"),
-                text: i18n.tr("In that bar, Manage pages opens the list of your pages. The plus sign adds one: another home, a clock, a calendar, photos, music, videos, news feeds, tasks, folders or your Nextcloud files. Touching a page opens its own settings. Enjoy your launcher.")
+                text: i18n.tr("In that bar, Manage pages opens the list of your pages. The next screen lets you choose the pages to add and, when one needs an account, complete its settings. Enjoy your launcher.")
             }
         ];
     }
@@ -533,7 +537,12 @@ Item {
                 Button {
                     Layout.fillWidth: true
                     text: tutorial.lastStep ? i18n.tr("Get started") : i18n.tr("Next")
-                    onClicked: tutorial.next()
+                    onClicked: {
+                        if (tutorial.lastStep)
+                            tutorial.setupRequested()
+                        else
+                            tutorial.next()
+                    }
                 }
             }
         }

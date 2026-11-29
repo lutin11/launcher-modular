@@ -3,7 +3,7 @@
 
 Name:           launchermodular
 Version:        2.5.0
-Release:        9%{?dist}
+Release:        16%{?dist}
 Summary:        Alternative full-screen launcher for Ubuntu Touch / Lomiri
 
 License:        GPL-3.0-or-later
@@ -72,6 +72,48 @@ install -Dpm0644 launchermodular.svg \
 %{_datadir}/icons/hicolor/scalable/apps/launchermodular.svg
 
 %changelog
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-16
+- Notes: remove the large grey dialog dim layer behind the Markdown help;
+  the black help card keeps its modal behavior.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-15
+- Fix the apparent startup freeze on multi-page configurations: keeping Home
+  alive also instantiated its circular clone, and both Home pages drew their
+  widgets on top of each other. Only the real Home entry is kept alive.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-14
+- Nextcloud calendar: keep a JSON snapshot of the last events in settings and
+  restore it before the network refresh, so the page is not empty on arrival.
+- Home: keep the page loaded when moving to another page; returning no longer
+  recreates its application grid and widgets.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-13
+- Notes: create a deletable "Le Markdown" sample note, with Lorem ipsum and
+  every supported style, when a Notes page is first set up with no note. The
+  launcher_notes_sample setting prevents it from being recreated after the
+  user deletes it.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-12
+- Notes: header refresh/new/settings/help actions, editor refresh from
+  Nextcloud, eye/pencil view toggle and local+remote deletion. Markdown help
+  groups headings with one preview, orders common elements first, keeps code
+  last and renders tables, strikethrough and horizontal rules in each card.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-11
+- Notes: Markdown syntax lightbox on the first visit, reopened from a "?"
+  button in the new top bar. It lists the supported elements and renders a
+  preview at the bottom; closing it stores settings.launcher_markdown_help so
+  it does not open automatically again.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-10
+- End of the guided tour: "Get started" opens a page chooser. Selected pages
+  are added and saved immediately; pages needing an account (Nextcloud files
+  and calendar) can then be configured from the same screen, with a status
+  that refreshes when their settings page returns.
+- Page components are created from a stable Page context, so adding or
+  removing pages while the launcher runs does not invalidate the cached
+  components.
+
 * Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-9
 - Weather: arm the two XmlListModel sources once the event loop is running.
   With the widget enabled, an unreachable server could still freeze the first

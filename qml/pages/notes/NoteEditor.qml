@@ -26,6 +26,8 @@ Page {
     property var syncConfig: ({})
     property bool autoSync: false
     property bool syncConfigured: false
+    property string remoteName: ""
+    property bool closeAfterUpload: false
     property string statusMessage: ""
     property bool statusIsError: false
 
@@ -64,16 +66,9 @@ Page {
         dirty = false
     }
 
-    // Explicit save: the note is stored locally, then sent when the automatic
-    // export is enabled in the settings.
-    function saveAndMaybeSync() {
-        save()
-        showStatus(i18n.tr("Note saved"), false)
-        if (autoSync)
-            uploadCurrentNote()
-    }
-
     function uploadCurrentNote() {
+        if (nextcloud.busy)
+            return
         if (bodyField.text.trim().length === 0 && noteTitle.trim().length === 0) {
             showStatus(i18n.tr("Write something before sending the note."), true)
             return
@@ -95,8 +90,82 @@ Page {
         nextcloud.uploadNote(account, folder, name, bodyField.text, function (ok, status) {
             nextcloud.busy = false
             if (ok) {
+                remoteName = name
                 NotesModel.setRemote(editor.noteId, name)
                 showStatus(i18n.tr("Sent to Nextcloud: %1/%2").arg(folder).arg(name), false)
+                if (editor.closeAfterUpload) {
+                    editor.closeAfterUpload = false
+                    pageStack.pop()
+                }
+            } else {
+                editor.closeAfterUpload = false
+                showStatus(nextcloud.errorText(status), true)
+            }
+        })
+    }
+
+    // Refresh the note from Nextcloud. Local edits are sent first; a note
+    // which has never been uploaded is created there. Existing untouched
+    // content is replaced by the server version.
+    function refreshCurrentNote() {
+        if (nextcloud.busy)
+            return
+        syncConfig = pageConfig()
+        var account = nextcloud.accountFor(syncConfig)
+        syncConfigured = account !== null
+        if (!account) {
+            showStatus(i18n.tr("Choose a Nextcloud destination in the settings of the Notes page."), true)
+            return
+        }
+        if (dirty || remoteName.length === 0) {
+            uploadCurrentNote()
+            return
+        }
+        var folder = nextcloud.folderFor(syncConfig)
+        nextcloud.busy = true
+        showStatus(i18n.tr("Refreshing from Nextcloud…"), false)
+        nextcloud.downloadNote(account, folder, remoteName, function (ok, status, body) {
+            nextcloud.busy = false
+            if (ok) {
+                var note = NotesModel.load(editor.noteId)
+                NotesModel.applyRemote(editor.noteId, note.title, body, remoteName, Date.now())
+                bodyField.text = body
+                dirty = false
+                showStatus(i18n.tr("Updated from Nextcloud"), false)
+            } else if (status === 404) {
+                // The file disappeared on the server: recreate it from local.
+                uploadCurrentNote()
+            } else {
+                showStatus(nextcloud.errorText(status), true)
+            }
+        })
+    }
+
+    // Remove the local note. The remote file, when it exists, is removed first
+    // by deleteNote(); keeping the note when the server refuses avoids it coming
+    // back on the next synchronisation.
+    function removeLocalNote() {
+        NotesModel.remove(noteId)
+        dirty = false
+        pageStack.pop()
+    }
+
+    function deleteNote() {
+        if (nextcloud.busy)
+            return
+        syncConfig = pageConfig()
+        var account = nextcloud.accountFor(syncConfig)
+        if (!account || remoteName.length === 0) {
+            removeLocalNote()
+            return
+        }
+        var folder = nextcloud.folderFor(syncConfig)
+        nextcloud.busy = true
+        showStatus(i18n.tr("Deleting from Nextcloud…"), false)
+        nextcloud.deleteNote(account, folder, remoteName, function (ok, status) {
+            nextcloud.busy = false
+            if (ok) {
+                removeLocalNote()
             } else {
                 showStatus(nextcloud.errorText(status), true)
             }
@@ -104,9 +173,22 @@ Page {
     }
 
     function close() {
-        // Only the local save here: leaving the page destroys the editor and
-        // would abort a request started by the automatic export.
+        if (closeAfterUpload)
+            return
+        if (nextcloud.busy) {
+            showStatus(i18n.tr("Synchronisation in progress…"), false)
+            return
+        }
+        var hadChanges = dirty
         save()
+        // Automatic export set in the settings: wait for the upload before
+        // destroying the editor, otherwise the request is aborted.
+        if (autoSync && hadChanges && syncConfigured
+                && (bodyField.text.trim().length > 0 || noteTitle.trim().length > 0)) {
+            closeAfterUpload = true
+            uploadCurrentNote()
+            return
+        }
         pageStack.pop()
     }
 
@@ -118,12 +200,14 @@ Page {
             var note = NotesModel.load(noteId)
             noteTitle = note.title
             bodyField.text = note.body
+            remoteName = note.remoteName || ""
         }
         preview = startInPreview
         dirty = false
     }
 
-    // Header: back, editable title, preview/edit, delete.
+    // Header: back, editable title, refresh from Nextcloud, view/edit and
+    // delete. Saving is automatic when leaving the page or refreshing/uploading.
     header: Rectangle {
         id: editorHeader
         width: parent.width
@@ -180,35 +264,18 @@ Page {
                 width: units.gu(5)
                 height: parent.height
                 color: "transparent"
-
-                Icon {
-                    anchors.centerIn: parent
-                    name: "save"
-                    width: units.gu(2)
-                    height: units.gu(2)
-                    color: launchermodular.settings.textColor
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: editor.saveAndMaybeSync()
-                }
-            }
-            Rectangle {
-                width: units.gu(5)
-                height: parent.height
-                color: "transparent"
                 visible: editor.syncConfigured
 
                 Icon {
                     anchors.centerIn: parent
-                    name: "sync"
+                    name: "reload"
                     width: units.gu(2)
                     height: units.gu(2)
-                    color: launchermodular.settings.textColor
+                    color: "#E95420"
                 }
                 MouseArea {
                     anchors.fill: parent
-                    onClicked: editor.uploadCurrentNote()
+                    onClicked: editor.refreshCurrentNote()
                 }
             }
             Rectangle {
@@ -218,7 +285,8 @@ Page {
 
                 Icon {
                     anchors.centerIn: parent
-                    name: editor.preview ? "edit" : "view-expand"
+                    source: editor.preview ? "" : "assets/eye.svg"
+                    name: editor.preview ? "edit" : ""
                     width: units.gu(2)
                     height: units.gu(2)
                     color: launchermodular.settings.textColor
@@ -348,15 +416,13 @@ Page {
         Dialog {
             id: confirmDeleteDialog
             title: i18n.tr("Delete note")
-            text: i18n.tr("The note will be removed from this device. Continue?")
+            text: i18n.tr("The note will be removed from this device and from Nextcloud if it has been synchronized. Continue?")
 
             Button {
                 text: i18n.tr("Delete")
                 onClicked: {
-                    NotesModel.remove(editor.noteId)
-                    editor.dirty = false
                     PopupUtils.close(confirmDeleteDialog)
-                    pageStack.pop()
+                    editor.deleteNote()
                 }
             }
             Button {
