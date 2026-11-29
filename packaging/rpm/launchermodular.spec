@@ -3,7 +3,7 @@
 
 Name:           launchermodular
 Version:        2.5.0
-Release:        7%{?dist}
+Release:        9%{?dist}
 Summary:        Alternative full-screen launcher for Ubuntu Touch / Lomiri
 
 License:        GPL-3.0-or-later
@@ -72,6 +72,20 @@ install -Dpm0644 launchermodular.svg \
 %{_datadir}/icons/hicolor/scalable/apps/launchermodular.svg
 
 %changelog
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-9
+- Weather: arm the two XmlListModel sources once the event loop is running.
+  With the widget enabled, an unreachable server could still freeze the first
+  frame while the model performed its initial request.
+- Supersedes 2.5.0-8, which contained the same performance work but the
+  weather models were still armed during component creation.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-8
+- Startup: do not instantiate disabled Home widgets, load the network,
+  contacts, agenda and alarm widgets asynchronously, restore the Music page as
+  the only owner of the media player, compile pages on first activation and
+  share their components, decode wallpaper and grid icons asynchronously at
+  display size, and skip the blur shader at radius 0.
+
 * Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-7
 - Home settings grouped into Applications, Search, Appearance and Widgets,
   with the shared settings page/section/card components.

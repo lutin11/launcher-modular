@@ -105,11 +105,11 @@ int main(int argc, char *argv[])
 
     // QtMultimedia's GStreamer backend creates a Wayland video sink for every
     // media player, even on X11. Without a compositor each creation waits for
-    // its state change (about five seconds), and Home loads the music player at
-    // startup. On a non-Wayland session, ask for the X11 sink the widget
-    // control already uses. Ubuntu Touch and a Wayland platform keep the
-    // default waylandsink; CLICKABLE_DESKTOP_MODE marks the desktop run of a
-    // click package, where APP_ID is set but the session is still X11.
+    // its state change (about five seconds), and opening the Music page creates
+    // one. On a non-Wayland session, ask for the X11 sink the widget control
+    // already uses. Ubuntu Touch and a Wayland platform keep the default
+    // waylandsink; CLICKABLE_DESKTOP_MODE marks the desktop run of a click
+    // package, where APP_ID is set but the session is still X11.
     const bool desktopSession = !touchSession
             || !qEnvironmentVariableIsEmpty("CLICKABLE_DESKTOP_MODE");
     if (desktopSession

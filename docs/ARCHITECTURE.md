@@ -211,6 +211,40 @@ provider manque (versions desktop, `.click` sans pile téléphonique). Règles :
 
 Détails, vérifications et limites : `docs/PACKAGING_DESKTOP.md` §10.
 
+### 6.5 Démarrage et chargement paresseux
+
+Le premier écran est la page Home. Tout ce qui n'est pas visible ne doit pas
+être payé au démarrage, surtout sur les téléphones anciens :
+
+- `Main.qml` ne compile un composant de page que lorsque son `Loader` devient
+  actif (page courante, ses deux voisines, ou la page Music gardée en vie pour
+  la lecture). Les composants déjà compilés sont mémorisés dans
+  `pageComponents` et partagés par les deux entrées du défilement circulaire ;
+  une page n'est donc ni parsée ni compilée deux fois. Les voisines sont
+  chargées avec `asynchronous: true`.
+- `Home` ne crée un widget que si son réglage est actif. Les widgets qui
+  interrogent les contacts, l'agenda, les alarmes ou le réseau sont chargés en
+  asynchrone. Le cas critique est `Weather` : ses deux `XmlListModel` lancent
+  des requêtes dès qu'ils reçoivent une URL, même avec le widget masqué, et un
+  délai réseau pouvait retarder la fin du premier écran de plusieurs secondes.
+  Il n'est plus instancié que si `widgetVisibleWeather` est vrai, en
+  asynchrone, et l'URL des modèles n'est affectée qu'une fois la boucle
+  d'événements démarrée.
+- `MusicPlayer` n'est instancié que par `Music.qml` : la page Home créait
+  auparavant un second lecteur inutilisé, ce qui initialisait QtMultimedia et
+  GStreamer avant le premier écran.
+- Le fond d'écran est décodé en asynchrone et avec `sourceSize` limité à la
+  dimension utile de la fenêtre ; le `FastBlur` n'est rendu que si le rayon de
+  flou est supérieur à zéro. Les icônes de la grille sont décodées en
+  asynchrone à leur taille d'affichage.
+
+Mesure de référence sur le bureau de développement (Mageia, X11, AppImage,
+une seule page Home, météo désactivée) : fin de chargement du premier écran
+d'environ 0,18 s au lieu de 9 s avant le chargement paresseux de `Weather` ;
+RSS d'environ 162 Mo contre 263 Mo. Ces chiffres sont des indicateurs bureau,
+pas une validation sur téléphone : le gain réseau et mémoire doit être
+revérifié sur l'appareil.
+
 ## 7. Dépendances
 
 **Qt C++** : Core/Gui/Qml/Quick (binaire) ; DBus (AppHandler, MySettings,

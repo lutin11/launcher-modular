@@ -14,6 +14,23 @@ Item {
     property alias modelWeather: modelWeather
     property alias modelWeatherNext: modelWeatherNext
 
+    // XmlListModel starts its first request as soon as it gets a source.
+    // Building Home with such a source made the first frame wait for the
+    // network timeout when the server was unreachable. Give the models their
+    // URL once the event loop is running: the page is painted first. An
+    // unconfigured widget does not query the service at all.
+    property bool weatherReady: false
+    readonly property bool weatherConfigured:
+        launchermodular.settings.cityName !== ""
+        && launchermodular.settings.apiOpenWeatherMap !== ""
+
+    Timer {
+        interval: 0
+        running: true
+        repeat: false
+        onTriggered: weatherItem.weatherReady = true
+    }
+
     Rectangle {
         id: weather
         anchors.horizontalCenter: parent.horizontalCenter
@@ -46,7 +63,9 @@ Item {
 
         XmlListModel {
             id: modelWeather
-            source: "https://api.openweathermap.org/data/2.5/weather?q="+launchermodular.settings.cityName+launchermodular.settings.unitsFormat+"&lang="+Qt.locale().name.split("_")[0]+"&mode=xml&appid="+launchermodular.settings.apiOpenWeatherMap;
+            source: weatherItem.weatherReady && weatherItem.weatherConfigured
+                    ? "https://api.openweathermap.org/data/2.5/weather?q="+launchermodular.settings.cityName+launchermodular.settings.unitsFormat+"&lang="+Qt.locale().name.split("_")[0]+"&mode=xml&appid="+launchermodular.settings.apiOpenWeatherMap
+                    : ""
             query: "/current"
 
             XmlRole { name: "icon"; query: "weather/string(@icon)" }
@@ -280,7 +299,9 @@ Item {
 
     XmlListModel {
         id: modelWeatherNext
-        source: "http://api.openweathermap.org/data/2.5/forecast?q="+launchermodular.settings.cityName+launchermodular.settings.unitsFormat+"&lang="+Qt.locale().name.split("_")[0]+"&mode=xml&appid="+launchermodular.settings.apiOpenWeatherMap;
+        source: weatherItem.weatherReady && weatherItem.weatherConfigured
+                ? "http://api.openweathermap.org/data/2.5/forecast?q="+launchermodular.settings.cityName+launchermodular.settings.unitsFormat+"&lang="+Qt.locale().name.split("_")[0]+"&mode=xml&appid="+launchermodular.settings.apiOpenWeatherMap
+                : ""
         query: "/weatherdata/forecast/time"
 
         XmlRole { name: "iconnext"; query: "symbol/string(@var)" }

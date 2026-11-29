@@ -35,6 +35,10 @@ MainView {
     property string appVersion : "2.5.0"
     property ListModel customIconModel :  ListModel { id: customIconModel }
     property ListModel pageModel :  ListModel { id: pageModel }
+    // Page components already compiled, keyed by QML file. Compiling is
+    // deferred until a page first becomes active, then shared by its two
+    // circular-paging entries so a page is never parsed twice.
+    property var pageComponents: ({})
     property ListModel favoriteAppsModel :  ListModel { id: favoriteAppsModel }
     property variant datenow: new Date()
     property string iconCustomUrl: "../assets/placeholder-app-icon.svg"
@@ -477,7 +481,19 @@ MainView {
                     source: launchermodular.backgroundImageSource
                     smooth: true
                     fillMode: Image.PreserveAspectCrop
-                    visible: false
+                    // Decoding is done off the GUI thread and at the size of
+                    // the window: the 4K wallpaper of a desktop no longer
+                    // becomes a full-resolution texture on a phone. Keep one
+                    // dimension free so the source aspect ratio is preserved;
+                    // PreserveAspectCrop does the rest.
+                    asynchronous: true
+                    sourceSize.width: width >= height ? width : 0
+                    sourceSize.height: height > width ? height : 0
+                    // At radius 0 the blur effect would still run a shader for
+                    // nothing: show the image directly in that case.
+                    visible: launchermodular.settings.backgroundBlur <= 0
+                             && launchermodular.backgroundImageSource !== ""
+                    opacity: launchermodular.settings.backgroundImageOpacity
                 }
 
                 FastBlur {
@@ -485,6 +501,8 @@ MainView {
                     source: backgroundblur
                     radius: launchermodular.settings.backgroundBlur
                     opacity: launchermodular.settings.backgroundImageOpacity
+                    visible: launchermodular.settings.backgroundBlur > 0
+                             && launchermodular.backgroundImageSource !== ""
                 }
 
                 Rectangle {
@@ -573,6 +591,12 @@ MainView {
                                     return launchermodular.pageModel.get(realIndex).name === "Music.qml"
                                 }
                                 active: displayDistance <= 1 || keepAlive
+                                // Parsing a page is expensive on the phones
+                                // this launcher targets. Only the page being
+                                // shown is built synchronously; the two
+                                // neighbours are prepared in the background so
+                                // the first frame does not wait for them.
+                                asynchronous: displayDistance > 0
                                 visible: index === view.currentIndex
                                 onLoaded: {
                                     if (item) {
@@ -603,20 +627,34 @@ MainView {
                                 onVisibleChanged: {
                                     if (item) item.visible = visible
                                 }
+                                // The component is compiled the first time the
+                                // page becomes active, then kept: an inactive
+                                // Loader does not instantiate it, and paging
+                                // back does not parse the page again.
                                 sourceComponent: {
+                                    if (realIndex < 0 || realIndex >= launchermodular.pageModel.count)
+                                        return null
                                     var page = launchermodular.pageModel.get(realIndex)
+                                    var key = page.directory + page.name
+                                    if (launchermodular.pageComponents[key])
+                                        return launchermodular.pageComponents[key]
+                                    if (!active)
+                                        return null
+                                    var comp
                                     // A page that needs a missing module cannot be loaded at
                                     // all: show an empty state naming the missing module
                                     // instead of a blank page.
                                     if (page.directory === "pages/"
                                             && !PageRequirements.isAvailable(Platform, page.name)) {
-                                        return pageUnavailableComponent
+                                        comp = pageUnavailableComponent
+                                    } else {
+                                        comp = Qt.createComponent(page.directory + page.name);
+                                        if (comp.status === Component.Error) {
+                                            console.error("Failed to load component: " + page.directory + page.name + ", error: " + comp.errorString());
+                                            comp = pageUnavailableComponent
+                                        }
                                     }
-                                    var comp = Qt.createComponent(page.directory + page.name);
-                                    if (comp.status === Component.Error) {
-                                        console.error("Failed to load component: " + page.directory + page.name + ", error: " + comp.errorString());
-                                        return pageUnavailableComponent;
-                                    }
+                                    launchermodular.pageComponents[key] = comp
                                     return comp;
                                 }
                             }

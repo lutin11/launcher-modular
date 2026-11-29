@@ -501,7 +501,6 @@ donc toujours bloquante.
 
 | Emplacement | Garde | Comportement quand ça manque |
 |---|---|---|
-| `qml/pages/Home.qml` — `MusicPlayer` | `hasMultimediaModule` | objet non créé, place non prise |
 | `qml/pages/Home.qml` — widgets dernier appel / derniers messages | `hasHistoryModule && hasContactsModule` | non créés + réglages correspondants masqués dans `qml/pages/home/Settings.qml` |
 | `qml/pages/Home.qml` — widget agenda | `hasOrganizerModule && hasCalendarFeature` | idem |
 | `qml/pages/Home.qml` — recherche et favoris contacts | `hasQtContactsModule && hasContactsFeature` | idem |

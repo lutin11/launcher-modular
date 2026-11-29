@@ -165,14 +165,10 @@ Item {
         }
     }
 
-    // The music player needs QtMultimedia. Without the module, simply creating
-    // the object would make the whole home page fail. An inactive Loader does
-    // not load the file at all, so the missing import cannot do any harm.
-    Loader {
-        id: homeMusicPlayer
-        active: Platform.hasMultimediaModule
-        source: "music/MusicPlayer.qml"
-    }
+    // The music player belongs to Music.qml, which owns the running Audio
+    // object and is kept alive by Main.qml while another page is shown. Home
+    // used to create a second, unused player at startup: QtMultimedia then
+    // initialised GStreamer and its cache directory before the first frame.
 
     // Filters applied to the application inventory. Shared by the two places
     // that load it: page refresh and first completion.
@@ -200,9 +196,9 @@ Item {
         AppHandler.sort()
         home.refreshVisibleApps()
         refreshFavorites()
-        if (launchermodular.settings.widgetVisibleWeather){
-            weatherWidget.modelWeather.reload()
-            weatherWidget.modelWeatherNext.reload()
+        if (launchermodular.settings.widgetVisibleWeather && weatherWidget.item) {
+            weatherWidget.item.modelWeather.reload()
+            weatherWidget.item.modelWeatherNext.reload()
         }
         if (launchermodular.settings.widgetVisibleLastmessage && widgetLastMessage.item) {
             widgetLastMessage.item.updateFilteredModelFunction();
@@ -375,13 +371,24 @@ Item {
                 height: search.contentHeight
                 anchors.horizontalCenter: parent.horizontalCenter
 
-                Clock {
-                    visible: launchermodular.settings.widgetVisibleClock
+                // Widgets are loaded only when they are enabled. Their light
+                // animation is immediate; the ones querying contacts, the
+                // agenda, alarms or the network load asynchronously so that
+                // the first frame never waits for a provider or a timeout.
+                Loader {
+                    id: clockWidget
+                    active: launchermodular.settings.widgetVisibleClock
+                    source: "../widgets/Clock.qml"
                     width: launchermodular.settings.widgetVisibleWeather ? listColumn.width/2 : listColumn.width
+                    height: active ? units.gu(24) : 0
                 }
-                Weather { 
+                Loader {
                     id: weatherWidget
-                    visible: launchermodular.settings.widgetVisibleWeather 
+                    active: launchermodular.settings.widgetVisibleWeather
+                    asynchronous: true
+                    source: "../widgets/Weather.qml"
+                    width: active ? listColumn.width/2 : 0
+                    height: active ? units.gu(24) : 0
                 }
 
             }
@@ -401,24 +408,34 @@ Item {
                     id: widgetLM
                     spacing: units.gu(1)
                     width: search.contentWidth
-                    Alarm {
+                    Loader {
                         id: widgetAlarm
-                        visible: launchermodular.settings.widgetVisibleAlarm
+                        active: launchermodular.settings.widgetVisibleAlarm
+                        asynchronous: true
+                        visible: active
+                        width: listColumn.width/2
+                        height: item ? item.height : 0
+                        source: "../widgets/Alarm.qml"
                     }
                     // Last call and last messages need Lomiri.History and
                     // Lomiri.Contacts, which are not installed everywhere. The
-                    // components are therefore created on demand and leave the
-                    // space empty when a module is missing.
+                    // components are therefore created on demand, only when the
+                    // widget is enabled, and leave the space empty when a
+                    // module is missing.
                     Loader {
                         id: widgetLastCall
-                        active: Platform.hasHistoryModule && Platform.hasContactsModule
-                        visible: launchermodular.settings.widgetVisibleLastcall
+                        active: launchermodular.settings.widgetVisibleLastcall
+                                && Platform.hasHistoryModule && Platform.hasContactsModule
+                        asynchronous: true
+                        visible: active
                         source: "../widgets/Lastcall.qml"
                     }
                     Loader {
                         id: widgetLastMessage
-                        active: Platform.hasHistoryModule && Platform.hasContactsModule
-                        visible: launchermodular.settings.widgetVisibleLastmessage
+                        active: launchermodular.settings.widgetVisibleLastmessage
+                                && Platform.hasHistoryModule && Platform.hasContactsModule
+                        asynchronous: true
+                        visible: active
                         source: "../widgets/Lastmessage.qml"
                     }
 
@@ -429,8 +446,9 @@ Item {
                 // the widget still lists the Nextcloud events.
                 Loader {
                   id: widgetEvent
-                  active: Platform.hasOrganizerModule
-                  visible: launchermodular.settings.widgetVisibleEvent
+                  active: launchermodular.settings.widgetVisibleEvent && Platform.hasOrganizerModule
+                  asynchronous: true
+                  visible: active
                   source: "../widgets/Event.qml"
                 }
 
@@ -541,6 +559,13 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width
                                 height: parent.height
+                                // The grid can hold many entries. Decode off
+                                // the GUI thread and only at the displayed
+                                // size instead of keeping every source icon at
+                                // its full resolution in memory.
+                                asynchronous: true
+                                sourceSize.width: width
+                                sourceSize.height: height
                                 source: app && app.icon && (app.icon.endsWith(".png") || app.icon.endsWith(".svg"))
                                         ? app.icon
                                         : "../../assets/placeholder-app-icon.svg"
