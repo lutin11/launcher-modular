@@ -14,14 +14,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
@@ -44,8 +47,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,6 +65,9 @@ import java.net.URI
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -126,32 +134,44 @@ fun RssPage() {
     var error by remember { mutableStateOf<String?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var loadRequest by remember { mutableStateOf(0) }
 
     fun load() {
         if (feeds.isEmpty())
             return
+        val requestedFeeds = feeds
+        val request = ++loadRequest
         scope.launch {
             loading = true
             error = null
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val client = OkHttpClient.Builder()
-                        .connectTimeout(15, TimeUnit.SECONDS)
-                        .readTimeout(20, TimeUnit.SECONDS)
-                        .build()
-                    val all = mutableListOf<RssArticle>()
-                    feeds.forEach { feed ->
-                        all.addAll(fetchArticles(client, feed))
-                    }
-                    all.sortedWith(
-                        compareByDescending<RssArticle> { it.date }
-                            .thenByDescending { it.title }
-                    )
+            message = null
+            val results = withContext(Dispatchers.IO) {
+                val client = OkHttpClient.Builder()
+                    .connectTimeout(15, TimeUnit.SECONDS)
+                    .readTimeout(20, TimeUnit.SECONDS)
+                    .build()
+                coroutineScope {
+                    requestedFeeds.map { feed ->
+                        async { runCatching { fetchArticles(client, feed) } }
+                    }.awaitAll()
                 }
             }
+            if (request != loadRequest)
+                return@launch
             loading = false
-            result.onSuccess { articles = it }
-                .onFailure { error = context.getString(R.string.rss_error) }
+            articles = results
+                .flatMap { it.getOrDefault(emptyList()) }
+                .sortedWith(
+                    compareByDescending<RssArticle> { it.date }
+                        .thenByDescending { it.title }
+                )
+            val failures = results.count { it.isFailure }
+            when {
+                results.isNotEmpty() && failures == results.size ->
+                    error = context.getString(R.string.rss_error)
+                failures > 0 ->
+                    message = context.getString(R.string.rss_partial_error)
+            }
         }
     }
 
@@ -176,6 +196,13 @@ fun RssPage() {
                 Icon(
                     imageVector = Icons.Default.Refresh,
                     contentDescription = stringResource(R.string.sync_now),
+                    tint = MaterialTheme.colorScheme.onBackground
+                )
+            }
+            IconButton(onClick = { showSettings = true }) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = stringResource(R.string.add_feed),
                     tint = MaterialTheme.colorScheme.onBackground
                 )
             }
@@ -297,8 +324,9 @@ fun RssPage() {
                 feeds = updated
                 store.save(updated)
                 showSettings = false
-                if (updated.isEmpty())
-                    articles = emptyList()
+                articles = emptyList()
+                message = null
+                error = null
             },
             onDismiss = { showSettings = false }
         )
@@ -313,6 +341,31 @@ private fun RssSettingsDialog(
 ) {
     var current by remember(feeds) { mutableStateOf(feeds) }
     var url by remember { mutableStateOf("") }
+    var addError by remember { mutableStateOf<String?>(null) }
+    val invalidUrl = stringResource(R.string.feed_url_invalid)
+    val duplicateUrl = stringResource(R.string.feed_already_added)
+    val focusManager = LocalFocusManager.current
+
+    fun addFeed(): Boolean {
+        var value = url.trim()
+        if (value.isBlank())
+            return false
+        if (!value.contains("://"))
+            value = "https://$value"
+        if (!value.startsWith("http://") && !value.startsWith("https://")) {
+            addError = invalidUrl
+            return false
+        }
+        if (current.any { it.url.equals(value, ignoreCase = true) }) {
+            addError = duplicateUrl
+            return false
+        }
+        current = current + RssFeed(UUID.randomUUID().toString(), value)
+        url = ""
+        addError = null
+        focusManager.clearFocus()
+        return true
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -320,69 +373,124 @@ private fun RssSettingsDialog(
         text = {
             Column(
                 modifier = Modifier
-                    .heightIn(max = 420.dp)
+                    .heightIn(max = 460.dp)
+                    .imePadding()
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                current.forEach { feed ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = feed.title.ifBlank { feed.url },
-                            color = MaterialTheme.colorScheme.onBackground,
-                            fontSize = 13.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        IconButton(onClick = {
-                            current = current.filterNot { it.id == feed.id }
-                        }) {
-                            Icon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = stringResource(R.string.delete),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
+                if (current.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.no_feeds),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.feed_list),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    current.forEach { feed ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = feed.title.ifBlank { domainOf(feed.url) },
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = feed.url,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            IconButton(onClick = {
+                                current = current.filterNot { it.id == feed.id }
+                            }) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = stringResource(R.string.delete),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
                 }
+
+                Text(
+                    text = stringResource(R.string.add_feed),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+                Text(
+                    text = stringResource(R.string.feed_add_hint),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp
+                )
                 OutlinedTextField(
                     value = url,
-                    onValueChange = { url = it },
+                    onValueChange = {
+                        url = it
+                        addError = null
+                    },
                     label = { Text(stringResource(R.string.feed_url)) },
+                    placeholder = {
+                        Text(stringResource(R.string.feed_url_placeholder))
+                    },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    isError = addError != null,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Uri,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = { addFeed() }
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
+                addError?.let {
+                    Text(
+                        text = it,
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 11.sp
+                    )
+                }
+                Button(
+                    onClick = { addFeed() },
+                    enabled = url.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.add))
+                }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
+                    if (url.isNotBlank() && !addFeed())
+                        return@TextButton
                     onSave(current)
-                    url = ""
                 }
             ) {
                 Text(stringResource(R.string.save))
             }
         },
         dismissButton = {
-            Row {
-                TextButton(
-                    onClick = {
-                        val value = url.trim()
-                        if (value.startsWith("http://") || value.startsWith("https://")) {
-                            current = current + RssFeed(UUID.randomUUID().toString(), value)
-                            url = ""
-                        }
-                    },
-                    enabled = url.isNotBlank()
-                ) {
-                    Text(stringResource(R.string.add_feed))
-                }
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.cancel))
-                }
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
             }
         }
     )
@@ -395,10 +503,10 @@ private fun fetchArticles(client: OkHttpClient, feed: RssFeed): List<RssArticle>
         .build()
     client.newCall(request).execute().use { response ->
         if (!response.isSuccessful)
-            return emptyList()
+            throw IllegalStateException("HTTP ${response.code}")
         val body = response.body?.string().orEmpty()
         if (body.length > 2_000_000)
-            return emptyList()
+            throw IllegalStateException("Feed too large")
         return parseFeed(body, feed)
     }
 }
@@ -413,26 +521,40 @@ private fun parseFeed(xml: String, feed: RssFeed): List<RssArticle> {
     var currentLink: String? = null
     var currentDate: Long = 0L
     var inItem = false
+    var channelDepth = -1
+    var itemDepth = -1
     val result = mutableListOf<RssArticle>()
 
     while (event != XmlPullParser.END_DOCUMENT) {
         val name = parser.name?.substringAfter(':').orEmpty()
+        val depth = parser.depth
         when (event) {
             XmlPullParser.START_TAG -> when (name) {
+                "channel", "feed" -> if (!inItem && channelDepth < 0)
+                    channelDepth = depth
                 "item", "entry" -> {
                     inItem = true
+                    itemDepth = depth
                     currentTitle = null
                     currentLink = null
                     currentDate = 0L
                 }
-                "title" -> if (inItem) currentTitle = parser.nextText()
-                "link" -> {
-                    if (inItem) {
-                        val href = parser.getAttributeValue(null, "href")
-                        currentLink = if (!href.isNullOrBlank()) href else parser.nextText()
+                "title" -> {
+                    if (inItem && depth == itemDepth + 1) {
+                        val value = parser.nextText()
+                        if (value.isNotBlank())
+                            currentTitle = value
+                    } else if (!inItem && depth == channelDepth + 1) {
+                        val value = parser.nextText()
+                        if (value.isNotBlank())
+                            channelTitle = value
                     }
                 }
-                "pubDate", "updated", "published", "date" -> if (inItem)
+                "link" -> if (inItem) {
+                    val href = parser.getAttributeValue(null, "href")
+                    currentLink = if (!href.isNullOrBlank()) href else parser.nextText()
+                }
+                "pubDate", "updated", "published", "date" -> if (inItem && depth == itemDepth + 1)
                     currentDate = parseFeedDate(parser.nextText())
             }
             XmlPullParser.END_TAG -> when (name) {
@@ -452,9 +574,8 @@ private fun parseFeed(xml: String, feed: RssFeed): List<RssArticle> {
                         }
                     }
                     inItem = false
+                    itemDepth = -1
                 }
-                "title" -> if (!inItem && channelTitle.isEmpty())
-                    channelTitle = feed.title
             }
         }
         event = parser.next()
@@ -478,8 +599,8 @@ private fun parseFeedDate(value: String): Long {
     val formats = listOf(
         "EEE, dd MMM yyyy HH:mm:ss zzz",
         "EEE, dd MMM yyyy HH:mm:ss Z",
-        "yyyy-MM-dd'T'HH:mm:ss'Z'",
-        "yyyy-MM-dd'T'HH:mm:ssXXX"
+        "yyyy-MM-dd'T'HH:mm:ssXXX",
+        "yyyy-MM-dd'T'HH:mm:ss.SSSXXX"
     )
     formats.forEach { pattern ->
         val parsed = runCatching {

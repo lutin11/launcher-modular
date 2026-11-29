@@ -366,4 +366,11 @@
     <string name="release_0152_clock_fonts">Toutes les variantes DSEG7 d’origine, les styles, l’option d’affichage de la date et l’orange d’origine comme couleur par défaut de l’horloge.</string>
     <string name="release_0152_default_launcher">Une action des réglages demande à Android de définir Launcher Modular comme application d’accueil par défaut.</string>
     <string name="clock_color_default">Couleur par défaut</string>
+    <string name="feed_list">Flux configurés</string>
+    <string name="feed_add_hint">Saisissez l’adresse d’un flux RSS ou Atom, puis ajoutez-le.</string>
+    <string name="feed_url_placeholder">https://exemple.com/flux.xml</string>
+    <string name="feed_url_invalid">Saisissez une adresse valide, par exemple https://exemple.com/flux.xml.</string>
+    <string name="feed_already_added">Ce flux est déjà dans la liste.</string>
+    <string name="add">Ajouter</string>
+    <string name="rss_partial_error">Certains flux n’ont pas pu être chargés.</string>
 </resources>

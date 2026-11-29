@@ -366,4 +366,11 @@
     <string name="release_0152_clock_fonts">All original DSEG7 font variants, style choices, a date toggle and the original orange as the default clock colour.</string>
     <string name="release_0152_default_launcher">A settings action asks Android to make Launcher Modular the default home application.</string>
     <string name="clock_color_default">Default colour</string>
+    <string name="feed_list">Configured feeds</string>
+    <string name="feed_add_hint">Enter the URL of an RSS or Atom feed, then add it.</string>
+    <string name="feed_url_placeholder">https://example.com/feed.xml</string>
+    <string name="feed_url_invalid">Enter a valid address, for example https://example.com/feed.xml.</string>
+    <string name="feed_already_added">This feed is already in the list.</string>
+    <string name="add">Add</string>
+    <string name="rss_partial_error">Some feeds could not be loaded.</string>
 </resources>
