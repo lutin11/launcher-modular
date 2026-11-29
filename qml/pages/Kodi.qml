@@ -20,6 +20,9 @@ Item {
     property int requestCounter: 0
     property string nowPlaying: ""
 
+    // Opaque page background: the pushed page otherwise shows Home through.
+    Rectangle { anchors.fill: parent; color: "#111111" }
+
     function pageConfig() {
         if (pageUid.length > 0) {
             var stored = launchermodular.getPageConfig(pageUid)
@@ -172,6 +175,16 @@ Item {
         Row {
             anchors { right: parent.right; rightMargin: units.gu(1); verticalCenter: parent.verticalCenter }
             height: parent.height
+            Rectangle {
+                width: units.gu(5); height: parent.height; color: "transparent"
+                Icon { anchors.centerIn: parent; width: units.gu(2.5); height: width; name: "calendar-today"; color: launchermodular.settings.textColor }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: pageStack.push(Qt.resolvedUrl("kodi/TvGrid.qml"),
+                        { pageIndex: kodi.pageIndex, pageName: "Kodi.qml",
+                          pageUid: kodi.pageUid })
+                }
+            }
             Rectangle {
                 width: units.gu(5); height: parent.height; color: "transparent"
                 Icon { anchors.centerIn: parent; width: units.gu(2.5); height: width; name: "reload"; color: "#E95420" }

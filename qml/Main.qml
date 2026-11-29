@@ -45,6 +45,9 @@ MainView {
     property string iconCustomUrl: "../assets/placeholder-app-icon.svg"
     /// Set by the help page to replay the guided tour once back on the launcher
     property bool tutorialRequested: false
+    /// Bumped when a page configuration is saved, so a live page can reload
+    /// its settings without being recreated.
+    property int pageConfigRevision: 0
 
 
     function getCustomIconArray() {
@@ -145,8 +148,7 @@ MainView {
     }
 
     // Encrypt credentials already stored in clear text by older versions.
-    // Page data from before pageConfigsJson is left readable for old build
-    // compatibility; new values are written through setPageConfig().
+    // The legacy page data is migrated too; readers reveal both forms.
     function migrateCredentials() {
         var password = launchermodular.settings.nextcloudPassword
         if (password.length > 0 && password.indexOf("enc:v1:") !== 0)
@@ -209,6 +211,7 @@ MainView {
             all = {};
         all[uid] = protectSecrets(config);
         launchermodular.settings.pageConfigsJson = JSON.stringify(all);
+        launchermodular.pageConfigRevision++
     }
 
     function getPageArray() {

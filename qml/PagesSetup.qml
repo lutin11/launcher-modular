@@ -92,13 +92,19 @@ SettingsPage {
         {
             file: "TvGuide.qml",
             title: i18n.tr("TV guide"),
-            description: i18n.tr("Programme grid from TVHeadend."),
+            description: i18n.tr("Internet TV guide from XMLTV and IPTV."),
             needsSetup: false
         },
         {
             file: "Kodi.qml",
             title: i18n.tr("Kodi"),
-            description: i18n.tr("Remote control for Kodi."),
+            description: i18n.tr("Kodi remote and PVR guide."),
+            needsSetup: false
+        },
+        {
+            file: "TvHeadend.qml",
+            title: i18n.tr("TVHeadend"),
+            description: i18n.tr("TVHeadend guide and recordings."),
             needsSetup: false
         },
         {

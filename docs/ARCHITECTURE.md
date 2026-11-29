@@ -123,6 +123,7 @@ plugins sont indépendants entre eux** et ne communiquent que par QML.
 | `CalculatorHelper` | Mini-calculatrice (regex puis `QJSEngine`) | Core, Qml, Quick, DBus | `Home`, `widgets/Calculator` |
 | `Platform` | Dépendances réellement présentes (fichiers, binaires du `PATH`, providers, un seul service D-Bus évalué paresseusement) et texte de diagnostic | Core, Qml, Quick, DBus | `Main`, `Home`, `Help`, `Pagemanagement`, `home/Settings`, `SearchContact`, `FavoriteContact` |
 | `SecureStore` | Chiffrement AES-256-GCM des mots de passe persistés, clé locale 0600 séparée de la configuration | Core, Qml, OpenSSL | `Main`, pages Kodi/TVHeadend, réglages Nextcloud |
+| `XmltvHelper` | Téléchargement XMLTV, décompression gzip/zip vers le cache, extraction de la liste des chaînes | Core, Qml, Network, zlib | `TvGuide`, `tvguide/Settings` |
 
 Hors plugins : `WindowController` (plein écran), utilisé par `Clock` et
 `Picture`.
@@ -172,8 +173,9 @@ pages/
 | `Notes` + `notes/` | Notes locales (LocalStorage), barre supérieure (rafraîchir, nouvelle note, réglages, aide), éditeur Markdown avec aperçu, rafraîchissement Nextcloud, suppression locale et distante, aide Markdown groupée (tableaux inclus) |
 | `NextcloudFolders` | Client WebDAV maison (`XMLHttpRequest` PROPFIND, auth Basic) |
 | `NextcloudCalendar` | CalDAV (`NextcloudCalendarModel`), vues jour/semaine/mois/année, cache local des événements pour l'affichage immédiat |
-| `TvGuide` + `tvguide/` | Grille EPG TVHeadend 4.3 (`/api/epg/events/grid`), réglages serveur/compte dans la page |
-| `Kodi` + `kodi/` | Télécommande JSON-RPC Kodi (navigation, lecture, volume), réglages serveur/compte |
+| `TvGuide` + `tvguide/` | Grille EPG depuis un fichier XMLTV (XML, gzip ou zip) et une playlist IPTV M3U, avec sélection des chaînes à suivre, navigation par fenêtre temporelle et fiche programme en lightbox |
+| `Kodi` + `kodi/` | Télécommande JSON-RPC Kodi (navigation, lecture, volume) et grille PVR (`PVR.GetChannels`/`GetBroadcasts`) pour changer de chaîne et enregistrer |
+| `TvHeadend` + `tvheadend/` | Grille EPG TVHeadend 4.3, onglet enregistrements programmés/terminés, suppression et programmation via l'API DVR |
 
 ### 6.3 Widgets, singletons, composants
 
@@ -451,7 +453,7 @@ add_subdirectory(plugins)
 
 # plugins/CMakeLists.txt — une ligne par plugin
 add_subdirectory(AppHandler)
-# ... (MySettings, NetworkHelper, Terminalaccess, ContactHelper,
+# ... (MySettings, NetworkHelper, XmltvHelper, Terminalaccess, ContactHelper,
 #      LibertineLauncher, CalculatorHelper, Platform, SecureStore)
 ```
 

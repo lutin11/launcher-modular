@@ -8,5 +8,6 @@ kill:
 dependencies_target: [
     "libpam0g-dev",
     "libgsettings-qt-dev",
-    "libssl-dev"
+    "libssl-dev",
+    "zlib1g-dev"
     ]

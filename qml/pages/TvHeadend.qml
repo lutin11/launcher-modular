@@ -1,0 +1,530 @@
+import QtQuick 2.12
+import QtQuick.Layouts 1.12
+import Lomiri.Components 1.3
+import Lomiri.Components.Popups 1.3
+import NetworkHelper 1.0
+
+// TVHeadend 4.3 guide and recordings, accessed through its HTTP API.
+Item {
+    id: tvheadend
+    anchors.fill: parent
+
+    property int pageIndex: -1
+    property string pageUid: ""
+    property string pageName: ""
+
+    property string serverUrl: ""
+    property int hours: 6
+    property int maxChannels: 12
+    property int viewMode: 0 // 0 guide, 1 recordings
+    property bool loading: false
+    property string statusText: ""
+    property bool statusIsError: false
+    property var channels: []
+    property var recordings: []
+    property var callbacks: ({})
+    property int requestCounter: 0
+    property real windowStart: 0
+    property real windowEnd: 0
+    property var selectedProgram: null
+    property var selectedChannel: null
+
+    readonly property real channelColumnWidth: units.gu(13)
+    readonly property real hourWidth: units.gu(9)
+    readonly property real rowHeight: units.gu(6)
+    readonly property real headerHeight: units.gu(4)
+    readonly property real timeWidth: Math.max(width - channelColumnWidth, hours * hourWidth)
+
+    // Opaque page background: the pushed page otherwise shows Home through.
+    Rectangle { anchors.fill: parent; color: "#111111" }
+
+    function pageConfig() {
+        if (pageUid.length > 0) {
+            var stored = launchermodular.getPageConfig(pageUid)
+            if (stored && typeof stored === "object")
+                return stored
+        }
+        if (pageIndex >= 0 && pageIndex < launchermodular.pageModel.count) {
+            var data = launchermodular.pageModel.get(pageIndex).data
+            if (data && typeof data === "object")
+                return data
+        }
+        return ({})
+    }
+
+    function openSettings() {
+        pageStack.push(Qt.resolvedUrl("tvheadend/Settings.qml"),
+                       { pageIndex: tvheadend.pageIndex, pageName: "TvHeadend.qml",
+                         pageUid: tvheadend.pageUid })
+    }
+
+    function authHeaders() {
+        var config = pageConfig()
+        if ((config.tvheadendUser && config.tvheadendUser.length > 0)
+                || (config.tvheadendPassword && config.tvheadendPassword.length > 0))
+            return "\nAuthorization: Basic "
+                    + Qt.btoa((config.tvheadendUser || "") + ":" + (config.tvheadendPassword || ""))
+        return ""
+    }
+
+    function apiUrl(path) {
+        return serverUrl + path
+    }
+
+    function request(method, path, body, contentType, callback) {
+        requestCounter++
+        var tag = "tvheadend-" + requestCounter
+        callbacks[tag] = callback
+        var headers = contentType.length > 0 ? "Content-Type: " + contentType : ""
+        headers += authHeaders()
+        NetworkHelper.sendRequest(tag, method, apiUrl(path), body, headers)
+    }
+
+    function load() {
+        var config = pageConfig()
+        serverUrl = String(config.tvheadendUrl || "").replace(/\/+$/, "")
+        hours = Math.max(1, Math.min(48, parseInt(config.tvheadendHours) || 6))
+        maxChannels = Math.max(1, Math.min(200, parseInt(config.tvheadendChannels) || 12))
+        if (serverUrl.length === 0) {
+            loading = false
+            statusText = i18n.tr("Configure the TVHeadend server in this page's settings.")
+            statusIsError = true
+            channels = []
+            recordings = []
+            return
+        }
+        if (viewMode === 0)
+            loadGuide()
+        else
+            loadRecordings()
+    }
+
+    function loadGuide() {
+        var now = new Date()
+        now.setMinutes(0, 0, 0)
+        windowStart = now.getTime()
+        windowEnd = windowStart + hours * 3600000
+        loading = true
+        statusText = i18n.tr("Loading the TV guide…")
+        statusIsError = false
+        request("GET", "/api/epg/events/grid?start=" + Math.floor(windowStart / 1000)
+                + "&end=" + Math.floor(windowEnd / 1000)
+                + "&limit=" + (maxChannels * 30), "", "", function (status, body) {
+            loading = false
+            if (status !== 200) {
+                statusText = status === 401 ? i18n.tr("Authentication failed")
+                                            : status === 0 ? i18n.tr("Network error")
+                                                           : i18n.tr("Server answered HTTP %1").arg(status)
+                statusIsError = true
+                return
+            }
+            parseGuide(body)
+        })
+    }
+
+    function parseGuide(body) {
+        var root
+        try { root = JSON.parse(body) } catch (error) { root = null }
+        var entries = root ? (root.entries || root) : []
+        if (!entries || typeof entries.length === "undefined") {
+            statusText = i18n.tr("The server returned an unexpected response.")
+            statusIsError = true
+            return
+        }
+        var byChannel = ({})
+        for (var index = 0; index < entries.length; index++) {
+            var entry = entries[index]
+            if (!entry)
+                continue
+            var channelUuid = entry.channelUuid || entry.channel || ""
+            var key = String(channelUuid) + "|" + String(entry.channelName || "")
+            // TVHeadend returns epoch seconds; accept milliseconds too.
+            var start = Number(entry.start || 0)
+            var stop = Number(entry.stop || entry.end || 0)
+            if (start < 100000000000) start *= 1000
+            if (stop < 100000000000) stop *= 1000
+            if (!start || !stop || stop <= start)
+                continue
+            if (!byChannel[key])
+                byChannel[key] = {
+                    id: channelUuid,
+                    number: entry.channelNumber || entry.channelnumber || "",
+                    name: entry.channelName || entry.channelname || i18n.tr("Channel"),
+                    programs: []
+                }
+            byChannel[key].programs.push({
+                eventId: entry.eventId || entry.eventid || 0,
+                title: entry.title || entry.summary || i18n.tr("Untitled"),
+                description: entry.description || entry.subtitle || "",
+                start: start,
+                stop: stop,
+                dvrState: entry.dvrState || entry.dvrstate || "",
+                dvrUuid: entry.dvrUuid || entry.dvruuid || ""
+            })
+        }
+        var list = []
+        for (var key in byChannel) {
+            byChannel[key].programs.sort(function (a, b) { return a.start - b.start })
+            list.push(byChannel[key])
+        }
+        list.sort(function (a, b) {
+            var na = parseInt(a.number), nb = parseInt(b.number)
+            if (!isNaN(na) && !isNaN(nb)) return na - nb
+            return a.name.localeCompare(b.name)
+        })
+        channels = list.slice(0, maxChannels)
+        statusText = channels.length === 0 ? i18n.tr("No programme found for this period.")
+                                            : i18n.tr("%1 channel(s)").arg(channels.length)
+        statusIsError = channels.length === 0
+    }
+
+    function loadRecordings() {
+        loading = true
+        statusText = i18n.tr("Loading recordings…")
+        statusIsError = false
+        recordings = []
+        function finishWithError(status) {
+            loading = false
+            statusText = status === 401 ? i18n.tr("Authentication failed")
+                                        : status === 0 ? i18n.tr("Network error")
+                                                       : i18n.tr("Server answered HTTP %1").arg(status)
+            statusIsError = true
+        }
+        request("GET", "/api/dvr/entry/grid_upcoming?limit=100", "", "", function (upcomingStatus, upcomingBody) {
+            if (upcomingStatus !== 200) {
+                finishWithError(upcomingStatus)
+                return
+            }
+            var upcoming = parseEntries(upcomingBody)
+            request("GET", "/api/dvr/entry/grid_finished?limit=100", "", "", function (finishedStatus, finishedBody) {
+                if (finishedStatus !== 200) {
+                    finishWithError(finishedStatus)
+                    return
+                }
+                var finished = parseEntries(finishedBody)
+                var all = upcoming.concat(finished)
+                all.sort(function (a, b) { return a.start - b.start })
+                recordings = all
+                loading = false
+                statusText = recordings.length === 0 ? i18n.tr("No recording found.")
+                                                      : i18n.tr("%1 recording(s)").arg(recordings.length)
+                statusIsError = recordings.length === 0
+            })
+        })
+    }
+
+    function parseEntries(body) {
+        var root
+        try { root = JSON.parse(body) } catch (error) { root = null }
+        var entries = root ? (root.entries || root) : []
+        var result = []
+        if (!entries || typeof entries.length === "undefined")
+            return result
+        for (var index = 0; index < entries.length; index++) {
+            var entry = entries[index]
+            if (!entry)
+                continue
+            var start = Number(entry.start || 0)
+            var stop = Number(entry.stop || 0)
+            if (start < 100000000000) start *= 1000
+            if (stop < 100000000000) stop *= 1000
+            result.push({
+                uuid: entry.uuid || "",
+                title: entry.disp_title || entry.title || i18n.tr("Untitled"),
+                channel: entry.channel || entry.channelName || "",
+                start: start,
+                stop: stop,
+                status: entry.sched_status || entry.status || ""
+            })
+        }
+        return result
+    }
+
+    function recordProgram(channel, program) {
+        if (!program.eventId) {
+            statusText = i18n.tr("This programme cannot be recorded: missing event id.")
+            statusIsError = true
+            return
+        }
+        request("POST", "/api/dvr/entry/create_by_event",
+                "event_id=" + encodeURIComponent(program.eventId) + "&config_uuid=",
+                "application/x-www-form-urlencoded", function (status, body) {
+            statusText = status >= 200 && status < 300
+                    ? i18n.tr("Recording scheduled: %1").arg(program.title)
+                    : i18n.tr("Cannot schedule the recording (HTTP %1).").arg(status)
+            statusIsError = status < 200 || status >= 300
+        })
+    }
+
+    function deleteRecording(recording) {
+        if (!recording.uuid)
+            return
+        request("POST", "/api/idnode/delete",
+                "uuid=" + encodeURIComponent(recording.uuid),
+                "application/x-www-form-urlencoded", function (status, body) {
+            statusText = status >= 200 && status < 300
+                    ? i18n.tr("Recording deleted")
+                    : i18n.tr("Cannot delete the recording (HTTP %1).").arg(status)
+            statusIsError = status < 200 || status >= 300
+            if (!statusIsError)
+                loadRecordings()
+        })
+    }
+
+    function playChannel(channel) {
+        if (!channel || !channel.id)
+            return
+        Qt.openUrlExternally(serverUrl + "/play/ticket/stream/channel/" + encodeURIComponent(channel.id))
+    }
+
+    function openProgram(channel, program) {
+        selectedChannel = channel
+        selectedProgram = program
+        PopupUtils.open(programDialog)
+    }
+
+    Connections {
+        target: NetworkHelper
+        function onRequestFinished(tag, status, body) {
+            if (callbacks[tag]) {
+                var callback = callbacks[tag]
+                delete callbacks[tag]
+                callback(status, body)
+            }
+        }
+    }
+
+    Component {
+        id: programDialog
+        Dialog {
+            id: programDialogItem
+            title: tvheadend.selectedProgram ? tvheadend.selectedProgram.title : ""
+            text: tvheadend.selectedProgram
+                  ? (tvheadend.selectedProgram.description || i18n.tr("No description"))
+                  : ""
+            Button {
+                text: i18n.tr("Watch")
+                color: "#0E8420"
+                onClicked: {
+                    PopupUtils.close(programDialogItem)
+                    tvheadend.playChannel(tvheadend.selectedChannel)
+                }
+            }
+            Button {
+                text: i18n.tr("Record")
+                visible: tvheadend.selectedProgram && tvheadend.selectedProgram.eventId > 0
+                onClicked: {
+                    PopupUtils.close(programDialogItem)
+                    tvheadend.recordProgram(tvheadend.selectedChannel, tvheadend.selectedProgram)
+                }
+            }
+            Button { text: i18n.tr("Close"); onClicked: PopupUtils.close(programDialogItem) }
+        }
+    }
+
+    Component.onCompleted: load()
+    onPageUidChanged: load()
+
+    function programX(start) {
+        return Math.max(0, (start - windowStart) / (windowEnd - windowStart) * timeWidth)
+    }
+    function programWidth(start, stop) {
+        return Math.max(units.gu(1), Math.min(timeWidth, (stop - start) / (windowEnd - windowStart) * timeWidth))
+    }
+    function timeLabel(hour) {
+        return Qt.formatTime(new Date(windowStart + hour * 3600000), "HH:mm")
+    }
+
+    Item {
+        id: header
+        anchors { top: parent.top; left: parent.left; right: parent.right }
+        height: units.gu(6)
+        z: 3
+        Rectangle { anchors.fill: parent; color: "#111111" }
+        Label {
+            anchors { left: parent.left; leftMargin: units.gu(2); verticalCenter: parent.verticalCenter }
+            text: i18n.tr("TVHeadend")
+            color: launchermodular.settings.textColor
+            font.pixelSize: units.gu(2.2)
+            font.bold: true
+        }
+        Row {
+            anchors { right: parent.right; rightMargin: units.gu(1); verticalCenter: parent.verticalCenter }
+            height: parent.height
+            Rectangle {
+                width: units.gu(5); height: parent.height; color: "transparent"
+                Icon { anchors.centerIn: parent; width: units.gu(2.5); height: width; name: "reload"; color: "#E95420" }
+                MouseArea { anchors.fill: parent; onClicked: tvheadend.load() }
+            }
+            Rectangle {
+                width: units.gu(5); height: parent.height; color: "transparent"
+                Icon { anchors.centerIn: parent; width: units.gu(2.5); height: width; name: "system-settings-symbolic"; color: launchermodular.settings.textColor }
+                MouseArea { anchors.fill: parent; onClicked: tvheadend.openSettings() }
+            }
+        }
+    }
+
+    Row {
+        id: tabs
+        anchors { top: header.bottom; left: parent.left; right: parent.right; leftMargin: units.gu(2); rightMargin: units.gu(2) }
+        height: units.gu(4)
+        spacing: units.gu(1)
+        Button {
+            width: (parent.width - units.gu(1)) / 2
+            text: i18n.tr("Guide")
+            color: tvheadend.viewMode === 0 ? "#E95420" : "#1A1A1A"
+            onClicked: { tvheadend.viewMode = 0; tvheadend.load() }
+        }
+        Button {
+            width: (parent.width - units.gu(1)) / 2
+            text: i18n.tr("Recordings")
+            color: tvheadend.viewMode === 1 ? "#E95420" : "#1A1A1A"
+            onClicked: { tvheadend.viewMode = 1; tvheadend.load() }
+        }
+    }
+
+    Label {
+        id: statusLabel
+        anchors { top: tabs.bottom; left: parent.left; right: parent.right; leftMargin: units.gu(2); rightMargin: units.gu(2) }
+        height: visible ? units.gu(4) : 0
+        verticalAlignment: Text.AlignVCenter
+        text: tvheadend.statusText
+        color: tvheadend.statusIsError ? "#E95420" : "#AEA79F"
+        elide: Text.ElideRight
+        visible: text.length > 0
+    }
+
+    Flickable {
+        id: guideFlick
+        visible: tvheadend.viewMode === 0
+        anchors { top: statusLabel.bottom; left: parent.left; right: parent.right; bottom: parent.bottom; margins: units.gu(1) }
+        contentWidth: width
+        contentHeight: gridColumn.height
+        clip: true
+        flickableDirection: Flickable.VerticalFlick
+
+        Row {
+            id: gridColumn
+            width: parent.width
+            height: tvheadend.channels.length * tvheadend.rowHeight + tvheadend.headerHeight
+
+            Column {
+                width: tvheadend.channelColumnWidth
+                height: parent.height
+                Item { width: parent.width; height: tvheadend.headerHeight }
+                Repeater {
+                    model: tvheadend.channels
+                    Item {
+                        width: parent.width
+                        height: tvheadend.rowHeight
+                        Label {
+                            anchors { left: parent.left; right: parent.right; margins: units.gu(0.5); verticalCenter: parent.verticalCenter }
+                            text: (modelData.number ? modelData.number + " " : "") + modelData.name
+                            color: launchermodular.settings.textColor
+                            elide: Text.ElideRight
+                            font.pixelSize: units.gu(1.5)
+                        }
+                    }
+                }
+            }
+
+            Flickable {
+                width: parent.width - tvheadend.channelColumnWidth
+                height: parent.height
+                contentWidth: tvheadend.timeWidth
+                contentHeight: height
+                clip: true
+                flickableDirection: Flickable.HorizontalFlick
+                Item {
+                    width: tvheadend.timeWidth
+                    height: parent.height
+                    Row {
+                        width: parent.width
+                        height: tvheadend.headerHeight
+                        Repeater {
+                            model: tvheadend.hours
+                            Item {
+                                width: tvheadend.hourWidth
+                                height: tvheadend.headerHeight
+                                Label { anchors.centerIn: parent; text: tvheadend.timeLabel(index); color: "#AEA79F"; font.pixelSize: units.gu(1.3) }
+                                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: units.dp(1); color: "#33FFFFFF" }
+                            }
+                        }
+                    }
+                    Column {
+                        y: tvheadend.headerHeight
+                        width: parent.width
+                        Repeater {
+                            model: tvheadend.channels
+                            Item {
+                                id: channelRow
+                                width: parent.width
+                                height: tvheadend.rowHeight
+                                property var channelData: modelData
+                                Rectangle { anchors.fill: parent; color: index % 2 === 0 ? "#0DFFFFFF" : "transparent" }
+                                Repeater {
+                                    model: channelRow.channelData.programs
+                                    Rectangle {
+                                        x: tvheadend.programX(modelData.start)
+                                        y: units.gu(0.6)
+                                        width: tvheadend.programWidth(modelData.start, modelData.stop)
+                                        height: parent.height - units.gu(1.2)
+                                        radius: units.gu(0.5)
+                                        color: modelData.dvrState.indexOf("recording") === 0 ? "#7A3030"
+                                               : modelData.dvrState.indexOf("scheduled") === 0 ? "#604A20"
+                                               : (index % 2 === 0 ? "#394A5A" : "#4A3940")
+                                        border.width: units.dp(1); border.color: "#33FFFFFF"
+                                        Label {
+                                            anchors.fill: parent; anchors.margins: units.gu(0.5)
+                                            text: modelData.title; color: "#FFFFFF"; elide: Text.ElideRight
+                                            maximumLineCount: 2; wrapMode: Text.WordWrap; font.pixelSize: units.gu(1.3)
+                                        }
+                                        MouseArea { anchors.fill: parent; onClicked: tvheadend.openProgram(channelRow.channelData, modelData) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    ListView {
+        id: recordingsView
+        visible: tvheadend.viewMode === 1
+        anchors { top: statusLabel.bottom; left: parent.left; right: parent.right; bottom: parent.bottom; margins: units.gu(2) }
+        clip: true
+        spacing: units.gu(1)
+        model: tvheadend.recordings
+        delegate: Rectangle {
+            width: recordingsView.width
+            height: recordColumn.height + units.gu(2)
+            radius: units.gu(0.6)
+            color: "#1A1A1A"
+            border.width: units.dp(1); border.color: "#33FFFFFF"
+            Column {
+                id: recordColumn
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: units.gu(1) }
+                spacing: units.gu(0.5)
+                Label { width: parent.width; text: modelData.title; color: "#FFFFFF"; elide: Text.ElideRight; font.bold: true }
+                Label {
+                    width: parent.width
+                    text: modelData.channel + " · " + Qt.formatDateTime(new Date(modelData.start), "dd/MM HH:mm")
+                          + (modelData.status.length > 0 ? " · " + modelData.status : "")
+                    color: "#AEA79F"; font.pixelSize: units.gu(1.3); elide: Text.ElideRight
+                }
+            }
+            Icon {
+                anchors { right: parent.right; rightMargin: units.gu(1); verticalCenter: parent.verticalCenter }
+                name: "delete"; width: units.gu(2); height: width; color: "#ED3146"
+                MouseArea {
+                    anchors.fill: parent; anchors.margins: units.gu(-0.8)
+                    onClicked: tvheadend.deleteRecording(modelData)
+                }
+            }
+        }
+    }
+
+    ActivityIndicator { anchors.centerIn: parent; running: tvheadend.loading; visible: running }
+}

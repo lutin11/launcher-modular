@@ -1,6 +1,7 @@
 add_subdirectory(AppHandler)
 add_subdirectory(MySettings)
 add_subdirectory(NetworkHelper)
+add_subdirectory(XmltvHelper)
 add_subdirectory(Terminalaccess)
 add_subdirectory(ContactHelper)
 add_subdirectory(LibertineLauncher)

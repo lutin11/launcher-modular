@@ -74,9 +74,10 @@ tableau des sections suivantes reste un **journal de contrôle** : une coche
   la grille a été vérifié avec la valeur activée et désactivée (les entrées
   sans icône réelle disparaissent quand il est actif). L'interaction du
   `Switch` elle-même n'a pas pu être validée par événements synthétiques.
-- Le RPM `2.5.0-17` est construit dans `out/` et contient toutes les pages et
-  corrections précédentes, les pages TV guide et Kodi, leurs réglages et le
-  chiffrement SecureStore. Les `-4` à `-16` sont antérieurs.
+- Le RPM `2.5.0-24` est construit dans `out/` et contient toutes les pages et
+  corrections précédentes, la page TV guide XMLTV/IPTV avec sélection des
+  chaînes et sources compressées, la page Kodi avec sa grille PVR, la page
+  TVHeadend et le chiffrement SecureStore. Les `-4` à `-23` sont antérieurs.
 - Home Settings est réorganisée en sections Applications, Search, Appearance
   et Widgets, avec cartes et descriptions. La page a été rendue et parcourue
   dans l'AppImage ; les curseurs, sélecteurs et interrupteurs s'affichent, sans
@@ -97,15 +98,14 @@ tableau des sections suivantes reste un **journal de contrôle** : une coche
   tous widgets masqués, flou d'arrière-plan actif, grille d'icônes. Non
   revérifié sur appareil ; les chiffres ne valent pas validation device.
 - Livrables du build courant : AppImage SHA-256
-  `c95dce987e5e8272b757d9808fa4121caa16af85b0752886f016b970aba23343`,
-  `.deb` `165f9a68f6278354b65419734b691a2e005daca796e37d857de24d6fa8e25f55`,
-  RPM `2.5.0-17` `68aa69d5f8177a5b42cc5277f74e5ab39d7cb4e71aca7a2a05b61f988bbb69ea`.
-  Les QML `Main.qml`, `PagesSetup.qml`, `components/Tutorial.qml`,
-  `pages/Notes.qml`, `pages/notes/*.qml`, `pages/notes/markdown.js`,
-  `pages/notes/assets/eye.svg`, `pages/NextcloudCalendar.qml`,
-  `pages/nextcloudcalendar/NextcloudCalendarModel.qml`, `pages/Home.qml`,
-  `widgets/FavoriteApp.qml` et `widgets/Weather.qml` extraits des paquets ont
-  le même SHA-256 que les sources.
+  `7562244131251bc2342034bd1167ab4d16d9734d21a8706e26e47c9463477b0a`,
+  `.deb` `04424deffd4a5337440f2bfd1c1743d4003bf2e455507d5136500255fd6b5ba7`,
+  RPM `2.5.0-24` `54fd4dbf40b41221c1eb704535af0e000a248f31077f4c16b6f90f6cf330b64d`.
+  Les QML `pages/TvGuide.qml`, `pages/tvguide/Settings.qml`,
+  `pages/TvHeadend.qml`, `pages/tvheadend/Settings.qml`,
+  `pages/Kodi.qml` et `pages/kodi/TvGrid.qml` extraits de l'AppImage ont le
+  même SHA-256 que les sources ; `TvGuide.qml` et `tvguide/Settings.qml` ont
+  été revérifiés dans le paquet `-24`.
 - Fin de visite guidée : « Get started » ouvre `PagesSetup.qml`, qui propose
   les pages embarquées absentes et dont les modules sont présents. Les pages
   cochées sont ajoutées au modèle et `settings.page` est enregistré tout de
@@ -157,12 +157,29 @@ tableau des sections suivantes reste un **journal de contrôle** : une coche
   rechargement perceptible. À confirmer sur appareil.
 - Pages TV guide et Kodi : ajout dans `pages/` et dans le catalogue de fin de
   tutoriel, avec icônes et pages de réglages. La grille TV a été vérifiée avec
-  un serveur TVHeadend simulé (3 chaînes, programmes, en-tête horaire) ; la
-  page Kodi a été rendue et ses commandes JSON-RPC compilent, sans serveur Kodi
-  réel. À valider avec de vrais serveurs et sur appareil.
+  un serveur XMLTV/IPTV simulé (2 chaînes, programmes, en-tête horaire) et la
+  grille PVR Kodi avec un serveur JSON-RPC simulé (chaînes, programmes). Les
+  actions Regarder/Enregistrer compilent mais n'ont pas été validées contre un
+  vrai backend PVR. À valider avec de vrais serveurs et sur appareil.
+- Page TVHeadend séparée : grille EPG et onglet enregistrements testés avec un
+  serveur TVHeadend simulé (`/api/epg/events/grid`, `grid_upcoming`,
+  `grid_finished`), programmation par `create_by_event` et suppression par
+  `idnode/delete` câblées. Les endpoints DVR n'ont pas été validés contre un
+  vrai TVHeadend.
+- TV guide Internet : fichier XMLTV réel d'Open-EPG (`france.xml`, 13 Mo,
+  591 chaînes, 50 690 programmes) servi localement, sélection de 4 chaînes,
+  grille et fiches programme vérifiées. Les variantes `.xml`, `.xml.gz` et
+  `.zip` ont été testées avec un petit fichier de 3 chaînes. La fenêtre se
+  déplace par pas de la durée configurée, le bouton `Now` revient à l'heure
+  courante et un message s'affiche hors des données disponibles. La liste des
+  591 chaînes se charge dans les réglages avec recherche et cases à cocher.
+  L'URL Open-EPG n'a pas été testée en direct depuis l'application.
+- `XmltvHelper` : décompression gzip/zip et cache XML local, dépendance zlib
+  ajoutée à `clickable.yaml`. Le cache est rafraîchi après six heures ; la
+  page peut l'utiliser hors ligne. À valider sur appareil.
 - Sécurité : `SecureStore` chiffre les mots de passe en AES-256-GCM avec une
   clé locale 0600. Vérifié sur desktop : `nextcloudPassword`, les clés
-  `kodiPassword`/`tvheadendPassword` et les mots de passe de
+  `kodiPassword` (et l'ancien `tvheadendPassword` éventuel) et les mots de passe de
   `nextcloudAccountsJson` sont écrits avec le préfixe `enc:v1:` et relus en
   clair par `getPageConfig()`. Migration des anciennes valeurs claires au
   démarrage et des anciennes données de page. Le fichier de clé reste local :

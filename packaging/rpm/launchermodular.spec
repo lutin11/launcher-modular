@@ -3,7 +3,7 @@
 
 Name:           launchermodular
 Version:        2.5.0
-Release:        17%{?dist}
+Release:        24%{?dist}
 Summary:        Alternative full-screen launcher for Ubuntu Touch / Lomiri
 
 License:        GPL-3.0-or-later
@@ -72,6 +72,36 @@ install -Dpm0644 launchermodular.svg \
 %{_datadir}/icons/hicolor/scalable/apps/launchermodular.svg
 
 %changelog
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-24
+- TV guide: show the end date in the time-window and programme labels when
+  they cross midnight.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-23
+- TV guide: show an explicit message when the selected time window has no
+  programme, and avoid duplicate guide downloads while one is in flight.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-22
+- TV guide: choose the XMLTV channels to follow, support gzip and zip
+  guides, navigate the time window and show programme details in a lightbox.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-21
+- TVHeadend: tolerate second or millisecond timestamps and report DVR
+  authentication/network errors instead of an empty recordings list.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-20
+- Give the TV guide, Kodi and TVHeadend pages an opaque background so the
+  launcher no longer shows through.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-19
+- Add a separate TVHeadend page: EPG grid, guide/recordings tabs and recording
+  deletion, with its own server/account settings.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-18
+- TV guide: use XMLTV programme data and an IPTV M3U playlist, with country
+  based iptv-org playlist default; remove the TVHeadend dependency.
+- Kodi: add the PVR guide to browse channels/programmes, switch channel and
+  record a programme.
+
 * Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-17
 - Add the TV guide page for TVHeadend 4.3 and its settings page.
 - Add the Kodi remote-control page and its settings page.
