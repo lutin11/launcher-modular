@@ -66,35 +66,6 @@ Page {
                     }
                 }
 
-                Slider {
-                    id: slideOpacity
-                    anchors.horizontalCenter: parent.horizontalCenter;
-                    value: launchermodular.settings.backgroundOpacity * 100
-                    maximumValue: 100
-                    minimumValue: 0
-                    live: true
-                    onValueChanged: {
-                        launchermodular.settings.backgroundOpacity = slideOpacity.value/100
-                    } onPressedChanged: {
-                        if (pressed) {
-                            pageSettings.opacity = 0
-                            slideOpacity.opacity = 1 }
-                        else {
-                            launchermodular.settings.backgroundOpacity = slideOpacity.value/100
-                            pageSettings.opacity = 1 }
-                    }
-                }
-
-                ListItem.Standard {
-                    id: blurSwitch
-                    showDivider: false
-                    text: "<font color=\"#ffffff\">"+i18n.tr("Background blur effect")+"</font>"
-                    control: Switch {
-                        checked:  if (launchermodular.settings.backgroundBlur == 32){ true; }else{ false;}
-                        onClicked: {if (launchermodular.settings.backgroundBlur == 32){ launchermodular.settings.backgroundBlur = 0; } else { launchermodular.settings.backgroundBlur = 32; }}
-                    }
-                }
-
             } // column
         } //flickable
     } //rectangle settings

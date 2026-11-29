@@ -1,13 +1,10 @@
 import QtQuick 2.12
 import QtQuick.Controls 2.2
-import Qt.labs.settings 1.0
 import Lomiri.Components 1.3
-import Lomiri.Components.ListItems 1.3 as ListItem
-import Lomiri.Components.Themes 1.3
 import MySettings 1.0
 import "../../components"
 
-Page {
+SettingsPage {
     id: musicSettingsPicture
 
     // Injected by Pagemanagement: the settings entry of a page knows which
@@ -18,133 +15,80 @@ Page {
     property string pageUid: ""
     property string musicPageName: i18n.tr("music") // do not remove, use pour Po files
 
-    header: PageHeader {
-        id: headerSettings
-        title: i18n.tr("Settings Page");
-        leadingActionBar.actions: [
-            Action {
-                iconName: "back"
-                text: "Back"
-                onTriggered: {
-                    pageStack.pop();
-                }
+    headerTitle: i18n.tr("Music settings")
+
+    SettingsSection {
+        title: i18n.tr("Folder")
+        description: i18n.tr("Folder scanned for music files.")
+
+        SettingsCard {
+            SettingsPathField {
+                label: i18n.tr("Music folder")
+                text: launchermodular.settings.folderMusic
+                placeholderText: i18n.tr("Folder containing the music")
+                defaultPath: MySettings.getMusicLocation()
+                settingName: "folderMusic"
+                onEdited: launchermodular.settings.folderMusic = value
             }
-        ]
+        }
     }
-    Rectangle {
-        id:musicsettings
-        anchors.fill: parent
-        color: "#111111"
-        anchors.topMargin: units.gu(6)
 
-        Flickable {
-            id: flickableMusicSettings
-            anchors.fill: parent
-            contentHeight: settingsColumn.height
-            flickableDirection: Flickable.VerticalFlick
-            clip: true
+    SettingsSection {
+        title: i18n.tr("Appearance")
+        description: i18n.tr("Text style of the music page.")
 
+        SettingsCard {
             Column {
-                id: settingsColumn
                 width: parent.width
-
-                ListItem.Header {
-                    id: titleMusicSettings
-                    text: "<font color=\"#ffffff\">"+i18n.tr("Settings for 'Music' page")+"</font>"
-                }
+                spacing: units.gu(1.5)
 
                 Label {
-                    text: i18n.tr("Music folder path:")
-                    color: "#FFFFFF"
-                    width: settingsColumn.width - units.gu(4)
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    font.pixelSize: units.gu(1.4)
-                }
-
-                Row {
-                    width: settingsColumn.width - units.gu(4)
-                    height: units.gu(4.5)
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: units.gu(1)
-
-                    LauncherTextField {
-                        id: musicFolderField
-                        width: parent.width - iconMusicFolder.width - iconMusicReset.width - units.gu(2)
-                        height: parent.height
-                        placeholderText: i18n.tr("Folder containing the music")
-                        text: launchermodular.settings.folderMusic
-                        onTextChanged: launchermodular.settings.folderMusic = text
-                    }
-
-                    Icon {
-                        id: iconMusicFolder
-                        height: parent.height
-                        width: height
-                        name: "find"
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: pageStack.push(Qt.resolvedUrl("../picture/SelectFolderPage.qml"), {
-                                settingName: "folderMusic",
-                                rootPath: MySettings.getHomeLocation(),
-                                startPath: launchermodular.settings.folderMusic
-                            })
-                        }
-                    }
-
-                    Icon {
-                        id: iconMusicReset
-                        height: parent.height
-                        width: height
-                        name: "undo"
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: launchermodular.settings.folderMusic = MySettings.getMusicLocation()
-                        }
-                    }
-                }
-
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter;
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
                     text: i18n.tr("Example")
                     font.pixelSize: units.gu(launchermodular.settings.musicFontSize)
                     color: launchermodular.settings.musicFontColor
                 }
-                
+
+                Label {
+                    text: i18n.tr("Font size")
+                    color: "#FFFFFF"
+                    font.pixelSize: units.gu(1.4)
+                }
+
                 Slider {
                     id: sliderFontSize
-                    function formatValue(v) { return v.toFixed(2) }
-                    anchors.horizontalCenter: parent.horizontalCenter;
+                    width: parent.width
                     value: launchermodular.settings.musicFontSize
                     maximumValue: 5.0
                     minimumValue: 1.0
                     live: true
-                    onValueChanged: { launchermodular.settings.musicFontSize = sliderFontSize.value }
-                    onPressedChanged: {
-                        if (pressed) {
-                            sliderFontSize.visible = true;
-                        }
-                    }
+                    onValueChanged: launchermodular.settings.musicFontSize = value
+                }
+
+                Label {
+                    text: i18n.tr("Colour")
+                    color: "#FFFFFF"
+                    font.pixelSize: units.gu(1.4)
                 }
 
                 Grid {
                     spacing: units.gu(1)
                     columns: 7
                     rows: 1
+
                     Repeater {
                         model: ["#FFFFFF", "#111111", "#5D5D5D", "#888888", "#19B6EE", "#0E8420", "#E95420"]
                         Button {
                             width: units.gu(5)
-                            height: units.gu(5)
+                            height: width
                             text: ""
-                            color: modelData // Set the button color
+                            color: modelData
                             onClicked: launchermodular.settings.musicFontColor = modelData
                         }
                     }
                 }
-
-
-
-            } // column
-        } //flickable
-    } //rectangle settings
+            }
+        }
+    }
 }

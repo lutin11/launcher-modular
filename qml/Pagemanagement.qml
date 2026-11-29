@@ -205,143 +205,236 @@ Page {
         }
     }
 
+    // Index of the page selected for reordering, -1 when none. A long press
+    // selects a page; the arrows above the list then move it.
+    property int selectedIndex: -1
+
+    readonly property bool hasSelectedPage: selectedIndex >= 0
+                                            && selectedIndex < launchermodular.pageModel.count
+    readonly property bool canMoveLeft: hasSelectedPage && selectedIndex > 0
+    readonly property bool canMoveRight: hasSelectedPage
+                                         && selectedIndex < launchermodular.pageModel.count - 1
+
+    // ListModel.move() shifts the other entries, which swaps two adjacent
+    // pages and keeps the order of the rest.
+    function moveSelectedPage(delta) {
+        if (!hasSelectedPage)
+            return
+        var target = selectedIndex + delta
+        if (target < 0 || target >= launchermodular.pageModel.count)
+            return
+        launchermodular.pageModel.move(selectedIndex, target, 1)
+        selectedIndex = target
+        pageFavoriteView.positionViewAtIndex(target, ListView.Contain)
+    }
+
     Rectangle {
         id:mainsettings
         anchors.fill: parent
         color: "#111111"
         anchors.topMargin: units.gu(6)
 
-        ListView {
-            id: pageFavoriteView
-            anchors.verticalCenter: parent.verticalCenter
-            height: units.gu(37)
+        Column {
+            anchors.centerIn: parent
             width: parent.width
-            clip: true
-            orientation: ListView.Horizontal
-            flickableDirection: Flickable.HorizontalFlick
+            spacing: units.gu(1)
 
-            model: launchermodular.pageModel
+            // Reordering toolbar: the arrows replace the hint once a long
+            // press has selected a page. Its height is always reserved so the
+            // list does not jump when the selection appears.
+            Item {
+                id: reorderBar
+                width: parent.width
+                height: units.gu(6)
 
-            delegate: ListItem {
-                width: units.gu(20)
-                height: units.gu(37)
-                divider.visible: false
-
-                Image {
-                    id: imgIcons
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.topMargin: units.gu(6)
-                    width: parent.width-units.gu(2)
-                    height: parent.height-units.gu(6)
-                    source: MySettings.getBackgroundFile()
-                    fillMode: Image.PreserveAspectCrop
-                    visible: false
+                Label {
+                    anchors.centerIn: parent
+                    visible: !pageSettings.hasSelectedPage
+                    text: i18n.tr("Long press a page to move it")
+                    color: "#AEA79F"
                 }
 
-                LomiriShape {
-                    source: imgIcons
-                    anchors.topMargin: units.gu(6)
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width-units.gu(2)
-                    height: parent.height-units.gu(6)
-                    radius : "medium"
-                    sourceFillMode: LomiriShape.PreserveAspectCrop
-
-                    Rectangle {
-                        anchors.fill: parent
-                        color: launchermodular.settings.backgroundColor
-                        opacity: launchermodular.settings.backgroundOpacity
-                    }
-
-                    Image {
-                        id: background
-                        anchors.fill: parent
-                        source: "pages/"+name.split(".")[0].toLowerCase()+"/assets/page.png"
-                    }
-
-
-                }
-
-                Rectangle {
-                    width: imgIcons.width;
-                    height: namePage.contentHeight+units.gu(2)
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottom: imgIcons.bottom
-                    opacity: 0.8
-                    radius: 8
-
-                    Text{
-                        id: namePage
-                        anchors.verticalCenter: parent.verticalCenter
-                        horizontalAlignment: Text.AlignHCenter
-                        width: parent.width;
-                        text : name.split(".")[0]
-                        wrapMode:Text.WordWrap
-                    }
-                }
-
-                Rectangle {
-                    id: actionDelete
+                Icon {
+                    id: moveLeftIcon
+                    name: "go-previous"
                     width: units.gu(4)
-                    height: units.gu(4)
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.topMargin: units.gu(1)
-                    radius: units.gu(4)
-                    visible: false
-
-                    Icon {
-                        name: "delete"
-                        anchors.horizontalCenter: parent.horizontalCenter; anchors.verticalCenter: parent.verticalCenter;
-                        width: units.gu(2)
-                        height: units.gu(2)
-                        color: "#ED3146"
-                    }
+                    height: width
+                    anchors.left: parent.left
+                    anchors.leftMargin: units.gu(2)
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: pageSettings.hasSelectedPage
+                    color: pageSettings.canMoveLeft ? "#ffffff" : "#666666"
+                    opacity: pageSettings.canMoveLeft ? 1 : 0.5
 
                     MouseArea {
                         anchors.fill: parent
-                        onClicked:{
-                            if (name.split(".")[0].toLowerCase() === "home"
-                                    && pageSettings.homeCount() <= 1)
-                                return
-                            launchermodular.pageModel.remove(index)
+                        enabled: pageSettings.canMoveLeft
+                        onClicked: pageSettings.moveSelectedPage(-1)
+                    }
+                }
+
+                Label {
+                    anchors.centerIn: parent
+                    visible: pageSettings.hasSelectedPage
+                    text: i18n.tr("Move page")
+                    color: "#ffffff"
+                }
+
+                Icon {
+                    id: moveRightIcon
+                    name: "go-next"
+                    width: units.gu(4)
+                    height: width
+                    anchors.right: parent.right
+                    anchors.rightMargin: units.gu(2)
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: pageSettings.hasSelectedPage
+                    color: pageSettings.canMoveRight ? "#ffffff" : "#666666"
+                    opacity: pageSettings.canMoveRight ? 1 : 0.5
+
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: pageSettings.canMoveRight
+                        onClicked: pageSettings.moveSelectedPage(1)
+                    }
+                }
+            }
+
+            ListView {
+                id: pageFavoriteView
+                width: parent.width
+                height: units.gu(37)
+                clip: true
+                orientation: ListView.Horizontal
+                flickableDirection: Flickable.HorizontalFlick
+
+                model: launchermodular.pageModel
+
+                delegate: ListItem {
+                    width: units.gu(20)
+                    height: units.gu(37)
+                    divider.visible: false
+
+                    Image {
+                        id: imgIcons
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.topMargin: units.gu(6)
+                        width: parent.width-units.gu(2)
+                        height: parent.height-units.gu(6)
+                        source: launchermodular.backgroundImageSource
+                        fillMode: Image.PreserveAspectCrop
+                        visible: false
+                    }
+
+                    LomiriShape {
+                        id: pagePreview
+                        source: imgIcons
+                        anchors.topMargin: units.gu(6)
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width-units.gu(2)
+                        height: parent.height-units.gu(6)
+                        radius : "medium"
+                        sourceFillMode: LomiriShape.PreserveAspectCrop
+
+                        Rectangle {
+                            anchors.fill: parent
+                            color: launchermodular.settings.backgroundColor
+                            opacity: launchermodular.settings.backgroundOpacity
+                        }
+
+                        Image {
+                            id: background
+                            anchors.fill: parent
+                            source: "pages/"+name.split(".")[0].toLowerCase()+"/assets/page.png"
+                        }
+
+
+                    }
+
+                    // Orange frame marking the page the arrows act on.
+                    Rectangle {
+                        anchors.fill: pagePreview
+                        anchors.margins: -units.gu(0.5)
+                        color: "transparent"
+                        border.color: "#E95420"
+                        border.width: units.dp(2)
+                        radius: units.gu(2)
+                        visible: index === pageSettings.selectedIndex
+                    }
+
+                    Rectangle {
+                        width: imgIcons.width;
+                        height: namePage.contentHeight+units.gu(2)
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: imgIcons.bottom
+                        opacity: 0.8
+                        radius: 8
+
+                        Text{
+                            id: namePage
+                            anchors.verticalCenter: parent.verticalCenter
+                            horizontalAlignment: Text.AlignHCenter
+                            width: parent.width;
+                            text : name.split(".")[0]
+                            wrapMode:Text.WordWrap
                         }
                     }
 
-                }
+                    Rectangle {
+                        id: actionDelete
+                        width: units.gu(4)
+                        height: units.gu(4)
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.topMargin: units.gu(1)
+                        radius: units.gu(4)
+                        visible: false
 
-                Component.onCompleted: {
-                    if (name.split(".")[0].toLowerCase() !== "home") {
-                        actionDelete.visible = true
-                    } else {
-                        actionDelete.visible = pageSettings.homeCount() > 1
+                        Icon {
+                            name: "delete"
+                            anchors.horizontalCenter: parent.horizontalCenter; anchors.verticalCenter: parent.verticalCenter;
+                            width: units.gu(2)
+                            height: units.gu(2)
+                            color: "#ED3146"
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked:{
+                                if (name.split(".")[0].toLowerCase() === "home"
+                                        && pageSettings.homeCount() <= 1)
+                                    return
+                                if (index === pageSettings.selectedIndex)
+                                    pageSettings.selectedIndex = -1
+                                else if (index < pageSettings.selectedIndex)
+                                    pageSettings.selectedIndex--
+                                launchermodular.pageModel.remove(index)
+                            }
+                        }
+
                     }
-                }
-                onPressAndHold: ListView.view.ViewItems.dragMode = !ListView.view.ViewItems.dragMode
 
-                onClicked: {
-                    // The settings page of a page can read and write its own
-                    // configuration in the page model (per-page settings).
-                    pageStack.push(Qt.resolvedUrl(directory+name.split(".")[0].toLowerCase()+"/Settings.qml"),
-                                   { pageIndex: index, pageName: name,
-                                     pageUid: launchermodular.pageModel.get(index).uid });
-                }
+                    Component.onCompleted: {
+                        if (name.split(".")[0].toLowerCase() !== "home") {
+                            actionDelete.visible = true
+                        } else {
+                            actionDelete.visible = pageSettings.homeCount() > 1
+                        }
+                    }
+                    onPressAndHold: pageSettings.selectedIndex = index
+
+                    onClicked: {
+                        // The settings page of a page can read and write its own
+                        // configuration in the page model (per-page settings).
+                        pageStack.push(Qt.resolvedUrl(directory+name.split(".")[0].toLowerCase()+"/Settings.qml"),
+                                       { pageIndex: index, pageName: name,
+                                         pageUid: launchermodular.pageModel.get(index).uid });
+                    }
 
 
-            } // Item
-
-
-            ViewItems.onDragUpdated: {
-                if (event.status === ListItemDrag.Moving) {
-                    model.move(event.from, event.to, 1);
-                }
-            }
-            moveDisplaced: Transition {
-                LomiriNumberAnimation {
-                    property: "x"
-                }
+                } // Item
             }
         }
     } //rectangle settings

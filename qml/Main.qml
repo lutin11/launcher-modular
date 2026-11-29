@@ -21,6 +21,13 @@ MainView {
     objectName: 'mainView'
     applicationName: 'launchermodular.lut11'
     automaticOrientation: true
+    // The application is designed on dark backgrounds. MainView derives the
+    // Lomiri theme from this colour: a light colour selects Ambiance and makes
+    // the labels dark on the dark settings pages, a dark colour selects
+    // SuruDark and keeps them readable. The transparent mode only exists on
+    // desktop; on Ubuntu Touch the window stays opaque.
+    backgroundColor: launchermodular.effectiveBackgroundMode === "none"
+                     && !Platform.isTouch ? "transparent" : "#000000"
 
     width: units.gu(45)
     height: units.gu(75)
@@ -95,6 +102,40 @@ MainView {
     }
 
     readonly property int pageCount: launchermodular.pageModel.count
+
+    // Background mode: "system" (desktop/AccountsService wallpaper),
+    // "default" (wallpaper bundled with the launcher), "custom" (a file
+    // chosen in the picker) or "none" (transparent on desktop). Empty means
+    // the settings predate the mode: keep the old behaviour, where a custom
+    // image was used when present and the system wallpaper otherwise.
+    readonly property string effectiveBackgroundMode: {
+        if (launchermodular.settings.backgroundMode !== "")
+            return launchermodular.settings.backgroundMode
+        return launchermodular.settings.backgroundImage === "" ? "system" : "custom"
+    }
+
+    // Wallpaper shown behind the pages. The custom path is stored as a
+    // filesystem path; Image expects a URL.
+    readonly property string backgroundImageSource: {
+        var mode = launchermodular.effectiveBackgroundMode
+        if (mode === "none")
+            return ""
+        if (mode === "default")
+            return "../assets/wallpaper.png"
+
+        var image = launchermodular.settings.backgroundImage
+        if (mode === "system" || !image || image.length === 0)
+            image = MySettings.getBackgroundFile()
+        if (!image || image.length === 0)
+            return ""
+        if (image.indexOf("file://") === 0)
+            return image
+        // The bundled fallback is relative to this file; leave it untouched.
+        if (image.charAt(0) !== "/")
+            return image
+        return "file://" + String(image).split("/").map(encodeURIComponent).join("/")
+    }
+
     // The page list is filled entry by entry at startup. Loading the pages
     // before it is complete re-created every Loader at each insertion (and
     // therefore reloaded the RSS feeds and other network pages several
@@ -203,6 +244,11 @@ MainView {
 
         property color textColor: '#FFFFFF'
         property color backgroundColor: '#000000'
+        // Empty means the setting predates the explicit mode; Main.qml then
+        // derives it from backgroundImage.
+        property string backgroundMode: ''
+        property string backgroundImage: ''
+        property real backgroundImageOpacity: 1.0
         property real backgroundOpacity: 0.7
         property int backgroundBlur: 0
 
@@ -211,6 +257,9 @@ MainView {
         property bool reverseImagesSort: false
         property int imageSelectedSorting: FolderListModel.Time
         property bool openImageExternally: false
+        // Hide desktop entries whose Icon could not be resolved to a real
+        // image file (the app grid would otherwise show generic placeholders).
+        property bool showOnlyIconApps: false
 
         property string folderMusic: MySettings.getMusicLocation()
         property string folderVideo: MySettings.getVideoLocation()
@@ -425,7 +474,7 @@ MainView {
                 Image {
                     id: backgroundblur
                     anchors.fill: parent;
-                    source: MySettings.getBackgroundFile()
+                    source: launchermodular.backgroundImageSource
                     smooth: true
                     fillMode: Image.PreserveAspectCrop
                     visible: false
@@ -435,6 +484,7 @@ MainView {
                     anchors.fill: backgroundblur
                     source: backgroundblur
                     radius: launchermodular.settings.backgroundBlur
+                    opacity: launchermodular.settings.backgroundImageOpacity
                 }
 
                 Rectangle {
@@ -442,6 +492,12 @@ MainView {
                     anchors.fill: parent
                     color: launchermodular.settings.backgroundColor
                     opacity: launchermodular.settings.backgroundOpacity
+
+                    // This colour layer is the overlay above a wallpaper, or
+                    // the only application background when no image is
+                    // selected. Its opacity therefore stays adjustable in
+                    // every mode: it controls readability and how much of the
+                    // desktop shows through.
                 }
 
                 Rectangle {

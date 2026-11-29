@@ -3,7 +3,7 @@
 
 Name:           launchermodular
 Version:        2.5.0
-Release:        1%{?dist}
+Release:        7%{?dist}
 Summary:        Alternative full-screen launcher for Ubuntu Touch / Lomiri
 
 License:        GPL-3.0-or-later
@@ -72,5 +72,33 @@ install -Dpm0644 launchermodular.svg \
 %{_datadir}/icons/hicolor/scalable/apps/launchermodular.svg
 
 %changelog
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-7
+- Home settings grouped into Applications, Search, Appearance and Widgets,
+  with the shared settings page/section/card components.
+- Keep the option hiding application-grid entries without a real icon.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-6
+- Home settings: optional filtering of the application grid to entries with a
+  real icon file; entries with only the generic placeholder are hidden.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-5
+- Settings UI: shared page/section/card/path components; migrate Picture,
+  Music and Videos settings to the same layout; unify folder selection with
+  the integrated picker and keyboard support.
+
+* Sat Nov 28 2026 Launcher Modular <noreply@example.com> - 2.5.0-4
+- Keep the background opacity adjustable when no wallpaper is selected, and
+  draw the colour layer in that mode instead of leaving a white background.
+
+* Sat Nov 28 2026 Launcher Modular <noreply@example.com> - 2.5.0-3
+- Add default and no-wallpaper (transparent on desktop) background modes while
+  keeping the wallpaper blur and opacity settings.
+- Read the desktop wallpaper on KDE/Plasma, Xfce, LXQt and GSettings desktops.
+- Keep the readable labels in the Home settings.
+
+* Sat Nov 28 2026 Launcher Modular <noreply@example.com> - 2.5.0-2
+- Rebuild with the current QML: readable labels in the Home settings and the
+  wallpaper picker.
+
 * Sat Nov 28 2026 Launcher Modular <noreply@example.com> - 2.5.0-1
 - Initial self-contained desktop RPM for Mageia.

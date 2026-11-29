@@ -135,7 +135,12 @@ From the repository root:
    AppImage under `/opt/launchermodular`, with a wrapper in `/usr/bin` and a
    desktop entry. Build the AppImage first (step 2), then:
    ```
-   docker run --rm      -v "$PWD":/src:ro -v "$PWD/out:/out"      mageia:10      bash -c 'dnf install -y rpm-build tar gzip &&               sh /src/packaging/desktop/build-rpm.sh /src /out'
+   mkdir -p out
+   docker run --rm \
+     -v "$PWD":/src:ro \
+     -v "$PWD/out:/out" \
+     mageia:10 \
+     bash -c 'urpmi --auto rpm-build tar gzip && sh /src/packaging/desktop/build-rpm.sh /src /out'
    ```
    The build needs the Mageia container image (`docker pull mageia:10`) and
    network access to install `rpm-build`.
@@ -143,7 +148,7 @@ From the repository root:
 The results are written to `out/`:
 `launchermodular-<version>-Linux.deb`,
 `Launcher_Modular-<version>-x86_64.AppImage` and
-`launchermodular-<version>-1.mga10.x86_64.rpm`. They run outside Ubuntu Touch
+`launchermodular-<version>-<release>.mga10.x86_64.rpm`. They run outside Ubuntu Touch
 as a normal desktop application: features that need phone services (calls,
 SMS, online accounts, Libertine) hide themselves when unavailable.
 

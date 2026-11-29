@@ -13,6 +13,7 @@ public:
     ~MySettings() = default;
     Q_INVOKABLE QString getBackgroundFile();
     Q_INVOKABLE QString getHomeLocation();
+    Q_INVOKABLE bool isDirectory(const QString &path) const;
     Q_INVOKABLE QString getPicturesLocation();
     Q_INVOKABLE QString getMusicLocation();
     Q_INVOKABLE QString getVideoLocation();

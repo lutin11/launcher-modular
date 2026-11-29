@@ -115,7 +115,7 @@ plugins sont indépendants entre eux** et ne communiquent que par QML.
 | Plugin | Rôle | Qt | Utilisé par |
 |---|---|---|---|
 | `AppHandler` | Inventaire des apps (dossiers XDG `.desktop`, conteneurs Libertine), résolution des icônes de thème, filtres, favoris, désinstallation, lancement `gio`/`gtk-launch` hors Ubuntu Touch | Core, Qml, Quick, DBus | `Main`, `Home`, `home/Settings`, `FavoriteApp` |
-| `MySettings` | Locales utilisateur, fond d'écran via D-Bus AccountsService | Core, Qml, Quick, DBus | `Main`, Musique, Vidéos, Dossiers, Nextcloud, RSS settings, `FavoriteApp`, `Pagemanagement` |
+| `MySettings` | Locales utilisateur, fond d'écran via D-Bus AccountsService puis, hors Ubuntu Touch, fond de la session de bureau (KDE/Plasma, Xfce, LXQt, GNOME/Cinnamon/MATE) | Core, Qml, Quick, DBus | `Main`, Musique, Vidéos, Dossiers, Nextcloud, RSS settings, `FavoriteApp`, `Pagemanagement` |
 | `Terminalaccess` | Exécution de commandes (`QProcess`, `sh -c`), helpers fichiers, détection de l'invite `sudo` | Core, Qml, Quick, DBus | `Home`, `MusicPlayer`, `NextcloudFolders` |
 | `NetworkHelper` | Teste une URL et détecte un flux RSS/Atom | Core, Qml, Quick, DBus | `Rss`, `rss/Settings` |
 | `ContactHelper` | Nom d'un contact depuis son id (backend `galera` codé en dur) | Qml, Quick, DBus, Contacts | `Lastcall`, `Lastmessage` |
@@ -136,7 +136,13 @@ réglages du bord bas, dialogue de création d'icône personnalisée et masque
 pédagogique (`Tutorial`, présenté au premier lancement et relançable depuis
 l'aide). C'est aussi le principal point de couplage : presque toutes les pages,
 widgets et composants référencent `launchermodular`, `settings` et les
-`ListModel` racine.
+`ListModel` racine. Le fond des pages a quatre modes : système (AccountsService
+ou session de bureau), fond embarqué, image personnalisée, ou aucune image ;
+le flou et les opacités restent réglables dans les réglages de Home.
+Le mode sans image ne rend pas la fenêtre transparente sur desktop : la fenêtre
+est ARGB, mais le `Page`/`MainView` de Lomiri peint un fond opaque ; le bureau
+ne peut pas apparaître sans remplacer ce style. Le voile de couleur reste
+affiché et son opacité règle son mélange, ce qui préserve la lisibilité.
 
 ### 6.2 Pages (`qml/pages/`)
 
@@ -209,9 +215,11 @@ Détails, vérifications et limites : `docs/PACKAGING_DESKTOP.md` §10.
 
 **Qt C++** : Core/Gui/Qml/Quick (binaire) ; DBus (AppHandler, MySettings,
 LibertineLauncher…) ; Contacts (ContactHelper) ; Network (NetworkHelper).
-**À l'exécution** : bus D-Bus (AccountsService), `sh`, `lomiri-app-launch`,
-`click` (Ubuntu Touch) ; `gio` ou, à défaut, `gtk-launch` pour lancer les
-entrées `.desktop` hors Ubuntu Touch (`AppHandler::launchApp`).
+**À l'exécution** : bus D-Bus (AccountsService, Plasma pour le fond d'écran),
+`sh`, `lomiri-app-launch`, `click` (Ubuntu Touch) ; `gsettings` sur les
+bureaux GNOME/Cinnamon/MATE (facultatif) ; `gio` ou, à défaut, `gtk-launch`
+pour lancer les entrées `.desktop` hors Ubuntu Touch
+(`AppHandler::launchApp`).
 
 **Modules QML** (résolus à l'exécution, selon le framework — **non vérifiés
 par la CI**) :

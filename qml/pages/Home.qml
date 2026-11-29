@@ -79,6 +79,37 @@ Item {
 
     property bool reloading: false
 
+    // The app grid can hide entries whose icon could not be resolved to a
+    // real file. The inventory contains many such entries on desktop.
+    property bool onlyIconApps: launchermodular.settings.showOnlyIconApps
+    // Original indexes into AppHandler.appsinfo, so the grid model stays a
+    // simple array of integers rather than QObject pointers.
+    property var visibleAppIndexes: []
+
+    function hasUsableIcon(app) {
+        if (!app || !app.icon)
+            return false
+        return app.icon.charAt(0) === "/"
+                && (app.icon.endsWith(".png") || app.icon.endsWith(".svg"))
+    }
+
+    function refreshVisibleApps() {
+        var indexes = []
+        for (var appIndex = 0; appIndex < AppHandler.appsinfo.length; appIndex++) {
+            var app = AppHandler.appsinfo[appIndex]
+            if (!onlyIconApps || hasUsableIcon(app))
+                indexes.push(appIndex)
+        }
+        visibleAppIndexes = indexes
+    }
+
+    onOnlyIconAppsChanged: refreshVisibleApps()
+
+    Connections {
+        target: AppHandler
+        function onAppinfoChanged() { home.refreshVisibleApps() }
+    }
+
     // Elements the guided tour (qml/components/Tutorial.qml) points at. A page
     // may expose such a map by name; the tour skips the steps of a page which
     // offers none.
@@ -167,6 +198,7 @@ Item {
         listCustomIcon.model = ""
         listCustomIcon.model = launchermodular.customIconModel
         AppHandler.sort()
+        home.refreshVisibleApps()
         refreshFavorites()
         if (launchermodular.settings.widgetVisibleWeather){
             weatherWidget.modelWeather.reload()
@@ -488,12 +520,14 @@ Item {
                     cellWidth: Math.floor(width/Math.floor(width/iconbasesize))
 
                     focus: true
-                    model: AppHandler.appsinfo.length
+                    model: home.visibleAppIndexes
                     interactive: false
 
                     delegate: Item {
                         width: gview.cellWidth
                         height: gview.iconbasesize
+                        property int appIndex: modelData
+                        property var app: AppHandler.appsinfo[appIndex]
 
                         Item {
                             id: itemApp
@@ -507,8 +541,8 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width
                                 height: parent.height
-                                source: AppHandler.appsinfo[index].icon && (AppHandler.appsinfo[index].icon.endsWith(".png") || AppHandler.appsinfo[index].icon.endsWith(".svg"))
-                                        ? AppHandler.appsinfo[index].icon
+                                source: app && app.icon && (app.icon.endsWith(".png") || app.icon.endsWith(".svg"))
+                                        ? app.icon
                                         : "../../assets/placeholder-app-icon.svg"
                                 visible: if (launchermodular.settings.iconStyle == "none") { true;}else{ false;}
                             }
@@ -538,8 +572,8 @@ Item {
                                 Dialog {
                                     id: appsDialogue
 
-                                    title: AppHandler.appsinfo[index].name
-                                    text: AppHandler.appsinfo[index].getProp("Comment")
+                                    title: app ? app.name : ""
+                                    text: app ? app.getProp("Comment") : ""
 
                                     Item {
                                         height: units.gu(5)
@@ -547,7 +581,7 @@ Item {
                                         Button {
                                             anchors.left: parent.left
                                             id: uninstallButton
-                                            text: AppHandler.appsinfo[index].getProp("package_name") ? i18n.tr("Uninstall") : i18n.tr("Remove")
+                                            text: app && app.getProp("package_name") ? i18n.tr("Uninstall") : i18n.tr("Remove")
                                             height: units.gu(4)
                                             width: (parent.width/2)-units.gu(2)
                                             contentItem: Text {
@@ -564,22 +598,24 @@ Item {
                                                 color: "#0E8420"
                                             }
                                             onClicked: {
+                                                if (!app)
+                                                    return
                                                 PopupUtils.close(appsDialogue);
 
-                                                if (AppHandler.appsinfo[index].getProp("package_name")){
+                                                if (app.getProp("package_name")){
                                                     // Uninstalling a click package runs
                                                     // "sudo -S click unregister". Outside Ubuntu
                                                     // Touch the command does not exist and the
                                                     // password would be asked for nothing.
                                                     if (Platform.canUninstallApps) {
-                                                        Terminalaccess.run("sudo -S click unregister --user=phablet "+AppHandler.appsinfo[index].getProp("package_name").split("_")[0])
+                                                        Terminalaccess.run("sudo -S click unregister --user=phablet "+app.getProp("package_name").split("_")[0])
                                                     } else {
                                                         console.log("Uninstall skipped: click tool not available")
                                                     }
 
                                                 } else {
                                                     for (var i = 0; i < launchermodular.customIconModel.count; i++) {
-                                                        if (AppHandler.appsinfo[index].name == launchermodular.customIconModel.get(i).name) {
+                                                        if (app.name == launchermodular.customIconModel.get(i).name) {
                                                             launchermodular.customIconModel.remove(i)
                                                             launchermodular.getCustomIconArray()
 
@@ -615,7 +651,8 @@ Item {
                                 anchors.fill: parent
                                 onClicked: {
                                     Haptics.play();
-                                    listColumnApps.doAction(AppHandler.appsinfo[index])
+                                    if (app)
+                                        listColumnApps.doAction(app)
                                 }
                                 onPressAndHold: {
                                     Haptics.play();
@@ -632,7 +669,7 @@ Item {
                             width: parent.width
                             font.pixelSize: units.gu(1.5)
                             wrapMode: Text.Wrap
-                            text: AppHandler.appsinfo[index].name;
+                            text: app ? app.name : "";
                             color: launchermodular.settings.textColor
                          }
 
@@ -663,6 +700,7 @@ Item {
                     //AppHandler.appsinfo.push(settingsButton)
 
                     AppHandler.sort()
+                    home.refreshVisibleApps()
                     refreshFavorites()
                     if (DEBUG_MODE) {
                         console.log(AppHandler.appsinfo[0].name);
