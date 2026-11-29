@@ -535,6 +535,9 @@ private fun pageDescription(type: PageType): String = stringResource(
         PageType.RSS -> R.string.onboarding_page_rss
         PageType.FOLDERS -> R.string.onboarding_page_folders
         PageType.NEXTCLOUD_CALENDAR -> R.string.onboarding_page_nextcloud_calendar
+        PageType.TV_GUIDE -> R.string.onboarding_page_tv_guide
+        PageType.KODI -> R.string.onboarding_page_kodi
+        PageType.TVHEADEND -> R.string.onboarding_page_tvheadend
     }
 )
 

@@ -458,6 +458,9 @@ private fun PageContent(
         PageType.RSS -> RssPage()
         PageType.FOLDERS -> FoldersPage()
         PageType.NEXTCLOUD_CALENDAR -> NextcloudCalendarPage(page.id)
+        PageType.TV_GUIDE -> TvGuidePage()
+        PageType.KODI -> KodiPage()
+        PageType.TVHEADEND -> TvheadendPage()
     }
 }
 
@@ -1489,6 +1492,9 @@ internal fun pageTypeLabel(type: PageType): String = stringResource(
         PageType.RSS -> R.string.page_rss
         PageType.FOLDERS -> R.string.page_folders
         PageType.NEXTCLOUD_CALENDAR -> R.string.page_nextcloud_calendar
+        PageType.TV_GUIDE -> R.string.page_tv_guide
+        PageType.KODI -> R.string.page_kodi
+        PageType.TVHEADEND -> R.string.page_tvheadend
     }
 )
 
@@ -1505,6 +1511,9 @@ internal fun pageIconRes(type: PageType): Int = when (type) {
     PageType.RSS -> R.drawable.ic_page_rss
     PageType.FOLDERS -> R.drawable.ic_page_folders
     PageType.NEXTCLOUD_CALENDAR -> R.drawable.ic_page_nextcloudcalendar
+    PageType.TV_GUIDE -> R.drawable.ic_page_tv
+    PageType.KODI -> R.drawable.ic_page_kodi
+    PageType.TVHEADEND -> R.drawable.ic_page_tvheadend
 }
 
 @Composable

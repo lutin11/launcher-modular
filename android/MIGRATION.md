@@ -149,6 +149,15 @@ Home patterns to reuse:
   emulator, including persistence after restart.
 - **RSS** — first version: feed list, refresh, RSS/Atom parsing, article
   opening. No offline cache. Tested with a local mock feed.
+- **TV guide** — XMLTV sources by detected country with custom URL fallback,
+  ZIP/GZIP/plain parsing, channel selection and a two-day grid. Tested against
+  a local ZIP source; no M3U stream playback.
+- **Kodi** — JSON-RPC remote with settings and a connection test. Tested
+  against a local JSON-RPC mock; no real Kodi server validation yet.
+- **Tvheadend** — two-day EPG via the server-side filters, channel cap,
+  one-off recording and upcoming/finished recording lists with cancellation
+  and deletion. Tested against a local API mock; the real server still needs
+  credentials.
 - **Music** — first version: MediaStore list, search, basic MediaPlayer
   playback. Stops when leaving the page; no playlists/queue/shuffle yet.
 - **Videos** — first version: MediaStore list, search, external player.
@@ -166,10 +175,11 @@ device (API 26–32) and on API 33+ with the granular media permissions.
 - Build with `./gradlew --no-daemon assembleDebug`.
 - Test on `lm30` (API 30) and `lm26` (API 26); an API 26 Google APIs image is
   installed.
-- WebDAV/CalDAV tests use a local mock on the emulator host (`10.0.2.2`).
-  Debug builds only allow cleartext to that host through
-  `app/src/debug/res/xml/network_security_config.xml`; release builds keep the
-  default HTTPS policy.
+- WebDAV/CalDAV/TV/Kodi tests use a local mock on the emulator host
+  (`10.0.2.2`). The application permits cleartext HTTP because Kodi and
+  Tvheadend are commonly served over HTTP on a LAN and XMLTV sources may use
+  it; prefer HTTPS wherever possible. Debug builds additionally trust the
+  `10.0.2.2` host through `app/src/debug/res/xml/network_security_config.xml`.
 - No test data, credentials or debug endpoints may remain in the release
   source or the final APK.
 - Verify the empty/loading/error paths, permission denial, rotation, insets,

@@ -15,7 +15,10 @@ enum class PageType(val key: String) {
     MUSIC("music"),
     RSS("rss"),
     FOLDERS("folders"),
-    NEXTCLOUD_CALENDAR("nextcloud_calendar");
+    NEXTCLOUD_CALENDAR("nextcloud_calendar"),
+    TV_GUIDE("tv_guide"),
+    KODI("kodi"),
+    TVHEADEND("tvheadend");
 
     companion object {
         fun fromKey(key: String): PageType? = values().firstOrNull { it.key == key }

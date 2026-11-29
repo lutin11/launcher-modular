@@ -78,7 +78,8 @@ is not modified.
   (WebDAV browser), **Nextcloud calendar** (read-only day/week/month CalDAV
   calendar),
   **Calendar** (read-only system agenda), **Todo**, **RSS**, **Music**,
-  **Videos**, **Pictures** and **Folders** (SAF browser);
+  **Videos**, **Pictures**, **Folders** (SAF browser), **TV guide**,
+  **Kodi** and **Tvheadend**;
 - French and English resources.
 - Settings include a **default launcher** action: Android shows its own
   confirmation/settings screen; the application cannot replace the current
@@ -145,6 +146,31 @@ first functional versions:
 - **Todo** supports add, complete and delete, stored locally.
 - **RSS** supports feeds, refresh and article opening; there is no offline
   cache yet.
+- **TV guide** reads an XMLTV source (plain XML, GZIP or ZIP) and shows a
+  channel-by-channel programme grid for today and the next day, with
+  previous/next day navigation and programme details. The source defaults to
+  a built-in preset for the detected country (France uses XMLTV.fr, the
+  United Kingdom uses the Freeview EPG and the United States uses the Kanya
+  guide); any other country can use a custom URL. The source is downloaded
+  once, cached on disk and parsed as a stream, and the channel list can be
+  searched and selected. Programme descriptions remain in their source
+  language. There is no M3U stream playback and no automatic refresh.
+- **Kodi** controls a Kodi web server over JSON-RPC: host, port, optional
+  credentials and HTTPS, connection status, current media with progress,
+  play/pause, stop, previous/next, 10-second seeks, volume/mute and a
+  directional pad with Back/Home/Info/Menu. Settings include a connection
+  test. Kodi's web server must be enabled in Kodi (Settings → Services →
+  Control → Allow remote control via HTTP). The Kodi and Tvheadend passwords
+  are stored in `SharedPreferences` in clear text, like the Nextcloud app
+  password.
+- **Tvheadend** connects to the Tvheadend web API with any URL, port or base
+  path (HTTPS included, for example `https://tv.example.com`), optional basic
+  authentication and a maximum channel count. The guide loads a two-day EPG
+  window using the server-side EPG filters, shows the programme grid and lets
+  the user record a programme; the Recordings tab lists upcoming, active and
+  finished recordings, can cancel a scheduled or active one and can delete a
+  finished recording. The first DVR profile returned by the server is used
+  for one-off recordings.
 - **Music** lists audio from MediaStore and plays with the platform
   `MediaPlayer`; playback stops when the Music page is left. There is no
   playlist/queue/shuffle management yet.
@@ -154,8 +180,9 @@ first functional versions:
   folder. Search and font settings are not ported yet.
 
 Still not implemented: Android widgets (`AppWidgetHost`), background media
-service, RSS offline cache, Nextcloud calendar writes/recurrence, backup and
-dock. The Home widgets read the **system** call log, SMS and calendar; other
+service, RSS/TV offline caches, Nextcloud calendar writes/recurrence, backup
+and dock. The TV guide, Kodi and Tvheadend pages keep their data in memory or
+in a local cache; they do not run background refreshes. The Home widgets read the **system** call log, SMS and calendar; other
 Nextcloud data will be added later. The notes are stored locally in
 `SharedPreferences`; the Nextcloud for Notes is the WebDAV exchange described
 above.
@@ -181,8 +208,14 @@ the emulator CalendarProvider to test the calendar shortcut.
 The Nextcloud WebDAV exchange and Notes sync were validated against a local
 mock (MKCOL, PROPFIND, PUT, GET, connection test before saving), and the
 Nextcloud calendar against a mock CalDAV REPORT. They have not yet been run
-against a real Nextcloud. RSS was validated against a local feed, Todo and
-page navigation were exercised on the emulator. The MediaStore pages show
+against a real Nextcloud. RSS, the TV guide, Kodi and Tvheadend were validated
+against local mocks: a ZIP XMLTV source with channel selection, two-day grids
+and day navigation; Kodi JSON-RPC status, play/pause and volume; Tvheadend
+EPG filtering, DVR profile selection, scheduling, cancellation and the
+upcoming/finished lists. `https://tv.cgdk.ovh` was reachable and returned its
+authentication challenge, but no real Tvheadend credentials were available, so
+recording against that server remains to be validated. Todo and page
+navigation were exercised on the emulator. The MediaStore pages show
 their permission/empty states, but the API 30 emulator currently exposes only
 URI-granted media to this target SDK; real-device media access remains to be
 validated. The weather card requires a real OpenWeatherMap API key; the
