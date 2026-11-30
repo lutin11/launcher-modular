@@ -3,7 +3,7 @@
 
 Name:           launchermodular
 Version:        2.5.0
-Release:        24%{?dist}
+Release:        25%{?dist}
 Summary:        Alternative full-screen launcher for Ubuntu Touch / Lomiri
 
 License:        GPL-3.0-or-later
@@ -72,6 +72,11 @@ install -Dpm0644 launchermodular.svg \
 %{_datadir}/icons/hicolor/scalable/apps/launchermodular.svg
 
 %changelog
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-25
+- Normalise the page icons (calendar, clock, folders, Home, Kodi, Music,
+  Nextcloud, Notes, Pictures, RSS, Tasks, TV guide, TVHeadend and Videos) so
+  they keep the same optical size in Page management and page setup.
+
 * Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-24
 - TV guide: show the end date in the time-window and programme labels when
   they cross midnight.

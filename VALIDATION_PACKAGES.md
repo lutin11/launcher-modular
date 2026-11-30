@@ -74,10 +74,10 @@ tableau des sections suivantes reste un **journal de contrôle** : une coche
   la grille a été vérifié avec la valeur activée et désactivée (les entrées
   sans icône réelle disparaissent quand il est actif). L'interaction du
   `Switch` elle-même n'a pas pu être validée par événements synthétiques.
-- Le RPM `2.5.0-24` est construit dans `out/` et contient toutes les pages et
+- Le RPM `2.5.0-25` est construit dans `out/` et contient toutes les pages et
   corrections précédentes, la page TV guide XMLTV/IPTV avec sélection des
   chaînes et sources compressées, la page Kodi avec sa grille PVR, la page
-  TVHeadend et le chiffrement SecureStore. Les `-4` à `-23` sont antérieurs.
+  TVHeadend et le chiffrement SecureStore. Les `-4` à `-24` sont antérieurs.
 - Home Settings est réorganisée en sections Applications, Search, Appearance
   et Widgets, avec cartes et descriptions. La page a été rendue et parcourue
   dans l'AppImage ; les curseurs, sélecteurs et interrupteurs s'affichent, sans
@@ -98,14 +98,15 @@ tableau des sections suivantes reste un **journal de contrôle** : une coche
   tous widgets masqués, flou d'arrière-plan actif, grille d'icônes. Non
   revérifié sur appareil ; les chiffres ne valent pas validation device.
 - Livrables du build courant : AppImage SHA-256
-  `7562244131251bc2342034bd1167ab4d16d9734d21a8706e26e47c9463477b0a`,
-  `.deb` `04424deffd4a5337440f2bfd1c1743d4003bf2e455507d5136500255fd6b5ba7`,
-  RPM `2.5.0-24` `54fd4dbf40b41221c1eb704535af0e000a248f31077f4c16b6f90f6cf330b64d`.
+  `59ca8cc687ef6e7e7c748d5c945bfd78c1de962273ef5a2e70f936d0f3337b8d`,
+  `.deb` `3c4f6210d0b4ec89967fe780b3d42f6fb8ed458f26e872ca71ede6321a2efe82`,
+  RPM `2.5.0-25` `d5f59fe2932b9a605533800d32c5861d0f3428cacb30557c295f4e6f1204cec2`.
   Les QML `pages/TvGuide.qml`, `pages/tvguide/Settings.qml`,
   `pages/TvHeadend.qml`, `pages/tvheadend/Settings.qml`,
   `pages/Kodi.qml` et `pages/kodi/TvGrid.qml` extraits de l'AppImage ont le
   même SHA-256 que les sources ; `TvGuide.qml` et `tvguide/Settings.qml` ont
-  été revérifiés dans le paquet `-24`.
+  été revérifiés dans le paquet `-24`. Dans `-25`, `Pagemanagement.qml` et les
+  quinze `icon.svg` de pages ont été vérifiés dans l'AppImage extraite.
 - Fin de visite guidée : « Get started » ouvre `PagesSetup.qml`, qui propose
   les pages embarquées absentes et dont les modules sont présents. Les pages
   cochées sont ajoutées au modèle et `settings.page` est enregistré tout de
@@ -177,6 +178,11 @@ tableau des sections suivantes reste un **journal de contrôle** : une coche
 - `XmltvHelper` : décompression gzip/zip et cache XML local, dépendance zlib
   ajoutée à `clickable.yaml`. Le cache est rafraîchi après six heures ; la
   page peut l'utiliser hors ligne. À valider sur appareil.
+- Page management : les icônes de pages ont été recadrées via leur `viewBox`
+  pour occuper la même dimension optique (environ 30 px dans un emplacement
+  de 4 gu). Vérifié sur desktop dans le dialogue « Choose a page » ; les
+  icônes Calendar, Clock, Folders, Home, Kodi, Music et les suivantes sont
+  alignées. Les pages personnalisées gardent l'icône fournie par l'utilisateur.
 - Sécurité : `SecureStore` chiffre les mots de passe en AES-256-GCM avec une
   clé locale 0600. Vérifié sur desktop : `nextcloudPassword`, les clés
   `kodiPassword` (et l'ancien `tvheadendPassword` éventuel) et les mots de passe de

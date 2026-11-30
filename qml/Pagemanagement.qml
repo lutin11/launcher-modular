@@ -99,6 +99,9 @@ Page {
                                 source: Image {
                                     id: customPageImage
                                     source: "pages/" + fileBaseName.toLowerCase() + "/assets/icon.svg"
+                                    sourceSize.width: units.gu(4)
+                                    sourceSize.height: units.gu(4)
+                                    asynchronous: true
                                     smooth: true
                                 }
                                 SlotsLayout.position: SlotsLayout.Leading;
@@ -164,6 +167,9 @@ Page {
                                 source: Image {
                                     id: pageImage
                                     source: "pages/" + fileBaseName.toLowerCase() + "/assets/icon.svg"
+                                    sourceSize.width: units.gu(4)
+                                    sourceSize.height: units.gu(4)
+                                    asynchronous: true
                                     smooth: true
                                 }
                                 SlotsLayout.position: SlotsLayout.Leading;
