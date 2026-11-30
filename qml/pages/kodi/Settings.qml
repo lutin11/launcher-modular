@@ -2,7 +2,9 @@ import QtQuick 2.12
 import QtQuick.Controls 2.2
 import Lomiri.Components 1.3
 import NetworkHelper 1.0
+import SecureStore 1.0
 import "../../components"
+import "../../helpers/UrlGuard.js" as UrlGuard
 
 // Settings of one Kodi remote page. The JSON-RPC endpoint is normally
 // /jsonrpc on Kodi's web server.
@@ -19,6 +21,13 @@ SettingsPage {
     property bool testing: false
     property int testCounter: 0
     property var testCallbacks: ({})
+
+    // Credentials over plain http to a machine outside the local network are
+    // readable in transit: warn the user where they type them.
+    property bool insecureCredentials:
+            serverField.text.trim().toLowerCase().indexOf("http://") === 0
+            && (userField.text.length > 0 || passwordField.text.length > 0)
+            && !UrlGuard.isLocalHostUrl(serverField.text.trim())
 
     function pageConfig() {
         if (pageUid.length > 0) {
@@ -49,6 +58,19 @@ SettingsPage {
     }
 
     function saveConfig() {
+        // The password is encrypted by setPageConfig. Without a usable key
+        // SecureStore refuses to encrypt: keep the previously stored password
+        // instead of writing a plain-text one, and say so.
+        if (passwordField.text.length > 0 && !SecureStore.keyReady()) {
+            statusText = i18n.tr("Secrets cannot be encrypted on this device. The password was not saved.")
+            statusIsError = true
+            launchermodular.setPageConfig(pageUid, {
+                "kodiUrl": serverField.text.trim().replace(/\/+$/, ""),
+                "kodiUser": userField.text,
+                "kodiPassword": pageConfig().kodiPassword || ""
+            })
+            return
+        }
         var config = {
             "kodiUrl": serverField.text.trim().replace(/\/+$/, ""),
             "kodiUser": userField.text,
@@ -138,6 +160,14 @@ SettingsPage {
                     width: parent.width
                     echoMode: TextInput.Password
                     inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
+                }
+
+                Label {
+                    width: parent.width
+                    visible: pageSettings.insecureCredentials
+                    wrapMode: Text.WordWrap
+                    color: "#E95420"
+                    text: i18n.tr("Credentials would be sent unencrypted. Use an https address, or a password dedicated to this device.")
                 }
 
                 Row {

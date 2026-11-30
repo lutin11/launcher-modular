@@ -6,7 +6,9 @@ import Lomiri.Components 1.3
 import Lomiri.Components.ListItems 1.3 as ListItemHeader
 import Lomiri.Components.Themes 1.3
 import QtQuick.Layouts 1.12
+import SecureStore 1.0
 import "../../components"
+import "../../helpers/UrlGuard.js" as UrlGuard
 
 // Settings of one "Nextcloud folders" page.
 //
@@ -54,10 +56,17 @@ Page {
     // Without a page context (never reached from Pagemanagement) the global
     // settings are updated, as before.
     function saveConfig() {
+        // Without a usable encryption key, keep the previously stored password
+        // rather than writing a plain-text one (see the Kodi settings).
+        var password = appPasswordField.text
+        if (password.length > 0 && !SecureStore.keyReady()) {
+            errorMessage = i18n.tr("Secrets cannot be encrypted on this device. The password was not saved.")
+            password = pageConfig().nextcloudPassword || launchermodular.getNextcloudPassword() || ""
+        }
         var config = {
             "nextcloudUrl": serverUrlField.text,
             "nextcloudUser": usernameField.text,
-            "nextcloudPassword": appPasswordField.text,
+            "nextcloudPassword": password,
             "nextcloudBasePath": basePathField.text.length > 0 ? basePathField.text : "/"
         }
         if (pageUid.length > 0) {
@@ -213,6 +222,14 @@ Page {
                         wrapMode: Text.WordWrap
                         color: "#AEA79F"
                         text: i18n.tr("Use a dedicated app password (Nextcloud Settings → Security → Devices & sessions), not your main account password. It can be revoked independently at any time.")
+                    }
+                    Label {
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        color: "#E95420"
+                        visible: serverUrlField.text.trim().toLowerCase().indexOf("http://") === 0
+                                 && !UrlGuard.isLocalHostUrl(serverUrlField.text.trim())
+                        text: i18n.tr("This server is reached over unencrypted http: the credentials and the files would be readable in transit. Use an https address.")
                     }
                 }
 

@@ -2,7 +2,9 @@ import QtQuick 2.12
 import QtQuick.Controls 2.2
 import Lomiri.Components 1.3
 import NetworkHelper 1.0
+import SecureStore 1.0
 import "../../components"
+import "../../helpers/UrlGuard.js" as UrlGuard
 
 // Settings of one TVHeadend page. Passwords are encrypted by SecureStore when
 // setPageConfig() writes the page configuration.
@@ -19,6 +21,13 @@ SettingsPage {
     property bool testing: false
     property int testCounter: 0
     property var testCallbacks: ({})
+
+    // Credentials over plain http to a machine outside the local network are
+    // readable in transit: warn the user where they type them.
+    property bool insecureCredentials:
+            serverField.text.trim().toLowerCase().indexOf("http://") === 0
+            && (userField.text.length > 0 || passwordField.text.length > 0)
+            && !UrlGuard.isLocalHostUrl(serverField.text.trim())
 
     function pageConfig() {
         if (pageUid.length > 0) {
@@ -46,6 +55,20 @@ SettingsPage {
     function saveConfig() {
         var hours = Math.max(1, Math.min(48, parseInt(hoursField.text) || 6))
         var channels = Math.max(1, Math.min(200, parseInt(channelsField.text) || 12))
+        // Without a usable encryption key, keep the previously stored password
+        // rather than writing a plain-text one (see the Kodi settings).
+        if (passwordField.text.length > 0 && !SecureStore.keyReady()) {
+            statusText = i18n.tr("Secrets cannot be encrypted on this device. The password was not saved.")
+            statusIsError = true
+            launchermodular.setPageConfig(pageUid, {
+                "tvheadendUrl": serverField.text.trim().replace(/\/+$/, ""),
+                "tvheadendUser": userField.text,
+                "tvheadendPassword": pageConfig().tvheadendPassword || "",
+                "tvheadendHours": hours,
+                "tvheadendChannels": channels
+            })
+            return
+        }
         launchermodular.setPageConfig(pageUid, {
             "tvheadendUrl": serverField.text.trim().replace(/\/+$/, ""),
             "tvheadendUser": userField.text,
@@ -131,6 +154,14 @@ SettingsPage {
                     width: parent.width
                     echoMode: TextInput.Password
                     inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
+                }
+
+                Label {
+                    width: parent.width
+                    visible: pageSettings.insecureCredentials
+                    wrapMode: Text.WordWrap
+                    color: "#E95420"
+                    text: i18n.tr("Credentials would be sent unencrypted. Use an https address, or a password dedicated to this device.")
                 }
 
                 Label { text: i18n.tr("Hours shown"); color: "#FFFFFF" }

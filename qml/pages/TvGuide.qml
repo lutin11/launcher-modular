@@ -5,6 +5,7 @@ import Lomiri.Components.Popups 1.3
 import NetworkHelper 1.0
 import XmltvHelper 1.0
 import QtQuick.XmlListModel 2.12
+import "../helpers/UrlGuard.js" as UrlGuard
 
 // TV guide built from internet sources: channels come from an IPTV M3U
 // playlist, programmes from an XMLTV file. No TVHeadend or Kodi server is
@@ -404,8 +405,14 @@ Item {
     }
 
     function watchSelectedProgram() {
-        if (selectedChannel && selectedChannel.stream.length > 0)
+        if (!selectedChannel || selectedChannel.stream.length === 0)
+            return
+        // The stream URL comes from a remote m3u playlist: only web and
+        // streaming schemes, never file: or another local handler.
+        if (UrlGuard.isStreamUrl(selectedChannel.stream))
             Qt.openUrlExternally(selectedChannel.stream)
+        else
+            console.log("Stream URL refused: " + selectedChannel.stream)
     }
 
     Component {
