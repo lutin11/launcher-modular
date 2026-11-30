@@ -504,15 +504,16 @@ Pas de dépendance C++ vers un autre plugin.
 
 Liste complète, détails et priorités : `KNOWN_ISSUES.md`.
 
-- Sécurité : exécution de commandes shell et `sudo -S` ;
-  identifiants Nextcloud/Kodi/TVHeadend chiffrés mais clé locale à côté ;
-  `Qt.openUrlExternally` sur les actions d'icônes personnalisées ; évaluation
-  JS dans `CalculatorHelper`.
+- Sécurité : traitée par l'audit de 2026-11 (voir `SECU.md`) — exécution de
+  commandes shell `sudo -S` avec allow-list et mode développeur ;
+  identifiants Nextcloud/Kodi/TVHeadend chiffrés sans repli en clair mais clé
+  locale à côté (limite documentée) ; `Qt.openUrlExternally` validé par
+  `qml/helpers/UrlGuard.js` ; évaluation JS `CalculatorHelper` mono-ligne.
 - Robustesse : lancement Libertine synchrone dans le thread GUI ; `Terminalaccess`
   bloquant et mono-processus ; propriété `rssFeedChanged` non déclarée ;
   pointeurs bruts `AppInfo` ; sauvegarde uniquement à la destruction.
-- Portabilité : chemin d'import arm64 codé en dur dans `main.cpp` ;
-  dépendances `clickable.yaml` obsolètes ; modules QML legacy à vérifier sur
-  24.04 ; backend contacts `galera` codé en dur.
+- Portabilité : dépendances `clickable.yaml` obsolètes ; modules QML legacy à
+  vérifier sur 24.04 ; backend contacts `galera` codé en dur. (Le chemin
+  d'import arm64 de `main.cpp` est corrigé : `__ARCH_TRIPLET__`.)
 - Maintenabilité : fichiers QML monolithiques, logique métier dans les vues,
   aucun test, fichiers parasites suivis dans le dépôt.

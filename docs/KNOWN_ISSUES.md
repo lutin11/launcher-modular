@@ -15,6 +15,11 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 
 ## 1. Security (high priority)
 
+> Status (2026-11): items 1 to 4 were addressed on branch
+> `feature/security-hardening` — see `SECU.md` for the full treatment, the
+> remaining residual risks and the validation still to be done on a device.
+> The `unconfined` template itself is unchanged (deliberate decision, below).
+
 > The `unconfined` AppArmor template (`launchermodular.apparmor`) is a
 > **deliberate decision, not an issue**: the app's purpose — running shell
 > commands (`Terminalaccess`, `terminal:///` icons, Libertine launching) and
@@ -41,18 +46,30 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
    mechanism breaks on any account other than `phablet`. Fragile by design;
    at minimum remove the default password from the placeholder, ideally
    restrict commands to an allow-list and drop the `sudo` path.
+   *Fixed on `feature/security-hardening`*: placeholder and labels translated,
+   prompt matched by regex with `LC_ALL=C` (any account/locale), allow-list of
+   commands enforced in C++ unless developer mode is on, package name
+   validated. `pkexec` remains a possible future step (see `SECU.md` S1).
 2. **Stored credentials**: Nextcloud, Kodi and TVHeadend passwords are
    encrypted with `SecureStore` (AES-256-GCM); the 0600 key file lives next to
    the settings, so a local attacker able to read the whole profile can still
    decrypt them. Credentials are sent as `Authorization: Basic` over WebDAV /
    JSON-RPC; `https` is not enforced in the settings pages. Recommend an app
    password where the server supports one.
+   *Fixed on `feature/security-hardening`*: SecureStore never falls back to
+   plain text (storage refused with a visible message when the key is
+   unavailable), `apiOpenWeatherMap` joins the encrypted keys and is migrated,
+   weather forecasts use https, http-plus-credentials warnings in the server
+   settings, response size capped (see `SECU.md` S2/S3).
 3. **JavaScript evaluation of user input** (`plugins/CalculatorHelper/`):
    the expression is filtered by a restricted regex before
    `QJSEngine::evaluate`, which limits the risk, but "eval on user input"
    stays a fragile pattern (the regex allows `\s`, hence newlines, and the
    input is evaluated multi-line). A dedicated arithmetic parser would be
    safer.
+   *Fixed on `feature/security-hardening`*: the regex no longer accepts
+   newlines (spaces only), so the evaluated expression is strictly single-line
+   (see `SECU.md` S5). A dedicated parser stays an improvement candidate.
 4. **`Qt.openUrlExternally` on custom-icon actions** (`qml/pages/Home.qml`):
    a custom icon's action string is passed as-is (arbitrary schemes accepted;
    a `browser:///` prefix is stripped in one branch). The search bar is *not*
@@ -60,6 +77,11 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
    text directly and sends everything else, URL-encoded, to the configured
    search engine. Residual risk: imported icon collections carrying exotic
    schemes — validate the scheme at icon creation or at launch.
+   *Fixed on `feature/security-hardening`*: shared validator
+   `qml/helpers/UrlGuard.js` — schemes checked at icon creation and at launch;
+   RSS item URLs limited to http/https; IPTV streams to http/https/rtsp/rtmp;
+   `internal:///` limited to bundled pages and `~/.launchermodular/pages`
+   (see `SECU.md` S4/S9).
 
 ## 2. Responsiveness and robustness
 
@@ -122,6 +144,9 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
    never uses it. → Use the macro (or `QLibraryInfo`); otherwise the
    amd64/armhf builds (present in CI!) rely on incidental import resolution.
    Verify with an amd64 desktop run.
+   *Fixed*: `main.cpp` now uses `__ARCH_TRIPLET__` and
+   `LAUNCHERMODULAR_IMPORT_DIR` (`CMakeLists.txt`); this item is obsolete and
+   kept only as history.
 2. **Stale build dependencies**: `clickable.yaml` declares
    `libpam0g-dev` and `libgsettings-qt-dev` in `dependencies_target`, but
    neither PAM nor GSettings appears anywhere in the code. Conversely, the
