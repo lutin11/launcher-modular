@@ -27,6 +27,17 @@ SecureStore::SecureStore(QObject *parent)
 {
 }
 
+SecureStore::~SecureStore()
+{
+    OPENSSL_cleanse(m_key.data(), m_key.size());
+    m_key.clear();
+}
+
+bool SecureStore::keyReady()
+{
+    return key().size() == 32;
+}
+
 QString SecureStore::keyPath() const
 {
     QString directory = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
@@ -60,7 +71,10 @@ QByteArray SecureStore::key()
     QDir().mkpath(QFileInfo(file).absolutePath());
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         qWarning() << "SecureStore: cannot write" << keyPath();
-        return generated; // still usable for this session
+        // An ephemeral key would encrypt data that becomes undecryptable at
+        // the next start: refuse to work instead of pretending success.
+        OPENSSL_cleanse(const_cast<char *>(generated.constData()), generated.size());
+        return QByteArray();
     }
     file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     file.write(generated);
@@ -78,20 +92,20 @@ QString SecureStore::encrypt(const QString &plainText)
 
     const QByteArray secret = key();
     if (secret.size() != 32)
-        return plainText; // never lose a password because of a local key error
+        return QString(); // never store a secret in plain text
 
     const QByteArray iv = randomBytes(12);
     if (iv.size() != 12)
-        return plainText;
+        return QString();
 
     EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
     if (!ctx)
-        return plainText;
+        return QString();
 
     QByteArray cipher(plainText.toUtf8().size() + 16, 0);
     int length = 0;
     int total = 0;
-    const QByteArray input = plainText.toUtf8();
+    QByteArray input = plainText.toUtf8();
     bool ok = EVP_EncryptInit_ex(ctx, EVP_aes_256_gcm(), nullptr,
                                  reinterpret_cast<const unsigned char *>(secret.constData()),
                                  reinterpret_cast<const unsigned char *>(iv.constData())) == 1;
@@ -109,11 +123,13 @@ QString SecureStore::encrypt(const QString &plainText)
     if (ok)
         ok = EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_GET_TAG, tag.size(), tag.data()) == 1;
     EVP_CIPHER_CTX_free(ctx);
+    OPENSSL_cleanse(input.data(), input.size());
     if (!ok)
-        return plainText;
+        return QString();
 
     cipher.resize(total);
     const QByteArray payload = iv + tag + cipher;
+    OPENSSL_cleanse(cipher.data(), cipher.size());
     return QString::fromLatin1(kPrefix) + QString::fromLatin1(payload.toBase64());
 }
 
@@ -162,8 +178,12 @@ QString SecureStore::decrypt(const QString &storedText)
     if (ok)
         total += length;
     EVP_CIPHER_CTX_free(ctx);
-    if (!ok)
+    if (!ok) {
+        OPENSSL_cleanse(plain.data(), plain.size());
         return QString();
+    }
     plain.resize(total);
-    return QString::fromUtf8(plain);
+    QString result = QString::fromUtf8(plain);
+    OPENSSL_cleanse(plain.data(), plain.size());
+    return result;
 }

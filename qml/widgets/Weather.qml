@@ -64,7 +64,7 @@ Item {
         XmlListModel {
             id: modelWeather
             source: weatherItem.weatherReady && weatherItem.weatherConfigured
-                    ? "https://api.openweathermap.org/data/2.5/weather?q="+launchermodular.settings.cityName+launchermodular.settings.unitsFormat+"&lang="+Qt.locale().name.split("_")[0]+"&mode=xml&appid="+launchermodular.settings.apiOpenWeatherMap
+                    ? "https://api.openweathermap.org/data/2.5/weather?q="+launchermodular.settings.cityName+launchermodular.settings.unitsFormat+"&lang="+Qt.locale().name.split("_")[0]+"&mode=xml&appid="+launchermodular.secretValue(launchermodular.settings.apiOpenWeatherMap)
                     : ""
             query: "/current"
 
@@ -300,7 +300,7 @@ Item {
     XmlListModel {
         id: modelWeatherNext
         source: weatherItem.weatherReady && weatherItem.weatherConfigured
-                ? "http://api.openweathermap.org/data/2.5/forecast?q="+launchermodular.settings.cityName+launchermodular.settings.unitsFormat+"&lang="+Qt.locale().name.split("_")[0]+"&mode=xml&appid="+launchermodular.settings.apiOpenWeatherMap
+                ? "https://api.openweathermap.org/data/2.5/forecast?q="+launchermodular.settings.cityName+launchermodular.settings.unitsFormat+"&lang="+Qt.locale().name.split("_")[0]+"&mode=xml&appid="+launchermodular.secretValue(launchermodular.settings.apiOpenWeatherMap)
                 : ""
         query: "/weatherdata/forecast/time"
 

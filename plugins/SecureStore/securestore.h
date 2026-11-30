@@ -17,9 +17,14 @@ class SecureStore : public QObject
     Q_OBJECT
 public:
     explicit SecureStore(QObject *parent = nullptr);
+    ~SecureStore() override;
 
     Q_INVOKABLE QString encrypt(const QString &plainText);
     Q_INVOKABLE QString decrypt(const QString &storedText);
+    // Whether the encryption key could be loaded or created and persisted.
+    // Callers must not offer to store a secret when this returns false:
+    // encrypt() then refuses to run instead of storing plain text.
+    Q_INVOKABLE bool keyReady();
 
 private:
     QByteArray key();
