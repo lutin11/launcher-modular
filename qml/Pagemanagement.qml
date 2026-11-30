@@ -122,14 +122,56 @@ Page {
                                         return
                                 }
                             }
-                            launchermodular.pageModel.append({
-                                "name": fileName,
-                                "icon": MySettings.getHomeLocation() + "/.launchermodular/pages/" + fileBaseName.toLowerCase() + "/assets/icon.svg",
-                                "data": {},
-                                "directory": MySettings.getHomeLocation() + "/.launchermodular/pages/",
-                                "uid": launchermodular.newPageUid()
+                            // A personal page is code that runs with the
+                            // rights of the launcher: confirm before adding.
+                            PopupUtils.open(customPageConfirmDialog, {
+                                "pageFileName": fileName,
+                                "pageBaseName": fileBaseName
                             })
-                            PopupUtils.close(listPageDialogue)
+                        }
+                    }
+                }
+
+                // Confirmation before adding a page of ~/.launchermodular/
+                // pages: a third-party QML file is executed, not data.
+                Component {
+                    id: customPageConfirmDialog
+                    Dialog {
+                        id: customPageConfirmDialogue
+                        property string pageFileName: ""
+                        property string pageBaseName: ""
+                        title: i18n.tr("Add this page?")
+                        text: i18n.tr("A personal page is a program: it runs with the same rights as the launcher and can do anything the launcher can do. Only add pages you trust.")
+
+                        Item {
+                            height: units.gu(5)
+                            width: parent.width
+                            Button {
+                                anchors.left: parent.left
+                                height: units.gu(4)
+                                width: (parent.width/2)-units.gu(2)
+                                text: i18n.tr("Add")
+                                color: "#0E8420"
+                                onClicked: {
+                                    launchermodular.pageModel.append({
+                                        "name": pageFileName,
+                                        "icon": MySettings.getHomeLocation() + "/.launchermodular/pages/" + pageBaseName.toLowerCase() + "/assets/icon.svg",
+                                        "data": {},
+                                        "directory": MySettings.getHomeLocation() + "/.launchermodular/pages/",
+                                        "uid": launchermodular.newPageUid()
+                                    })
+                                    launchermodular.logCustomImport("page", pageFileName, "")
+                                    PopupUtils.close(customPageConfirmDialogue)
+                                    PopupUtils.close(listPageDialogue)
+                                }
+                            }
+                            Button {
+                                anchors.right: parent.right
+                                height: units.gu(4)
+                                width: (parent.width/2)-units.gu(2)
+                                text: i18n.tr("Cancel")
+                                onClicked: PopupUtils.close(customPageConfirmDialogue)
+                            }
                         }
                     }
                 }

@@ -14,8 +14,10 @@ import Lomiri.Components.Popups 1.3
 import Lomiri.Components.Themes 1.3
 import Platform 1.0
 import SecureStore 1.0
+import Terminalaccess 1.0
 import "components"
 import "helpers/PageRequirements.js" as PageRequirements
+import "helpers/UrlGuard.js" as UrlGuard
 
 MainView {
     id: launchermodular
@@ -69,11 +71,42 @@ MainView {
 
     // Credentials at rest. SecureStore encrypts the strings before they enter
     // Qt.labs.Settings; legacy plain strings are still accepted.
+    //
+    // Explicit list of the sensitive setting keys: the key name containing
+    // "password" is kept for backward compatibility, plus the API keys that
+    // must not be stored in plain text either.
+    function isSensitiveKey(key) {
+        if (!key)
+            return false
+        var lower = key.toLowerCase()
+        if (lower.indexOf("password") !== -1)
+            return true
+        return lower === "apiopenweathermap"
+    }
+
+    // Whether a secret can safely be stored right now. UI pages must refuse a
+    // password entry when this is false: SecureStore no longer falls back to
+    // plain text, so the value could not be persisted anyway.
+    function canStoreSecrets() {
+        return SecureStore.keyReady()
+    }
+
+    // Local trace of the third-party content the launcher will execute: a
+    // personal page added through the page management or a custom icon with
+    // an action. A third-party page or icon runs with the rights of the app;
+    // the log tells the user what was added and when.
+    function logCustomImport(kind, name, action) {
+        var line = Qt.formatDateTime(new Date(), "yyyy-MM-dd hh:mm:ss") + " "
+                + kind + " " + name + (action ? " [" + action + "]" : "")
+        Terminalaccess.appendLine(MySettings.getHomeLocation()
+                                  + "/.launchermodular/imports.log", line)
+    }
+
     function protectSecrets(value, key) {
         if (value === null || value === undefined)
             return value;
         if (typeof value === "string") {
-            if (key && key.toLowerCase().indexOf("password") !== -1)
+            if (launchermodular.isSensitiveKey(key))
                 return SecureStore.encrypt(value);
             if (key === "nextcloudAccountsJson") {
                 try {
@@ -106,7 +139,7 @@ MainView {
         if (value === null || value === undefined)
             return value;
         if (typeof value === "string") {
-            if (key && key.toLowerCase().indexOf("password") !== -1)
+            if (launchermodular.isSensitiveKey(key))
                 return SecureStore.decrypt(value);
             if (key === "nextcloudAccountsJson") {
                 try {
@@ -150,12 +183,27 @@ MainView {
     // Encrypt credentials already stored in clear text by older versions.
     // The legacy page data is migrated too; readers reveal both forms.
     function migrateCredentials() {
+        // Without a persisted key, encryption is refused (no plain-text
+        // fallback): leave the stored values untouched rather than replacing
+        // them by nothing.
+        if (!SecureStore.keyReady()) {
+            console.log("Credential migration skipped: encryption key unavailable")
+            return
+        }
         var password = launchermodular.settings.nextcloudPassword
         if (password.length > 0 && password.indexOf("enc:v1:") !== 0)
             setNextcloudPassword(getNextcloudPassword())
         var accounts = launchermodular.settings.nextcloudAccountsJson
         if (accounts.length > 0 && accounts.indexOf("enc:v1:") !== 0)
             setNextcloudAccountsJson(getNextcloudAccountsJson())
+        // The weather API key is a secret too: encrypt the value entered by
+        // older versions on first start.
+        var apiKey = launchermodular.settings.apiOpenWeatherMap
+        if (apiKey.length > 0 && apiKey.indexOf("enc:v1:") !== 0) {
+            var encryptedApiKey = SecureStore.encrypt(apiKey)
+            if (encryptedApiKey.length > 0)
+                launchermodular.settings.apiOpenWeatherMap = encryptedApiKey
+        }
         var all
         try { all = JSON.parse(launchermodular.settings.pageConfigsJson || "{}") } catch (error) { all = {} }
         if (!all || typeof all !== "object")
@@ -1394,6 +1442,17 @@ MainView {
                                 }
                             }
 
+                            // Explains why "Create icon" refused the action,
+                            // in place instead of silently doing nothing.
+                            Label {
+                                id: customIconError
+                                width: parent.width
+                                visible: text.length > 0
+                                wrapMode: Text.WordWrap
+                                color: "#E95420"
+                                text: ""
+                            }
+
                             Item {
                                 anchors.topMargin: units.gu(2)
                                 anchors.top: parent.bottom
@@ -1421,13 +1480,34 @@ MainView {
                                     property string actionIcon: ""
 
                                     onClicked: {
-
-                                        if(typeIconCustom.model[typeIconCustom.selectedIndex].style === "website"){ okButton.actionIcon = "browser:///"+appAction.text }
-                                        if(typeIconCustom.model[typeIconCustom.selectedIndex].style === "terminal"){ okButton.actionIcon = "terminal:///"+appAction.text }
-                                        if(typeIconCustom.model[typeIconCustom.selectedIndex].style === "appid"){ okButton.actionIcon = "application:///"+appAction.text  }
+                                        var style = typeIconCustom.model[typeIconCustom.selectedIndex].style
+                                        customIconError.text = ""
+                                        if (style === "website") {
+                                            // Validate the scheme at creation:
+                                            // a persisted action must never
+                                            // carry an arbitrary protocol.
+                                            if (!UrlGuard.isHttpUrl(appAction.text)) {
+                                                customIconError.text = i18n.tr("Enter a web address starting with http:// or https://")
+                                                return
+                                            }
+                                            okButton.actionIcon = "browser:///"+appAction.text
+                                        }
+                                        if (style === "terminal") {
+                                            // Without developer mode, only the
+                                            // allow-listed simple commands.
+                                            if (!launchermodular.settings.developerModeEnabled
+                                                    && !Terminalaccess.isCommandAllowed(appAction.text)) {
+                                                customIconError.text = i18n.tr("Only simple commands are allowed without developer mode. Enable developer mode in the settings to run custom commands.")
+                                                return
+                                            }
+                                            okButton.actionIcon = "terminal:///"+appAction.text
+                                        }
+                                        if (style === "appid"){ okButton.actionIcon = "application:///"+appAction.text  }
                                         launchermodular.customIconModel.append({"name": appTitle.text, "icon": launchermodular.iconCustomUrl, "action": okButton.actionIcon})
                                         launchermodular.settings.customIcon = launchermodular.getCustomIconArray()
                                         AppHandler.sort();
+                                        if (style === "terminal")
+                                            launchermodular.logCustomImport("icon", appTitle.text, okButton.actionIcon)
 
                                         launchermodular.iconCustomUrl = "../assets/placeholder-app-icon.svg"
                                         appTitle.text = ""

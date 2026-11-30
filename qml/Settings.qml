@@ -66,6 +66,26 @@ Page {
                     }
                 }
 
+                ListItem.Standard {
+                    showDivider: false
+                    text: "<font color=\"#ffffff\">"+i18n.tr("Developer mode")+"</font>"
+                    control: Switch {
+                        checked: launchermodular.settings.developerModeEnabled
+                        onClicked: launchermodular.settings.developerModeEnabled = checked
+                    }
+                }
+
+                // ListItem.Standard has no subText property (legacy Toolkit
+                // one): the warning is a plain label under the switch.
+                Label {
+                    width: parent.width
+                    anchors.leftMargin: units.gu(2)
+                    anchors.rightMargin: units.gu(2)
+                    wrapMode: Text.WordWrap
+                    color: "#AEA79F"
+                    text: i18n.tr("Allows custom icons to run any terminal command. Only enable this for commands you trust.")
+                }
+
             } // column
         } //flickable
     } //rectangle settings

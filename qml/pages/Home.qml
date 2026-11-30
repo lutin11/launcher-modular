@@ -11,10 +11,12 @@ import Terminalaccess 1.0
 import LibertineLauncher 1.0
 import CalculatorHelper 1.0
 import Platform 1.0
+import MySettings 1.0
 import Lomiri.Components.ListItems 1.3 as ListItem
 import Lomiri.Components.Themes 1.3
 import "./music/"
 import "../components"
+import "../helpers/UrlGuard.js" as UrlGuard
 
 Item {
     id: home
@@ -23,12 +25,12 @@ Item {
         id: authenticationDialog
         Dialog {
             id: authentDialogue
-            title: "Authentification needed"
+            title: i18n.tr("Authentication needed")
             width: parent.width
 
             LauncherTextField {
                 id:inp
-                placeholderText: "Enter password (by defaut : phablet)"
+                placeholderText: i18n.tr("Enter password")
                 echoMode: TextInput.Password
             }
             Item {
@@ -66,6 +68,34 @@ Item {
         id:refreshafteruninstall
         interval: 500; running: false; repeat: false
         onTriggered: {home.refreshHomePage();}
+    }
+
+    // Shown when an icon tries to run a command that is not allowed without
+    // developer mode, or to open an address or page with a refused scheme.
+    Component {
+        id: actionBlockedDialog
+        Dialog {
+            id: actionBlockedDialogue
+            property string blockedText: ""
+            title: i18n.tr("Action refused")
+            width: parent.width
+            text: blockedText
+
+            Button {
+                width: parent.width
+                height: units.gu(4)
+                text: i18n.tr("Close")
+                onClicked: PopupUtils.close(actionBlockedDialogue)
+            }
+        }
+    }
+
+    function blockedActionMessage(kind) {
+        if (kind === "command")
+            return i18n.tr("This command is not allowed. Enable developer mode in the settings to run custom terminal commands.")
+        if (kind === "url")
+            return i18n.tr("This address uses an unsafe protocol. Only web addresses (http and https) can be opened.")
+        return i18n.tr("This internal page cannot be opened. Only pages of this launcher and of the personal pages directory can be linked.")
     }
 
     Connections {
@@ -521,11 +551,48 @@ Item {
                     } else if(action.startsWith("terminal:///")) {
                         var actionterm = action.replace(/^terminal:\/\/\//, "")
                         var actionsudo = actionterm.replace(/^sudo /, "sudo -S ")
-                        Terminalaccess.run(actionsudo);
+                        // Icon actions are persisted and can come from an
+                        // imported collection: without developer mode only the
+                        // simple allow-listed commands are run.
+                        if (!launchermodular.settings.developerModeEnabled
+                                && !Terminalaccess.isCommandAllowed(actionsudo)) {
+                            console.log("Terminal action refused: " + actionsudo)
+                            PopupUtils.open(actionBlockedDialog,
+                                            {"blockedText": home.blockedActionMessage("command")})
+                        } else {
+                            Terminalaccess.run(actionsudo);
+                        }
                     } else if(action.startsWith("browser:///")) {
-                        Qt.openUrlExternally(action.replace(/^browser:\/\/\//, ""));
+                        var actionUrl = action.replace(/^browser:\/\/\//, "")
+                        if (UrlGuard.isHttpUrl(actionUrl)) {
+                            Qt.openUrlExternally(actionUrl);
+                        } else {
+                            console.log("Browser action refused: " + actionUrl)
+                            PopupUtils.open(actionBlockedDialog,
+                                            {"blockedText": home.blockedActionMessage("url")})
+                        }
                     } else if(action.startsWith("internal:///")) {
-                        pageStack.push(Qt.resolvedUrl(action.replace(/^internal:\/\/\//, "")))
+                        // Only a page shipped with the launcher or present in
+                        // the personal pages directory; never an arbitrary
+                        // local QML file named by the settings.
+                        var internalPath = action.replace(/^internal:\/\/\//, "")
+                        var internalName = UrlGuard.internalPageFileName(internalPath)
+                        var internalUrl = ""
+                        if (internalName.length > 0) {
+                            if (UrlGuard.isBundledPage(internalName))
+                                internalUrl = Qt.resolvedUrl(internalName)
+                            else if (Terminalaccess.fileExists(MySettings.getHomeLocation()
+                                        + "/.launchermodular/pages/" + internalName))
+                                internalUrl = "file://" + MySettings.getHomeLocation()
+                                        + "/.launchermodular/pages/" + internalName
+                        }
+                        if (internalUrl.length > 0) {
+                            pageStack.push(internalUrl)
+                        } else {
+                            console.log("Internal action refused: " + internalPath)
+                            PopupUtils.open(actionBlockedDialog,
+                                            {"blockedText": home.blockedActionMessage("internal")})
+                        }
                     }
                 }
 
@@ -633,7 +700,15 @@ Item {
                                                     // Touch the command does not exist and the
                                                     // password would be asked for nothing.
                                                     if (Platform.canUninstallApps) {
-                                                        Terminalaccess.run("sudo -S click unregister --user=phablet "+app.getProp("package_name").split("_")[0])
+                                                        // The package name comes from a
+                                                        // .desktop file: shell metacharacters
+                                                        // in it must never reach the command.
+                                                        var packageName = app.getProp("package_name").split("_")[0]
+                                                        if (/^[A-Za-z0-9._+-]+$/.test(packageName)) {
+                                                            Terminalaccess.run("sudo -S click unregister --user=phablet " + packageName)
+                                                        } else {
+                                                            console.log("Uninstall refused for invalid package name")
+                                                        }
                                                     } else {
                                                         console.log("Uninstall skipped: click tool not available")
                                                     }
