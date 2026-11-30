@@ -2,14 +2,20 @@ package io.github.lutin11.launchermodular
 
 import android.content.Context
 import java.io.IOException
+import java.security.MessageDigest
+import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Authenticator
 import okhttp3.Credentials
 import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
+import okhttp3.Route
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -112,6 +118,7 @@ class TvheadendClient(private val settings: TvheadendSettings) {
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .callTimeout(60, TimeUnit.SECONDS)
+        .authenticator(DigestAuthenticator(settings.user, settings.password))
         .build()
 
     private var configUuid: String? = null
@@ -342,10 +349,6 @@ class TvheadendClient(private val settings: TvheadendSettings) {
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", "LauncherModular-Android")
-            .apply {
-                if (settings.user.isNotBlank() || settings.password.isNotBlank())
-                    header("Authorization", Credentials.basic(settings.user, settings.password))
-            }
             .build()
         client.newCall(request).execute().use { response ->
             if (response.code == 401)
@@ -369,10 +372,6 @@ class TvheadendClient(private val settings: TvheadendSettings) {
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", "LauncherModular-Android")
-            .apply {
-                if (settings.user.isNotBlank() || settings.password.isNotBlank())
-                    header("Authorization", Credentials.basic(settings.user, settings.password))
-            }
             .post(body)
             .build()
         client.newCall(request).execute().use { response ->
@@ -432,4 +431,112 @@ class TvheadendClient(private val settings: TvheadendSettings) {
     private companion object {
         const val MAX_EVENTS = 20_000
     }
+}
+
+/**
+ * OkHttp does not implement HTTP Digest authentication. Tvheadend advertises
+ * Digest (not Basic), so the client answers the challenge itself. Basic is
+ * kept as a fallback for reverse proxies that use it.
+ */
+private class DigestAuthenticator(
+    private val user: String,
+    private val password: String
+) : Authenticator {
+
+    private val nonceCounts = mutableMapOf<String, Int>()
+
+    override fun authenticate(route: Route?, response: Response): Request? {
+        if (user.isBlank() && password.isBlank())
+            return null
+        var prior = response.priorResponse
+        var attempts = 0
+        while (prior != null && attempts < 4) {
+            attempts++
+            prior = prior.priorResponse
+        }
+        if (attempts >= 3)
+            return null
+        val challenges = response.headers.values("WWW-Authenticate")
+        val digest = challenges.firstOrNull {
+            it.trimStart().startsWith("Digest", ignoreCase = true)
+        }
+        if (digest != null) {
+            val params = parseChallenge(digest)
+            val realm = params["realm"] ?: return null
+            val nonce = params["nonce"] ?: return null
+            val qopRaw = params["qop"]
+            val qop = qopRaw?.split(',')
+                ?.map { it.trim() }
+                ?.firstOrNull { it == "auth" }
+            if (qopRaw != null && qop == null)
+                return null
+            val algorithm = params["algorithm"] ?: "MD5"
+            if (!algorithm.equals("MD5", ignoreCase = true) &&
+                !algorithm.equals("MD5-sess", ignoreCase = true)
+            )
+                return null
+            val opaque = params["opaque"]
+            val uri = response.request.url.encodedPath +
+                (response.request.url.encodedQuery?.let { "?$it" } ?: "")
+            val method = response.request.method
+            val count = (nonceCounts[nonce] ?: 0) + 1
+            nonceCounts[nonce] = count
+            val nc = String.format(Locale.ROOT, "%08x", count)
+            val cnonce = UUID.randomUUID().toString().replace("-", "").take(16)
+            var ha1 = md5("$user:$realm:$password")
+            if (algorithm.equals("MD5-sess", ignoreCase = true))
+                ha1 = md5("$ha1:$nonce:$cnonce")
+            val ha2 = md5("$method:$uri")
+            val digestResponse = if (qop != null)
+                md5("$ha1:$nonce:$nc:$cnonce:$qop:$ha2")
+            else
+                md5("$ha1:$nonce:$ha2")
+            val header = buildString {
+                append("Digest username=\"").append(escape(user)).append("\", ")
+                append("realm=\"").append(escape(realm)).append("\", ")
+                append("nonce=\"").append(escape(nonce)).append("\", ")
+                append("uri=\"").append(escape(uri)).append("\", ")
+                append("response=\"").append(digestResponse).append("\", ")
+                append("algorithm=").append(algorithm)
+                if (opaque != null)
+                    append(", opaque=\"").append(escape(opaque)).append("\"")
+                if (qop != null) {
+                    append(", qop=").append(qop)
+                    append(", nc=").append(nc)
+                    append(", cnonce=\"").append(cnonce).append("\"")
+                }
+            }
+            return response.request.newBuilder()
+                .header("Authorization", header)
+                .build()
+        }
+        val basic = challenges.firstOrNull {
+            it.trimStart().startsWith("Basic", ignoreCase = true)
+        }
+        if (basic != null) {
+            return response.request.newBuilder()
+                .header("Authorization", Credentials.basic(user, password))
+                .build()
+        }
+        return null
+    }
+
+    private fun parseChallenge(header: String): Map<String, String> {
+        val value = header.substringAfter(' ', "")
+        val result = mutableMapOf<String, String>()
+        val regex = Regex("""([A-Za-z0-9_-]+)\s*=\s*(?:"([^"]*)"|([^,\s]+))""")
+        regex.findAll(value).forEach { match ->
+            result[match.groupValues[1].lowercase(Locale.ROOT)] =
+                match.groupValues[2].ifEmpty { match.groupValues[3] }
+        }
+        return result
+    }
+
+    private fun md5(value: String): String =
+        MessageDigest.getInstance("MD5")
+            .digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
+    private fun escape(value: String): String =
+        value.replace("\\", "\\\\").replace("\"", "\\\"")
 }

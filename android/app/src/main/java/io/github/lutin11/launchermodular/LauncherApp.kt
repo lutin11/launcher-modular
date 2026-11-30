@@ -73,6 +73,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -374,15 +375,18 @@ fun LauncherApp() {
                         )
                 ) { pageIndex ->
                     val page = pages.getOrNull(pageIndex)
-                    if (page != null)
-                        PageContent(
-                            page = page,
-                            homeViewModel = homeViewModel,
-                            apps = apps,
-                            onOpenSettings = { showHomeSettings = true },
-                            onRequestPermissions = requestPermissions,
-                            onEnterClockFullScreen = { clockFullScreenSettings = it }
-                        )
+                    if (page != null) {
+                        key(page.id) {
+                            PageContent(
+                                page = page,
+                                homeViewModel = homeViewModel,
+                                apps = apps,
+                                onOpenSettings = { showHomeSettings = true },
+                                onRequestPermissions = requestPermissions,
+                                onEnterClockFullScreen = { clockFullScreenSettings = it }
+                            )
+                        }
+                    }
                 }
                 LauncherBar(
                     pages = pages,
