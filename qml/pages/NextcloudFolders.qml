@@ -228,8 +228,21 @@ Item {
         selectedFiles = newSelection // réassignation -> déclenche selectedFilesChanged
     }
 
-    function shellEscape(s) {
-        return "'" + s.replace(/'/g, "'\\''") + "'"
+    // The file names come from the href of a WebDAV (or MITM http) response:
+    // they are untrusted. Strip anything that could escape the cache directory
+    // ("/", "\", "..", NUL and control bytes), cap the length, and keep the
+    // extension readable. Same spirit as the music cache (MusicPlayer.qml).
+    function safeCacheName(name, index) {
+        var cleaned = String(name)
+        cleaned = cleaned.replace(/[\x00-\x1f\x7f]/g, "")
+        cleaned = cleaned.replace(/[\/\\]/g, "_")
+        while (cleaned.indexOf("..") !== -1)
+            cleaned = cleaned.replace(/\.\./g, ".")
+        if (cleaned.length > 120)
+            cleaned = cleaned.substring(cleaned.length - 80)
+        if (cleaned.length === 0 || cleaned === ".")
+            cleaned = "download-" + (index + 1)
+        return cleaned
     }
 
     DownloadManager {
@@ -263,7 +276,7 @@ Item {
             if (xhr.readyState !== XMLHttpRequest.DONE) return
 
             if (xhr.status === 200) {
-                var cachePath = downloadCacheDir + file.name
+                var cachePath = downloadCacheDir + safeCacheName(file.name, index)
                 if (Terminalaccess.writeBytes(cachePath, xhr.response)) {
                     var updated = pendingDownloadedFiles.slice()
                     updated.push({ name: file.name, localPath: cachePath })
