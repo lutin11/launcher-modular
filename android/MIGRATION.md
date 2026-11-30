@@ -140,9 +140,11 @@ Home patterns to reuse:
   `filesDir/nextcloud_calendar_cache` (internal storage) and read when the
   page is next created, so it is not empty while the server refreshes. The
   cache is keyed by page, endpoint, user and selected calendars; it is
-  removed when the page is removed. No event creation/editing, recurrence
-  expansion or full time-zone handling. Tested against a mock REPORT,
-  including duplicate events.
+  removed when the page is removed. A tap on an empty half-hour slot in the
+  Week view creates a one-off event through a CalDAV PUT (title, location,
+  description, duration and selected calendar). Editing/deleting existing
+  events, recurrence expansion and full time-zone handling remain missing.
+  Tested against a mock REPORT, including duplicate events.
 - **Calendar** — first version: read-only system agenda from
   `CalendarContract.Instances`, day limit and calendar selection.
 - **Todo** — done: add, complete, delete, local persistence. Tested on the
@@ -156,8 +158,10 @@ Home patterns to reuse:
   against a local JSON-RPC mock; no real Kodi server validation yet.
 - **Tvheadend** — two-day EPG via the server-side filters, channel cap,
   one-off recording and upcoming/finished recording lists with cancellation
-  and deletion. Tested against a local API mock; the real server still needs
-  credentials.
+  and deletion. HTTP Digest authentication is implemented because Tvheadend
+  advertises Digest rather than Basic; Basic remains as a fallback. Tested
+  against a local Digest API mock and the `tv.cgdk.ovh` challenge; the real
+  server still needs credentials.
 - **Music** — first version: MediaStore list, search, basic MediaPlayer
   playback. Stops when leaving the page; no playlists/queue/shuffle yet.
 - **Videos** — first version: MediaStore list, search, external player.

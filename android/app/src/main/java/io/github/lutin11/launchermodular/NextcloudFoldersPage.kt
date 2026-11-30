@@ -154,6 +154,32 @@ fun NextcloudFoldersPage(pageId: String) {
         )
     }
 
+    fun downloadFolder(entry: DavEntry) {
+        if (!entry.isFolder || downloading || !account.configured)
+            return
+        scope.launch {
+            downloading = true
+            downloadMessage = context.getString(R.string.folders_downloading)
+            val directory = File(context.cacheDir, "nextcloud-downloads")
+            directory.mkdirs()
+            val target = uniqueDownloadFile(directory, "${entry.name}.zip")
+            val result = withContext(Dispatchers.IO) {
+                NextcloudFoldersClient(account, basePath).downloadFolder(entry, target)
+            }
+            downloading = false
+            if (result.success && target.isFile) {
+                val shared = shareFiles(context, listOf(target))
+                downloadMessage = if (shared)
+                    null
+                else
+                    context.getString(R.string.folders_share_failed)
+            } else {
+                runCatching { target.delete() }
+                downloadMessage = context.getString(R.string.folders_download_failed)
+            }
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -322,6 +348,11 @@ fun NextcloudFoldersPage(pageId: String) {
                                 selected - entry.path
                             else
                                 selected + entry.path
+                        },
+                        onDownloadFolder = if (entry.isFolder) {
+                            { downloadFolder(entry) }
+                        } else {
+                            null
                         }
                     )
                 }
@@ -334,7 +365,8 @@ fun NextcloudFoldersPage(pageId: String) {
 private fun FolderRow(
     entry: DavEntry,
     selected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onDownloadFolder: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     Row(
@@ -380,7 +412,16 @@ private fun FolderRow(
                 )
             }
         }
-        if (!entry.isFolder) {
+        if (entry.isFolder && onDownloadFolder != null) {
+            IconButton(onClick = onDownloadFolder) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_download),
+                    contentDescription = stringResource(R.string.folders_download_folder),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        } else if (!entry.isFolder) {
             Checkbox(checked = selected, onCheckedChange = null)
         }
     }

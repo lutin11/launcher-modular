@@ -136,6 +136,7 @@ internal fun WeekCalendarView(
     date: LocalDate,
     onEventClick: (NcEvent) -> Unit,
     onDayClick: (LocalDate) -> Unit,
+    onSlotClick: (LocalDate, Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val zone = remember { ZoneId.systemDefault() }
@@ -254,7 +255,8 @@ internal fun WeekCalendarView(
                 days = days,
                 hourHeight = hourHeight,
                 gutter = gutter,
-                onEventClick = onEventClick
+                onEventClick = onEventClick,
+                onSlotClick = onSlotClick
             )
         }
     }
@@ -266,7 +268,8 @@ private fun WeekTimeGrid(
     days: List<LocalDate>,
     hourHeight: Dp,
     gutter: Dp,
-    onEventClick: (NcEvent) -> Unit
+    onEventClick: (NcEvent) -> Unit,
+    onSlotClick: (LocalDate, Int) -> Unit
 ) {
     val context = LocalContext.current
     val zone = remember { ZoneId.systemDefault() }
@@ -312,6 +315,24 @@ private fun WeekTimeGrid(
                     .fillMaxHeight()
                     .background(outline.copy(alpha = 0.35f))
             )
+        }
+
+        days.forEachIndexed { dayIndex, day ->
+            Column(
+                modifier = Modifier
+                    .offset(x = gutter + dayWidth * dayIndex.toFloat())
+                    .width(dayWidth)
+                    .fillMaxHeight()
+            ) {
+                repeat(48) { slot ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(hourHeight / 2)
+                            .clickable { onSlotClick(day, slot * 30) }
+                    )
+                }
+            }
         }
 
         days.forEachIndexed { dayIndex, day ->

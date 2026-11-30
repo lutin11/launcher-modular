@@ -95,8 +95,10 @@ colour is the original Lomiri orange. The full-screen clock remains available.
 account over WebDAV, with back navigation, refresh, multi-selection of files,
 download into the app cache and the Android share sheet (FileProvider). The
 account and starting folder are configured from the page; the connection is
-tested before saving. The account is shared with Notes. Tested against the
-local WebDAV mock, including nested folders.
+tested before saving. The account is shared with Notes. Each folder row has a
+download action that recursively fetches its contents, builds a ZIP archive
+and opens the Android share sheet, like the selected-file download. Tested
+against the local WebDAV mock, including nested folders.
 
 **Notes — full-screen editor.** The note editor is a full-screen screen with a
 back arrow, an editable title in the top bar, a preview/edit icon, a delete
@@ -140,7 +142,11 @@ first functional versions:
   forward. Synchronisation skips the calendar-home discovery on refresh,
   queries the selected calendars in parallel and keeps the last events in
   memory while refreshing. Recurring events are not expanded and time zones
-  are partially handled. No event creation/editing.
+  are partially handled. A tap on an empty half-hour slot in the Week view
+  opens a creation dialog (title, location, description, duration and target
+  calendar) and writes a one-off VEVENT to the selected CalDAV calendar.
+  Editing and deleting existing events, recurrence expansion and full
+  time-zone handling are still missing.
 - **Calendar** is a read-only agenda using `CalendarContract.Instances`, with
   a day limit and calendar selection.
 - **Todo** supports add, complete and delete, stored locally.
@@ -164,8 +170,9 @@ first functional versions:
   are stored in `SharedPreferences` in clear text, like the Nextcloud app
   password.
 - **Tvheadend** connects to the Tvheadend web API with any URL, port or base
-  path (HTTPS included, for example `https://tv.example.com`), optional basic
-  authentication and a maximum channel count. The guide loads a two-day EPG
+  path (HTTPS included, for example `https://tv.example.com`), optional
+  authentication (Tvheadend's HTTP Digest challenge, with Basic as a fallback)
+  and a maximum channel count. The guide loads a two-day EPG
   window using the server-side EPG filters, shows the programme grid and lets
   the user record a programme; the Recordings tab lists upcoming, active and
   finished recordings, can cancel a scheduled or active one and can delete a
@@ -180,9 +187,10 @@ first functional versions:
   folder. Search and font settings are not ported yet.
 
 Still not implemented: Android widgets (`AppWidgetHost`), background media
-service, RSS/TV offline caches, Nextcloud calendar writes/recurrence, backup
-and dock. The TV guide, Kodi and Tvheadend pages keep their data in memory or
-in a local cache; they do not run background refreshes. The Home widgets read the **system** call log, SMS and calendar; other
+service, RSS/TV offline caches, Nextcloud calendar edit/delete/recurrence,
+backup and dock. The TV guide, Kodi and Tvheadend pages keep their data in
+memory or in a local cache; they do not run background refreshes. The Home
+widgets read the **system** call log, SMS and calendar; other
 Nextcloud data will be added later. The notes are stored locally in
 `SharedPreferences`; the Nextcloud for Notes is the WebDAV exchange described
 above.
@@ -211,9 +219,12 @@ Nextcloud calendar against a mock CalDAV REPORT. They have not yet been run
 against a real Nextcloud. RSS, the TV guide, Kodi and Tvheadend were validated
 against local mocks: a ZIP XMLTV source with channel selection, two-day grids
 and day navigation; Kodi JSON-RPC status, play/pause and volume; Tvheadend
-EPG filtering, DVR profile selection, scheduling, cancellation and the
-upcoming/finished lists. `https://tv.cgdk.ovh` was reachable and returned its
-authentication challenge, but no real Tvheadend credentials were available, so
+Digest authentication, EPG filtering, DVR profile selection, scheduling,
+cancellation and the upcoming/finished lists. The Nextcloud folder ZIP
+download was checked with nested folders, and the calendar Week slot dialog
+was checked with a CalDAV PUT returning 201. `https://tv.cgdk.ovh` was
+reachable and returned its authentication challenge, but no real Tvheadend
+credentials were available, so
 recording against that server remains to be validated. Todo and page
 navigation were exercised on the emulator. The MediaStore pages show
 their permission/empty states, but the API 30 emulator currently exposes only

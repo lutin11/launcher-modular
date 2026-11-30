@@ -465,4 +465,14 @@
     <string name="tvh_delete_title">Delete this recording?</string>
     <string name="tvh_delete_text">“%1$s” will be removed from the server storage.</string>
     <string name="tvh_recording_deleted">Recording deleted.</string>
+    <string name="folders_download_folder">Download folder</string>
+    <string name="calendar_new_event">New event</string>
+    <string name="calendar_event_title">Title</string>
+    <string name="calendar_event_location">Location</string>
+    <string name="calendar_event_description">Description</string>
+    <string name="calendar_event_duration">Duration</string>
+    <string name="calendar_event_create">Create event</string>
+    <string name="calendar_event_error">Could not create the event. Check the calendar and the connection.</string>
+    <string name="calendar_minutes">%1$d min</string>
+    <string name="calendar_event_calendar">Calendar</string>
 </resources>

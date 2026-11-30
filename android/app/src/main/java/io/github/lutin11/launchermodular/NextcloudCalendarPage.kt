@@ -34,6 +34,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,6 +59,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
@@ -101,6 +105,8 @@ data class NcEvent(
     val allDay: Boolean,
     val calendarName: String
 )
+
+private data class CalendarSlot(val day: LocalDate, val startMinutes: Int)
 
 private enum class CalendarViewMode(val labelRes: Int) {
     DAY(R.string.calendar_view_day),
@@ -183,6 +189,48 @@ private class NextcloudCalendarClient(
         if (directCode != 207 && directCode != 200)
             throw IllegalStateException("HTTP $directCode")
         return parseCalendars(directBody)
+    }
+
+    fun createEvent(
+        calendar: NcCalendar,
+        summary: String,
+        description: String,
+        location: String,
+        start: Long,
+        end: Long
+    ): Boolean {
+        if (summary.isBlank())
+            return false
+        val uid = UUID.randomUUID().toString()
+        val base = resolveHref(calendar.href).trimEnd('/') + "/"
+        val url = base + uid + ".ics"
+        val body = buildString {
+            append("BEGIN:VCALENDAR\r\n")
+            append("VERSION:2.0\r\n")
+            append("PRODID:-//Launcher Modular//Android//EN\r\n")
+            append("BEGIN:VEVENT\r\n")
+            append("UID:").append(uid).append("\r\n")
+            append("DTSTAMP:").append(utcStamp(System.currentTimeMillis())).append("\r\n")
+            append("DTSTART:").append(utcStamp(start)).append("\r\n")
+            append("DTEND:").append(utcStamp(end)).append("\r\n")
+            append("SUMMARY:").append(escapeIcs(summary)).append("\r\n")
+            if (location.isNotBlank())
+                append("LOCATION:").append(escapeIcs(location)).append("\r\n")
+            if (description.isNotBlank())
+                append("DESCRIPTION:").append(escapeIcs(description)).append("\r\n")
+            append("END:VEVENT\r\n")
+            append("END:VCALENDAR\r\n")
+        }
+        val (code, _) = request(
+            "PUT",
+            url,
+            body,
+            mapOf(
+                "Content-Type" to "text/calendar; charset=utf-8",
+                "If-None-Match" to "*"
+            )
+        )
+        return code in 200..299
     }
 
     fun queryEvents(calendars: List<NcCalendar>, start: Long, end: Long): List<NcEvent> {
@@ -384,6 +432,13 @@ private class NextcloudCalendarClient(
         }
         return 0L
     }
+
+    private fun escapeIcs(value: String): String = value
+        .replace("\\", "\\\\")
+        .replace(";", "\\;")
+        .replace(",", "\\,")
+        .replace("\r\n", "\\n")
+        .replace("\n", "\\n")
 
     private fun unescape(value: String): String = value
         .replace("\\n", "\n")
@@ -615,6 +670,9 @@ fun NextcloudCalendarPage(pageId: String) {
     var error by remember { mutableStateOf<String?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     var selectedEvent by remember { mutableStateOf<NcEvent?>(null) }
+    var newEventSlot by remember { mutableStateOf<CalendarSlot?>(null) }
+    var creatingEvent by remember { mutableStateOf(false) }
+    var createEventError by remember { mutableStateOf<String?>(null) }
 
     fun load() {
         if (!endpoint.configured || selected.isEmpty()) {
@@ -705,6 +763,63 @@ fun NextcloudCalendarPage(pageId: String) {
         viewMode = CalendarViewMode.DAY
     }
 
+    fun createEvent(
+        calendar: NcCalendar,
+        title: String,
+        location: String,
+        description: String,
+        slot: CalendarSlot,
+        durationMinutes: Int
+    ) {
+        val zone = ZoneId.systemDefault()
+        val start = slot.day.atStartOfDay(zone)
+            .plusMinutes(slot.startMinutes.toLong())
+            .toInstant()
+            .toEpochMilli()
+        val end = start + durationMinutes * 60_000L
+        val currentEndpoint = endpoint
+        scope.launch {
+            creatingEvent = true
+            createEventError = null
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    NextcloudCalendarClient(
+                        currentEndpoint.url,
+                        currentEndpoint.user,
+                        currentEndpoint.password
+                    ).createEvent(
+                        calendar = calendar,
+                        summary = title,
+                        description = description,
+                        location = location,
+                        start = start,
+                        end = end
+                    )
+                }
+            }
+            creatingEvent = false
+            result.onSuccess { success ->
+                if (success) {
+                    events = (events + NcEvent(
+                        summary = title,
+                        description = description,
+                        location = location,
+                        start = start,
+                        end = end,
+                        allDay = false,
+                        calendarName = calendar.name
+                    )).sortedBy { it.start }
+                    newEventSlot = null
+                    load()
+                } else {
+                    createEventError = context.getString(R.string.calendar_event_error)
+                }
+            }.onFailure {
+                createEventError = context.getString(R.string.calendar_event_error)
+            }
+        }
+    }
+
     if (showSettings) {
         NextcloudCalendarSettingsDialog(
             initialEndpoint = endpoint,
@@ -759,6 +874,27 @@ fun NextcloudCalendarPage(pageId: String) {
                 TextButton(onClick = { selectedEvent = null }) {
                     Text(stringResource(R.string.close))
                 }
+            }
+        )
+    }
+
+    newEventSlot?.let { slot ->
+        val writable = selected.map { href ->
+            calendars.firstOrNull { it.href == href }
+                ?: NcCalendar(href, calendarNameFromHref(href))
+        }
+        NewCalendarEventDialog(
+            slot = slot,
+            zone = ZoneId.systemDefault(),
+            calendars = writable,
+            saving = creatingEvent,
+            error = createEventError,
+            onDismiss = {
+                newEventSlot = null
+                createEventError = null
+            },
+            onCreate = { calendar, title, location, description, duration ->
+                createEvent(calendar, title, location, description, slot, duration)
             }
         )
     }
@@ -957,6 +1093,10 @@ fun NextcloudCalendarPage(pageId: String) {
                     date = currentDate,
                     onEventClick = { selectedEvent = it },
                     onDayClick = { selectDate(it) },
+                    onSlotClick = { day, minutes ->
+                        newEventSlot = CalendarSlot(day, minutes)
+                        createEventError = null
+                    },
                     modifier = Modifier
                         .fillMaxSize()
                         .weight(1f)
@@ -973,6 +1113,150 @@ fun NextcloudCalendarPage(pageId: String) {
         }
     }
 
+}
+
+@Composable
+private fun NewCalendarEventDialog(
+    slot: CalendarSlot,
+    zone: ZoneId,
+    calendars: List<NcCalendar>,
+    saving: Boolean,
+    error: String?,
+    onDismiss: () -> Unit,
+    onCreate: (NcCalendar, String, String, String, Int) -> Unit
+) {
+    var title by remember { mutableStateOf("") }
+    var location by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var duration by remember { mutableStateOf(60) }
+    var selectedHref by remember(calendars) {
+        mutableStateOf(calendars.firstOrNull()?.href.orEmpty())
+    }
+    val calendar = calendars.firstOrNull { it.href == selectedHref }
+    val start = slot.day.atStartOfDay(zone)
+        .plusMinutes(slot.startMinutes.toLong())
+    val end = start.plusMinutes(duration.toLong())
+    val formatter = DateTimeFormatter.ofPattern("dd/MM HH:mm", Locale.getDefault())
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.calendar_new_event)) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 460.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "${start.format(formatter)} – ${end.format(formatter)}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp
+                )
+                if (calendars.size > 1) {
+                    Text(
+                        text = stringResource(R.string.calendar_event_calendar),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp
+                    )
+                    calendars.forEach { item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { selectedHref = item.href },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selectedHref == item.href,
+                                onClick = { selectedHref = item.href }
+                            )
+                            Text(
+                                text = item.name,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                } else if (calendar != null) {
+                    Text(
+                        text = calendar.name,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp
+                    )
+                }
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text(stringResource(R.string.calendar_event_title)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = location,
+                    onValueChange = { location = it },
+                    label = { Text(stringResource(R.string.calendar_event_location)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = { Text(stringResource(R.string.calendar_event_description)) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 72.dp)
+                )
+                Text(
+                    text = stringResource(R.string.calendar_event_duration),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(30, 60, 90, 120).forEach { minutes ->
+                        FilterChip(
+                            selected = duration == minutes,
+                            onClick = { duration = minutes },
+                            label = {
+                                Text(stringResource(R.string.calendar_minutes, minutes))
+                            }
+                        )
+                    }
+                }
+                error?.let {
+                    Text(
+                        text = it,
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (calendar != null && title.isNotBlank()) {
+                        onCreate(
+                            calendar,
+                            title.trim(),
+                            location.trim(),
+                            description.trim(),
+                            duration
+                        )
+                    }
+                },
+                enabled = !saving && title.isNotBlank() && calendar != null
+            ) {
+                Text(stringResource(R.string.calendar_event_create))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    )
 }
 
 @Composable

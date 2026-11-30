@@ -8,11 +8,16 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.xmlpull.v1.XmlPullParser
+import java.io.BufferedOutputStream
 import java.io.File
+import java.io.FileOutputStream
+import java.io.OutputStream
 import java.io.StringReader
 import java.net.URLEncoder
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 enum class FoldersFailure {
     AUTHENTICATION,
@@ -128,6 +133,104 @@ class NextcloudFoldersClient(
                 FoldersTestResult(false, statusFailure(response.code), response.code)
         } catch (error: Exception) {
             FoldersTestResult(false, FoldersFailure.NETWORK)
+        }
+    }
+
+    fun downloadTo(entry: DavEntry, output: OutputStream): FolderDownloadResult {
+        if (!account.configured)
+            return FolderDownloadResult(false, FoldersFailure.CONFIGURATION)
+        val request = Request.Builder()
+            .url(fileUrl(entry.path))
+            .header("Authorization", Credentials.basic(account.user, account.password))
+            .header("User-Agent", USER_AGENT)
+            .get()
+            .build()
+        return try {
+            client.newCall(request).execute().use { response ->
+                if (response.code != 200)
+                    return FolderDownloadResult(false, statusFailure(response.code), response.code)
+                val body = response.body ?: return FolderDownloadResult(false, FoldersFailure.NETWORK)
+                body.byteStream().use { input -> input.copyTo(output) }
+                FolderDownloadResult(true)
+            }
+        } catch (error: Exception) {
+            FolderDownloadResult(false, FoldersFailure.NETWORK)
+        }
+    }
+
+    /**
+     * Downloads a folder recursively and writes it as a ZIP archive. The
+     * archive contains the folder itself as its root entry, so downloading
+     * "Photos" produces "Photos/image.jpg" inside the ZIP.
+     */
+    fun downloadFolder(folder: DavEntry, target: File): FolderDownloadResult {
+        if (!account.configured)
+            return FolderDownloadResult(false, FoldersFailure.CONFIGURATION)
+        if (!folder.isFolder)
+            return FolderDownloadResult(false, FoldersFailure.CONFIGURATION)
+        val rootName = safeZipSegment(folder.name).ifBlank { "folder" }
+        val temporary = File(target.parentFile, target.name + ".part")
+        var fileCount = 0
+        var failed = false
+        try {
+            target.parentFile?.mkdirs()
+            ZipOutputStream(BufferedOutputStream(FileOutputStream(temporary))).use { zip ->
+                zip.putNextEntry(ZipEntry("$rootName/"))
+                zip.closeEntry()
+                val visited = mutableSetOf<String>()
+                fun addFolder(path: String, prefix: String) {
+                    if (failed || !visited.add(path))
+                        return
+                    if (visited.size > MAX_FOLDER_DIRECTORIES) {
+                        failed = true
+                        return
+                    }
+                    val listing = list(path)
+                    if (listing.failure != null) {
+                        failed = true
+                        return
+                    }
+                    for (child in listing.entries) {
+                        if (failed)
+                            return
+                        if (child.isFolder) {
+                            val childPrefix = prefix + safeZipSegment(child.name) + "/"
+                            zip.putNextEntry(ZipEntry(childPrefix))
+                            zip.closeEntry()
+                            addFolder(child.path, childPrefix)
+                        } else {
+                            if (fileCount >= MAX_FOLDER_FILES) {
+                                failed = true
+                                return
+                            }
+                            val entry = prefix + safeZipSegment(
+                                child.name.ifBlank { child.path.substringAfterLast('/') }
+                            )
+                            zip.putNextEntry(ZipEntry(entry))
+                            val result = downloadTo(child, zip)
+                            zip.closeEntry()
+                            if (!result.success) {
+                                failed = true
+                                return
+                            }
+                            fileCount++
+                        }
+                    }
+                }
+                addFolder(folder.path, "$rootName/")
+                if (failed)
+                    throw IllegalStateException("Folder download failed")
+            }
+            if (target.exists() && !target.delete())
+                return FolderDownloadResult(false, FoldersFailure.NETWORK)
+            if (!temporary.renameTo(target))
+                return FolderDownloadResult(false, FoldersFailure.NETWORK)
+            return FolderDownloadResult(true)
+        } catch (error: Exception) {
+            return FolderDownloadResult(false, FoldersFailure.NETWORK)
+        } finally {
+            if (temporary.exists())
+                temporary.delete()
         }
     }
 
@@ -279,8 +382,16 @@ class NextcloudFoldersClient(
     private fun encode(segment: String): String =
         URLEncoder.encode(segment, "UTF-8").replace("+", "%20")
 
+    private fun safeZipSegment(value: String): String =
+        value.substringAfterLast('/')
+            .replace(Regex("[\\\\/:*?\"<>|\u0000-\u001f]"), "-")
+            .trim()
+            .take(120)
+
     private companion object {
         const val USER_AGENT = "LauncherModular-Android"
+        const val MAX_FOLDER_FILES = 5_000
+        const val MAX_FOLDER_DIRECTORIES = 500
         const val PROPFIND_BODY = """<?xml version="1.0" encoding="utf-8" ?>
 <d:propfind xmlns:d="DAV:">
   <d:prop>

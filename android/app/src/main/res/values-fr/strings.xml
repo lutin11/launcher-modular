@@ -465,4 +465,14 @@
     <string name="tvh_delete_title">Supprimer cet enregistrement ?</string>
     <string name="tvh_delete_text">« %1$s » sera supprimé du stockage du serveur.</string>
     <string name="tvh_recording_deleted">Enregistrement supprimé.</string>
+    <string name="folders_download_folder">Télécharger le dossier</string>
+    <string name="calendar_new_event">Nouvel événement</string>
+    <string name="calendar_event_title">Titre</string>
+    <string name="calendar_event_location">Lieu</string>
+    <string name="calendar_event_description">Description</string>
+    <string name="calendar_event_duration">Durée</string>
+    <string name="calendar_event_create">Créer l’événement</string>
+    <string name="calendar_event_error">Impossible de créer l’événement. Vérifiez le calendrier et la connexion.</string>
+    <string name="calendar_minutes">%1$d min</string>
+    <string name="calendar_event_calendar">Calendrier</string>
 </resources>
