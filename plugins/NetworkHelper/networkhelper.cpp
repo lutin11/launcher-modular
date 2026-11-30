@@ -1,10 +1,18 @@
 #include "networkhelper.h"
 #include <QNetworkRequest>
+#include <QNetworkReply>
 #include <QXmlStreamReader>
 #include <QUrl>
 #include <QDebug>
 #include <QUrl>
 #include <QObject>
+
+namespace {
+// Responses are buffered in memory before being handed over to QML. A
+// malicious or compromised server must not be able to exhaust the launcher's
+// memory with an endless body.
+const qint64 kMaxResponseBytes = 8 * 1024 * 1024;
+}
 
 NetworkHelper::NetworkHelper(QObject *parent)
     : QObject(parent),
@@ -36,9 +44,18 @@ void NetworkHelper::sendRequest(const QString &tag, const QString &method,
     }
 
     QNetworkReply *reply = requestManager->sendCustomRequest(request, method.toUtf8(), body.toUtf8());
+    connect(reply, &QNetworkReply::downloadProgress, reply, [reply](qint64 received, qint64 total) {
+        Q_UNUSED(total);
+        if (received > kMaxResponseBytes)
+            reply->abort();
+    });
     connect(reply, &QNetworkReply::finished, this, [this, reply, tag]() {
-        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        const QString content = QString::fromUtf8(reply->readAll());
+        const bool canceled = reply->error() == QNetworkReply::OperationCanceledError;
+        const int status = canceled ? 0
+                                    : reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QString content = canceled ? QString() : QString::fromUtf8(reply->readAll());
+        if (canceled)
+            qWarning() << "NetworkHelper: response for" << tag << "exceeded the size limit";
         reply->deleteLater();
         emit requestFinished(tag, status, content);
     });
