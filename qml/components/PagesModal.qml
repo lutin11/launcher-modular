@@ -1,0 +1,418 @@
+import QtQuick 2.12
+import QtQuick.Layouts 1.12
+import Lomiri.Components 1.3
+import Lomiri.Components.Popups 1.3
+import Qt.labs.folderlistmodel 2.12
+import MySettings 1.0
+import Platform 1.0
+import "../helpers/PageRequirements.js" as PageRequirements
+
+// Modal opened by the three-dot button of the bottom bar: manage the pages
+// (reorder, remove, add) without leaving the launcher. It works on the same
+// page model as the page management page, so the changes apply live; they
+// are stored when the modal closes, like when leaving that page.
+Rectangle {
+    id: pagesModal
+
+    anchors.fill: parent
+    color: "#80000000"
+    visible: false
+
+    function openModal() {
+        visible = true
+        refreshAvailable()
+    }
+
+    function closeModal() {
+        launchermodular.settings.page = launchermodular.getPageArray()
+        visible = false
+    }
+
+    function isHome(name) {
+        return name.split(".")[0].toLowerCase() === "home"
+    }
+
+    // A Home page is required: the last one is not removable, same rule as
+    // in the page management page.
+    function homeCount() {
+        var count = 0
+        for (var index = 0; index < launchermodular.pageModel.count; index++) {
+            if (isHome(launchermodular.pageModel.get(index).name))
+                count++
+        }
+        return count
+    }
+
+    function addPage(fileName, baseName, directory, icon) {
+        // A second Home makes no sense: it is always required and never
+        // removable.
+        if (fileName === "Home.qml" && homeCount() > 0)
+            return
+        launchermodular.pageModel.append({
+            "name": fileName,
+            "icon": icon,
+            "data": {},
+            "directory": directory,
+            "uid": launchermodular.newPageUid()
+        })
+        refreshAvailable()
+    }
+
+    function removePage(index) {
+        if (index < 0 || index >= launchermodular.pageModel.count)
+            return
+        if (isHome(launchermodular.pageModel.get(index).name) && homeCount() <= 1)
+            return
+        launchermodular.pageModel.remove(index)
+        refreshAvailable()
+    }
+
+    // Move a page one slot up (-1) or down (+1): ListModel.move swaps two
+    // adjacent entries and keeps the order of the rest.
+    function movePage(index, delta) {
+        var target = index + delta
+        if (target < 0 || target >= launchermodular.pageModel.count)
+            return
+        launchermodular.pageModel.move(index, target, 1)
+    }
+
+    // The icons stored in the page model are relative to qml/ (the folder of
+    // Main.qml); this component lives in qml/components/, so rebase them.
+    // Absolute paths and file:// URLs are already usable as they are.
+    function iconUrl(icon) {
+        if (!icon || icon.length === 0)
+            return ""
+        if (icon.indexOf("file://") === 0 || icon.charAt(0) === "/")
+            return icon
+        return Qt.resolvedUrl("../" + icon)
+    }
+
+    /* **************************** pages disponibles **************************** */
+
+    property string customPagesFolder: MySettings.getHomeLocation() + "/.launchermodular/pages/"
+
+    // Pages offered by the launcher or the personal folder, not yet added,
+    // and whose external requirements are met on this machine (personal
+    // pages are never filtered).
+    ListModel {
+        id: availableModel
+    }
+
+    FolderListModel {
+        id: builtinFolder
+        nameFilters: ["*.qml"]
+        folder: Qt.resolvedUrl("../pages/")
+        showDirs: false
+        onCountChanged: pagesModal.refreshAvailable()
+    }
+
+    FolderListModel {
+        id: customFolder
+        nameFilters: ["*.qml"]
+        folder: pagesModal.customPagesFolder
+        showDirs: false
+        onCountChanged: pagesModal.refreshAvailable()
+    }
+
+    function refreshAvailable() {
+        var added = []
+        for (var index = 0; index < launchermodular.pageModel.count; index++)
+            added.push(launchermodular.pageModel.get(index).name)
+
+        availableModel.clear()
+        for (var b = 0; b < builtinFolder.count; b++) {
+            var builtinFile = builtinFolder.get(b, "fileName")
+            if (added.indexOf(builtinFile) !== -1)
+                continue
+            if (!PageRequirements.isAvailable(Platform, builtinFile))
+                continue
+            availableModel.append({
+                "fileName": builtinFile,
+                "baseName": builtinFile.replace(".qml", ""),
+                "directory": "pages/",
+                "iconSource": "pages/" + builtinFile.replace(".qml", "").toLowerCase() + "/assets/icon.svg",
+                "custom": false
+            })
+        }
+        for (var c = 0; c < customFolder.count; c++) {
+            var customFile = customFolder.get(c, "fileName")
+            if (added.indexOf(customFile) !== -1)
+                continue
+            availableModel.append({
+                "fileName": customFile,
+                "baseName": customFile.replace(".qml", ""),
+                "directory": pagesModal.customPagesFolder,
+                "iconSource": pagesModal.customPagesFolder + customFile.replace(".qml", "").toLowerCase() + "/assets/icon.svg",
+                "custom": true
+            })
+        }
+    }
+
+    // Confirmation before adding a personal page: a third-party QML file is
+    // executed, not data (same warning as in the page management page).
+    Component {
+        id: customPageConfirmDialog
+        Dialog {
+            id: customPageConfirmDialogue
+            property string pageFileName: ""
+            property string pageDirectory: ""
+            property string pageIcon: ""
+            title: i18n.tr("Add this page?")
+            text: i18n.tr("A personal page is a program: it runs with the same rights as the launcher and can do anything the launcher can do. Only add pages you trust.")
+
+            Item {
+                height: units.gu(5)
+                width: parent.width
+                Button {
+                    anchors.left: parent.left
+                    height: units.gu(4)
+                    width: (parent.width/2)-units.gu(2)
+                    text: i18n.tr("Add")
+                    color: "#0E8420"
+                    onClicked: {
+                        pagesModal.addPage(pageFileName, pageFileName.replace(".qml", ""),
+                                           pageDirectory, pageIcon)
+                        launchermodular.logCustomImport("page", pageFileName, "")
+                        PopupUtils.close(customPageConfirmDialogue)
+                    }
+                }
+                Button {
+                    anchors.right: parent.right
+                    height: units.gu(4)
+                    width: (parent.width/2)-units.gu(2)
+                    text: i18n.tr("Cancel")
+                    onClicked: PopupUtils.close(customPageConfirmDialogue)
+                }
+            }
+        }
+    }
+
+    /* **************************** contenu **************************** */
+
+    // Dim backdrop: a click outside the panel closes the modal.
+    MouseArea {
+        anchors.fill: parent
+        onClicked: pagesModal.closeModal()
+    }
+
+    Rectangle {
+        id: panel
+        anchors.centerIn: parent
+        width: parent.width - units.gu(6)
+        height: parent.height - units.gu(8)
+        radius: units.gu(2)
+        color: "#2B2B33"
+
+        // Keep the clicks inside the panel from reaching the backdrop.
+        MouseArea {
+            anchors.fill: parent
+        }
+
+        Label {
+            id: modalTitle
+            anchors {
+                top: parent.top
+                left: parent.left
+                margins: units.gu(2)
+            }
+            text: i18n.tr("Manage pages")
+            color: "#FFFFFF"
+            font.pixelSize: units.gu(3)
+        }
+
+        Label {
+            id: closeButton
+            anchors {
+                bottom: parent.bottom
+                right: parent.right
+                margins: units.gu(2)
+            }
+            text: i18n.tr("Close")
+            color: "#E95420"
+            font.pixelSize: units.gu(2)
+
+            // Enlarge the touch target beyond the text.
+            MouseArea {
+                anchors.fill: parent
+                anchors.margins: -units.gu(1)
+                onClicked: pagesModal.closeModal()
+            }
+        }
+
+        Flickable {
+            id: modalFlick
+            anchors {
+                top: modalTitle.bottom
+                bottom: closeButton.top
+                left: parent.left
+                right: parent.right
+                margins: units.gu(2)
+            }
+            contentHeight: modalColumn.height
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
+
+            Column {
+                id: modalColumn
+                width: parent.width
+
+                Repeater {
+                    model: launchermodular.pageModel
+
+                    delegate: RowLayout {
+                        width: modalColumn.width
+                        height: units.gu(5)
+                        spacing: units.gu(1)
+
+                        // The reorder chevrons sit in a nested Repeater whose
+                        // own index shadows the page index: remember it.
+                        readonly property int pageIndex: index
+
+                        Image {
+                            source: pagesModal.iconUrl(launchermodular.pageIcon(launchermodular.pageModel.get(index)))
+                            sourceSize.width: units.gu(3)
+                            sourceSize.height: units.gu(3)
+                            fillMode: Image.PreserveAspectFit
+                            asynchronous: true
+                            Layout.preferredWidth: units.gu(4)
+                            Layout.preferredHeight: units.gu(3)
+                        }
+
+                        Label {
+                            text: i18n.tr(name.split(".")[0])
+                            color: "#FFFFFF"
+                            font.pixelSize: units.gu(2)
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                        }
+
+                        Repeater {
+                            // The two reorder chevrons; each one is dimmed and
+                            // inert at the end of the list it cannot reach.
+                            model: [-1, 1]
+                            delegate: Rectangle {
+                                width: units.gu(4)
+                                height: units.gu(4)
+                                color: "transparent"
+                                Layout.alignment: Qt.AlignVCenter
+
+                                property bool enabledMove: (modelData === -1) ? pageIndex > 0
+                                                                               : pageIndex < launchermodular.pageModel.count - 1
+
+                                Icon {
+                                    anchors.centerIn: parent
+                                    name: modelData === -1 ? "go-up" : "go-down"
+                                    color: "#FFFFFF"
+                                    width: units.gu(2)
+                                    height: units.gu(2)
+                                }
+                                opacity: enabledMove ? 1 : 0.3
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: parent.enabledMove
+                                    onClicked: pagesModal.movePage(pageIndex, modelData)
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            width: units.gu(4)
+                            height: units.gu(4)
+                            color: "transparent"
+                            Layout.alignment: Qt.AlignVCenter
+                            // The last Home cannot be removed: no button.
+                            visible: !pagesModal.isHome(name) || pagesModal.homeCount() > 1
+
+                            Icon {
+                                anchors.centerIn: parent
+                                name: "delete"
+                                color: "#FFFFFF"
+                                width: units.gu(2)
+                                height: units.gu(2)
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: pagesModal.removePage(index)
+                            }
+                        }
+                    }
+                }
+
+                Item {
+                    // spacer (Lomiri Label has no topPadding)
+                    width: parent.width
+                    height: units.gu(2)
+                    visible: availableModel.count > 0
+                }
+
+                Label {
+                    visible: availableModel.count > 0
+                    text: i18n.tr("Available pages")
+                    color: "#E95420"
+                    font.pixelSize: units.gu(2)
+                }
+
+                Repeater {
+                    model: availableModel
+
+                    delegate: RowLayout {
+                        width: modalColumn.width
+                        height: units.gu(5)
+                        spacing: units.gu(1)
+
+                        Image {
+                            source: pagesModal.iconUrl(iconSource)
+                            sourceSize.width: units.gu(3)
+                            sourceSize.height: units.gu(3)
+                            fillMode: Image.PreserveAspectFit
+                            asynchronous: true
+                            Layout.preferredWidth: units.gu(4)
+                            Layout.preferredHeight: units.gu(3)
+                        }
+
+                        Label {
+                            text: i18n.tr(baseName)
+                            color: "#FFFFFF"
+                            font.pixelSize: units.gu(2)
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                        }
+
+                        // Orange chevron: adds the page to the launcher.
+                        Rectangle {
+                            width: units.gu(4)
+                            height: units.gu(4)
+                            color: "transparent"
+                            Layout.alignment: Qt.AlignVCenter
+
+                            Icon {
+                                anchors.centerIn: parent
+                                name: "go-up"
+                                color: "#E95420"
+                                width: units.gu(2)
+                                height: units.gu(2)
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: {
+                                    if (custom) {
+                                        PopupUtils.open(customPageConfirmDialog, {
+                                            "pageFileName": fileName,
+                                            "pageDirectory": directory,
+                                            "pageIcon": iconSource
+                                        })
+                                    } else {
+                                        pagesModal.addPage(fileName, baseName, directory, iconSource)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

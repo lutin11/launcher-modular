@@ -33,7 +33,7 @@ Page {
         leadingActionBar.actions: [
             Action {
                 iconName: "back"
-                text: "Back"
+                text: i18n.tr("Back")
                 onTriggered: {
                     launchermodular.settings.page = launchermodular.getPageArray();
                     pageStack.pop();
@@ -44,7 +44,7 @@ Page {
             actions: [
                 Action {
                     iconName: "add"
-                    text: "add"
+                    text: i18n.tr("Add")
                     onTriggered: {
                         PopupUtils.open(listPageDialog);
                     }

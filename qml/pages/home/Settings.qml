@@ -256,32 +256,110 @@ SettingsPage {
                     }
                 }
 
-                ListItem {
-                    id: wallpaperItem
-                    width: parent.width
-                    height: wallpaperLayout.height + (divider.visible ? divider.height : 0)
-                    divider.visible: false
+                // Background section (see the mockup): a short description,
+                // two direct actions (choose an image / delete), and the
+                // colour palette always visible: picking a swatch switches
+                // the background to that flat colour, which keeps the page
+                // readable (no free picker).
+                Label {
+                    text: i18n.tr("Wallpaper")
+                    color: "#FFFFFF"
+                    font.pixelSize: units.gu(1.4)
+                }
 
-                    ListItemLayout {
-                        id: wallpaperLayout
-                        title.text: i18n.tr("Wallpaper")
-                        title.color: "#FFFFFF"
-                        subtitle.text: {
-                            var mode = launchermodular.effectiveBackgroundMode
-                            if (mode === "system")
-                                return i18n.tr("System wallpaper")
-                            if (mode === "default")
-                                return i18n.tr("Default wallpaper")
-                            if (mode === "none")
-                                return i18n.tr("No wallpaper")
-                            return launchermodular.settings.backgroundImage.split("/").pop()
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    color: "#AEA79F"
+                    font.pixelSize: units.gu(1.3)
+                    text: i18n.tr("Photo, colour or default theme, applied to all screens.")
+                }
+
+                Row {
+                    spacing: units.gu(3)
+
+                    Label {
+                        color: "#E95420"
+                        font.pixelSize: units.gu(1.8)
+                        text: i18n.tr("Choose an image")
+
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: pageStack.push(Qt.resolvedUrl("SelectBackgroundPage.qml"))
                         }
-                        subtitle.color: "#AEA79F"
-                        ProgressionSlot {}
                     }
 
-                    onClicked: pageStack.push(Qt.resolvedUrl("SelectBackgroundPage.qml"))
+                    Label {
+                        color: "#E95420"
+                        font.pixelSize: units.gu(1.8)
+                        text: i18n.tr("Delete")
+
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                launchermodular.settings.backgroundImage = ""
+                                launchermodular.settings.backgroundMode = "system"
+                            }
+                        }
+                    }
                 }
+
+                // Lomiri Label has no topPadding: spacer item instead.
+                Item { width: parent.width; height: units.gu(0.5) }
+
+                Label {
+                    text: i18n.tr("Colour")
+                    color: "#FFFFFF"
+                    font.pixelSize: units.gu(1.4)
+                }
+
+                Flow {
+                    width: parent.width
+                    spacing: units.gu(1.5)
+
+                    Repeater {
+                        model: ["#1D1D1D", "#000000", "#2C4A70", "#46586B",
+                                "#452D5C", "#1D5C4A", "#5C2E35", "#5E4A33",
+                                "#E95420", "#F2F1F0"]
+
+                        delegate: Rectangle {
+                            id: colourSwatch
+                            width: units.gu(4.5)
+                            height: width
+                            radius: width / 2
+                            color: modelData
+                            border.width: units.gu(0.15)
+                            border.color: "#6F6F6F"
+                            property bool selected: launchermodular.effectiveBackgroundMode === "color"
+                                    && Qt.colorEqual(launchermodular.settings.backgroundCustomColor, modelData)
+
+                            // Orange ring separated from the swatch, like the
+                            // mockup, so the selection stays visible on dark
+                            // colours.
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: parent.width + units.gu(0.9)
+                                height: width
+                                radius: width / 2
+                                color: "transparent"
+                                border.width: units.gu(0.3)
+                                border.color: "#E95420"
+                                visible: colourSwatch.selected
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: {
+                                    launchermodular.settings.backgroundCustomColor = modelData
+                                    launchermodular.settings.backgroundMode = "color"
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Spacer (see above: no topPadding on Lomiri Labels).
+                Item { width: parent.width; height: units.gu(0.5) }
 
                 Label {
                     text: i18n.tr("Wallpaper opacity")
@@ -295,6 +373,7 @@ SettingsPage {
                     maximumValue: 100
                     live: true
                     enabled: launchermodular.effectiveBackgroundMode !== "none"
+                             && launchermodular.effectiveBackgroundMode !== "color"
                     value: launchermodular.settings.backgroundImageOpacity * 100
                     onValueChanged: launchermodular.settings.backgroundImageOpacity = value / 100
                 }
@@ -311,12 +390,14 @@ SettingsPage {
                     maximumValue: 64
                     live: true
                     enabled: launchermodular.effectiveBackgroundMode !== "none"
+                             && launchermodular.effectiveBackgroundMode !== "color"
                     value: launchermodular.settings.backgroundBlur
                     onValueChanged: launchermodular.settings.backgroundBlur = Math.round(value)
                 }
 
                 Label {
                     text: launchermodular.effectiveBackgroundMode === "none"
+                          || launchermodular.effectiveBackgroundMode === "color"
                           ? i18n.tr("Background opacity")
                           : i18n.tr("Overlay opacity")
                     color: "#FFFFFF"

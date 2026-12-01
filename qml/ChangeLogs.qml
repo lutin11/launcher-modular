@@ -267,7 +267,7 @@ Page {
                                     visible: description.length > 1
                                     wrapMode: Text.WordWrap
                                     width: changeLogContainer.width
-                                    font.pointSize: units.gu(1.2);
+                                    font.pixelSize: units.gu(1.2);
                                     onLinkActivated: Qt.openUrlExternally(link)
                                 }
                                 Rectangle {

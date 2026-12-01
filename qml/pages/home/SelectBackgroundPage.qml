@@ -125,6 +125,9 @@ Page {
                     onClicked: backgroundPicker.chooseMode("system")
                 }
 
+                // No "Solid colour" entry here: the colour palette lives
+                // directly in the Home settings (see home/Settings.qml), so
+                // this page only selects the image (or none).
                 ListItem {
                     id: noWallpaperItem
                     width: parent.width

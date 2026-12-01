@@ -286,9 +286,54 @@ MainView {
 
     readonly property int pageCount: launchermodular.pageModel.count
 
+    // Gear in the top-right corner of the pages: it opens the settings page
+    // of the page being displayed. Pages without a Settings.qml (personal
+    // pages usually) show no gear. Qt.createComponent caches components by
+    // URL, so the availability check loads each file at most once.
+    property bool contextGearVisible: false
+
+    function currentPage() {
+        if (pageModel.count === 0)
+            return null
+        var real = displayToReal(view.currentIndex)
+        if (real < 0 || real >= pageModel.count)
+            return null
+        return pageModel.get(real)
+    }
+
+    function currentPageSettingsUrl() {
+        var page = currentPage()
+        if (!page)
+            return ""
+        return page.directory + page.name.split(".")[0].toLowerCase() + "/Settings.qml"
+    }
+
+    function refreshContextGear() {
+        var url = currentPageSettingsUrl()
+        if (url === "") {
+            contextGearVisible = false
+            return
+        }
+        var component = Qt.createComponent(url, Qt.Synchronous)
+        if (component.status !== Component.Ready)
+            console.warn("Page settings failed to compile:", url, component.errorString())
+        contextGearVisible = component.status === Component.Ready
+    }
+
+    function openCurrentPageSettings() {
+        var page = currentPage()
+        var url = currentPageSettingsUrl()
+        if (!page || url === "")
+            return
+        pageStack.push(Qt.resolvedUrl(url),
+                       { pageIndex: displayToReal(view.currentIndex),
+                         pageName: page.name, pageUid: page.uid })
+    }
+
     // Background mode: "system" (desktop/AccountsService wallpaper),
     // "default" (wallpaper bundled with the launcher), "custom" (a file
-    // chosen in the picker) or "none" (transparent on desktop). Empty means
+    // chosen in the picker), "color" (a flat colour from the palette, no
+    // image) or "none" (transparent on desktop). Empty means
     // the settings predate the mode: keep the old behaviour, where a custom
     // image was used when present and the system wallpaper otherwise.
     readonly property string effectiveBackgroundMode: {
@@ -301,7 +346,7 @@ MainView {
     // filesystem path; Image expects a URL.
     readonly property string backgroundImageSource: {
         var mode = launchermodular.effectiveBackgroundMode
-        if (mode === "none")
+        if (mode === "none" || mode === "color")
             return ""
         if (mode === "default")
             return "../assets/wallpaper.png"
@@ -386,6 +431,7 @@ MainView {
         pageCountChanging = true;
         Qt.callLater(function() {
             clampViewIndex();
+            refreshContextGear();
             pageCountChanging = false;
         });
     }
@@ -431,6 +477,11 @@ MainView {
         // derives it from backgroundImage.
         property string backgroundMode: ''
         property string backgroundImage: ''
+        // Colour used when backgroundMode is "color" (flat colour instead of
+        // a wallpaper). Chosen from a predefined palette in the Home settings.
+        // Initial colour of the palette in the Home settings: the palette
+        // entry point is there (see qml/pages/home/Settings.qml).
+        property color backgroundCustomColor: '#2C4A70'
         property real backgroundImageOpacity: 1.0
         property real backgroundOpacity: 0.7
         property int backgroundBlur: 0
@@ -732,14 +783,17 @@ MainView {
                 Rectangle {
                     id: listAppBackground
                     anchors.fill: parent
-                    color: launchermodular.settings.backgroundColor
+                    color: launchermodular.effectiveBackgroundMode === "color"
+                           ? launchermodular.settings.backgroundCustomColor
+                           : launchermodular.settings.backgroundColor
                     opacity: launchermodular.settings.backgroundOpacity
 
                     // This colour layer is the overlay above a wallpaper, or
                     // the only application background when no image is
                     // selected. Its opacity therefore stays adjustable in
                     // every mode: it controls readability and how much of the
-                    // desktop shows through.
+                    // desktop shows through. In "color" mode it shows the
+                    // palette colour instead of the overlay colour.
                 }
 
                 Rectangle {
@@ -764,6 +818,7 @@ MainView {
                         // invisible and the swipe can wrap again.
                         onCurrentIndexChanged: {
                             launchermodular.rememberRealIndex()
+                            launchermodular.refreshContextGear()
                             if (launchermodular.pageCount <= 1)
                                 return
                             // Defer the jump: changing currentIndex while the
@@ -876,6 +931,43 @@ MainView {
                         }
                     }
                     /* ******************************** FIN DES PAGES ******************************** */
+
+                    // Settings gear of the current page (see refreshContextGear
+                    // above). A sibling declared after the SwipeView, so it
+                    // stays above every page; pages pushed on the PageStack
+                    // cover it as usual.
+                    Rectangle {
+                        id: contextGearButton
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        // Align the gear with the search bar of the Home page
+                        // (topMargin gu(2), height gu(5)) rather than the very
+                        // top of the page, and keep the gu(2) side margin.
+                        anchors.rightMargin: units.gu(2)
+                        anchors.topMargin: units.gu(2)
+                        width: units.gu(5)
+                        height: units.gu(5)
+                        color: "transparent"
+                        visible: launchermodular.contextGearVisible
+
+                        Icon {
+                            anchors.centerIn: parent
+                            name: "system-settings-symbolic"
+                            color: launchermodular.settings.textColor
+                            width: units.gu(2.5)
+                            height: units.gu(2.5)
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: launchermodular.openCurrentPageSettings()
+                        }
+
+                        // Initial state of the first displayed page: the gear
+                        // exists once the view is set up, but no index change
+                        // has fired yet.
+                        Component.onCompleted: Qt.callLater(launchermodular.refreshContextGear)
+                    }
                 }
             }
 
@@ -1005,6 +1097,7 @@ MainView {
                         width: units.gu(2)
                         height: units.gu(2)
                         name: "up"
+                        visible: Platform.isTouch
                     }
 
                     Text {
@@ -1012,7 +1105,9 @@ MainView {
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.horizontalCenter: parent.horizontalCenter
                         color: "darkgray"
-                        text: i18n.tr("Swipe up to configure the launcher")
+                        text: Platform.isTouch
+                              ? i18n.tr("Swipe up to configure the launcher")
+                              : i18n.tr("Drag up on the bottom bar to configure the launcher")
                     }
 
                     Icon {
@@ -1022,8 +1117,44 @@ MainView {
                         width: units.gu(2)
                         height: units.gu(2)
                         name: "up"
+                        visible: Platform.isTouch
                     }
 
+                }
+
+                // Page management button: three dots opening the pages modal
+                // (reorder, remove, add). The dots are drawn rather than taken
+                // from an icon theme: a "more vertical" symbolic icon is not
+                // guaranteed on every target.
+                Rectangle {
+                    id: pagesMenuButton
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: units.gu(5)
+                    height: units.gu(4.5)
+                    color: "transparent"
+
+                    Column {
+                        anchors.centerIn: parent
+                        spacing: units.gu(0.5)
+                        Repeater {
+                            model: 3
+                            Rectangle {
+                                // Dots sized to read like the gu(2) page icons
+                                // of the bar: plain dots carry less visual
+                                // weight than filled icons.
+                                width: units.gu(0.8)
+                                height: width
+                                radius: width / 2
+                                color: "#FFFFFF"
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: pagesModal.openModal()
+                    }
                 }
 
                 transform: Translate {
@@ -1067,6 +1198,9 @@ MainView {
                         bottomBarSettings.open()
                     }
                 }
+                // With the bar hidden, a plain click on the strip also opens
+                // it (no swipe needed with a mouse).
+                onClicked: bottomBarSettings.open()
             }
 
             // Settings bar of the bottom edge. A plain item and not a
@@ -1100,9 +1234,11 @@ MainView {
                     NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
                 }
 
+                // Same dark surface as the rest of the launcher (the former
+                // white background made the bar unreadable in the dark theme).
                 Rectangle {
                     anchors.fill: parent
-                    color: "white"
+                    color: "#111111"
                 }
 
                 // Swipe down on an empty part of the bar closes it; the entry
@@ -1128,6 +1264,7 @@ MainView {
                         height: parent.height
                         Layout.fillWidth: true
                         Layout.minimumWidth:units.gu(3)
+                        color: "transparent"
                         id: recAddIcon
                         Icon {
                             id: iconWidget
@@ -1144,7 +1281,8 @@ MainView {
                             horizontalAlignment: Text.AlignHCenter
                             width: parent.width
                             text: i18n.tr("Add custom icon")
-                            font.pointSize: units.gu(1)
+                            color: "#FFFFFF"
+                            font.pixelSize: units.gu(1)
                             wrapMode:Text.WordWrap
                         }
 
@@ -1161,6 +1299,7 @@ MainView {
                         height: parent.height
                         Layout.fillWidth: true
                         Layout.minimumWidth:units.gu(3)
+                        color: "transparent"
                         id: recPage
                         Icon {
                             id: iconPage
@@ -1177,7 +1316,8 @@ MainView {
                             horizontalAlignment: Text.AlignHCenter
                             width: parent.width
                             text: i18n.tr("Manage pages")
-                            font.pointSize: units.gu(1)
+                            color: "#FFFFFF"
+                            font.pixelSize: units.gu(1)
                             wrapMode:Text.WordWrap
                         }
 
@@ -1194,6 +1334,7 @@ MainView {
                         height: parent.height
                         Layout.fillWidth: true
                         Layout.minimumWidth:units.gu(3)
+                        color: "transparent"
                         id: recSettings
                         Icon {
                             id: iconSettings
@@ -1210,7 +1351,8 @@ MainView {
                             horizontalAlignment: Text.AlignHCenter
                             width: parent.width
                             text: i18n.tr("Configure Launcher")
-                            font.pointSize: units.gu(1)
+                            color: "#FFFFFF"
+                            font.pixelSize: units.gu(1)
                             wrapMode:Text.WordWrap
                         }
 
@@ -1227,6 +1369,7 @@ MainView {
                         height: parent.height
                         Layout.fillWidth: true
                         Layout.minimumWidth:units.gu(3)
+                        color: "transparent"
                         id: recFlashAuto
                         Icon {
                             id: iconAuto
@@ -1243,7 +1386,8 @@ MainView {
                             horizontalAlignment: Text.AlignHCenter
                             width: parent.width
                             text: i18n.tr("Autostart")
-                            font.pointSize: units.gu(1)
+                            color: "#FFFFFF"
+                            font.pixelSize: units.gu(1)
                             wrapMode:Text.WordWrap
                         }
 
@@ -1260,6 +1404,7 @@ MainView {
                         height: parent.height
                         Layout.fillWidth: true
                         Layout.minimumWidth:units.gu(3)
+                        color: "transparent"
                         id: recHelp
                         Icon {
                             id: iconHelp
@@ -1276,7 +1421,8 @@ MainView {
                             horizontalAlignment: Text.AlignHCenter
                             width: parent.width
                             text: i18n.tr("Help")
-                            font.pointSize: units.gu(1)
+                            color: "#FFFFFF"
+                            font.pixelSize: units.gu(1)
                             wrapMode:Text.WordWrap
                         }
 
@@ -1293,6 +1439,7 @@ MainView {
                         height: parent.height
                         Layout.fillWidth: true
                         Layout.minimumWidth:units.gu(3)
+                        color: "transparent"
                         id: recInfo
                         Icon {
                             id: iconAbout
@@ -1309,7 +1456,8 @@ MainView {
                             horizontalAlignment: Text.AlignHCenter
                             width: parent.width
                             text: i18n.tr("About")
-                            font.pointSize: units.gu(1)
+                            color: "#FFFFFF"
+                            font.pixelSize: units.gu(1)
                             wrapMode:Text.WordWrap
                         }
 
@@ -1326,6 +1474,12 @@ MainView {
             }
 
             /* ******************************** FIN DE LA BARRE EN BAS ******************************** */
+
+            // Modal de gestion des pages (bouton 3 points de la barre du bas).
+            // Déclaré après la barre de réglages pour la recouvrir.
+            PagesModal {
+                id: pagesModal
+            }
 
             Rectangle {
                 id: customIconDialogue

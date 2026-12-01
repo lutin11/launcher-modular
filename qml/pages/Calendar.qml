@@ -140,7 +140,7 @@ Item {
                             var starttime = evt_time.startDateTime;
                             return Qt.formatDateTime(starttime, "d" )
                         }
-                        font.pointSize: units.gu(2.2)
+                        font.pixelSize: units.gu(2.2)
                         font.bold: true
                         color: "#ffffff"
                     }

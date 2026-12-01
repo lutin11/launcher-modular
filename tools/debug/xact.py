@@ -164,6 +164,19 @@ def drag(x1, y1, x2, y2, steps=25, hold=0.05, pause=0.5):
     time.sleep(pause)
 
 
+def wheel(x0, y0, clicks=3, pause=0.6):
+    # XTEST buttons 4/5 are the wheel: the natural way to drive a Flickable
+    # (a scroll, not a drag), for example the settings lists.
+    move(x0, y0); time.sleep(0.2)
+    button = 4 if clicks > 0 else 5
+    for _ in range(abs(clicks)):
+        xtst.XTestFakeButtonEvent(DPY, C.c_uint(button), C.c_int(True), C.c_ulong(0))
+        xtst.XTestFakeButtonEvent(DPY, C.c_uint(button), C.c_int(False), C.c_ulong(0))
+        xtst.XFlush(DPY)
+        time.sleep(0.08)
+    time.sleep(pause)
+
+
 def resize(w, h):
     x11.XResizeWindow(DPY, C.c_ulong(WID), C.c_uint(w), C.c_uint(h))
     x11.XSync(DPY, C.c_int(False))
@@ -190,6 +203,9 @@ if __name__ == "__main__":
         sdrag(*[int(v) for v in sys.argv[2:6]])
     elif cmd == "drag":
         drag(*[int(v) for v in sys.argv[2:6]])
+    elif cmd == "wheel":
+        wheel(int(sys.argv[2]), int(sys.argv[3]),
+              int(sys.argv[4]) if len(sys.argv) > 4 else 3)
     elif cmd == "resize":
         resize(int(sys.argv[2]), int(sys.argv[3]))
     print("size=", size(), flush=True)

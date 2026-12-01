@@ -55,8 +55,11 @@ qml/Main.qml   (MainView Lomiri) -- nœud central
   - Settings (Qt.labs.settings) : tous les réglages persistés
   - ListModel : pageModel, customIconModel, favoriteAppsModel
   - SwipeView : charge les pages (Qt.createComponent + Loader)
-  - barre basse + panneau de réglages du bord bas (item, pas un Drawer) :
-    Settings, Pagemanagement, Autostart, Help
+  - barre basse (icônes des pages + bouton 3 points ouvrant la modale de
+    gestion des pages `components/PagesModal.qml`) + panneau de réglages du
+    bord bas (item, pas un Drawer) : Settings, Pagemanagement, Autostart,
+    Help ; engrenage en haut à droite ouvrant les réglages de la page
+    affichée (masqué si la page n'a pas de Settings.qml)
       |                                   |
       | imports statiques                 | chargement dynamique
       v                                   v
@@ -139,8 +142,9 @@ pédagogique (`Tutorial`, présenté au premier lancement et relançable depuis
 l'aide) et écran de choix des pages (`PagesSetup.qml`, ouvert par « Get
 started » à la fin de la visite). C'est aussi le principal point de couplage : presque toutes les pages,
 widgets et composants référencent `launchermodular`, `settings` et les
-`ListModel` racine. Le fond des pages a quatre modes : système (AccountsService
-ou session de bureau), fond embarqué, image personnalisée, ou aucune image ;
+`ListModel` racine. Le fond des pages a cinq modes : système (AccountsService
+ou session de bureau), fond embarqué, image personnalisée, couleur unie
+(palette prédéfinie réglée dans les réglages de Home), ou aucune image ;
 le flou et les opacités restent réglables dans les réglages de Home.
 Le mode sans image ne rend pas la fenêtre transparente sur desktop : la fenêtre
 est ARGB, mais le `Page`/`MainView` de Lomiri peint un fond opaque ; le bureau

@@ -1,4 +1,5 @@
 import QtQuick 2.12
+import QtGraphicalEffects 1.12
 import Lomiri.Components 1.3
 import Lomiri.Components.Popups 1.0
 import "../components"
@@ -88,6 +89,15 @@ Item {
                 width: units.gu(2)
                 height: units.gu(2)
                 name: "message"
+                // Hidden: the theme may provide a colour icon whose own
+                // colours would ignore the text colour below. The
+                // ColorOverlay paints the shape in the same colour as the
+                // other widget headers (same pattern as the bottom bar).
+                visible: false
+            }
+            ColorOverlay {
+                anchors.fill: iconLastMessage
+                source: iconLastMessage
                 color: launchermodular.settings.textColor
             }
             Label {
@@ -162,12 +172,12 @@ Item {
                     Text {
                         text: contactFullName.length > 0 ? contactFullName : participants
                         color: launchermodular.settings.textColor
-                        font.pointSize: units.gu(1.2)
+                        font.pixelSize: units.gu(1.2)
                     }
                     Text {
                         text: timestamp.toLocaleString(Qt.locale(), Locale.ShortFormat)
                         color: "#AEA79F"
-                        font.pointSize: units.gu(1)
+                        font.pixelSize: units.gu(1)
                     }
                     Text {
                         text: eventTextMessage
@@ -175,7 +185,7 @@ Item {
                         maximumLineCount: 1
                         width: message.width
                         color: launchermodular.settings.textColor
-                        font.pointSize: units.gu(1.1)
+                        font.pixelSize: units.gu(1.1)
                         visible: launchermodular.settings.widgetMessageSummary
                     }
                 }
