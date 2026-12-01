@@ -161,8 +161,9 @@ first functional versions:
   a day limit and calendar selection.
 - **Todo** supports add, complete and delete, stored locally; a task name can
   be up to 120 characters and is displayed on up to four lines.
-- **RSS** supports feeds, refresh and article opening; there is no offline
-  cache yet.
+- **RSS** supports feeds, refresh and article opening; the list reloads after
+  the settings dialog is saved (even without change) and emptied feeds cannot
+  be repopulated by a fetch still in flight; there is no offline cache yet.
 - **TV guide** reads an XMLTV source (plain XML, GZIP or ZIP) and shows a
   channel-by-channel programme grid for today and the next day, with
   previous/next day navigation and programme details. The source defaults to
@@ -175,14 +176,17 @@ first functional versions:
 - **Kodi** controls a Kodi web server over JSON-RPC: host, port, optional
   credentials and HTTPS, connection status, current media with progress,
   play/pause, stop, previous/next, 10-second seeks, volume/mute and a
-  directional pad with Back/Home/Info/Menu. Several named configurations can
-  be stored; the header shows the active one, and a list dialog selects,
-  edits, adds or deletes them (a former single configuration is migrated
-  automatically). Settings include a connection
-  test. Kodi's web server must be enabled in Kodi (Settings → Services →
-  Control → Allow remote control via HTTP). The Kodi and Tvheadend passwords
-  are stored in `SharedPreferences` in clear text, like the Nextcloud app
-  password.
+  directional pad with Back/Home/Info/Menu. Several named instances can be
+  stored; whenever at least one exists, the page opens on the instance list
+  (no connection is attempted until a tap, so an absent server costs
+  nothing), even with a single instance; the header name or the list icon
+  returns to that list. Each row can be edited or deleted, and the list adds
+  instances (a former single configuration is migrated automatically).
+  Settings include a connection test, with a two-row button block so the
+  labels never collapse. Kodi's web server must be enabled in Kodi
+  (Settings → Services → Control → Allow remote control via HTTP). The Kodi
+  and Tvheadend passwords are stored in `SharedPreferences` in clear text,
+  like the Nextcloud app password.
 - **Tvheadend** connects to the Tvheadend web API with any URL, port or base
   path (HTTPS included, for example `https://tv.example.com`), optional
   authentication (Tvheadend's HTTP Digest challenge, with Basic as a fallback)
@@ -206,7 +210,13 @@ first functional versions:
   named playlists saved in `SharedPreferences` (save, load, delete) work on
   top. There is no media-session/notification controls yet.
 - **Videos** lists MediaStore videos and opens them externally.
-- **Pictures** shows a MediaStore grid and a full-screen viewer.
+- **Pictures** shows a MediaStore grid; a double tap opens a full-screen
+  viewer where left/right swipes (or the edge arrows) move to the previous or
+  next picture; turning the phone keeps the viewer open on the same picture.
+  Grid previews come from a shared in-memory thumbnail cache (LRU, 1/8 of the
+  heap): on Android 10+ the system thumbnail is fetched directly instead of
+  re-decoding the picture, older versions decode it once with a sample size,
+  and at most four decodes run concurrently.
 - **Folders** uses the Storage Access Framework; the user chooses the root
   folder. Search and font settings are not ported yet.
 

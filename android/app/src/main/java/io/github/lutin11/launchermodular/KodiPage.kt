@@ -9,12 +9,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -22,6 +23,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -37,7 +40,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -50,6 +52,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -98,14 +101,19 @@ fun KodiPage() {
     var draggingVolume by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var showEditor by remember { mutableStateOf(false) }
-    var showConfigs by remember { mutableStateOf(false) }
     var editorTarget by remember { mutableStateOf<KodiConfig?>(null) }
     var refreshTick by remember { mutableIntStateOf(0) }
+    // The page always opens on the instance list (even with a single
+    // instance): no connection is attempted until the user taps one, so an
+    // absent server costs nothing. The editor and a rotation keep the current
+    // screen (pickerChoice saved: true = back to the list, false = remote).
+    var pickerChoice by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val showPicker = pickerChoice ?: true
 
     fun selectConfig(config: KodiConfig) {
         selectedId = config.id
         store.saveSelectedId(config.id)
-        showConfigs = false
+        pickerChoice = false
         refreshTick++
     }
 
@@ -133,8 +141,6 @@ fun KodiPage() {
             selectedId = configs.firstOrNull()?.id
         store.saveConfigs(configs)
         store.saveSelectedId(selectedId)
-        if (configs.isEmpty())
-            showConfigs = false
         refreshTick++
     }
 
@@ -153,8 +159,9 @@ fun KodiPage() {
         }
     }
 
-    LaunchedEffect(settings, refreshTick) {
-        val current = client ?: run {
+    LaunchedEffect(settings, refreshTick, showPicker) {
+        val current = if (showPicker) null else client
+        if (current == null) {
             status = KodiStatus.IDLE
             return@LaunchedEffect
         }
@@ -226,8 +233,8 @@ fun KodiPage() {
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f)
             )
-            if (configs.size > 1) {
-                TextButton(onClick = { showConfigs = true }) {
+            if (!showPicker && configs.size > 1) {
+                TextButton(onClick = { pickerChoice = true }) {
                     Text(
                         text = activeConfig?.name.orEmpty(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -237,7 +244,7 @@ fun KodiPage() {
                 }
             }
             if (configs.isNotEmpty()) {
-                IconButton(onClick = { showConfigs = true }) {
+                IconButton(onClick = { pickerChoice = true }) {
                     Icon(
                         imageVector = Icons.Default.List,
                         contentDescription = stringResource(R.string.kodi_configurations),
@@ -245,26 +252,28 @@ fun KodiPage() {
                     )
                 }
             }
-            IconButton(onClick = { refreshTick++ }) {
-                Icon(
-                    imageVector = Icons.Default.Refresh,
-                    contentDescription = stringResource(R.string.sync_now),
-                    tint = MaterialTheme.colorScheme.onBackground
-                )
-            }
-            IconButton(onClick = {
-                editorTarget = activeConfig
-                showEditor = true
-            }) {
-                Icon(
-                    imageVector = Icons.Default.Settings,
-                    contentDescription = stringResource(R.string.kodi_settings),
-                    tint = MaterialTheme.colorScheme.onBackground
-                )
+            if (!showPicker) {
+                IconButton(onClick = { refreshTick++ }) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = stringResource(R.string.sync_now),
+                        tint = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+                IconButton(onClick = {
+                    editorTarget = activeConfig
+                    showEditor = true
+                }) {
+                    Icon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = stringResource(R.string.kodi_settings),
+                        tint = MaterialTheme.colorScheme.onBackground
+                    )
+                }
             }
         }
 
-        if (settings.configured) {
+        if (settings.configured && !showPicker) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val colour = when (status) {
                     KodiStatus.CONNECTED -> Color(0xFF4CAF50)
@@ -301,6 +310,23 @@ fun KodiPage() {
         }
 
         when {
+            showPicker && configs.isNotEmpty() -> KodiInstancePicker(
+                configs = configs,
+                selectedId = activeConfig?.id,
+                onSelect = { selectConfig(it) },
+                onEdit = { config ->
+                    editorTarget = config
+                    showEditor = true
+                },
+                onAdd = {
+                    editorTarget = null
+                    showEditor = true
+                },
+                onDelete = { deleteConfig(it) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            )
             !settings.configured -> Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -536,26 +562,6 @@ fun KodiPage() {
             onSave = { name, updated ->
                 saveConfig(editorTarget, name, updated)
             }
-        )
-    }
-
-    if (showConfigs) {
-        KodiConfigsDialog(
-            configs = configs,
-            selectedId = activeConfig?.id,
-            onSelect = { selectConfig(it) },
-            onEdit = { config ->
-                editorTarget = config
-                showConfigs = false
-                showEditor = true
-            },
-            onAdd = {
-                editorTarget = null
-                showConfigs = false
-                showEditor = true
-            },
-            onDelete = { deleteConfig(it) },
-            onDismiss = { showConfigs = false }
         )
     }
 }
@@ -865,7 +871,10 @@ private fun KodiSettingsDialog(
                         onClick = { test() },
                         enabled = !testing
                     ) {
-                        Text(stringResource(R.string.test_connection))
+                        Text(
+                            text = stringResource(R.string.test_connection),
+                            maxLines = 1
+                        )
                     }
                     if (testing) {
                         CircularProgressIndicator(
@@ -875,17 +884,31 @@ private fun KodiSettingsDialog(
                             strokeWidth = 2.dp
                         )
                     }
-                    Spacer(Modifier.weight(1f))
+                }
+                // Two rows rather than one: with four actions, the last text
+                // button used to collapse to a sliver (the label then wrapped
+                // one letter per line). Each row now always fits.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     if (allowDelete) {
                         TextButton(onClick = onDelete) {
                             Text(
                                 text = stringResource(R.string.delete),
-                                color = MaterialTheme.colorScheme.error
+                                color = MaterialTheme.colorScheme.error,
+                                maxLines = 1
                             )
                         }
                     }
                     TextButton(onClick = onDismiss) {
-                        Text(stringResource(R.string.cancel))
+                        Text(
+                            text = stringResource(R.string.cancel),
+                            maxLines = 1
+                        )
                     }
                     TextButton(onClick = {
                         val target = parsed()
@@ -896,7 +919,10 @@ private fun KodiSettingsDialog(
                             onSave(name, target)
                         }
                     }) {
-                        Text(stringResource(R.string.save))
+                        Text(
+                            text = stringResource(R.string.save),
+                            maxLines = 1
+                        )
                     }
                 }
             }
@@ -904,92 +930,109 @@ private fun KodiSettingsDialog(
     }
 }
 
+/**
+ * Landing screen of the Kodi page when several instances are configured:
+ * the user picks the server to connect to, or manages the list, before any
+ * connection is attempted.
+ */
 @Composable
-private fun KodiConfigsDialog(
+private fun KodiInstancePicker(
     configs: List<KodiConfig>,
     selectedId: String?,
     onSelect: (KodiConfig) -> Unit,
     onEdit: (KodiConfig) -> Unit,
     onAdd: () -> Unit,
     onDelete: (KodiConfig) -> Unit,
-    onDismiss: () -> Unit
+    modifier: Modifier = Modifier
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.kodi_configurations)) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(360.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                if (configs.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.kodi_no_configs),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.sp
-                    )
-                }
-                configs.forEach { config ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = config.id == selectedId,
-                            onClick = { onSelect(config) }
+    Column(modifier = modifier) {
+        Text(
+            text = stringResource(R.string.kodi_choose_instance),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 13.sp,
+            modifier = Modifier.padding(vertical = 10.dp)
+        )
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            items(configs, key = { it.id }) { config ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable { onSelect(config) }
+                        .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = config.name,
+                            color = if (config.id == selectedId)
+                                MaterialTheme.colorScheme.primary
+                            else
+                                MaterialTheme.colorScheme.onBackground,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Column(
+                        Text(
+                            text = config.settings.host +
+                                if (config.settings.host.isNotBlank())
+                                    ":" + config.settings.port
+                                else "",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (config.id == selectedId) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier
-                                .weight(1f)
-                                .clickable { onSelect(config) }
-                        ) {
-                            Text(
-                                text = config.name,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                fontSize = 14.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = config.settings.host +
-                                    if (config.settings.host.isNotBlank())
-                                        ":" + config.settings.port
-                                    else "",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        IconButton(onClick = { onEdit(config) }) {
-                            Icon(
-                                imageVector = Icons.Default.Settings,
-                                contentDescription = stringResource(R.string.edit),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        IconButton(onClick = { onDelete(config) }) {
-                            Icon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = stringResource(R.string.delete),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                                .padding(end = 4.dp)
+                                .size(20.dp)
+                        )
+                    }
+                    IconButton(onClick = { onEdit(config) }) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = stringResource(R.string.edit),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    IconButton(onClick = { onDelete(config) }) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = stringResource(R.string.delete),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onAdd) {
-                Text(stringResource(R.string.kodi_add_config))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.close))
-            }
         }
-    )
+        Button(
+            onClick = onAdd,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = stringResource(R.string.kodi_add_config),
+                modifier = Modifier.padding(start = 8.dp)
+            )
+        }
+    }
 }

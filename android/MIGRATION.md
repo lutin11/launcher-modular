@@ -168,14 +168,18 @@ Home patterns to reuse:
   to 120 characters and shown on up to four lines. Tested on the emulator,
   including persistence after restart.
 - **RSS** — first version: feed list, refresh, RSS/Atom parsing, article
-  opening. No offline cache. Tested with a local mock feed.
+  opening. No offline cache. Tested with a local mock feed. The page reloads
+  after the settings dialog is saved even without a change, and a fetch in
+  flight cannot repopulate articles once the feeds have been emptied.
 - **TV guide** — XMLTV sources by detected country with custom URL fallback,
   ZIP/GZIP/plain parsing, channel selection and a two-day grid. Tested against
   a local ZIP source; no M3U stream playback.
 - **Kodi** — JSON-RPC remote with a connection test and several named
-  configurations (select, add, edit, delete; a former single configuration is
-  migrated). Tested against a local JSON-RPC mock; no real Kodi server
-  validation yet.
+  instances. The page opens on the on-page instance list (select, add, edit,
+  delete) whenever at least one instance exists — even a single one — and
+  connects only after a tap; a header button returns to the list (a former
+  single configuration is migrated). Tested against a local JSON-RPC mock;
+  no real Kodi server validation yet.
 - **Tvheadend** — two-day EPG via the server-side filters, channel cap,
   one-off recording, a red dot on a programme being recorded, and recordings
   split into in-progress, upcoming and recent sections with cancellation and
@@ -197,7 +201,10 @@ Home patterns to reuse:
   API 26 emulator with generated MP3, OGG and WAV files, including nested
   un-indexed folders.
 - **Videos** — first version: MediaStore list, search, external player.
-- **Pictures** — first version: MediaStore grid and full-screen viewer.
+- **Pictures** — first version: MediaStore grid; a double tap opens a
+  full-screen viewer with swipe and arrow navigation; the viewer and its
+  position survive an orientation change. Grid previews use a shared LRU
+  thumbnail cache; system thumbnail on Android 10+, sampled decode below.
 - **Folders** — first version: SAF tree picker, browse, file sharing. No
   search or font/colour settings yet.
 
@@ -279,8 +286,12 @@ Recent validation (API 26 and API 30 emulators):
   "Recording in progress" (with a red dot), "Upcoming recordings" and
   "Recent recordings" sections from `grid_upcoming`/`grid_finished`.
 - Kodi on API 26: a former single configuration was migrated to a named
-  configuration; a second one was added, selected (the header and
-  `selected_id` followed), switched back and deleted.
+  configuration; with one or two instances the page opened on the list (no
+  connection attempted), a tap connected and updated the header and
+  `selected_id`, the name/list button returned to the list, an orientation
+  change kept the current view, and the list reappeared after a restart. In
+  French, with an existing instance edited, a failed connection test left
+  Tester/Supprimer/Annuler/Enregistrer horizontal (two button rows).
 - Background: a colour was applied to every screen and persisted; the overlay
   and blur sliders updated their values and the prefs; Reset cleared the
   preferences and restored 55% / 0. The photo background was later exercised

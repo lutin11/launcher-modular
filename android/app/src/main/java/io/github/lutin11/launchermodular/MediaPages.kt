@@ -13,6 +13,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +33,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -54,7 +58,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -274,6 +280,7 @@ fun VideosPage(onRequestPermissions: (Array<String>) -> Unit) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PicturePage(onRequestPermissions: (Array<String>) -> Unit) {
     val context = LocalContext.current
@@ -282,7 +289,9 @@ fun PicturePage(onRequestPermissions: (Array<String>) -> Unit) {
     var images by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var viewerIndex by remember { mutableStateOf<Int?>(null) }
+    // Saveable so that an orientation change keeps the full-screen viewer
+    // open on the same picture instead of falling back to the grid.
+    var viewerIndex by rememberSaveable { mutableStateOf<Int?>(null) }
 
     fun load() {
         if (!granted)
@@ -387,19 +396,27 @@ fun PicturePage(onRequestPermissions: (Array<String>) -> Unit) {
                         modifier = Modifier
                             .aspectRatio(1f)
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable { viewerIndex = index }
+                            .combinedClickable(
+                                onClick = { },
+                                onDoubleClick = { viewerIndex = index }
+                            )
                     )
                 }
             }
         }
     }
 
+    // After a rotation the picture list is queried again: wait for it before
+    // opening the viewer so it can restore the same index.
     viewerIndex?.let { index ->
-        PictureViewer(
-            images = images,
-            initialIndex = index,
-            onClose = { viewerIndex = null }
-        )
+        if (images.isNotEmpty()) {
+            PictureViewer(
+                images = images,
+                initialIndex = index,
+                onIndexChange = { viewerIndex = it },
+                onClose = { viewerIndex = null }
+            )
+        }
     }
 }
 
@@ -431,9 +448,9 @@ private fun PermissionState(
 @Composable
 private fun MediaThumbnail(context: Context, item: MediaItem, modifier: Modifier) {
     val bitmap by produceState<ImageBitmap?>(initialValue = null, item.uri) {
-        value = withContext(Dispatchers.IO) {
-            loadDownsampledBitmap(context, item.uri, 320)?.asImageBitmap()
-        }
+        // Shared cached thumbnail: instant when scrolling back, no duplicate
+        // decode when another page shows the same picture.
+        value = ThumbnailCache.load(context, item.uri, 320)?.asImageBitmap()
     }
     Box(
         modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
@@ -454,17 +471,17 @@ private fun MediaThumbnail(context: Context, item: MediaItem, modifier: Modifier
 private fun PictureViewer(
     images: List<MediaItem>,
     initialIndex: Int,
+    onIndexChange: (Int) -> Unit,
     onClose: () -> Unit
 ) {
-    val context = LocalContext.current
-    var index by remember { mutableStateOf(initialIndex.coerceIn(0, images.lastIndex)) }
-    val item = images.getOrNull(index)
-    val bitmap by produceState<ImageBitmap?>(initialValue = null, item?.uri) {
-        value = item?.let {
-            withContext(Dispatchers.IO) {
-                loadDownsampledBitmap(context, it.uri, 2048)?.asImageBitmap()
-            }
-        }
+    val scope = rememberCoroutineScope()
+    val pagerState = rememberPagerState(
+        initialPage = initialIndex.coerceIn(0, (images.size - 1).coerceAtLeast(0))
+    ) { images.size }
+    // Keep the caller's index in sync so a rotation restores the page shown,
+    // and not the one the viewer was first opened on.
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }.collect { onIndexChange(it) }
     }
     BackHandler { onClose() }
 
@@ -481,13 +498,11 @@ private fun PictureViewer(
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing)
             ) {
-                bitmap?.let {
-                    Image(
-                        bitmap = it,
-                        contentDescription = item?.name,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Fit
-                    )
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxSize()
+                ) { page ->
+                    ViewerImage(images[page])
                 }
                 IconButton(
                     onClick = onClose,
@@ -499,9 +514,13 @@ private fun PictureViewer(
                         tint = Color.White
                     )
                 }
-                if (index > 0) {
+                if (pagerState.currentPage > 0) {
                     IconButton(
-                        onClick = { index-- },
+                        onClick = {
+                            scope.launch {
+                                pagerState.animateScrollToPage(pagerState.currentPage - 1)
+                            }
+                        },
                         modifier = Modifier
                             .align(Alignment.CenterStart)
                             .background(Color.Black.copy(alpha = 0.35f))
@@ -513,9 +532,13 @@ private fun PictureViewer(
                         )
                     }
                 }
-                if (index < images.lastIndex) {
+                if (pagerState.currentPage < pagerState.pageCount - 1) {
                     IconButton(
-                        onClick = { index++ },
+                        onClick = {
+                            scope.launch {
+                                pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                            }
+                        },
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
                             .background(Color.Black.copy(alpha = 0.35f))
@@ -529,6 +552,29 @@ private fun PictureViewer(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ViewerImage(item: MediaItem) {
+    val context = LocalContext.current
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, item.uri) {
+        value = withContext(Dispatchers.IO) {
+            loadDownsampledBitmap(context, item.uri, 2048)?.asImageBitmap()
+        }
+    }
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        bitmap?.let {
+            Image(
+                bitmap = it,
+                contentDescription = item.name,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit
+            )
+        } ?: CircularProgressIndicator(color = Color.White)
     }
 }
 
@@ -562,7 +608,7 @@ private fun queryMedia(context: Context, collection: Uri): List<MediaItem> {
     return result
 }
 
-private fun loadDownsampledBitmap(context: Context, uri: Uri, maxSize: Int): android.graphics.Bitmap? {
+internal fun loadDownsampledBitmap(context: Context, uri: Uri, maxSize: Int): android.graphics.Bitmap? {
     val resolver = context.contentResolver
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     runCatching {

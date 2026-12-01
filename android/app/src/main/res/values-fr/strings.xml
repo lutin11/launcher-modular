@@ -430,8 +430,8 @@
     <string name="page_kodi">Kodi</string>
     <string name="kodi_settings">Réglages Kodi</string>
     <string name="kodi_configurations">Configurations Kodi</string>
+    <string name="kodi_choose_instance">Choisissez à quel Kodi se connecter :</string>
     <string name="kodi_add_config">Ajouter une configuration</string>
-    <string name="kodi_no_configs">Aucune configuration.</string>
     <string name="kodi_config_name">Nom</string>
     <string name="kodi_config_name_hint">Salon</string>
     <string name="kodi_connected">Connecté</string>

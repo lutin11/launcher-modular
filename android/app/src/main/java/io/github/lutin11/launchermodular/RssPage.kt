@@ -130,7 +130,9 @@ fun RssPage() {
     val scope = rememberCoroutineScope()
     var feeds by remember { mutableStateOf(store.load()) }
     var articles by remember { mutableStateOf<List<RssArticle>>(emptyList()) }
-    var loading by remember { mutableStateOf(false) }
+    // Start in the loading state when feeds already exist: the first frame
+    // would otherwise briefly show "no articles" before the fetch begins.
+    var loading by remember { mutableStateOf(feeds.isNotEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -141,10 +143,10 @@ fun RssPage() {
             return
         val requestedFeeds = feeds
         val request = ++loadRequest
+        loading = true
+        error = null
+        message = null
         scope.launch {
-            loading = true
-            error = null
-            message = null
             val results = withContext(Dispatchers.IO) {
                 val client = OkHttpClient.Builder()
                     .connectTimeout(15, TimeUnit.SECONDS)
@@ -175,7 +177,7 @@ fun RssPage() {
         }
     }
 
-    LaunchedEffect(feeds) {
+    LaunchedEffect(Unit) {
         if (feeds.isNotEmpty())
             load()
     }
@@ -324,9 +326,20 @@ fun RssPage() {
                 feeds = updated
                 store.save(updated)
                 showSettings = false
-                articles = emptyList()
                 message = null
                 error = null
+                if (updated.isEmpty()) {
+                    // Discard any fetch still in flight so its articles
+                    // cannot repopulate the page of an emptied list.
+                    loadRequest++
+                    articles = emptyList()
+                    loading = false
+                } else {
+                    // Reload even when the content did not change: pressing
+                    // Save would otherwise leave the list cleared and the
+                    // "no articles" message up (LaunchedEffect not re-fired).
+                    load()
+                }
             },
             onDismiss = { showSettings = false }
         )
