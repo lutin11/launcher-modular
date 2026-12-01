@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: launchermodular.lut11\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-29 20:48+0000\n"
-"PO-Revision-Date: 2026-09-30 14:48+0000\n"
+"PO-Revision-Date: 2026-12-04 16:59+0000\n"
 "Last-Translator: Priit Jõerüüt <jrthwlate@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Estonian <https://hosted.weblate.org/projects/ubports/"
 "launcher-modular/et/>\n"
@@ -17,7 +17,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.10.dev0\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 
 #: qml/Autostart.qml:15
 msgid "Autostart Modular Launcher"
@@ -324,7 +324,7 @@ msgstr ""
 
 #: qml/ChangeLogs.qml:139
 msgid "Resumption of the application."
-msgstr ""
+msgstr "Rakenduse arendus jätkub."
 
 #: qml/ChangeLogs.qml:244
 msgid "Version: "
@@ -435,7 +435,7 @@ msgstr ""
 
 #: qml/Main.qml:1161
 msgid "Configure Launcher"
-msgstr ""
+msgstr "Seadista käivitajat"
 
 #: qml/Main.qml:1194
 msgid "Autostart"
@@ -527,113 +527,112 @@ msgstr ""
 
 #: qml/PagesSetup.qml:46 qml/widgets/clock/Settings.qml:12
 msgid "Clock"
-msgstr ""
+msgstr "Kell"
 
 #: qml/PagesSetup.qml:47
 msgid "A large clock and full screen."
-msgstr ""
+msgstr "Suur kell ja täisekraanivaade."
 
 #: qml/PagesSetup.qml:52
 msgid "Pictures"
-msgstr ""
+msgstr "Pildid"
 
 #: qml/PagesSetup.qml:53
 msgid "Browse your pictures."
-msgstr ""
+msgstr "Sirvi oma pilte."
 
 #: qml/PagesSetup.qml:58
-#, fuzzy
 msgid "Music"
-msgstr "muusika"
+msgstr "Muusika"
 
 #: qml/PagesSetup.qml:59
 msgid "Play your music."
-msgstr ""
+msgstr "Kuula oma muusikat."
 
 #: qml/PagesSetup.qml:64
 msgid "Videos"
-msgstr ""
+msgstr "Videod"
 
 #: qml/PagesSetup.qml:65
 msgid "Play your videos."
-msgstr ""
+msgstr "Vaata oma videoid."
 
 #: qml/PagesSetup.qml:70 qml/pages/Notes.qml:281
 #: qml/pages/notes/Settings.qml:143
 msgid "Notes"
-msgstr ""
+msgstr "Märkmed"
 
 #: qml/PagesSetup.qml:71
 msgid "Write and keep notes."
-msgstr ""
+msgstr "Kirjuta ja halda märkmeid."
 
 #: qml/PagesSetup.qml:76
 msgid "Tasks"
-msgstr ""
+msgstr "Ülesanded"
 
 #: qml/PagesSetup.qml:77
 msgid "Keep a list of tasks."
-msgstr ""
+msgstr "Halda ülesannete loendeid."
 
 #: qml/PagesSetup.qml:82
 msgid "News feeds"
-msgstr ""
+msgstr "Uudisvood"
 
 #: qml/PagesSetup.qml:83
 msgid "Follow your news feeds."
-msgstr ""
+msgstr "Jälgi sind huvitavaid uudisvooge."
 
 #: qml/PagesSetup.qml:88
 msgid "Files"
-msgstr ""
+msgstr "Failid"
 
 #: qml/PagesSetup.qml:89
 msgid "Browse your files."
-msgstr ""
+msgstr "Sirvi oma faile."
 
 #: qml/PagesSetup.qml:94 qml/pages/TvGuide.qml:193
 msgid "TV guide"
-msgstr ""
+msgstr "Telekava"
 
 #: qml/PagesSetup.qml:95
 msgid "Programme grid from TVHeadend."
-msgstr ""
+msgstr "Telekava teenusest TVHeadend."
 
 #: qml/PagesSetup.qml:100 qml/pages/Kodi.qml:167
 msgid "Kodi"
-msgstr ""
+msgstr "Kodi"
 
 #: qml/PagesSetup.qml:101
 msgid "Remote control for Kodi."
-msgstr ""
+msgstr "Kaugjuhtimispult Kodi jaoks."
 
 #: qml/PagesSetup.qml:106
 msgid "Nextcloud files"
-msgstr ""
+msgstr "Nextcloudi failid"
 
 #: qml/PagesSetup.qml:107
 msgid "Browse a Nextcloud account."
-msgstr ""
+msgstr "Sirvi faile oma Nextcloudi serverist."
 
 #: qml/PagesSetup.qml:112
 msgid "Nextcloud calendar"
-msgstr ""
+msgstr "Nextcloudi kalender"
 
 #: qml/PagesSetup.qml:113
 msgid "Events from Nextcloud calendars."
-msgstr ""
+msgstr "Sündmused sinu Nextcloudi kalendrist."
 
 #: qml/PagesSetup.qml:118
 msgid "Choose your pages"
-msgstr ""
+msgstr "Vali oma lehed"
 
 #: qml/PagesSetup.qml:119
 msgid "Configure your pages"
-msgstr ""
+msgstr "Seadista oma lehti"
 
 #: qml/PagesSetup.qml:327
 msgid "Your launcher, your pages"
-msgstr ""
+msgstr "Sinu käivitaja, sinu lehed"
 
 #: qml/PagesSetup.qml:328
 msgid ""
@@ -775,9 +774,8 @@ msgid "Folder not found"
 msgstr ""
 
 #: qml/components/Tutorial.qml:105
-#, fuzzy
 msgid "Welcome to Modular Launcher"
-msgstr "Modulaarse käivitaja abiteave"
+msgstr "Tere tulemast, see on Modulaarne käivitaja"
 
 #: qml/components/Tutorial.qml:106
 msgid ""
@@ -1238,9 +1236,8 @@ msgid "inline code"
 msgstr ""
 
 #: qml/pages/Notes.qml:237
-#, fuzzy
 msgid "code block"
-msgstr "Näita kella"
+msgstr "koodiplokk"
 
 #: qml/pages/Notes.qml:434 qml/pages/TvGuide.qml:129
 msgid "Untitled"
@@ -1394,7 +1391,7 @@ msgstr ""
 
 #: qml/pages/folders/Settings.qml:17
 msgid "Folder settings"
-msgstr ""
+msgstr "Kausta seadistused"
 
 #: qml/pages/folders/Settings.qml:20 qml/pages/home/Settings.qml:227
 #: qml/pages/music/Settings.qml:37 qml/pages/videos/Settings.qml:37
@@ -1490,9 +1487,8 @@ msgid "Only show applications with an icon"
 msgstr ""
 
 #: qml/pages/home/Settings.qml:188
-#, fuzzy
 msgid "Search"
-msgstr "Otsi faili"
+msgstr "Otsi"
 
 #: qml/pages/home/Settings.qml:189
 msgid "Search engine used by the Home page."
