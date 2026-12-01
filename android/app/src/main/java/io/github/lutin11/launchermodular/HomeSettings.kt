@@ -9,6 +9,7 @@ data class HomeSettings(
     val showCalls: Boolean = true,
     val showMessages: Boolean = true,
     val showCalendar: Boolean = true,
+    val showNotifications: Boolean = false,
     val showFavoriteContacts: Boolean = true,
     val showFavoriteApps: Boolean = true,
     val showAllApps: Boolean = true,
@@ -44,6 +45,7 @@ class HomeSettingsStore(context: Context) {
         showCalls = preferences.getBoolean("show_calls", true),
         showMessages = preferences.getBoolean("show_messages", true),
         showCalendar = preferences.getBoolean("show_calendar", true),
+        showNotifications = preferences.getBoolean("show_notifications", false),
         showFavoriteContacts = preferences.getBoolean("show_favorite_contacts", true),
         showFavoriteApps = preferences.getBoolean("show_favorite_apps", true),
         showAllApps = preferences.getBoolean("show_all_apps", true),
@@ -67,6 +69,7 @@ class HomeSettingsStore(context: Context) {
             .putBoolean("show_calls", settings.showCalls)
             .putBoolean("show_messages", settings.showMessages)
             .putBoolean("show_calendar", settings.showCalendar)
+            .putBoolean("show_notifications", settings.showNotifications)
             .putBoolean("show_favorite_contacts", settings.showFavoriteContacts)
             .putBoolean("show_favorite_apps", settings.showFavoriteApps)
             .putBoolean("show_all_apps", settings.showAllApps)

@@ -22,11 +22,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -34,6 +37,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -80,7 +84,11 @@ fun KodiPage() {
     val context = LocalContext.current
     val store = remember { KodiStore(context) }
     val scope = rememberCoroutineScope()
-    var settings by remember { mutableStateOf(store.load()) }
+    var configs by remember { mutableStateOf(store.loadConfigs()) }
+    var selectedId by remember { mutableStateOf(store.loadSelectedId()) }
+    val activeConfig = configs.firstOrNull { it.id == selectedId }
+        ?: configs.firstOrNull()
+    val settings = activeConfig?.settings ?: KodiSettings()
     var status by remember { mutableStateOf(KodiStatus.IDLE) }
     var nowPlaying by remember { mutableStateOf<KodiNowPlaying?>(null) }
     var playback by remember { mutableStateOf<KodiPlayback?>(null) }
@@ -89,8 +97,46 @@ fun KodiPage() {
     var muted by remember { mutableStateOf(false) }
     var draggingVolume by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
-    var showSettings by remember { mutableStateOf(false) }
+    var showEditor by remember { mutableStateOf(false) }
+    var showConfigs by remember { mutableStateOf(false) }
+    var editorTarget by remember { mutableStateOf<KodiConfig?>(null) }
     var refreshTick by remember { mutableIntStateOf(0) }
+
+    fun selectConfig(config: KodiConfig) {
+        selectedId = config.id
+        store.saveSelectedId(config.id)
+        showConfigs = false
+        refreshTick++
+    }
+
+    fun saveConfig(target: KodiConfig?, name: String, updated: KodiSettings) {
+        val id = target?.id ?: java.util.UUID.randomUUID().toString()
+        val resolvedName = name.trim().ifBlank {
+            updated.host.ifBlank { "Kodi" }
+        }
+        val config = KodiConfig(id, resolvedName, updated)
+        configs = if (target == null)
+            configs + config
+        else
+            configs.map { if (it.id == id) config else it }
+        if (selectedId == null || target == null)
+            selectedId = id
+        store.saveConfigs(configs)
+        store.saveSelectedId(selectedId)
+        showEditor = false
+        refreshTick++
+    }
+
+    fun deleteConfig(config: KodiConfig) {
+        configs = configs.filterNot { it.id == config.id }
+        if (selectedId == config.id)
+            selectedId = configs.firstOrNull()?.id
+        store.saveConfigs(configs)
+        store.saveSelectedId(selectedId)
+        if (configs.isEmpty())
+            showConfigs = false
+        refreshTick++
+    }
 
     val client = remember(settings) {
         if (settings.configured) KodiClient(settings) else null
@@ -180,6 +226,25 @@ fun KodiPage() {
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f)
             )
+            if (configs.size > 1) {
+                TextButton(onClick = { showConfigs = true }) {
+                    Text(
+                        text = activeConfig?.name.orEmpty(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            if (configs.isNotEmpty()) {
+                IconButton(onClick = { showConfigs = true }) {
+                    Icon(
+                        imageVector = Icons.Default.List,
+                        contentDescription = stringResource(R.string.kodi_configurations),
+                        tint = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+            }
             IconButton(onClick = { refreshTick++ }) {
                 Icon(
                     imageVector = Icons.Default.Refresh,
@@ -187,7 +252,10 @@ fun KodiPage() {
                     tint = MaterialTheme.colorScheme.onBackground
                 )
             }
-            IconButton(onClick = { showSettings = true }) {
+            IconButton(onClick = {
+                editorTarget = activeConfig
+                showEditor = true
+            }) {
                 Icon(
                     imageVector = Icons.Default.Settings,
                     contentDescription = stringResource(R.string.kodi_settings),
@@ -254,7 +322,10 @@ fun KodiPage() {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 11.sp
                     )
-                    Button(onClick = { showSettings = true }) {
+                    Button(onClick = {
+                        editorTarget = null
+                        showEditor = true
+                    }) {
                         Text(stringResource(R.string.kodi_configure))
                     }
                 }
@@ -452,16 +523,39 @@ fun KodiPage() {
         }
     }
 
-    if (showSettings) {
+    if (showEditor) {
         KodiSettingsDialog(
-            initial = settings,
-            onDismiss = { showSettings = false },
-            onSave = { updated ->
-                store.save(updated)
-                settings = updated
-                showSettings = false
-                refreshTick++
+            initialName = editorTarget?.name.orEmpty(),
+            initial = editorTarget?.settings ?: KodiSettings(),
+            allowDelete = editorTarget != null,
+            onDismiss = { showEditor = false },
+            onDelete = {
+                editorTarget?.let { deleteConfig(it) }
+                showEditor = false
+            },
+            onSave = { name, updated ->
+                saveConfig(editorTarget, name, updated)
             }
+        )
+    }
+
+    if (showConfigs) {
+        KodiConfigsDialog(
+            configs = configs,
+            selectedId = activeConfig?.id,
+            onSelect = { selectConfig(it) },
+            onEdit = { config ->
+                editorTarget = config
+                showConfigs = false
+                showEditor = true
+            },
+            onAdd = {
+                editorTarget = null
+                showConfigs = false
+                showEditor = true
+            },
+            onDelete = { deleteConfig(it) },
+            onDismiss = { showConfigs = false }
         )
     }
 }
@@ -589,12 +683,16 @@ private fun KodiDpadButton(
 
 @Composable
 private fun KodiSettingsDialog(
+    initialName: String,
     initial: KodiSettings,
+    allowDelete: Boolean,
     onDismiss: () -> Unit,
-    onSave: (KodiSettings) -> Unit
+    onDelete: () -> Unit,
+    onSave: (String, KodiSettings) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var name by remember { mutableStateOf(initialName) }
     var host by remember { mutableStateOf(initial.host) }
     var port by remember { mutableStateOf(initial.port.toString()) }
     var user by remember { mutableStateOf(initial.user) }
@@ -663,6 +761,14 @@ private fun KodiSettingsDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 11.sp,
                     modifier = Modifier.padding(top = 2.dp, bottom = 8.dp)
+                )
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.kodi_config_name)) },
+                    placeholder = { Text(stringResource(R.string.kodi_config_name_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = host,
@@ -770,6 +876,14 @@ private fun KodiSettingsDialog(
                         )
                     }
                     Spacer(Modifier.weight(1f))
+                    if (allowDelete) {
+                        TextButton(onClick = onDelete) {
+                            Text(
+                                text = stringResource(R.string.delete),
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
                     TextButton(onClick = onDismiss) {
                         Text(stringResource(R.string.cancel))
                     }
@@ -779,7 +893,7 @@ private fun KodiSettingsDialog(
                             error = context.getString(R.string.kodi_invalid_address)
                         } else {
                             error = null
-                            onSave(target)
+                            onSave(name, target)
                         }
                     }) {
                         Text(stringResource(R.string.save))
@@ -788,4 +902,94 @@ private fun KodiSettingsDialog(
             }
         }
     }
+}
+
+@Composable
+private fun KodiConfigsDialog(
+    configs: List<KodiConfig>,
+    selectedId: String?,
+    onSelect: (KodiConfig) -> Unit,
+    onEdit: (KodiConfig) -> Unit,
+    onAdd: () -> Unit,
+    onDelete: (KodiConfig) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.kodi_configurations)) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(360.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                if (configs.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.kodi_no_configs),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp
+                    )
+                }
+                configs.forEach { config ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = config.id == selectedId,
+                            onClick = { onSelect(config) }
+                        )
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { onSelect(config) }
+                        ) {
+                            Text(
+                                text = config.name,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                fontSize = 14.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = config.settings.host +
+                                    if (config.settings.host.isNotBlank())
+                                        ":" + config.settings.port
+                                    else "",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        IconButton(onClick = { onEdit(config) }) {
+                            Icon(
+                                imageVector = Icons.Default.Settings,
+                                contentDescription = stringResource(R.string.edit),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = { onDelete(config) }) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = stringResource(R.string.delete),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onAdd) {
+                Text(stringResource(R.string.kodi_add_config))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.close))
+            }
+        }
+    )
 }

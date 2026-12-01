@@ -14,6 +14,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -66,6 +67,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -87,6 +89,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -109,11 +112,25 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 import java.net.URLEncoder
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+
+private val BACKGROUND_COLORS = listOf(
+    0xFF111111.toInt(),
+    0xFF000000.toInt(),
+    0xFF1B2A41.toInt(),
+    0xFF263238.toInt(),
+    0xFF2E1F3A.toInt(),
+    0xFF143D2B.toInt(),
+    0xFF3A1F1F.toInt(),
+    0xFF4A3B2A.toInt(),
+    0xFFE95420.toInt(),
+    0xFFECEFF1.toInt()
+)
 
 @Composable
 fun HomePage(
@@ -128,6 +145,8 @@ fun HomePage(
     val weatherUnavailable by homeViewModel.weatherUnavailable.collectAsState()
     val summaries by homeViewModel.summaries.collectAsState()
     val favoriteContacts by homeViewModel.favoriteContacts.collectAsState()
+    val notifications by NotificationFeed.items.collectAsState()
+    LaunchedEffect(Unit) { NotificationFeed.ensureLoaded(context) }
 
     var query by rememberSaveable { mutableStateOf("") }
     var contactResults by remember { mutableStateOf<List<ContactEntry>>(emptyList()) }
@@ -264,6 +283,7 @@ fun HomePage(
                 weather = weather,
                 weatherUnavailable = weatherUnavailable,
                 summaries = summaries,
+                notifications = notifications,
                 favoriteContacts = favoriteContacts,
                 apps = apps,
                 onOpenSettings = onOpenSettings,
@@ -476,6 +496,7 @@ private fun HomeContent(
     weather: WeatherInfo?,
     weatherUnavailable: Boolean,
     summaries: HomeSummaries,
+    notifications: List<NotificationEntry>,
     favoriteContacts: List<ContactEntry>,
     apps: List<AppEntry>,
     onOpenSettings: () -> Unit,
@@ -645,6 +666,25 @@ private fun HomeContent(
                                 EmptyWidgetText(stringResource(R.string.no_events))
                             } else {
                                 summaries.events.forEach { event -> EventWidgetEntry(event) }
+                            }
+                        }
+                    }
+                    if (settings.showNotifications) {
+                        WidgetSection(
+                            title = stringResource(R.string.notifications),
+                            icon = Icons.Default.Notifications
+                        ) {
+                            if (!NotificationFeed.isAccessGranted(context)) {
+                                InlinePermission(
+                                    text = stringResource(R.string.notifications_permission),
+                                    onGrant = { NotificationFeed.openSettings(context) }
+                                )
+                            } else if (notifications.isEmpty()) {
+                                EmptyWidgetText(stringResource(R.string.no_notifications))
+                            } else {
+                                notifications
+                                    .take(settings.itemsPerWidget)
+                                    .forEach { entry -> NotificationWidgetEntry(entry) }
                             }
                         }
                     }
@@ -1178,6 +1218,54 @@ private fun EventWidgetEntry(entry: SummaryEntry) {
 }
 
 @Composable
+private fun NotificationWidgetEntry(entry: NotificationEntry) {
+    val context = LocalContext.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .clickable { openNotificationApp(context, entry.packageName) }
+            .padding(vertical = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(1.dp)
+    ) {
+        Text(
+            text = entry.appLabel,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 9.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = entry.title,
+            color = MaterialTheme.colorScheme.onBackground,
+            fontSize = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (entry.text.isNotBlank()) {
+            Text(
+                text = entry.text,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 10.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+private fun openNotificationApp(context: android.content.Context, packageName: String) {
+    if (packageName.isBlank())
+        return
+    val intent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return
+    runCatching {
+        context.startActivity(
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }
+}
+
+@Composable
 private fun EmptyWidgetText(text: String) {
     Text(
         text = text,
@@ -1436,9 +1524,13 @@ fun HomeSettingsScreen(
     homeViewModel: HomeViewModel,
     apps: List<AppEntry>,
     wallpaper: ImageBitmap?,
-    hasWallpaper: Boolean,
+    background: BackgroundSettings,
     onChooseWallpaper: () -> Unit,
     onRemoveWallpaper: () -> Unit,
+    onColorSelected: (Int) -> Unit,
+    onOverlayChange: (Float) -> Unit,
+    onBlurChange: (Float) -> Unit,
+    onResetBackground: () -> Unit,
     onBack: () -> Unit,
     onReplayOnboarding: () -> Unit,
     onRequestPermissions: (Array<String>) -> Unit
@@ -1513,13 +1605,13 @@ fun HomeSettingsScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            SettingsSectionTitle(stringResource(R.string.wallpaper))
+            SettingsSectionTitle(stringResource(R.string.background))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (wallpaper != null) {
+                if (background.mode == BackgroundMode.IMAGE && wallpaper != null) {
                     Image(
                         bitmap = wallpaper,
                         contentDescription = null,
@@ -1528,10 +1620,22 @@ fun HomeSettingsScreen(
                             .size(width = 48.dp, height = 80.dp)
                             .clip(RoundedCornerShape(8.dp))
                     )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 48.dp, height = 80.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(
+                                if (background.mode == BackgroundMode.COLOR)
+                                    Color(background.color)
+                                else
+                                    MaterialTheme.colorScheme.surfaceVariant
+                            )
+                    )
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.wallpaper_hint),
+                        text = stringResource(R.string.background_hint),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp
                     )
@@ -1539,13 +1643,78 @@ fun HomeSettingsScreen(
                         TextButton(onClick = onChooseWallpaper) {
                             Text(stringResource(R.string.choose_wallpaper))
                         }
-                        if (hasWallpaper) {
+                        if (background.imageUri != null) {
                             TextButton(onClick = onRemoveWallpaper) {
                                 Text(stringResource(R.string.remove_wallpaper))
                             }
                         }
                     }
                 }
+            }
+
+            Text(
+                text = stringResource(R.string.background_color),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                BACKGROUND_COLORS.forEach { color ->
+                    val selected = background.mode == BackgroundMode.COLOR &&
+                        background.color == color
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color(color))
+                            .border(
+                                width = if (selected) 2.dp else 1.dp,
+                                color = if (selected)
+                                    MaterialTheme.colorScheme.primary
+                                else
+                                    MaterialTheme.colorScheme.outline,
+                                shape = CircleShape
+                            )
+                            .clickable { onColorSelected(color) }
+                    )
+                }
+            }
+
+            Text(
+                text = stringResource(
+                    R.string.background_opacity,
+                    (background.overlay * 100).roundToInt()
+                ),
+                color = MaterialTheme.colorScheme.onBackground,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            Slider(
+                value = background.overlay,
+                onValueChange = onOverlayChange,
+                valueRange = 0f..BackgroundSettings.MAX_OVERLAY
+            )
+
+            Text(
+                text = stringResource(
+                    R.string.background_blur,
+                    background.blur.roundToInt()
+                ),
+                color = MaterialTheme.colorScheme.onBackground,
+                fontSize = 13.sp
+            )
+            Slider(
+                value = background.blur,
+                onValueChange = onBlurChange,
+                valueRange = 0f..BackgroundSettings.MAX_BLUR
+            )
+
+            TextButton(onClick = onResetBackground) {
+                Text(stringResource(R.string.reset_defaults))
             }
 
             SettingsSectionTitle(stringResource(R.string.search))
@@ -1592,6 +1761,9 @@ fun HomeSettingsScreen(
             }
             SettingsSwitch(stringResource(R.string.show_calendar), settings.showCalendar) {
                 homeViewModel.updateSettings(settings.copy(showCalendar = it))
+            }
+            SettingsSwitch(stringResource(R.string.show_notifications), settings.showNotifications) {
+                homeViewModel.updateSettings(settings.copy(showNotifications = it))
             }
             SettingsSwitch(
                 stringResource(R.string.show_favorite_contacts),
@@ -1688,6 +1860,15 @@ fun HomeSettingsScreen(
                 label = stringResource(R.string.sms_permission),
                 permission = Manifest.permission.READ_SMS,
                 onRequestPermissions = onRequestPermissions
+            )
+            SettingsActionRow(
+                icon = Icons.Default.Notifications,
+                title = stringResource(R.string.notifications_permission),
+                subtitle = if (NotificationFeed.isAccessGranted(context))
+                    stringResource(R.string.granted)
+                else
+                    stringResource(R.string.grant),
+                onClick = { NotificationFeed.openSettings(context) }
             )
 
             SettingsSectionTitle(stringResource(R.string.launcher))

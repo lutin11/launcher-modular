@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -633,14 +634,26 @@ private fun TvProgrammeBlock(
             .padding(horizontal = 4.dp, vertical = 3.dp)
     ) {
         Column {
-            Text(
-                text = programme.title,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (recording) {
+                    Box(
+                        modifier = Modifier
+                            .padding(end = 4.dp)
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFE53935))
+                    )
+                }
+                Text(
+                    text = programme.title,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
             Text(
                 text = "${formatTime(programme.start, zone)} – ${formatTime(programme.stop, zone)}",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

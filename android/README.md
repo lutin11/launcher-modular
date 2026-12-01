@@ -55,12 +55,22 @@ is not modified.
 - a grid of **all installed applications** below the favorites, sorted by
   name: tap to launch, long-press for the system application info; it can be
   hidden in the Home settings;
-- a **wallpaper** chosen from the device (system document picker), applied to
-  every screen behind a dark scrim, persisted across restarts and removable
-  from the Home settings;
-- Home settings screen: wallpaper, search engine, widget visibility, analog
-  or digital clock, number of items per widget, weather, favorites,
-  all-applications grid and permission status.
+- a **background** that is a photo chosen from the device (system document
+  picker), a plain colour, or the default theme, applied to every screen and
+  persisted across restarts; the photo is drawn full-bleed (it covers the
+  whole screen, edges cropped, and is first rotated according to its EXIF
+  orientation so camera photos display upright); a photo gets a dimming
+  overlay and an optional blur (downscale/upscale, so it works on every
+  supported API without RenderScript), both adjustable with sliders, plus a
+  reset to defaults;
+- a **notifications** widget under Events, hidden by default: it shows the
+  latest system notifications received through a `NotificationListenerService`
+  (application label, title and text, up to the widget item count) and opens
+  the originating application on tap; without notification access it shows a
+  grant action that opens the system listener settings;
+- Home settings screen: background, search engine, widget visibility,
+  analog or digital clock, number of items per widget, weather, favorites,
+  all-applications grid, notification access and permission status.
 
 **M1** — configurable pages:
 
@@ -149,7 +159,8 @@ first functional versions:
   time-zone handling are still missing.
 - **Calendar** is a read-only agenda using `CalendarContract.Instances`, with
   a day limit and calendar selection.
-- **Todo** supports add, complete and delete, stored locally.
+- **Todo** supports add, complete and delete, stored locally; a task name can
+  be up to 120 characters and is displayed on up to four lines.
 - **RSS** supports feeds, refresh and article opening; there is no offline
   cache yet.
 - **TV guide** reads an XMLTV source (plain XML, GZIP or ZIP) and shows a
@@ -164,7 +175,10 @@ first functional versions:
 - **Kodi** controls a Kodi web server over JSON-RPC: host, port, optional
   credentials and HTTPS, connection status, current media with progress,
   play/pause, stop, previous/next, 10-second seeks, volume/mute and a
-  directional pad with Back/Home/Info/Menu. Settings include a connection
+  directional pad with Back/Home/Info/Menu. Several named configurations can
+  be stored; the header shows the active one, and a list dialog selects,
+  edits, adds or deletes them (a former single configuration is migrated
+  automatically). Settings include a connection
   test. Kodi's web server must be enabled in Kodi (Settings → Services →
   Control → Allow remote control via HTTP). The Kodi and Tvheadend passwords
   are stored in `SharedPreferences` in clear text, like the Nextcloud app
@@ -174,13 +188,23 @@ first functional versions:
   authentication (Tvheadend's HTTP Digest challenge, with Basic as a fallback)
   and a maximum channel count. The guide loads a two-day EPG
   window using the server-side EPG filters, shows the programme grid and lets
-  the user record a programme; the Recordings tab lists upcoming, active and
-  finished recordings, can cancel a scheduled or active one and can delete a
-  finished recording. The first DVR profile returned by the server is used
-  for one-off recordings.
-- **Music** lists audio from MediaStore and plays with the platform
-  `MediaPlayer`; playback stops when the Music page is left. There is no
-  playlist/queue/shuffle management yet.
+  the user record a programme; a programme being recorded has a red dot in the
+  grid. The Recordings tab splits recordings into **in progress**, **upcoming**
+  and **recent** (finished) sections, with a red dot on an active one; it can
+  cancel a scheduled or active recording and delete a finished one. The first
+  DVR profile returned by the server is used for one-off recordings.
+- **Music** is a file browser over the shared `Music` directory, like the QML
+  version: sub-directories are opened one level at a time (Back walks up the
+  tree) and audio files are recognised by extension (mp3, ogg, oga, opus,
+  flac, m4a, m4b, aac, wav, weba), with no dependency on the MediaStore index,
+  so files the system never indexed remain visible and playable. Their title,
+  tags and duration come from `MediaMetadataRetriever`. The search field walks
+  the whole tree and shows each match with its folder. Play on a track queues
+  the current folder through the platform `MediaPlayer` in an activity-scoped
+  player: playback continues when another page is swiped to. Selection, a
+  queue with previous/next, shuffle and repeat (off/one/all), seeking and
+  named playlists saved in `SharedPreferences` (save, load, delete) work on
+  top. There is no media-session/notification controls yet.
 - **Videos** lists MediaStore videos and opens them externally.
 - **Pictures** shows a MediaStore grid and a full-screen viewer.
 - **Folders** uses the Storage Access Framework; the user chooses the root
@@ -190,7 +214,9 @@ Still not implemented: Android widgets (`AppWidgetHost`), background media
 service, RSS/TV offline caches, Nextcloud calendar edit/delete/recurrence,
 backup and dock. The TV guide, Kodi and Tvheadend pages keep their data in
 memory or in a local cache; they do not run background refreshes. The Home
-widgets read the **system** call log, SMS and calendar; other
+widgets read the **system** call log, SMS, calendar and notifications (through
+a `NotificationListenerService` the user must enable in the system settings);
+other
 Nextcloud data will be added later. The notes are stored locally in
 `SharedPreferences`; the Nextcloud for Notes is the WebDAV exchange described
 above.
@@ -232,6 +258,32 @@ URI-granted media to this target SDK; real-device media access remains to be
 validated. The weather card requires a real OpenWeatherMap API key; the
 call/message/calendar widgets were tested with permissions granted but an
 empty emulator database. Not yet tested on a physical device.
+
+The Todo 120-character limit and four-line display, the Tvheadend red dot and
+the three recording sections, and the Kodi configuration migration/add/select/
+delete flow were checked on the API 26 emulator against local mocks. The
+background colour, overlay, blur sliders and reset were checked on the
+emulator; the photo background was later exercised with generated test
+images: a wide PNG drawn full-screen, and a landscape JPEG carrying an EXIF
+`Rotate 90 CW` tag, which the fixed decoder displays upright (band colours
+sampled at the screen edges) where the previous code showed it sideways and
+badly cropped. The blur rendering itself was not exercised with a real
+image. The notifications widget was checked by granting listener access
+and posting an SMS notification: it appeared under Events when enabled,
+displayed the application, title and text, and disappeared when the setting
+was turned off. Removing a notification (its removal callback) was not
+exercised on the emulator. The Music page was checked on the API 26 emulator
+with generated WAV, MP3 and OGG files under `Music` and nested subfolders
+(`Music/Album/CD`, deliberately left un-indexed): browsing two directory
+levels and Back up the tree, the un-indexed OGG files listed with duration,
+folder rows aligned on the same grid as the track rows, play of an OGG with
+the whole folder as queue (start at the tapped track, automatic advance),
+recursive search from any folder with the folder shown under each match
+(`Profond.wav` found from the root two levels down), select and deselect all,
+play/pause/stop and clear, and the queue count updated by selection. The
+search field filters with a short debounce and the keyboard stays hidden until
+a field is tapped. Lock-screen or notification playback controls
+do not exist yet.
 
 ## Requirements
 

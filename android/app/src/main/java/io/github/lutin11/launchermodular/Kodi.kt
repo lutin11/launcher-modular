@@ -26,27 +26,95 @@ data class KodiSettings(
         get() = host.isNotBlank() && port in 1..65535
 }
 
+/** One named Kodi server. Several can be stored, one is selected at a time. */
+data class KodiConfig(
+    val id: String,
+    val name: String,
+    val settings: KodiSettings
+)
+
 class KodiStore(context: Context) {
 
     private val preferences =
         context.applicationContext.getSharedPreferences("launcher_kodi", Context.MODE_PRIVATE)
 
-    fun load(): KodiSettings = KodiSettings(
-        host = preferences.getString("host", "").orEmpty(),
-        port = preferences.getInt("port", 8080),
-        user = preferences.getString("user", "").orEmpty(),
-        password = preferences.getString("password", "").orEmpty(),
-        secure = preferences.getBoolean("secure", false)
-    )
+    fun loadConfigs(): List<KodiConfig> {
+        val raw = preferences.getString("configs", null)
+        if (raw != null) {
+            val parsed = runCatching { parseConfigs(raw) }.getOrNull().orEmpty()
+            if (parsed.isNotEmpty())
+                return parsed
+        }
+        // Migrate the former single configuration, if any.
+        val legacy = KodiSettings(
+            host = preferences.getString("host", "").orEmpty(),
+            port = preferences.getInt("port", 8080),
+            user = preferences.getString("user", "").orEmpty(),
+            password = preferences.getString("password", "").orEmpty(),
+            secure = preferences.getBoolean("secure", false)
+        )
+        if (legacy.host.isBlank())
+            return emptyList()
+        val migrated = listOf(
+            KodiConfig(
+                id = "default",
+                name = legacy.host,
+                settings = legacy
+            )
+        )
+        saveConfigs(migrated)
+        saveSelectedId("default")
+        return migrated
+    }
 
-    fun save(settings: KodiSettings) {
-        preferences.edit()
-            .putString("host", settings.host)
-            .putInt("port", settings.port)
-            .putString("user", settings.user)
-            .putString("password", settings.password)
-            .putBoolean("secure", settings.secure)
-            .apply()
+    fun saveConfigs(configs: List<KodiConfig>) {
+        val array = JSONArray()
+        configs.forEach { config ->
+            array.put(
+                JSONObject()
+                    .put("id", config.id)
+                    .put("name", config.name)
+                    .put("host", config.settings.host)
+                    .put("port", config.settings.port)
+                    .put("user", config.settings.user)
+                    .put("password", config.settings.password)
+                    .put("secure", config.settings.secure)
+            )
+        }
+        preferences.edit().putString("configs", array.toString()).apply()
+    }
+
+    fun loadSelectedId(): String? = preferences.getString("selected_id", null)
+
+    fun saveSelectedId(id: String?) {
+        preferences.edit().apply {
+            if (id == null) remove("selected_id") else putString("selected_id", id)
+        }.apply()
+    }
+
+    private fun parseConfigs(raw: String): List<KodiConfig> {
+        val array = JSONArray(raw)
+        val result = mutableListOf<KodiConfig>()
+        for (index in 0 until array.length()) {
+            val item = array.optJSONObject(index) ?: continue
+            val id = item.optString("id")
+            if (id.isBlank())
+                continue
+            result.add(
+                KodiConfig(
+                    id = id,
+                    name = item.optString("name").ifBlank { id },
+                    settings = KodiSettings(
+                        host = item.optString("host"),
+                        port = item.optInt("port", 8080),
+                        user = item.optString("user"),
+                        password = item.optString("password"),
+                        secure = item.optBoolean("secure", false)
+                    )
+                )
+            )
+        }
+        return result
     }
 }
 

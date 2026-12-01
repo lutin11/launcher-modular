@@ -216,8 +216,8 @@ fun LauncherApp() {
         permissionLauncher.launch(permissions)
     }
 
-    val wallpaperStore = remember { WallpaperStore(context) }
-    var wallpaperUri by remember { mutableStateOf(wallpaperStore.load()) }
+    val backgroundStore = remember { WallpaperStore(context) }
+    var background by remember { mutableStateOf(backgroundStore.load()) }
     val wallpaperPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -228,14 +228,31 @@ fun LauncherApp() {
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
             }
-            wallpaperStore.save(uri.toString())
-            wallpaperUri = uri.toString()
+            background = background.copy(
+                mode = BackgroundMode.IMAGE,
+                imageUri = uri.toString()
+            )
+            backgroundStore.save(background)
         }
     }
-    val wallpaper by produceState<ImageBitmap?>(initialValue = null, wallpaperUri) {
-        value = wallpaperUri?.let { stored ->
-            withContext(Dispatchers.IO) {
-                decodeWallpaper(context, Uri.parse(stored))?.asImageBitmap()
+    val wallpaper by produceState<ImageBitmap?>(
+        initialValue = null,
+        background.mode,
+        background.imageUri,
+        background.blur
+    ) {
+        value = if (background.mode != BackgroundMode.IMAGE) {
+            null
+        } else {
+            background.imageUri?.let { stored ->
+                withContext(Dispatchers.IO) {
+                    decodeWallpaper(context, Uri.parse(stored))?.let { decoded ->
+                        val blurred = blurWallpaper(decoded, background.blur)
+                        if (blurred !== decoded)
+                            decoded.recycle()
+                        blurred.asImageBitmap()
+                    }
+                }
             }
         }
     }
@@ -312,18 +329,30 @@ fun LauncherApp() {
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        if (wallpaper != null) {
-            Image(
-                bitmap = wallpaper!!,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.55f))
-            )
+        when (background.mode) {
+            BackgroundMode.IMAGE -> {
+                wallpaper?.let { bitmap ->
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = background.overlay))
+                    )
+                }
+            }
+            BackgroundMode.COLOR -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(background.color))
+                )
+            }
+            BackgroundMode.NONE -> Unit
         }
 
         if (showHomeSettings) {
@@ -331,10 +360,10 @@ fun LauncherApp() {
                 homeViewModel = homeViewModel,
                 apps = apps,
                 wallpaper = wallpaper,
-                hasWallpaper = wallpaperUri != null,
+                background = background,
                 onChooseWallpaper = { wallpaperPicker.launch(arrayOf("image/*")) },
                 onRemoveWallpaper = {
-                    wallpaperUri?.let { stored ->
+                    background.imageUri?.let { stored ->
                         runCatching {
                             context.contentResolver.releasePersistableUriPermission(
                                 Uri.parse(stored),
@@ -342,8 +371,38 @@ fun LauncherApp() {
                             )
                         }
                     }
-                    wallpaperStore.clear()
-                    wallpaperUri = null
+                    background = background.copy(
+                        mode = BackgroundMode.NONE,
+                        imageUri = null
+                    )
+                    backgroundStore.save(background)
+                },
+                onColorSelected = { color ->
+                    background = background.copy(
+                        mode = BackgroundMode.COLOR,
+                        color = color
+                    )
+                    backgroundStore.save(background)
+                },
+                onOverlayChange = { value ->
+                    background = background.copy(overlay = value)
+                    backgroundStore.save(background)
+                },
+                onBlurChange = { value ->
+                    background = background.copy(blur = value)
+                    backgroundStore.save(background)
+                },
+                onResetBackground = {
+                    background.imageUri?.let { stored ->
+                        runCatching {
+                            context.contentResolver.releasePersistableUriPermission(
+                                Uri.parse(stored),
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            )
+                        }
+                    }
+                    backgroundStore.reset()
+                    background = BackgroundSettings.DEFAULT
                 },
                 onBack = { showHomeSettings = false },
                 onReplayOnboarding = {

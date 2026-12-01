@@ -21,6 +21,17 @@ sources are `qml/pages/*.qml`, their `Settings.qml`, `qml/widgets/` and
   calendar application.
 - `PageType` and `LauncherPage` describe the persisted pages; `PageContent`
   maps a type to its composable.
+- `Wallpaper.kt` holds the background settings (photo, colour, dimming overlay,
+  blur) and the bitmap decoding/blur helpers, including the EXIF orientation
+  applied when decoding so camera photos render upright; `LauncherApp.kt`
+  renders the background behind every page.
+- `NotificationListener.kt` contains the `NotificationListenerService` and the
+  in-memory/persisted `NotificationFeed` used by the Home notifications widget.
+  The user must grant notification access in the system settings; the app never
+  requests it as a runtime permission. Only the latest 20 notifications are
+  kept, without ongoing or group-summary entries, in the app-private
+  `SharedPreferences`; the notification text is as sensitive as the other
+  clear-text secrets already stored there.
 - A page owns its data unless it is shared (Home settings, Nextcloud account).
 - Long-running or network work runs in `Dispatchers.IO`; the UI observes
   Compose state or a ViewModel.
@@ -89,6 +100,12 @@ sources are `qml/pages/*.qml`, their `Settings.qml`, `qml/widgets/` and
   larger call/SMS panel.
 - Favorite applications and an all-applications grid with long-press info.
 - Wallpaper picker for all screens, persisted.
+- Home background settings: photo, colour or default theme, with a dimming
+  overlay and a blur slider and a reset to defaults. The blur is a
+  downscale/upscale pass so it works below API 31 (`Modifier.blur` is not used).
+- Home notifications widget, under Events and hidden by default: the latest
+  notifications from a `NotificationListenerService`, with a grant action that
+  opens the system listener settings and a setting toggle.
 - Page bar using the original page icons, page reordering and the page
   management dialog, including available pages and swipe/chevron addition.
 - Nextcloud Notes: Markdown preview, account settings, connection test before
@@ -147,23 +164,38 @@ Home patterns to reuse:
   Tested against a mock REPORT, including duplicate events.
 - **Calendar** — first version: read-only system agenda from
   `CalendarContract.Instances`, day limit and calendar selection.
-- **Todo** — done: add, complete, delete, local persistence. Tested on the
-  emulator, including persistence after restart.
+- **Todo** — done: add, complete, delete, local persistence. Names are limited
+  to 120 characters and shown on up to four lines. Tested on the emulator,
+  including persistence after restart.
 - **RSS** — first version: feed list, refresh, RSS/Atom parsing, article
   opening. No offline cache. Tested with a local mock feed.
 - **TV guide** — XMLTV sources by detected country with custom URL fallback,
   ZIP/GZIP/plain parsing, channel selection and a two-day grid. Tested against
   a local ZIP source; no M3U stream playback.
-- **Kodi** — JSON-RPC remote with settings and a connection test. Tested
-  against a local JSON-RPC mock; no real Kodi server validation yet.
+- **Kodi** — JSON-RPC remote with a connection test and several named
+  configurations (select, add, edit, delete; a former single configuration is
+  migrated). Tested against a local JSON-RPC mock; no real Kodi server
+  validation yet.
 - **Tvheadend** — two-day EPG via the server-side filters, channel cap,
-  one-off recording and upcoming/finished recording lists with cancellation
-  and deletion. HTTP Digest authentication is implemented because Tvheadend
+  one-off recording, a red dot on a programme being recorded, and recordings
+  split into in-progress, upcoming and recent sections with cancellation and
+  deletion. HTTP Digest authentication is implemented because Tvheadend
   advertises Digest rather than Basic; Basic remains as a fallback. Tested
   against a local Digest API mock and the `tv.cgdk.ovh` challenge; the real
   server still needs credentials.
-- **Music** — first version: MediaStore list, search, basic MediaPlayer
-  playback. Stops when leaving the page; no playlists/queue/shuffle yet.
+- **Music** — file browser over the `Music` directory, like the QML page:
+  sub-directories are entered level by level and audio files are recognised by
+  extension (mp3, ogg, oga, opus, flac, m4a, m4b, aac, wav, weba) with tags
+  and duration read by `MediaMetadataRetriever`; no MediaStore index is
+  involved, so files the system never indexed are still listed and playable.
+  Recursive search over the whole tree (matches show their folder), multi
+  selection, a queue with previous/next, shuffle and repeat (off/one/all),
+  seeking, and named playlists saved in `SharedPreferences`, mirroring the QML
+  `MusicPlayer` and `PlaylistManager` behaviour. Playback runs in an
+  activity-scoped player so it survives page swipes; it is not a background
+  media service (no media session, no notification controls). Tested on the
+  API 26 emulator with generated MP3, OGG and WAV files, including nested
+  un-indexed folders.
 - **Videos** — first version: MediaStore list, search, external player.
 - **Pictures** — first version: MediaStore grid and full-screen viewer.
 - **Folders** — first version: SAF tree picker, browse, file sharing. No
@@ -240,6 +272,27 @@ Recent validation (API 26 and API 30 emulators):
   toggle removed the date, and a cleared clock preference produced the orange
   default. The default-launcher row opened the Android 8 Home settings; the
   API 29+ role prompt was not run on this emulator session.
+- Todo: a 142-character input was truncated to 120 characters, the task was
+  saved with the full text, shown on four lines and persisted.
+- Tvheadend on API 26 against the mock: the guide showed a bright red dot on
+  the programme with `dvrState=recording`; the Recordings tab showed
+  "Recording in progress" (with a red dot), "Upcoming recordings" and
+  "Recent recordings" sections from `grid_upcoming`/`grid_finished`.
+- Kodi on API 26: a former single configuration was migrated to a named
+  configuration; a second one was added, selected (the header and
+  `selected_id` followed), switched back and deleted.
+- Background: a colour was applied to every screen and persisted; the overlay
+  and blur sliders updated their values and the prefs; Reset cleared the
+  preferences and restored 55% / 0. The photo background was later exercised
+  with real images (a wide PNG, then a landscape JPEG with an EXIF
+  `Rotate 90 CW` tag): it fills the screen edge to edge and, after the EXIF
+  fix, displays upright; before the fix that second image rendered sideways,
+  which is what the user reported as “not resized to the screen”. The blur
+  rendering was not exercised with a real image.
+- Notifications widget: notification access was granted through
+  `enabled_notification_listeners`, an SMS notification was captured with its
+  application label, title and text and displayed under Events; turning the
+  setting off removed the widget. Notification removal was not exercised.
 - Still not validated: a physical device, a real Nextcloud/CalDAV server, and
   media pages with real MediaStore content. The welcome is shown once to
   existing installations too (the completed flag did not exist before this

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -43,6 +44,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -578,7 +581,9 @@ private fun TvheadendRecordingsList(
         }
         return
     }
-    if (data.upcoming.isEmpty() && data.finished.isEmpty()) {
+    val active = data.upcoming.filter { it.status.startsWith("recording") }
+    val scheduled = data.upcoming.filterNot { it.status.startsWith("recording") }
+    if (active.isEmpty() && scheduled.isEmpty() && data.finished.isEmpty()) {
         Box(
             modifier = modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
@@ -594,11 +599,23 @@ private fun TvheadendRecordingsList(
         modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        if (data.upcoming.isNotEmpty()) {
+        if (active.isNotEmpty()) {
+            item {
+                TvheadendSectionTitle(stringResource(R.string.tvh_recording_in_progress))
+            }
+            items(active, key = { "a-${it.uuid}" }) { recording ->
+                TvheadendRecordingRow(
+                    recording = recording,
+                    channel = recordingChannelName(recording, guide),
+                    onCancel = { onCancel(recording) }
+                )
+            }
+        }
+        if (scheduled.isNotEmpty()) {
             item {
                 TvheadendSectionTitle(stringResource(R.string.tvh_upcoming))
             }
-            items(data.upcoming, key = { "u-${it.uuid}" }) { recording ->
+            items(scheduled, key = { "u-${it.uuid}" }) { recording ->
                 TvheadendRecordingRow(
                     recording = recording,
                     channel = recordingChannelName(recording, guide),
@@ -650,14 +667,26 @@ private fun TvheadendRecordingRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text(
-                    text = recording.title,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (recording.status.startsWith("recording")) {
+                        Box(
+                            modifier = Modifier
+                                .padding(end = 5.dp)
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFE53935))
+                        )
+                    }
+                    Text(
+                        text = recording.title,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
                 Text(
                     text = buildString {
                         if (channel.isNotBlank()) {

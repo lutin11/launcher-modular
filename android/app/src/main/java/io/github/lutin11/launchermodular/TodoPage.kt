@@ -39,6 +39,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** Long enough for a full sentence, while keeping the list readable. */
+private const val MAX_TODO_LENGTH = 120
+
 @Composable
 fun TodoPage() {
     val context = LocalContext.current
@@ -50,7 +53,7 @@ fun TodoPage() {
         val name = draft.trim()
         if (name.isEmpty())
             return
-        todos = listOf(store.create(name.take(25))) + todos
+        todos = listOf(store.create(name.take(MAX_TODO_LENGTH))) + todos
         store.save(todos)
         draft = ""
     }
@@ -84,7 +87,7 @@ fun TodoPage() {
             OutlinedTextField(
                 value = draft,
                 onValueChange = { value ->
-                    if (value.length <= 25)
+                    if (value.length <= MAX_TODO_LENGTH)
                         draft = value
                 },
                 modifier = Modifier.weight(1f),
@@ -144,7 +147,7 @@ fun TodoPage() {
                             fontSize = 16.sp,
                             fontWeight = if (todo.done) FontWeight.Normal else FontWeight.Medium,
                             textDecoration = if (todo.done) TextDecoration.LineThrough else null,
-                            maxLines = 2,
+                            maxLines = 4,
                             overflow = TextOverflow.Ellipsis
                         )
                         IconButton(onClick = { remove(todo) }) {
