@@ -360,8 +360,8 @@ msgstr ""
 "litsentsi versioon 3 või (sinu valikul) mistahes hilisema versiooni alusel. "
 "Seda programm levitatakse lootuses, et see on kasulik, kuid ILMA MIS TAHES "
 "GARANTIITA; isegi ilma kaudse garantiita KAUBANDUSLIKU KASUTATAVUSE või "
-"KONKREETSE EESMÄRGI JAOKS SOBIVUSE kohta.  Lisateavet leiad <a href="
-"\"https://www.gnu.org/licenses/gpl-3.0.en.html\">GNU Üldise Avaliku "
+"KONKREETSE EESMÄRGI JAOKS SOBIVUSE kohta.  Lisateavet leiad <a "
+"href=\"https://www.gnu.org/licenses/gpl-3.0.en.html\">GNU Üldise Avaliku "
 "Litsentsi</a> veebilehelt."
 
 #: qml/ChangeLogs.qml:432

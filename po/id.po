@@ -342,9 +342,9 @@ msgid ""
 "github.com/ruditimmermans/launcher-modular'>Ruditimmermans</a> ones, It "
 "contains, libraries updates and some fixes."
 msgstr ""
-"Ini adalah rilis pertama Peluncur Modular yang didasarkan pada milik <a href="
-"\"https://github.com/ruditimmermans/launcher-modular\">Ruditimmermans</a>. "
-"Rilis ini mencakup pembaruan pustaka dan beberapa perbaikan."
+"Ini adalah rilis pertama Peluncur Modular yang didasarkan pada milik <a "
+"href=\"https://github.com/ruditimmermans/launcher-modular\">Ruditimmermans</"
+"a>. Rilis ini mencakup pembaruan pustaka dan beberapa perbaikan."
 
 #: qml/ChangeLogs.qml:139
 msgid "Resumption of the application."
