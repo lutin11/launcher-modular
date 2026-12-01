@@ -481,7 +481,7 @@ MainView {
         // a wallpaper). Chosen from a predefined palette in the Home settings.
         // Initial colour of the palette in the Home settings: the palette
         // entry point is there (see qml/pages/home/Settings.qml).
-        property color backgroundCustomColor: '#2C4A70'
+        property color backgroundCustomColor: '#1B2A41'
         property real backgroundImageOpacity: 1.0
         property real backgroundOpacity: 0.7
         property int backgroundBlur: 0
@@ -991,6 +991,10 @@ MainView {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     color: "#E95420"
+                    // Drawn above the opaque three-dots button, which would
+                    // otherwise cut the accent line 5gu before the right edge.
+                    // It has no MouseArea: input still goes to the button.
+                    z: 2
                 }
 
                 MouseArea {
@@ -1028,6 +1032,10 @@ MainView {
                         count: launchermodular.pageCount
                         currentIndex: launchermodular.displayToReal(view.currentIndex)
                         interactive: false //= dont intercept press
+                        // Stays centred; with many pages its ends reach under
+                        // the three-dots button, which is opaque and above it
+                        // (see pagesMenuButton): the icons there are hidden
+                        // and the click belongs to the button, not to them.
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: units.gu(2)
@@ -1129,21 +1137,25 @@ MainView {
                 Rectangle {
                     id: pagesMenuButton
                     anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
                     width: units.gu(5)
-                    height: units.gu(4.5)
-                    color: "transparent"
+                    // Same opaque surface as the bar: nothing may remain
+                    // visible under the dots, and it sits above the page
+                    // icons in the stacking order.
+                    color: "#111111"
+                    z: 1
 
                     Column {
                         anchors.centerIn: parent
-                        spacing: units.gu(0.5)
+                        spacing: units.gu(0.2)
                         Repeater {
                             model: 3
                             Rectangle {
-                                // Dots sized to read like the gu(2) page icons
-                                // of the bar: plain dots carry less visual
-                                // weight than filled icons.
-                                width: units.gu(0.8)
+                                // Condensed dots: clearly smaller than the
+                                // gu(2) page icons, so the button reads as a
+                                // menu affordance, not as another page.
+                                width: units.gu(0.6)
                                 height: width
                                 radius: width / 2
                                 color: "#FFFFFF"
@@ -1330,40 +1342,11 @@ MainView {
                         }
                     }
 
-                    Rectangle {
-                        height: parent.height
-                        Layout.fillWidth: true
-                        Layout.minimumWidth:units.gu(3)
-                        color: "transparent"
-                        id: recSettings
-                        Icon {
-                            id: iconSettings
-                            anchors.horizontalCenter: recSettings.horizontalCenter
-                            anchors.top: recSettings.top
-                            anchors.topMargin: 6
-                            name: "system-settings-symbolic"
-                            height: units.gu(3)
-                            width: units.gu(3)
-                        }
-
-                        Text {
-                            anchors.top: iconSettings.bottom
-                            horizontalAlignment: Text.AlignHCenter
-                            width: parent.width
-                            text: i18n.tr("Configure Launcher")
-                            color: "#FFFFFF"
-                            font.pixelSize: units.gu(1)
-                            wrapMode:Text.WordWrap
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            onPressed: {
-                                pageStack.push(Qt.resolvedUrl("Settings.qml"))
-                                bottomBarSettings.close()
-                            }
-                        }
-                    }
+                    // No "Configure Launcher" entry any more: the global
+                    // Settings.qml page was removed. Developer mode moved to
+                    // the Home settings, and the "Dark background" switch was
+                    // dropped (it conflicted with the wallpaper and colour
+                    // background settings).
 
                     Rectangle {
                         height: parent.height

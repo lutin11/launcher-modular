@@ -72,7 +72,11 @@ The picker contract is either `settingName` (global settings) or
 
 1. Path-heavy pages: Picture, Music, Videos, Nextcloud folders.
 2. Remaining page settings: Calendar, Clock, Folders, RSS, Todo, Notes.
-3. Global settings and widget settings.
+3. Widget settings.
+
+(The former global `qml/Settings.qml` page no longer exists: developer mode
+moved to the Home settings "Advanced" section and the "Dark background" switch
+was removed. Only per-page and per-widget settings remain.)
 
 Apply the same section/card structure; do not rewrite behavior or settings
 keys while migrating.

@@ -318,9 +318,9 @@ SettingsPage {
                     spacing: units.gu(1.5)
 
                     Repeater {
-                        model: ["#1D1D1D", "#000000", "#2C4A70", "#46586B",
-                                "#452D5C", "#1D5C4A", "#5C2E35", "#5E4A33",
-                                "#E95420", "#F2F1F0"]
+                        model: ["#111111", "#000000", "#1B2A41", "#263238",
+                                "#2E1F3A", "#143D2B", "#3A1F1F", "#4A3B2A",
+                                "#E95420", "#ECEFF1"]
 
                         delegate: Rectangle {
                             id: colourSwatch
@@ -534,6 +534,44 @@ SettingsPage {
                         onClicked: launchermodular.settings.widgetVisibleEvent =
                                    !launchermodular.settings.widgetVisibleEvent
                     }
+                }
+            }
+        }
+    }
+
+    // Section inherited from the removed global Settings page: the switch
+    // that lets custom icons run terminal commands, with its warning.
+    SettingsSection {
+        title: i18n.tr("Advanced")
+
+        SettingsCard {
+            Column {
+                width: parent.width
+                spacing: units.gu(1)
+
+                RowLayout {
+                    width: parent.width
+                    spacing: units.gu(1)
+                    Label {
+                        text: i18n.tr("Developer mode")
+                        color: "#FFFFFF"
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
+                        wrapMode: Text.WordWrap
+                    }
+                    Switch {
+                        checked: launchermodular.settings.developerModeEnabled
+                        Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
+                        onClicked: launchermodular.settings.developerModeEnabled = checked
+                    }
+                }
+
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    color: "#AEA79F"
+                    font.pixelSize: units.gu(1.3)
+                    text: i18n.tr("Allows custom icons to run any terminal command. Only enable this for commands you trust.")
                 }
             }
         }

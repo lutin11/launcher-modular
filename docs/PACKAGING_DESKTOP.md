@@ -38,7 +38,9 @@
 - **`.rpm` écarté, et pour cause.** Aucun paquet Lomiri trouvé pour Mageia ni
   ROSA (§8) : sans `qml-module-lomiri-components`, `import Lomiri.Components
   1.3` (`qml/Main.qml:6`) échoue et l'app ne démarre pas. Un `.spec` n'y change
-  rien. L'AppImage est la réponse à ce problème d'absence.
+  rien. L'AppImage est la réponse à ce problème d'absence. Le `.rpm` livré par le projet est un **emballage de l'AppImage**
+  sous `/opt`, pas un RPM natif (§8, et recette dans le `README.md`) : il
+  n'ajoute donc pas de pile Lomiri RPM.
 - **AppImage : le socle Qt5/QML est relocalisable, les services non.** Les
   chemins d'import QML se règlent par `qt.conf` + RPATH `$ORIGIN`, pas par
   `QML2_IMPORT_PATH`. En revanche `Lomiri.Content`, `.History`, `.Thumbnailer`,

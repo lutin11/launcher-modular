@@ -3,7 +3,9 @@
 Document de référence sur la structure de l'application, destiné aux
 développeurs et aux agents de code. Il décrit **ce qui est stable** :
 organisation, modules, contrats et procédures. Les défauts connus et le
-backlog sont dans `KNOWN_ISSUES.md` (même répertoire).
+backlog sont dans `KNOWN_ISSUES.md` (même répertoire). Index de toute la
+documentation et sources de vérité : `docs/README.md` ; validation d'un
+changement d'interface : `docs/UI_VALIDATION.md`.
 
 > Établi par analyse statique de la branche `develop` (version `2.5.0`).
 > Aucune compilation ni exécution (desktop ou appareil) n'a servi à le rédiger.
@@ -57,7 +59,7 @@ qml/Main.qml   (MainView Lomiri) -- nœud central
   - SwipeView : charge les pages (Qt.createComponent + Loader)
   - barre basse (icônes des pages + bouton 3 points ouvrant la modale de
     gestion des pages `components/PagesModal.qml`) + panneau de réglages du
-    bord bas (item, pas un Drawer) : Settings, Pagemanagement, Autostart,
+    bord bas (item, pas un Drawer) : Pagemanagement, Autostart,
     Help ; engrenage en haut à droite ouvrant les réglages de la page
     affichée (masqué si la page n'a pas de Settings.qml)
       |                                   |
@@ -96,7 +98,7 @@ Principes :
 ├── resources.qrc, fonts/                # polices DSEG7 (horloge)
 ├── qml/
 │   ├── Main.qml                         # point d'entrée, réglages globaux
-│   ├── Settings, Pagemanagement, ImportPage, GlobalImportPage,
+│   ├── Pagemanagement, ImportPage, GlobalImportPage,
 │   │   Autostart, Help, ChangeLogs, Translators (.qml)
 │   ├── pages/                           # pages du SwipeView (+ <nom>/Settings.qml)
 │   ├── widgets/                         # widgets de l'accueil (+ Settings)

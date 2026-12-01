@@ -128,33 +128,17 @@ docker stop <id-conteneur> ; git checkout -- 'po/*.po'
 
 ## 9. Reconstruire les paquets desktop (.deb / AppImage)
 
-Identique à `.github/workflows/desktop.yml`, depuis la racine du dépôt
-(`out/` et `.ci-tools/` sont gitignorés) :
+Les recettes canoniques (`.deb`, AppImage, RPM, outils à télécharger, version
+d'`appimagetool`) sont dans `README.md`, section « Building the desktop
+packages (.deb, AppImage and RPM) », et dans les scripts
+`packaging/desktop/build-*.sh` exécutés par `.github/workflows/desktop.yml`.
+Ne pas les recopier ici : un seul endroit à maintenir.
+
+Vérification rapide du contenu d'un `.deb` :
 
 ```sh
-# .deb (CPack), ~2 min :
-docker run --rm --entrypoint sh -v "$PWD":/src:ro -v "$PWD/out:/out" \
-  clickable/amd64-ut24.04-1.x-amd64:latest /src/packaging/desktop/build-deb.sh
-
-# AppImage, ~5 min : télécharger d'abord les outils (⚠️ le binaire
-# appimagetool doit être nommé appimagetool-x86_64.AppImage, même si le
-# build continu est épinglé, ex. -954, comme en CI) :
-mkdir -p .ci-tools out
-curl -sfL -o .ci-tools/linuxdeploy-x86_64.AppImage \
-  https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
-curl -sfL -o .ci-tools/linuxdeploy-plugin-qt-x86_64.AppImage \
-  https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
-curl -sfL -o .ci-tools/appimagetool-x86_64.AppImage \
-  "https://github.com/probonopd/go-appimage/releases/download/continuous/appimagetool-954-x86_64.AppImage"
-INCLUDE_TEST_PLATFORMS=1 docker run --rm --entrypoint sh -e INCLUDE_TEST_PLATFORMS \
-  -v "$PWD":/src:ro -v "$PWD/.ci-tools:/tools:ro" -v "$PWD/out:/out" \
-  clickable/amd64-ut24.04-1.x-amd64:latest /src/packaging/desktop/build-appimage.sh
+ar x out/…deb data.tar.gz && tar -xzf data.tar.gz ./usr/share/launchermodular/qml/Main.qml
 ```
-
-Résultats dans `out/` : `launchermodular-<version>-Linux.deb`,
-`Launcher_Modular-<version>-x86_64.AppImage` (le script fait lui-même un test
-de démarrage offscreen — « start-up test: ok »). Vérifier le contenu du .deb :
-`ar x out/…deb data.tar.gz && tar -xzf data.tar.gz ./usr/share/launchermodular/qml/Main.qml`.
 
 Deux points vérifiés lors des tests de paquets (novembre 2026) :
 

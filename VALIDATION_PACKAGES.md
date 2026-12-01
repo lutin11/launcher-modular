@@ -210,7 +210,8 @@ tableau des sections suivantes reste un **journal de contrôle** : une coche
 ## 1. Pages (12)
 
 Chaque page a sa page de réglages `pages/<nom>/Settings.qml`, atteinte par
-« Gérer les pages » → carte de la page.
+l'engrenage de la page (en haut à droite) ou par « Gérer les pages » → carte de
+la page.
 
 | # | Page | Page de réglages | .click | .deb | AppImage | Points à contrôler |
 |---|---|---|---|---|---|---|

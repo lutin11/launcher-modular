@@ -290,11 +290,16 @@ Item {
                     rightMargin: launchermodular.contextGearVisible ? units.gu(8) : units.gu(2)
                 }
 
+                // Same dark "surface" as the bottom bar (see the mockup): a
+                // solid near-black pill with a subtle outline, instead of the
+                // translucent wash which made the placeholder unreadable on
+                // bright wallpapers.
                 Rectangle {
                     id: searchBackground
-                    color: launchermodular.settings.backgroundColor
-                    radius: units.gu(1)
-                    opacity: 0.3
+                    color: "#111111"
+                    radius: height / 2
+                    border.width: units.dp(1)
+                    border.color: "#3D3D3D"
                     anchors.fill: parent
                 }
                 Icon {
@@ -340,12 +345,16 @@ Item {
                     }
 
                     placeholderText: ""
-                    // Custom placeholder
+                    // Custom placeholder. Elided: a long translation must
+                    // truncate with "…" inside the pill, never overflow over
+                    // its rounded end or over the settings gear.
                     Text {
                         anchors.fill: parent
                         anchors.leftMargin: units.gu(2)
+                        anchors.rightMargin: units.gu(1)
+                        elide: Text.ElideRight
                         verticalAlignment: Text.AlignVCenter
-                        color: "#aaaaaa" // Light grey color for placeholder
+                        color: "#E0E0E0" // Near-white placeholder, readable on the dark surface
                         text: i18n.tr("Search your phone and online sources")
                         visible: searchField.text.length == 0
                         font.pixelSize: units.gu(1.5)
