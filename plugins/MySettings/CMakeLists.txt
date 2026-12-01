@@ -12,6 +12,7 @@ set(
     plugin.cpp
     mysettings.cpp
     accountsservice.cpp
+    desktopwallpaper.cpp
 )
 
 set(CMAKE_AUTOMOC ON)

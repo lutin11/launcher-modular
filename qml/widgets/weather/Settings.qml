@@ -5,6 +5,7 @@ import QtGraphicalEffects 1.12
 import Qt.labs.settings 1.0
 import Lomiri.Components 1.3
 import Lomiri.Components.ListItems 1.3 as ListItem
+import SecureStore 1.0
 import "../../components"
 
 Page {
@@ -75,19 +76,49 @@ Page {
                         spacing: units.gu(2)
 
                         LauncherTextField {
+                            id: apiKeyField
                             objectName: "textfield_standard"
                             placeholderText: i18n.tr("OpenWeatherMap API")
                             width: parent.width
-                            text: launchermodular.settings.apiOpenWeatherMap
-                            onTextChanged: { launchermodular.settings.apiOpenWeatherMap = text }
+                            // The key is stored encrypted; show the decrypted
+                            // value, like the other secret fields.
+                            text: launchermodular.secretValue(launchermodular.settings.apiOpenWeatherMap)
+                            onTextChanged: {
+                                if (text.length === 0) {
+                                    launchermodular.settings.apiOpenWeatherMap = ""
+                                    apiKeyError.text = ""
+                                } else if (!launchermodular.canStoreSecrets()) {
+                                    // No encryption key: refuse the value
+                                    // instead of keeping it in plain text.
+                                    apiKeyError.text = i18n.tr("Secrets cannot be encrypted on this device. The API key was not saved.")
+                                } else {
+                                    var saved = SecureStore.encrypt(text)
+                                    if (saved.length > 0) {
+                                        launchermodular.settings.apiOpenWeatherMap = saved
+                                        apiKeyError.text = ""
+                                    } else {
+                                        apiKeyError.text = i18n.tr("Secrets cannot be encrypted on this device. The API key was not saved.")
+                                    }
+                                }
+                            }
                             inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
                         }
+                    }
+
+                    Label {
+                        id: apiKeyError
+                        width: parent.width
+                        visible: text.length > 0
+                        wrapMode: Text.WordWrap
+                        color: "#E95420"
+                        anchors.top: parent.bottom
+                        text: ""
                     }
                 }
                 Label {
                     id: textAPI
                     anchors.topMargin: units.gu(2)
-                    anchors.top: templateRow.bottom
+                    anchors.top: apiKeyError.visible ? apiKeyError.bottom : templateRow.bottom
                     text: i18n.tr("Click to sign up for an API key")
                     color: "yellow"
 

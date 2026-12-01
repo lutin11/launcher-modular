@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="2.264 2.264 59.472 59.472" preserveAspectRatio="xMidYMid meet">
   <rect x="12" y="6" width="40" height="52" rx="4" fill="none" stroke="#808080" stroke-width="3"/>
   <line x1="20" y1="20" x2="44" y2="20" stroke="#808080" stroke-width="3" stroke-linecap="round"/>
   <line x1="20" y1="30" x2="44" y2="30" stroke="#808080" stroke-width="3" stroke-linecap="round"/>

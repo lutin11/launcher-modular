@@ -1,59 +1,43 @@
 import QtQuick 2.12
-import QtQuick.Controls 2.2
 import QtQuick.Layouts 1.12
-import QtGraphicalEffects 1.12
-import Qt.labs.settings 1.0
 import Lomiri.Components 1.3
-import Lomiri.Components.ListItems 1.3 as ListItem
+import "../../components"
 
-Page {
+SettingsPage {
     id: widgetSettingsClock
 
-    header: PageHeader {
-        id: headerSettings
-        title: i18n.tr("Settings Widget Clock");
-        leadingActionBar.actions: [
-            Action {
-                iconName: "back"
-                text: "Back"
-                onTriggered: {
-                    pageStack.pop();
-                }
-            }
-        ]
-    }
-    
-    Rectangle {
-        id:mainsettings
-            anchors.fill: parent
-            color: "#111111"
-            anchors.topMargin: units.gu(6)
+    headerTitle: i18n.tr("Clock widget settings")
 
-        Flickable {
-            id: flickableSettings
-            anchors.fill: parent
-            contentHeight: settingsColumn.height
-            flickableDirection: Flickable.VerticalFlick
-            clip: true
+    SettingsSection {
+        title: i18n.tr("Clock")
+        description: i18n.tr("Display options of the clock widget.")
 
-            Column {
-                id: settingsColumn
-                anchors {
-                    top: parent.top
-                    left: parent.left
-                    right: parent.right
-                }
+        SettingsCard {
+            RowLayout {
+                width: parent.width
+                height: units.gu(4.5)
+                spacing: units.gu(1)
 
-                ListItem.Standard {
-                    showDivider: false
+                Label {
                     text: i18n.tr("Show analog clock with digits")
-                    control: Switch {
-                        id: backgroundHoursSwitch
-                        checked: if (launchermodular.settings.backgroundAnalogHours == "num"){ true; }else{ false;}
-                        onClicked: if (launchermodular.settings.backgroundAnalogHours == "num"){ launchermodular.settings.backgroundAnalogHours = ""; }else{ launchermodular.settings.backgroundAnalogHours = "num";}
+                    color: "#FFFFFF"
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
+                    wrapMode: Text.WordWrap
+                }
+
+                Switch {
+                    id: backgroundHoursSwitch
+                    checked: launchermodular.settings.backgroundAnalogHours == "num"
+                    Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
+                    onClicked: {
+                        if (launchermodular.settings.backgroundAnalogHours == "num")
+                            launchermodular.settings.backgroundAnalogHours = ""
+                        else
+                            launchermodular.settings.backgroundAnalogHours = "num"
                     }
                 }
-            } // column
-        } //flickable
-    } //rectangle settings
+            }
+        }
+    }
 }

@@ -89,6 +89,9 @@ Column {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: units.gu(8)*launchermodular.settings.iconSize
                 height: units.gu(8)*launchermodular.settings.iconSize
+                asynchronous: true
+                sourceSize.width: width
+                sourceSize.height: height
                 source: icon
                 visible: if (launchermodular.settings.iconStyle == "none") { true;}else{ false;}
             }

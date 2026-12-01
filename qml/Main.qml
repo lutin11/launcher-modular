@@ -13,14 +13,24 @@ import QtQuick.Controls 2.2
 import Lomiri.Components.Popups 1.3
 import Lomiri.Components.Themes 1.3
 import Platform 1.0
+import SecureStore 1.0
+import Terminalaccess 1.0
 import "components"
 import "helpers/PageRequirements.js" as PageRequirements
+import "helpers/UrlGuard.js" as UrlGuard
 
 MainView {
     id: launchermodular
     objectName: 'mainView'
     applicationName: 'launchermodular.lut11'
     automaticOrientation: true
+    // The application is designed on dark backgrounds. MainView derives the
+    // Lomiri theme from this colour: a light colour selects Ambiance and makes
+    // the labels dark on the dark settings pages, a dark colour selects
+    // SuruDark and keeps them readable. The transparent mode only exists on
+    // desktop; on Ubuntu Touch the window stays opaque.
+    backgroundColor: launchermodular.effectiveBackgroundMode === "none"
+                     && !Platform.isTouch ? "transparent" : "#000000"
 
     width: units.gu(45)
     height: units.gu(75)
@@ -28,11 +38,18 @@ MainView {
     property string appVersion : "2.5.0"
     property ListModel customIconModel :  ListModel { id: customIconModel }
     property ListModel pageModel :  ListModel { id: pageModel }
+    // Page components already compiled, keyed by QML file. Compiling is
+    // deferred until a page first becomes active, then shared by its two
+    // circular-paging entries so a page is never parsed twice.
+    property var pageComponents: ({})
     property ListModel favoriteAppsModel :  ListModel { id: favoriteAppsModel }
     property variant datenow: new Date()
     property string iconCustomUrl: "../assets/placeholder-app-icon.svg"
     /// Set by the help page to replay the guided tour once back on the launcher
     property bool tutorialRequested: false
+    /// Bumped when a page configuration is saved, so a live page can reload
+    /// its settings without being recreated.
+    property int pageConfigRevision: 0
 
 
     function getCustomIconArray() {
@@ -52,6 +69,178 @@ MainView {
         return "p" + Date.now().toString(36) + Math.floor(Math.random() * 1679616).toString(36);
     }
 
+    // Credentials at rest. SecureStore encrypts the strings before they enter
+    // Qt.labs.Settings; legacy plain strings are still accepted.
+    //
+    // Explicit list of the sensitive setting keys: the key name containing
+    // "password" is kept for backward compatibility, plus the API keys that
+    // must not be stored in plain text either.
+    function isSensitiveKey(key) {
+        if (!key)
+            return false
+        var lower = key.toLowerCase()
+        if (lower.indexOf("password") !== -1)
+            return true
+        return lower === "apiopenweathermap"
+    }
+
+    // Whether a secret can safely be stored right now. UI pages must refuse a
+    // password entry when this is false: SecureStore no longer falls back to
+    // plain text, so the value could not be persisted anyway.
+    function canStoreSecrets() {
+        return SecureStore.keyReady()
+    }
+
+    // Local trace of the third-party content the launcher will execute: a
+    // personal page added through the page management or a custom icon with
+    // an action. A third-party page or icon runs with the rights of the app;
+    // the log tells the user what was added and when.
+    function logCustomImport(kind, name, action) {
+        var line = Qt.formatDateTime(new Date(), "yyyy-MM-dd hh:mm:ss") + " "
+                + kind + " " + name + (action ? " [" + action + "]" : "")
+        Terminalaccess.appendLine(MySettings.getHomeLocation()
+                                  + "/.launchermodular/imports.log", line)
+    }
+
+    function protectSecrets(value, key) {
+        if (value === null || value === undefined)
+            return value;
+        if (typeof value === "string") {
+            if (launchermodular.isSensitiveKey(key))
+                return SecureStore.encrypt(value);
+            if (key === "nextcloudAccountsJson") {
+                try {
+                    var accounts = JSON.parse(value);
+                    for (var index = 0; index < accounts.length; index++) {
+                        if (accounts[index] && accounts[index].password)
+                            accounts[index].password = SecureStore.encrypt(accounts[index].password)
+                    }
+                    return JSON.stringify(accounts);
+                } catch (error) { return value; }
+            }
+            return value;
+        }
+        if (Array.isArray(value)) {
+            var list = [];
+            for (var item = 0; item < value.length; item++)
+                list.push(protectSecrets(value[item], key));
+            return list;
+        }
+        if (typeof value === "object") {
+            var copy = {};
+            for (var name in value)
+                copy[name] = protectSecrets(value[name], name);
+            return copy;
+        }
+        return value;
+    }
+
+    function revealSecrets(value, key) {
+        if (value === null || value === undefined)
+            return value;
+        if (typeof value === "string") {
+            if (launchermodular.isSensitiveKey(key))
+                return SecureStore.decrypt(value);
+            if (key === "nextcloudAccountsJson") {
+                try {
+                    var accounts = JSON.parse(value);
+                    for (var index = 0; index < accounts.length; index++) {
+                        if (accounts[index] && accounts[index].password)
+                            accounts[index].password = SecureStore.decrypt(accounts[index].password)
+                    }
+                    return JSON.stringify(accounts);
+                } catch (error) { return value; }
+            }
+            return value;
+        }
+        if (Array.isArray(value)) {
+            var list = [];
+            for (var item = 0; item < value.length; item++)
+                list.push(revealSecrets(value[item], key));
+            return list;
+        }
+        if (typeof value === "object") {
+            var copy = {};
+            for (var name in value)
+                copy[name] = revealSecrets(value[name], name);
+            return copy;
+        }
+        return value;
+    }
+
+    function getNextcloudPassword() {
+        return SecureStore.decrypt(launchermodular.settings.nextcloudPassword)
+    }
+
+    function setNextcloudPassword(value) {
+        launchermodular.settings.nextcloudPassword = SecureStore.encrypt(value)
+    }
+
+    function secretValue(value) {
+        return SecureStore.decrypt(value)
+    }
+
+    // Encrypt credentials already stored in clear text by older versions.
+    // The legacy page data is migrated too; readers reveal both forms.
+    function migrateCredentials() {
+        // Without a persisted key, encryption is refused (no plain-text
+        // fallback): leave the stored values untouched rather than replacing
+        // them by nothing.
+        if (!SecureStore.keyReady()) {
+            console.log("Credential migration skipped: encryption key unavailable")
+            return
+        }
+        var password = launchermodular.settings.nextcloudPassword
+        if (password.length > 0 && password.indexOf("enc:v1:") !== 0)
+            setNextcloudPassword(getNextcloudPassword())
+        var accounts = launchermodular.settings.nextcloudAccountsJson
+        if (accounts.length > 0 && accounts.indexOf("enc:v1:") !== 0)
+            setNextcloudAccountsJson(getNextcloudAccountsJson())
+        // The weather API key is a secret too: encrypt the value entered by
+        // older versions on first start.
+        var apiKey = launchermodular.settings.apiOpenWeatherMap
+        if (apiKey.length > 0 && apiKey.indexOf("enc:v1:") !== 0) {
+            var encryptedApiKey = SecureStore.encrypt(apiKey)
+            if (encryptedApiKey.length > 0)
+                launchermodular.settings.apiOpenWeatherMap = encryptedApiKey
+        }
+        var all
+        try { all = JSON.parse(launchermodular.settings.pageConfigsJson || "{}") } catch (error) { all = {} }
+        if (!all || typeof all !== "object")
+            all = {}
+        var changed = false
+        for (var uid in all) {
+            var protectedConfig = protectSecrets(all[uid])
+            if (JSON.stringify(protectedConfig) !== JSON.stringify(all[uid])) {
+                all[uid] = protectedConfig
+                changed = true
+            }
+        }
+        if (changed)
+            launchermodular.settings.pageConfigsJson = JSON.stringify(all)
+        // Legacy page data (before the stable uid) can also contain an
+        // account password. Encrypt it once; readers reveal it through
+        // revealSecrets().
+        for (var pageIndex = 0; pageIndex < launchermodular.pageModel.count; pageIndex++) {
+            var data = launchermodular.pageModel.get(pageIndex).data
+            if (!data || typeof data !== "object")
+                continue
+            var protectedData = protectSecrets(data, "data")
+            if (JSON.stringify(protectedData) !== JSON.stringify(data))
+                launchermodular.pageModel.setProperty(pageIndex, "data", protectedData)
+        }
+    }
+
+    function getNextcloudAccountsJson() {
+        return revealSecrets(launchermodular.settings.nextcloudAccountsJson,
+                             "nextcloudAccountsJson")
+    }
+
+    function setNextcloudAccountsJson(value) {
+        launchermodular.settings.nextcloudAccountsJson =
+                protectSecrets(value || "", "nextcloudAccountsJson")
+    }
+
     function getPageConfig(uid) {
         if (!uid) return ({});
         var all;
@@ -59,7 +248,7 @@ MainView {
         if (!all || typeof all !== "object")
             all = {};
         var config = all[uid];
-        return (config && typeof config === "object") ? config : ({});
+        return (config && typeof config === "object") ? revealSecrets(config) : ({});
     }
 
     function setPageConfig(uid, config) {
@@ -68,8 +257,9 @@ MainView {
         try { all = JSON.parse(launchermodular.settings.pageConfigsJson || "{}"); } catch (error) { all = {}; }
         if (!all || typeof all !== "object")
             all = {};
-        all[uid] = config;
+        all[uid] = protectSecrets(config);
         launchermodular.settings.pageConfigsJson = JSON.stringify(all);
+        launchermodular.pageConfigRevision++
     }
 
     function getPageArray() {
@@ -95,6 +285,40 @@ MainView {
     }
 
     readonly property int pageCount: launchermodular.pageModel.count
+
+    // Background mode: "system" (desktop/AccountsService wallpaper),
+    // "default" (wallpaper bundled with the launcher), "custom" (a file
+    // chosen in the picker) or "none" (transparent on desktop). Empty means
+    // the settings predate the mode: keep the old behaviour, where a custom
+    // image was used when present and the system wallpaper otherwise.
+    readonly property string effectiveBackgroundMode: {
+        if (launchermodular.settings.backgroundMode !== "")
+            return launchermodular.settings.backgroundMode
+        return launchermodular.settings.backgroundImage === "" ? "system" : "custom"
+    }
+
+    // Wallpaper shown behind the pages. The custom path is stored as a
+    // filesystem path; Image expects a URL.
+    readonly property string backgroundImageSource: {
+        var mode = launchermodular.effectiveBackgroundMode
+        if (mode === "none")
+            return ""
+        if (mode === "default")
+            return "../assets/wallpaper.png"
+
+        var image = launchermodular.settings.backgroundImage
+        if (mode === "system" || !image || image.length === 0)
+            image = MySettings.getBackgroundFile()
+        if (!image || image.length === 0)
+            return ""
+        if (image.indexOf("file://") === 0)
+            return image
+        // The bundled fallback is relative to this file; leave it untouched.
+        if (image.charAt(0) !== "/")
+            return image
+        return "file://" + String(image).split("/").map(encodeURIComponent).join("/")
+    }
+
     // The page list is filled entry by entry at startup. Loading the pages
     // before it is complete re-created every Loader at each insertion (and
     // therefore reloaded the RSS feeds and other network pages several
@@ -203,6 +427,11 @@ MainView {
 
         property color textColor: '#FFFFFF'
         property color backgroundColor: '#000000'
+        // Empty means the setting predates the explicit mode; Main.qml then
+        // derives it from backgroundImage.
+        property string backgroundMode: ''
+        property string backgroundImage: ''
+        property real backgroundImageOpacity: 1.0
         property real backgroundOpacity: 0.7
         property int backgroundBlur: 0
 
@@ -211,6 +440,9 @@ MainView {
         property bool reverseImagesSort: false
         property int imageSelectedSorting: FolderListModel.Time
         property bool openImageExternally: false
+        // Hide desktop entries whose Icon could not be resolved to a real
+        // image file (the app grid would otherwise show generic placeholders).
+        property bool showOnlyIconApps: false
 
         property string folderMusic: MySettings.getMusicLocation()
         property string folderVideo: MySettings.getVideoLocation()
@@ -277,12 +509,21 @@ MainView {
         // Accounts of the Nextcloud calendar page(s), as JSON: nested lists in
         // the page data are not serialised by the settings backend.
         property string nextcloudAccountsJson: ''
+        // Last events fetched from Nextcloud, so a calendar page can display
+        // its previous content while the network refresh runs.
+        property string nextcloudCalendarCacheJson: ''
         // Set when a feed is added in the RSS settings; the RSS page reloads.
         property bool rssFeedChanged: false
         // Per-page configurations, indexed by the stable page uid and stored as
         // JSON because the settings backend does not serialise nested maps.
         property string pageConfigsJson: '{}'
         property string nextcloudCalendarName: ''
+        // Set once the Markdown help of the Notes page has been closed: the
+        // lightbox then only opens from the "?" button.
+        property bool launcher_markdown_help: false
+        // Set when the Notes page is first set up, so the "Le Markdown" sample
+        // note is created once and never recreated after the user deletes it.
+        property bool launcher_notes_sample: false
 
     }//settings
 
@@ -305,6 +546,40 @@ MainView {
         Page {
             id: pageLauncher
             anchors.fill: parent
+
+            // Creates the component of a page from the stable context of this
+            // Page, not from the context of a Loader delegate: the page model
+            // can grow or shrink while the launcher runs, and a component
+            // created in a delegate context becomes invalid when the Repeater
+            // recreates its delegates. Components are cached by QML file and
+            // shared by the circular-paging entries.
+            function pageComponent(page) {
+                var key = page.directory + page.name
+                if (launchermodular.pageComponents[key])
+                    return launchermodular.pageComponents[key]
+
+                var comp
+                if (page.directory === "pages/"
+                        && !PageRequirements.isAvailable(Platform, page.name)) {
+                    comp = pageUnavailableComponent
+                } else {
+                    comp = Qt.createComponent(page.directory + page.name)
+                    if (comp.status === Component.Error) {
+                        console.error("Failed to load component: " + page.directory + page.name + ", error: " + comp.errorString())
+                        comp = pageUnavailableComponent
+                    }
+                }
+                launchermodular.pageComponents[key] = comp
+                return comp
+            }
+
+            // Shown instead of a page that cannot be loaded, most of the time
+            // because an external module is missing. Kept at the Page level so
+            // pageComponent() can return it from its stable context.
+            Component {
+                id: pageUnavailableComponent
+                PageUnavailable { }
+            }
 
             Component.onCompleted: {
 
@@ -383,6 +658,8 @@ MainView {
                 // configuration stored for it would be lost.
                 launchermodular.settings.page = getPageArray();
 
+                migrateCredentials()
+
                 // The list is complete: the pages can be instantiated once.
                 launchermodular.pagesReady = true;
             }
@@ -425,16 +702,31 @@ MainView {
                 Image {
                     id: backgroundblur
                     anchors.fill: parent;
-                    source: MySettings.getBackgroundFile()
+                    source: launchermodular.backgroundImageSource
                     smooth: true
                     fillMode: Image.PreserveAspectCrop
-                    visible: false
+                    // Decoding is done off the GUI thread and at the size of
+                    // the window: the 4K wallpaper of a desktop no longer
+                    // becomes a full-resolution texture on a phone. Keep one
+                    // dimension free so the source aspect ratio is preserved;
+                    // PreserveAspectCrop does the rest.
+                    asynchronous: true
+                    sourceSize.width: width >= height ? width : 0
+                    sourceSize.height: height > width ? height : 0
+                    // At radius 0 the blur effect would still run a shader for
+                    // nothing: show the image directly in that case.
+                    visible: launchermodular.settings.backgroundBlur <= 0
+                             && launchermodular.backgroundImageSource !== ""
+                    opacity: launchermodular.settings.backgroundImageOpacity
                 }
 
                 FastBlur {
                     anchors.fill: backgroundblur
                     source: backgroundblur
                     radius: launchermodular.settings.backgroundBlur
+                    opacity: launchermodular.settings.backgroundImageOpacity
+                    visible: launchermodular.settings.backgroundBlur > 0
+                             && launchermodular.backgroundImageSource !== ""
                 }
 
                 Rectangle {
@@ -442,19 +734,18 @@ MainView {
                     anchors.fill: parent
                     color: launchermodular.settings.backgroundColor
                     opacity: launchermodular.settings.backgroundOpacity
+
+                    // This colour layer is the overlay above a wallpaper, or
+                    // the only application background when no image is
+                    // selected. Its opacity therefore stays adjustable in
+                    // every mode: it controls readability and how much of the
+                    // desktop shows through.
                 }
 
                 Rectangle {
                     id: listApp
                     anchors.fill: parent
                     color: "transparent"
-
-                    // Shown instead of a page that cannot be loaded, most of the
-                    // time because an external module is missing.
-                    Component {
-                        id: pageUnavailableComponent
-                        PageUnavailable { }
-                    }
 
                     /* ******************************** LES PAGES COMMENCE ICI ******************************** */
                     SwipeView {
@@ -507,16 +798,35 @@ MainView {
                                     var distance = Math.abs(index - view.currentIndex)
                                     return Math.min(distance, total - distance)
                                 }
-                                // The Music page owns the running Audio
-                                // object: keep it alive when another page is
-                                // shown, otherwise leaving the page destroys
-                                // the player and stops the music.
+                                // Home stays alive, but only its real entry, not
+                                // the circular clone: two active Home instances
+                                // drew their widgets twice. Music keeps the
+                                // running Audio object alive.
                                 readonly property bool keepAlive: {
                                     if (realIndex < 0 || realIndex >= launchermodular.pageModel.count)
                                         return false
-                                    return launchermodular.pageModel.get(realIndex).name === "Music.qml"
+                                    var name = launchermodular.pageModel.get(realIndex).name
+                                    if (name === "Music.qml")
+                                        return true
+                                    if (name !== "Home.qml")
+                                        return false
+                                    var homeIndex = -1
+                                    for (var pageIndex = 0; pageIndex < launchermodular.pageModel.count; pageIndex++) {
+                                        if (launchermodular.pageModel.get(pageIndex).name === "Home.qml") {
+                                            homeIndex = pageIndex
+                                            break
+                                        }
+                                    }
+                                    return homeIndex === realIndex
+                                            && index === launchermodular.realToDisplay(homeIndex)
                                 }
                                 active: displayDistance <= 1 || keepAlive
+                                // Parsing a page is expensive on the phones
+                                // this launcher targets. Only the page being
+                                // shown is built synchronously; the two
+                                // neighbours are prepared in the background so
+                                // the first frame does not wait for them.
+                                asynchronous: displayDistance > 0
                                 visible: index === view.currentIndex
                                 onLoaded: {
                                     if (item) {
@@ -547,21 +857,20 @@ MainView {
                                 onVisibleChanged: {
                                     if (item) item.visible = visible
                                 }
+                                // The component is compiled the first time the
+                                // page becomes active, then kept: an inactive
+                                // Loader does not instantiate it, and paging
+                                // back does not parse the page again.
                                 sourceComponent: {
+                                    if (realIndex < 0 || realIndex >= launchermodular.pageModel.count)
+                                        return null
                                     var page = launchermodular.pageModel.get(realIndex)
-                                    // A page that needs a missing module cannot be loaded at
-                                    // all: show an empty state naming the missing module
-                                    // instead of a blank page.
-                                    if (page.directory === "pages/"
-                                            && !PageRequirements.isAvailable(Platform, page.name)) {
-                                        return pageUnavailableComponent
-                                    }
-                                    var comp = Qt.createComponent(page.directory + page.name);
-                                    if (comp.status === Component.Error) {
-                                        console.error("Failed to load component: " + page.directory + page.name + ", error: " + comp.errorString());
-                                        return pageUnavailableComponent;
-                                    }
-                                    return comp;
+                                    var key = page.directory + page.name
+                                    if (launchermodular.pageComponents[key])
+                                        return launchermodular.pageComponents[key]
+                                    if (!active)
+                                        return null
+                                    return pageLauncher.pageComponent(page)
                                 }
                             }
                         }
@@ -1133,6 +1442,17 @@ MainView {
                                 }
                             }
 
+                            // Explains why "Create icon" refused the action,
+                            // in place instead of silently doing nothing.
+                            Label {
+                                id: customIconError
+                                width: parent.width
+                                visible: text.length > 0
+                                wrapMode: Text.WordWrap
+                                color: "#E95420"
+                                text: ""
+                            }
+
                             Item {
                                 anchors.topMargin: units.gu(2)
                                 anchors.top: parent.bottom
@@ -1160,13 +1480,34 @@ MainView {
                                     property string actionIcon: ""
 
                                     onClicked: {
-
-                                        if(typeIconCustom.model[typeIconCustom.selectedIndex].style === "website"){ okButton.actionIcon = "browser:///"+appAction.text }
-                                        if(typeIconCustom.model[typeIconCustom.selectedIndex].style === "terminal"){ okButton.actionIcon = "terminal:///"+appAction.text }
-                                        if(typeIconCustom.model[typeIconCustom.selectedIndex].style === "appid"){ okButton.actionIcon = "application:///"+appAction.text  }
+                                        var style = typeIconCustom.model[typeIconCustom.selectedIndex].style
+                                        customIconError.text = ""
+                                        if (style === "website") {
+                                            // Validate the scheme at creation:
+                                            // a persisted action must never
+                                            // carry an arbitrary protocol.
+                                            if (!UrlGuard.isHttpUrl(appAction.text)) {
+                                                customIconError.text = i18n.tr("Enter a web address starting with http:// or https://")
+                                                return
+                                            }
+                                            okButton.actionIcon = "browser:///"+appAction.text
+                                        }
+                                        if (style === "terminal") {
+                                            // Without developer mode, only the
+                                            // allow-listed simple commands.
+                                            if (!launchermodular.settings.developerModeEnabled
+                                                    && !Terminalaccess.isCommandAllowed(appAction.text)) {
+                                                customIconError.text = i18n.tr("Only simple commands are allowed without developer mode. Enable developer mode in the settings to run custom commands.")
+                                                return
+                                            }
+                                            okButton.actionIcon = "terminal:///"+appAction.text
+                                        }
+                                        if (style === "appid"){ okButton.actionIcon = "application:///"+appAction.text  }
                                         launchermodular.customIconModel.append({"name": appTitle.text, "icon": launchermodular.iconCustomUrl, "action": okButton.actionIcon})
                                         launchermodular.settings.customIcon = launchermodular.getCustomIconArray()
                                         AppHandler.sort();
+                                        if (style === "terminal")
+                                            launchermodular.logCustomImport("icon", appTitle.text, okButton.actionIcon)
 
                                         launchermodular.iconCustomUrl = "../assets/placeholder-app-icon.svg"
                                         appTitle.text = ""
@@ -1236,6 +1577,14 @@ MainView {
                 }
 
                 onFinished: launchermodular.tutorialRequested = false
+
+                // "Get started" does not just close the tour: it opens the
+                // page chooser. The pages are added by PagesSetup.qml, which
+                // also offers the settings of the Nextcloud pages.
+                onSetupRequested: {
+                    launchermodular.tutorialRequested = false
+                    pageStack.push(Qt.resolvedUrl("PagesSetup.qml"))
+                }
             }
 
             /* Gives the launcher the time to settle before the tour is asked

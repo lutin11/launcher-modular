@@ -56,6 +56,49 @@ function inline(text) {
     return value
 }
 
+// Table helpers: a header row followed by a separator such as |---|:---:|---|
+// is rendered as an HTML table. Edge pipes are optional.
+function splitTableRow(line) {
+    var value = String(line).trim()
+    if (value.charAt(0) === "|")
+        value = value.substring(1)
+    if (value.charAt(value.length - 1) === "|")
+        value = value.substring(0, value.length - 1)
+    var cells = value.split("|")
+    for (var index = 0; index < cells.length; index++)
+        cells[index] = cells[index].trim()
+    return cells
+}
+
+function isTableSeparator(line) {
+    if (String(line).indexOf("|") === -1)
+        return false
+    var cells = splitTableRow(line)
+    if (cells.length === 0)
+        return false
+    for (var index = 0; index < cells.length; index++) {
+        if (!/^:?-{3,}:?$/.test(cells[index]))
+            return false
+    }
+    return true
+}
+
+function tableHtml(header, rows) {
+    var html = ['<table border="1" cellspacing="0" cellpadding="4">', "<tr>"]
+    for (var column = 0; column < header.length; column++)
+        html.push("<th>" + inline(header[column]) + "</th>")
+    html.push("</tr>")
+    for (var rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+        var row = rows[rowIndex]
+        html.push("<tr>")
+        for (var cell = 0; cell < header.length; cell++)
+            html.push("<td>" + inline(row[cell] !== undefined ? row[cell] : "") + "</td>")
+        html.push("</tr>")
+    }
+    html.push("</table>")
+    return html.join("")
+}
+
 function toRichText(markdown) {
     if (!markdown)
         return ""
@@ -118,10 +161,30 @@ function toRichText(markdown) {
             continue
         }
 
+        // A table starts with a row containing pipes and the next line is the
+        // alignment separator. Body rows are consumed up to the next blank or
+        // non-pipe line.
+        if (line.indexOf("|") !== -1 && index + 1 < lines.length
+                && isTableSeparator(lines[index + 1])) {
+            flushParagraph()
+            closeList()
+            var header = splitTableRow(line)
+            var rows = []
+            index++ // skip the separator line
+            while (index + 1 < lines.length && lines[index + 1].indexOf("|") !== -1
+                   && !/^\s*$/.test(lines[index + 1])) {
+                index++
+                rows.push(splitTableRow(lines[index]))
+            }
+            html.push(tableHtml(header, rows))
+            continue
+        }
+
         if (/^\s*([-*_])\s*\1\s*\1[\s\-*_]*$/.test(line)) {
             flushParagraph()
             closeList()
-            html.push("<hr/>")
+            // QQuickText does not draw <hr/>: use a visible text rule.
+            html.push("<p>──────────</p>")
             continue
         }
 

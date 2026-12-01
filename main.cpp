@@ -14,6 +14,7 @@
 #include <QFile>
 #include <QScreen>
 #include <QSettings>
+#include <QSurfaceFormat>
 #include "windowcontroller.h"
 
 // Directory holding qml/ and assets/. A click package keeps them next to the
@@ -47,6 +48,13 @@ static QString findDataDirectory()
 int main(int argc, char *argv[])
 {
     QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
+
+    // Request an alpha channel in the window surface. The "no wallpaper"
+    // desktop mode needs it to show the desktop through the window; opaque
+    // content is unaffected.
+    QSurfaceFormat format = QSurfaceFormat::defaultFormat();
+    format.setAlphaBufferSize(8);
+    QSurfaceFormat::setDefaultFormat(format);
 
     QGuiApplication app(argc, argv);
     app.setApplicationName("launchermodular.lut11");
@@ -97,11 +105,11 @@ int main(int argc, char *argv[])
 
     // QtMultimedia's GStreamer backend creates a Wayland video sink for every
     // media player, even on X11. Without a compositor each creation waits for
-    // its state change (about five seconds), and Home loads the music player at
-    // startup. On a non-Wayland session, ask for the X11 sink the widget
-    // control already uses. Ubuntu Touch and a Wayland platform keep the
-    // default waylandsink; CLICKABLE_DESKTOP_MODE marks the desktop run of a
-    // click package, where APP_ID is set but the session is still X11.
+    // its state change (about five seconds), and opening the Music page creates
+    // one. On a non-Wayland session, ask for the X11 sink the widget control
+    // already uses. Ubuntu Touch and a Wayland platform keep the default
+    // waylandsink; CLICKABLE_DESKTOP_MODE marks the desktop run of a click
+    // package, where APP_ID is set but the session is still X11.
     const bool desktopSession = !touchSession
             || !qEnvironmentVariableIsEmpty("CLICKABLE_DESKTOP_MODE");
     if (desktopSession
@@ -112,8 +120,16 @@ int main(int argc, char *argv[])
             qputenv("QT_GSTREAMER_WIDGET_VIDEOSINK", "xvimagesink");
     }
 
+    // Desktop builds can use the "no wallpaper" mode: the QML root is then
+    // transparent and the desktop must show through the window. The alpha
+    // buffer has to be requested before the first QQuickWindow is created.
+    if (!touchSession)
+        QQuickWindow::setDefaultAlphaBuffer(true);
+
     QQuickView view(&engine, nullptr);
     view.setResizeMode(QQuickView::SizeRootObjectToView);
+    if (!touchSession)
+        view.setColor(Qt::transparent);
 
     // The desktop builds have no window manager decoration: the internal title
     // bar of Main.qml moves, resizes, minimizes and closes the window instead.
@@ -151,6 +167,8 @@ int main(int argc, char *argv[])
 
     engine.rootContext()->setContextProperty("WindowController", &controller);
     view.setSource(QUrl::fromLocalFile(dataDirectory + "/qml/Main.qml"));
+    if (!touchSession)
+        view.setColor(Qt::transparent);
 
     view.show();
 

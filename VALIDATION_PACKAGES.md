@@ -12,6 +12,7 @@
 | `.click` | artefacts CI `Launcher-modular_<framework>_<arch>` | appareil Ubuntu Touch **ou** `clickable desktop` (même pile Lomiri, `isTouch=false`) |
 | `.deb` | `out/launchermodular-2.5.0-Linux.deb` | conteneur `ubuntu:24.04` neuf, installation par `apt` |
 | AppImage | `out/Launcher_Modular-2.5.0-x86_64.AppImage` | hôte (Mageia 10, X11 `:3`) |
+| `.rpm` | `out/launchermodular-2.5.0-<release>.mga10.x86_64.rpm` | Mageia 10, installation locale |
 
 Méthode : lancement réel du paquet, capture d'écran par page/widget (`tools/debug/xgrab.py`),
 interactions par événements X (`tools/debug/xact.py`), journal applicatif
@@ -25,7 +26,6 @@ Contrôles par page : affichage, style, icônes, navigation/entrées, page de
 réglages associée. Par widget : affichage, style, icônes, interaction, mise à
 jour des données.
 
-## 1. Pages (10)
 
 Chaque page a sa page de réglages `pages/<nom>/Settings.qml`, atteinte par
 « Gérer les pages » → carte de la page.

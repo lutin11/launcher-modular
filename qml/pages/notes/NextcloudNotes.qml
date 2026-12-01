@@ -9,8 +9,9 @@ import "."
 // "Nextcloud folders" page. Notes are uploaded as Markdown files into a
 // "Notes" folder (name configurable) at the root of that account.
 //
-// Only WebDAV is used (MKCOL for the folder, PUT for the note), with the same
-// credentials as the folder page. Nothing is deleted on the server.
+// Only WebDAV is used (MKCOL for the folder, PUT for the note, DELETE when
+// the user removes a synchronized note), with the same credentials as the
+// folder page.
 QtObject {
     id: nextcloudNotes
 
@@ -73,7 +74,7 @@ QtObject {
         return {
             url: launchermodular.settings.nextcloudUrl || "",
             user: launchermodular.settings.nextcloudUser || "",
-            password: launchermodular.settings.nextcloudPassword || ""
+            password: launchermodular.getNextcloudPassword() || ""
         }
     }
 
@@ -81,7 +82,7 @@ QtObject {
     // page data second). The global settings are not used here: they are
     // listed as a separate choice.
     function pageAccount(page) {
-        var data = page.data || {}
+        var data = launchermodular.revealSecrets(page.data || {}, "data")
         var config = (page.uid && page.uid.length > 0)
                 ? launchermodular.getPageConfig(page.uid) : ({})
         return {
@@ -225,6 +226,29 @@ QtObject {
                 return
             }
             callback(status === 201 || status === 204, status)
+        })
+    }
+
+    // Downloads one note file. callback(success, httpStatus, body).
+    function downloadNote(account, folder, name, callback) {
+        send(account, "GET", davUrl(account, "/" + folder + "/" + name), "", "",
+             function (status, body) {
+            callback(status === 200, status, body)
+        })
+    }
+
+    // Deletes one note file. A missing file is already the desired state.
+    // callback(success, httpStatus).
+    function deleteNote(account, folder, name, callback, attempt) {
+        send(account, "DELETE", davUrl(account, "/" + folder + "/" + name), "", "",
+             function (status) {
+            if (status === 423 && attempt < 2) {
+                retryLater(function () {
+                    deleteNote(account, folder, name, callback, attempt + 1)
+                })
+                return
+            }
+            callback(status === 200 || status === 204 || status === 404, status)
         })
     }
 

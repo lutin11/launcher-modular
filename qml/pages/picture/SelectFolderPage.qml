@@ -15,14 +15,30 @@ import MySettings 1.0
 Page {
     id: folderPicker
 
-    /// Settings property receiving the chosen folder.
+    /// Settings property receiving the chosen folder (legacy global setting).
     property string settingName: "folderImage"
+    /// Generic target and property, used by the page settings.
+    property var target: null
+    property string propertyName: ""
     /// Folder the user cannot go above.
     property string rootPath: MySettings.getHomeLocation()
     /// Folder shown when the page opens.
     property string startPath: ""
 
-    property string currentPath: startPath.length > 0 ? startPath : rootPath
+    property string currentPath: {
+        var candidate = startPath.length > 0 ? startPath : rootPath
+        if (MySettings.isDirectory(candidate))
+            return candidate
+        if (MySettings.isDirectory(rootPath))
+            return rootPath
+        return MySettings.getHomeLocation()
+    }
+
+    signal selected(string path)
+
+    function pathToUrl(path) {
+        return "file://" + String(path).split("/").map(encodeURIComponent).join("/")
+    }
 
     function goUp() {
         var idx = currentPath.lastIndexOf("/")
@@ -33,20 +49,32 @@ Page {
     }
 
     function applySelection() {
-        if (settingName === "folderMusic")
-            launchermodular.settings.folderMusic = currentPath
+        var path = currentPath
+        if (target && propertyName.length > 0)
+            target[propertyName] = path
+        else if (settingName === "folderMusic")
+            launchermodular.settings.folderMusic = path
         else if (settingName === "folderVideo")
-            launchermodular.settings.folderVideo = currentPath
+            launchermodular.settings.folderVideo = path
         else
-            launchermodular.settings.folderImage = currentPath
+            launchermodular.settings.folderImage = path
+        selected(path)
         pageStack.pop()
+    }
+
+    function enterCurrent() {
+        if (listView.currentIndex < 0)
+            return
+        var item = listView.currentItem
+        if (item && item.entryPath)
+            currentPath = item.entryPath
     }
 
     // Only folders are listed: choosing an image or a music file as the
     // "folder" made no sense and left the page empty.
     FolderListModel {
         id: folderModel
-        folder: "file://" + currentPath
+        folder: folderPicker.pathToUrl(currentPath)
         showDirs: true
         showFiles: false
     }
@@ -79,14 +107,43 @@ Page {
 
         ListView {
             id: listView
-            anchors.fill: parent
+            anchors {
+                left: parent.left
+                right: parent.right
+                top: parent.top
+                bottom: selectButton.top
+                bottomMargin: units.gu(1)
+            }
             model: folderModel
+            focus: true
+            activeFocusOnTab: true
+            currentIndex: count > 0 ? 0 : -1
+            clip: true
+
+            Keys.onUpPressed: if (currentIndex > 0) currentIndex--
+            Keys.onDownPressed: if (currentIndex < count - 1) currentIndex++
+            Keys.onReturnPressed: folderPicker.enterCurrent()
+            Keys.onEnterPressed: folderPicker.enterCurrent()
+
+            onCountChanged: {
+                if (currentIndex < 0 && count > 0)
+                    currentIndex = 0
+            }
+
             delegate: Item {
-                width: parent.width
+                width: ListView.view.width
                 height: units.gu(5)
+                property string entryPath: filePath
+
+                Rectangle {
+                    anchors.fill: parent
+                    color: ListView.isCurrentItem ? "#26E95420" : "transparent"
+                }
 
                 Row {
                     anchors.verticalCenter: parent.verticalCenter
+                    anchors.left: parent.left
+                    anchors.leftMargin: units.gu(2)
                     spacing: units.gu(1)
 
                     Icon {
@@ -106,9 +163,28 @@ Page {
 
                 MouseArea {
                     anchors.fill: parent
-                    onClicked: folderPicker.currentPath = model.filePath
+                    onClicked: {
+                        listView.currentIndex = index
+                        folderPicker.currentPath = model.filePath
+                    }
                 }
             }
+        }
+
+        Button {
+            id: selectButton
+            anchors {
+                left: parent.left
+                right: parent.right
+                bottom: parent.bottom
+                leftMargin: units.gu(2)
+                rightMargin: units.gu(2)
+                bottomMargin: units.gu(2)
+            }
+            height: units.gu(4.5)
+            text: i18n.tr("Select this folder")
+            activeFocusOnTab: true
+            onClicked: folderPicker.applySelection()
         }
 
         Label {

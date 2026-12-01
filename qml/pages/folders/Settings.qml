@@ -1,10 +1,9 @@
 import QtQuick 2.12
 import QtQuick.Controls 2.2
-import Qt.labs.settings 1.0
 import Lomiri.Components 1.3
-import Lomiri.Components.ListItems 1.3 as ListItem
+import "../../components"
 
-Page {
+SettingsPage {
     id: folderSettingsPicture
 
     // Injected by Pagemanagement: the settings entry of a page knows which
@@ -15,79 +14,64 @@ Page {
     property string pageUid: ""
     property string foldersPageName: i18n.tr("folders") // do not remove, use pour Po files
 
-    header: PageHeader {
-        id: headerSettings
-        title: i18n.tr("Settings Page");
-        leadingActionBar.actions: [
-            Action {
-                iconName: "back"
-                text: "Back"
-                onTriggered: {
-                    pageStack.pop();
-                }
-            }
-        ]
-    }
-    Rectangle {
-        id:foldersettings
-        anchors.fill: parent
-        color: "#111111"
-        anchors.topMargin: units.gu(6)
+    headerTitle: i18n.tr("Folder settings")
 
-        Flickable {
-            id: flickablefolderSettings
-            anchors.fill: parent
-            contentHeight: settingsColumn.height
-            flickableDirection: Flickable.VerticalFlick
-            clip: true
+    SettingsSection {
+        title: i18n.tr("Appearance")
+        description: i18n.tr("Text style of the folder page.")
 
+        SettingsCard {
             Column {
-                id: settingsColumn
+                width: parent.width
+                spacing: units.gu(1.5)
 
-                ListItem.Header {
-                    id: titleFoldersSettings
-                    text: "<font color=\"#ffffff\">"+i18n.tr("Settings for 'folder' page")+"</font>"
-                }
-
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter;
+                Label {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
                     text: i18n.tr("Example")
                     font.pixelSize: units.gu(launchermodular.settings.folderFontSize)
                     color: launchermodular.settings.folderFontColor
                 }
 
+                Label {
+                    text: i18n.tr("Font size")
+                    color: "#FFFFFF"
+                    font.pixelSize: units.gu(1.4)
+                }
+
                 Slider {
                     id: sliderFontSize
-                    function formatValue(v) { return v.toFixed(2) }
-                    anchors.horizontalCenter: parent.horizontalCenter;
+                    width: parent.width
                     value: launchermodular.settings.folderFontSize
                     maximumValue: 5.0
                     minimumValue: 1.0
                     live: true
-                    onValueChanged: { launchermodular.settings.folderFontSize = sliderFontSize.value }
-                    onPressedChanged: {
-                        if (pressed) {
-                            sliderFontSize.visible = true;
-                        }
-                    }
+                    onValueChanged: launchermodular.settings.folderFontSize = value
+                }
+
+                Label {
+                    text: i18n.tr("Colour")
+                    color: "#FFFFFF"
+                    font.pixelSize: units.gu(1.4)
                 }
 
                 Grid {
                     spacing: units.gu(1)
                     columns: 7
                     rows: 1
+
                     Repeater {
                         model: ["#FFFFFF", "#111111", "#5D5D5D", "#888888", "#19B6EE", "#0E8420", "#E95420"]
                         Button {
                             width: units.gu(5)
-                            height: units.gu(5)
+                            height: width
                             text: ""
-                            color: modelData // Set the button color
+                            color: modelData
                             onClicked: launchermodular.settings.folderFontColor = modelData
                         }
                     }
                 }
-            } // column
-        } //flickable
-    } //rectangle settings
+            }
+        }
+    }
 }

@@ -1,4 +1,4 @@
-<svg height="16" width="16" xmlns="http://www.w3.org/2000/svg">
+<svg viewBox="-0.496 -0.854 16.992 16.992" preserveAspectRatio="xMidYMid meet" height="16" width="16" xmlns="http://www.w3.org/2000/svg">
     <g fill="gray">
         <path color="#000" d="M14 5V3h-2.002z" overflow="visible" style="marker:none"/>
         <path d="M2 7v8h9v-1H3V6.333zm11.002-1L13 15h1V7z" font-family="Ubuntu" font-size="15" font-weight="400" letter-spacing="0" style="line-height:125%;-inkscape-font-specification:Ubuntu;text-align:center" text-anchor="middle" word-spacing="0"/>

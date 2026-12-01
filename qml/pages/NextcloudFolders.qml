@@ -55,6 +55,7 @@ Item {
         // Legacy: pages created before the uid stored their account here.
         if (pageIndex >= 0 && pageIndex < launchermodular.pageModel.count) {
             var data = launchermodular.pageModel.get(pageIndex).data
+            data = launchermodular.revealSecrets(data, "data")
             if (data && typeof data === "object")
                 return data
         }
@@ -67,7 +68,7 @@ Item {
         var config = pageConfig()
         accountUrl = config.nextcloudUrl || launchermodular.settings.nextcloudUrl || ""
         accountUser = config.nextcloudUser || launchermodular.settings.nextcloudUser || ""
-        accountPassword = config.nextcloudPassword || launchermodular.settings.nextcloudPassword || ""
+        accountPassword = config.nextcloudPassword || launchermodular.getNextcloudPassword() || ""
         var base = config.nextcloudBasePath || launchermodular.settings.nextcloudBasePath || "/"
         if (accountBasePath !== base) {
             accountBasePath = base
@@ -227,8 +228,21 @@ Item {
         selectedFiles = newSelection // réassignation -> déclenche selectedFilesChanged
     }
 
-    function shellEscape(s) {
-        return "'" + s.replace(/'/g, "'\\''") + "'"
+    // The file names come from the href of a WebDAV (or MITM http) response:
+    // they are untrusted. Strip anything that could escape the cache directory
+    // ("/", "\", "..", NUL and control bytes), cap the length, and keep the
+    // extension readable. Same spirit as the music cache (MusicPlayer.qml).
+    function safeCacheName(name, index) {
+        var cleaned = String(name)
+        cleaned = cleaned.replace(/[\x00-\x1f\x7f]/g, "")
+        cleaned = cleaned.replace(/[\/\\]/g, "_")
+        while (cleaned.indexOf("..") !== -1)
+            cleaned = cleaned.replace(/\.\./g, ".")
+        if (cleaned.length > 120)
+            cleaned = cleaned.substring(cleaned.length - 80)
+        if (cleaned.length === 0 || cleaned === ".")
+            cleaned = "download-" + (index + 1)
+        return cleaned
     }
 
     DownloadManager {
@@ -262,7 +276,7 @@ Item {
             if (xhr.readyState !== XMLHttpRequest.DONE) return
 
             if (xhr.status === 200) {
-                var cachePath = downloadCacheDir + file.name
+                var cachePath = downloadCacheDir + safeCacheName(file.name, index)
                 if (Terminalaccess.writeBytes(cachePath, xhr.response)) {
                     var updated = pendingDownloadedFiles.slice()
                     updated.push({ name: file.name, localPath: cachePath })

@@ -8,8 +8,10 @@
 #
 # Run inside a Mageia container with rpm-build installed, for example:
 #   docker run --rm -v "$PWD:/src:ro" -v "$PWD/out:/out" mageia:10 \
-#     bash -c 'dnf install -y rpm-build tar gzip && \
+#     bash -c 'urpmi --auto rpm-build tar gzip && \
 #              /src/packaging/desktop/build-rpm.sh /src /out'
+# urpmi is used inside the disposable container; it never touches the urpmi
+# database of the host Mageia system.
 #
 # $1: source directory (default /src)
 # $2: output directory receiving the RPM (default /out)
@@ -35,7 +37,7 @@ if [ ! -f "$APPIMAGE" ]; then
     exit 1
 fi
 if ! command -v rpmbuild >/dev/null 2>&1; then
-    echo "error: rpmbuild is not installed (Mageia: dnf install rpm-build)" >&2
+    echo "error: rpmbuild is not installed (Mageia: urpmi rpm-build)" >&2
     exit 1
 fi
 

@@ -3,6 +3,8 @@ import QtQuick.Controls 2.2 as QControls
 import Lomiri.Components 1.3
 import "."
 import "../../components"
+import SecureStore 1.0
+import "../../helpers/UrlGuard.js" as UrlGuard
 
 // Settings of one "Nextcloud calendar" page.
 //
@@ -36,6 +38,7 @@ Page {
         // Legacy: pages created before the uid stored their account here.
         if (pageIndex >= 0 && pageIndex < launchermodular.pageModel.count) {
             var data = launchermodular.pageModel.get(pageIndex).data
+            data = launchermodular.revealSecrets(data, "data")
             if (data && typeof data === "object")
                 return data
         }
@@ -61,7 +64,7 @@ Page {
             loaded = [{
                 url: config.nextcloudUrl || launchermodular.settings.nextcloudUrl || "",
                 user: config.nextcloudUser || launchermodular.settings.nextcloudUser || "",
-                password: config.nextcloudPassword || launchermodular.settings.nextcloudPassword || "",
+                password: config.nextcloudPassword || launchermodular.getNextcloudPassword() || "",
                 href: config.nextcloudCalendarHref || launchermodular.settings.nextcloudCalendarHref || "",
                 name: ""
             }]
@@ -187,27 +190,37 @@ Page {
     }
 
     function persist() {
+        // Without a usable encryption key, SecureStore refuses to encrypt:
+        // never let a plain-text password reach the settings, drop it from
+        // the copy being saved and say so.
+        var toStore = JSON.parse(JSON.stringify(accounts))
+        if (!SecureStore.keyReady()) {
+            var dropped = false
+            for (var accountIndex = 0; accountIndex < toStore.length; accountIndex++) {
+                if (toStore[accountIndex] && toStore[accountIndex].password
+                        && String(toStore[accountIndex].password).indexOf("enc:v1:") !== 0) {
+                    toStore[accountIndex].password = ""
+                    dropped = true
+                }
+            }
+            if (dropped) {
+                statusText = i18n.tr("Secrets cannot be encrypted on this device. The password was not saved.")
+                statusIsError = true
+            }
+        }
         // Global copy: the page data is not serialised by the settings backend,
         // a string is. It also feeds the Event widget.
-        launchermodular.settings.nextcloudAccountsJson = JSON.stringify(accounts)
+        launchermodular.setNextcloudAccountsJson(JSON.stringify(toStore))
         if (pageUid.length > 0) {
             var config = pageConfig()
-            config.nextcloudAccountsJson = JSON.stringify(accounts)
+            config.nextcloudAccountsJson = JSON.stringify(toStore)
             launchermodular.setPageConfig(pageUid, config)
         }
-        if (pageIndex >= 0 && pageIndex < launchermodular.pageModel.count) {
-            var data = pageConfig()
-            var copy = {}
-            for (var key in data)
-                copy[key] = data[key]
-            // Nested lists/maps are lost by the settings backend: the list is
-            // stored as a JSON string, which serialises reliably.
-            copy.nextcloudAccountsJson = JSON.stringify(accounts)
-            launchermodular.pageModel.setProperty(pageIndex, "data", copy)
-        } else if (pageUid.length === 0) {
+        if (pageUid.length === 0) {
             launchermodular.settings.nextcloudUrl = serverUrlField.text
             launchermodular.settings.nextcloudUser = usernameField.text
-            launchermodular.settings.nextcloudPassword = appPasswordField.text
+            if (SecureStore.keyReady() || appPasswordField.text.length === 0)
+                launchermodular.setNextcloudPassword(appPasswordField.text)
         }
     }
 
@@ -687,6 +700,17 @@ Page {
                                 color: "#AEA79F"
                                 font.pixelSize: units.gu(1.2)
                                 text: i18n.tr("Use an app password (Nextcloud → Settings → Security → Devices & sessions), not your main account password.")
+                            }
+
+                            Label {
+                                width: parent.width
+                                wrapMode: Text.WordWrap
+                                color: "#E95420"
+                                font.pixelSize: units.gu(1.2)
+                                visible: serverUrlField.text.trim().toLowerCase().indexOf("http://") === 0
+                                         && (usernameField.text.length > 0 || appPasswordField.text.length > 0)
+                                         && !UrlGuard.isLocalHostUrl(serverUrlField.text.trim())
+                                text: i18n.tr("This server is reached over unencrypted http: the credentials would be readable in transit. Use an https address.")
                             }
 
                             Row {

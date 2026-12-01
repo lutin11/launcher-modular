@@ -7,10 +7,13 @@ ListItem {
 
 	ListItemLayout {
 		id:__listItemLayout
-		title.text:titleText
+		title.text:(titleText ? String(titleText).replace(/<[^>]+>/g,'') : "")
 		title.color: launchermodular.settings.textColor
 		title.wrapMode:Text.WordWrap
-		title.textFormat:Text.RichText
+		// The title comes straight from a remote feed: plain text only, so a
+		// feed cannot inject markup or misleading links (the summary is
+		// cleaned the same way).
+		title.textFormat:Text.PlainText
 		subtitle.text:{return (new Date(updated)).toDateString()}
 		subtitle.color: "#AEA79F"
 		summary.text:description.replace(/<[^>]+>/g,'')

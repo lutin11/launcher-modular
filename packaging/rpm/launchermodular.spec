@@ -3,7 +3,7 @@
 
 Name:           launchermodular
 Version:        2.5.0
-Release:        1%{?dist}
+Release:        25%{?dist}
 Summary:        Alternative full-screen launcher for Ubuntu Touch / Lomiri
 
 License:        GPL-3.0-or-later
@@ -72,5 +72,130 @@ install -Dpm0644 launchermodular.svg \
 %{_datadir}/icons/hicolor/scalable/apps/launchermodular.svg
 
 %changelog
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-25
+- Normalise the page icons (calendar, clock, folders, Home, Kodi, Music,
+  Nextcloud, Notes, Pictures, RSS, Tasks, TV guide, TVHeadend and Videos) so
+  they keep the same optical size in Page management and page setup.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-24
+- TV guide: show the end date in the time-window and programme labels when
+  they cross midnight.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-23
+- TV guide: show an explicit message when the selected time window has no
+  programme, and avoid duplicate guide downloads while one is in flight.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-22
+- TV guide: choose the XMLTV channels to follow, support gzip and zip
+  guides, navigate the time window and show programme details in a lightbox.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-21
+- TVHeadend: tolerate second or millisecond timestamps and report DVR
+  authentication/network errors instead of an empty recordings list.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-20
+- Give the TV guide, Kodi and TVHeadend pages an opaque background so the
+  launcher no longer shows through.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-19
+- Add a separate TVHeadend page: EPG grid, guide/recordings tabs and recording
+  deletion, with its own server/account settings.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-18
+- TV guide: use XMLTV programme data and an IPTV M3U playlist, with country
+  based iptv-org playlist default; remove the TVHeadend dependency.
+- Kodi: add the PVR guide to browse channels/programmes, switch channel and
+  record a programme.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-17
+- Add the TV guide page for TVHeadend 4.3 and its settings page.
+- Add the Kodi remote-control page and its settings page.
+- Add SecureStore (AES-256-GCM) and encrypt persisted Nextcloud, Kodi and
+  TVHeadend passwords; migrate existing plain values at startup.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-16
+- Notes: remove the large grey dialog dim layer behind the Markdown help;
+  the black help card keeps its modal behavior.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-15
+- Fix the apparent startup freeze on multi-page configurations: keeping Home
+  alive also instantiated its circular clone, and both Home pages drew their
+  widgets on top of each other. Only the real Home entry is kept alive.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-14
+- Nextcloud calendar: keep a JSON snapshot of the last events in settings and
+  restore it before the network refresh, so the page is not empty on arrival.
+- Home: keep the page loaded when moving to another page; returning no longer
+  recreates its application grid and widgets.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-13
+- Notes: create a deletable "Le Markdown" sample note, with Lorem ipsum and
+  every supported style, when a Notes page is first set up with no note. The
+  launcher_notes_sample setting prevents it from being recreated after the
+  user deletes it.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-12
+- Notes: header refresh/new/settings/help actions, editor refresh from
+  Nextcloud, eye/pencil view toggle and local+remote deletion. Markdown help
+  groups headings with one preview, orders common elements first, keeps code
+  last and renders tables, strikethrough and horizontal rules in each card.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-11
+- Notes: Markdown syntax lightbox on the first visit, reopened from a "?"
+  button in the new top bar. It lists the supported elements and renders a
+  preview at the bottom; closing it stores settings.launcher_markdown_help so
+  it does not open automatically again.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-10
+- End of the guided tour: "Get started" opens a page chooser. Selected pages
+  are added and saved immediately; pages needing an account (Nextcloud files
+  and calendar) can then be configured from the same screen, with a status
+  that refreshes when their settings page returns.
+- Page components are created from a stable Page context, so adding or
+  removing pages while the launcher runs does not invalidate the cached
+  components.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-9
+- Weather: arm the two XmlListModel sources once the event loop is running.
+  With the widget enabled, an unreachable server could still freeze the first
+  frame while the model performed its initial request.
+- Supersedes 2.5.0-8, which contained the same performance work but the
+  weather models were still armed during component creation.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-8
+- Startup: do not instantiate disabled Home widgets, load the network,
+  contacts, agenda and alarm widgets asynchronously, restore the Music page as
+  the only owner of the media player, compile pages on first activation and
+  share their components, decode wallpaper and grid icons asynchronously at
+  display size, and skip the blur shader at radius 0.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-7
+- Home settings grouped into Applications, Search, Appearance and Widgets,
+  with the shared settings page/section/card components.
+- Keep the option hiding application-grid entries without a real icon.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-6
+- Home settings: optional filtering of the application grid to entries with a
+  real icon file; entries with only the generic placeholder are hidden.
+
+* Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-5
+- Settings UI: shared page/section/card/path components; migrate Picture,
+  Music and Videos settings to the same layout; unify folder selection with
+  the integrated picker and keyboard support.
+
+* Sat Nov 28 2026 Launcher Modular <noreply@example.com> - 2.5.0-4
+- Keep the background opacity adjustable when no wallpaper is selected, and
+  draw the colour layer in that mode instead of leaving a white background.
+
+* Sat Nov 28 2026 Launcher Modular <noreply@example.com> - 2.5.0-3
+- Add default and no-wallpaper (transparent on desktop) background modes while
+  keeping the wallpaper blur and opacity settings.
+- Read the desktop wallpaper on KDE/Plasma, Xfce, LXQt and GSettings desktops.
+- Keep the readable labels in the Home settings.
+
+* Sat Nov 28 2026 Launcher Modular <noreply@example.com> - 2.5.0-2
+- Rebuild with the current QML: readable labels in the Home settings and the
+  wallpaper picker.
+
 * Sat Nov 28 2026 Launcher Modular <noreply@example.com> - 2.5.0-1
 - Initial self-contained desktop RPM for Mageia.

@@ -9,6 +9,7 @@ import "../components"
 import "../helpers"
 import "rss"
 import NetworkHelper 1.0
+import "../helpers/UrlGuard.js" as UrlGuard
 
 Item {
     id: _mainFeed
@@ -273,7 +274,14 @@ Item {
 
             onClicked: {
                 feedList.currentIndex = index
-                Qt.openUrlExternally(itemData.url)
+                // The URL comes from a remote feed: only web schemes are
+                // opened, never a local or exotic protocol handed over by a
+                // malicious feed.
+                if (UrlGuard.isHttpUrl(itemData.url)) {
+                    Qt.openUrlExternally(itemData.url)
+                } else if (DEBUG_MODE) {
+                    console.log("RSS item URL refused: " + itemData.url)
+                }
             }
         }
     }

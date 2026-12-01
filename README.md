@@ -93,12 +93,13 @@ docker pull clickable/amd64-20.04-amd64:latest
 
 ## Building the desktop packages (.deb, AppImage and RPM)
 
-The desktop packages are built inside the Clickable SDK container (Ubuntu
-24.04, Qt 5.15); you only need Docker, not the Qt development packages on
-your machine. The build recipes live in `packaging/desktop/` and are run by
-the "Desktop Build" GitHub workflow (`.github/workflows/desktop.yml`), which
-uploads the results as CI artifacts. See `docs/PACKAGING_DESKTOP.md` for the
-full study and `docs/PACKAGING_WORKLOG.md` for the tested recipes.
+The `.deb` and AppImage are built inside the Clickable SDK container (Ubuntu
+24.04, Qt 5.15); the RPM is built in a Mageia container from the AppImage. You
+only need Docker, not the Qt development packages on your machine. The build
+recipes live in `packaging/desktop/` and are run by the "Desktop Build" GitHub
+workflow (`.github/workflows/desktop.yml`), which uploads the results as CI
+artifacts. See `docs/PACKAGING_DESKTOP.md` for the full study and
+`docs/PACKAGING_WORKLOG.md` for the tested recipes.
 
 From the repository root:
 
@@ -134,7 +135,12 @@ From the repository root:
    AppImage under `/opt/launchermodular`, with a wrapper in `/usr/bin` and a
    desktop entry. Build the AppImage first (step 2), then:
    ```
-   docker run --rm      -v "$PWD":/src:ro -v "$PWD/out:/out"      mageia:10      bash -c 'dnf install -y rpm-build tar gzip &&               sh /src/packaging/desktop/build-rpm.sh /src /out'
+   mkdir -p out
+   docker run --rm \
+     -v "$PWD":/src:ro \
+     -v "$PWD/out:/out" \
+     mageia:10 \
+     bash -c 'urpmi --auto rpm-build tar gzip && sh /src/packaging/desktop/build-rpm.sh /src /out'
    ```
    The build needs the Mageia container image (`docker pull mageia:10`) and
    network access to install `rpm-build`.
@@ -142,7 +148,7 @@ From the repository root:
 The results are written to `out/`:
 `launchermodular-<version>-Linux.deb`,
 `Launcher_Modular-<version>-x86_64.AppImage` and
-`launchermodular-<version>-1.mga10.x86_64.rpm`. They run outside Ubuntu Touch
+`launchermodular-<version>-<release>.mga10.x86_64.rpm`. They run outside Ubuntu Touch
 as a normal desktop application: features that need phone services (calls,
 SMS, online accounts, Libertine) hide themselves when unavailable.
 

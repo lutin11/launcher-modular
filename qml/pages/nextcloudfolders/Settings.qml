@@ -6,7 +6,9 @@ import Lomiri.Components 1.3
 import Lomiri.Components.ListItems 1.3 as ListItemHeader
 import Lomiri.Components.Themes 1.3
 import QtQuick.Layouts 1.12
+import SecureStore 1.0
 import "../../components"
+import "../../helpers/UrlGuard.js" as UrlGuard
 
 // Settings of one "Nextcloud folders" page.
 //
@@ -36,6 +38,7 @@ Page {
         // Legacy: pages created before the uid stored their account here.
         if (pageIndex >= 0 && pageIndex < launchermodular.pageModel.count) {
             var data = launchermodular.pageModel.get(pageIndex).data
+            data = launchermodular.revealSecrets(data, "data")
             if (data && typeof data === "object")
                 return data
         }
@@ -46,30 +49,37 @@ Page {
         var config = pageConfig()
         serverUrlField.text = config.nextcloudUrl || launchermodular.settings.nextcloudUrl || ""
         usernameField.text = config.nextcloudUser || launchermodular.settings.nextcloudUser || ""
-        appPasswordField.text = config.nextcloudPassword || launchermodular.settings.nextcloudPassword || ""
+        appPasswordField.text = config.nextcloudPassword || launchermodular.getNextcloudPassword() || ""
         basePathField.text = config.nextcloudBasePath || launchermodular.settings.nextcloudBasePath || "/"
     }
 
     // Without a page context (never reached from Pagemanagement) the global
     // settings are updated, as before.
     function saveConfig() {
+        // Without a usable encryption key, keep the previously stored password
+        // rather than writing a plain-text one (see the Kodi settings).
+        var password = appPasswordField.text
+        if (password.length > 0 && !SecureStore.keyReady()) {
+            errorMessage = i18n.tr("Secrets cannot be encrypted on this device. The password was not saved.")
+            password = pageConfig().nextcloudPassword || launchermodular.getNextcloudPassword() || ""
+        }
         var config = {
             "nextcloudUrl": serverUrlField.text,
             "nextcloudUser": usernameField.text,
-            "nextcloudPassword": appPasswordField.text,
+            "nextcloudPassword": password,
             "nextcloudBasePath": basePathField.text.length > 0 ? basePathField.text : "/"
         }
         if (pageUid.length > 0) {
             launchermodular.setPageConfig(pageUid, config)
-            // Legacy copy, for builds reading the page data.
-            if (pageIndex >= 0 && pageIndex < launchermodular.pageModel.count)
-                launchermodular.pageModel.setProperty(pageIndex, "data", config)
         } else if (pageIndex >= 0 && pageIndex < launchermodular.pageModel.count) {
-            launchermodular.pageModel.setProperty(pageIndex, "data", config)
+            // No stable uid: keep the legacy page data for this page. The
+            // password is encrypted before it is written.
+            launchermodular.pageModel.setProperty(pageIndex, "data",
+                launchermodular.protectSecrets(config, "data"))
         } else {
             launchermodular.settings.nextcloudUrl = serverUrlField.text
             launchermodular.settings.nextcloudUser = usernameField.text
-            launchermodular.settings.nextcloudPassword = appPasswordField.text
+            launchermodular.setNextcloudPassword(appPasswordField.text)
             launchermodular.settings.nextcloudBasePath = basePathField.text.length > 0 ? basePathField.text : "/"
         }
     }
@@ -212,6 +222,14 @@ Page {
                         wrapMode: Text.WordWrap
                         color: "#AEA79F"
                         text: i18n.tr("Use a dedicated app password (Nextcloud Settings → Security → Devices & sessions), not your main account password. It can be revoked independently at any time.")
+                    }
+                    Label {
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        color: "#E95420"
+                        visible: serverUrlField.text.trim().toLowerCase().indexOf("http://") === 0
+                                 && !UrlGuard.isLocalHostUrl(serverUrlField.text.trim())
+                        text: i18n.tr("This server is reached over unencrypted http: the credentials and the files would be readable in transit. Use an https address.")
                     }
                 }
 

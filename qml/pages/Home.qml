@@ -11,10 +11,12 @@ import Terminalaccess 1.0
 import LibertineLauncher 1.0
 import CalculatorHelper 1.0
 import Platform 1.0
+import MySettings 1.0
 import Lomiri.Components.ListItems 1.3 as ListItem
 import Lomiri.Components.Themes 1.3
 import "./music/"
 import "../components"
+import "../helpers/UrlGuard.js" as UrlGuard
 
 Item {
     id: home
@@ -23,12 +25,12 @@ Item {
         id: authenticationDialog
         Dialog {
             id: authentDialogue
-            title: "Authentification needed"
+            title: i18n.tr("Authentication needed")
             width: parent.width
 
             LauncherTextField {
                 id:inp
-                placeholderText: "Enter password (by defaut : phablet)"
+                placeholderText: i18n.tr("Enter password")
                 echoMode: TextInput.Password
             }
             Item {
@@ -68,6 +70,34 @@ Item {
         onTriggered: {home.refreshHomePage();}
     }
 
+    // Shown when an icon tries to run a command that is not allowed without
+    // developer mode, or to open an address or page with a refused scheme.
+    Component {
+        id: actionBlockedDialog
+        Dialog {
+            id: actionBlockedDialogue
+            property string blockedText: ""
+            title: i18n.tr("Action refused")
+            width: parent.width
+            text: blockedText
+
+            Button {
+                width: parent.width
+                height: units.gu(4)
+                text: i18n.tr("Close")
+                onClicked: PopupUtils.close(actionBlockedDialogue)
+            }
+        }
+    }
+
+    function blockedActionMessage(kind) {
+        if (kind === "command")
+            return i18n.tr("This command is not allowed. Enable developer mode in the settings to run custom terminal commands.")
+        if (kind === "url")
+            return i18n.tr("This address uses an unsafe protocol. Only web addresses (http and https) can be opened.")
+        return i18n.tr("This internal page cannot be opened. Only pages of this launcher and of the personal pages directory can be linked.")
+    }
+
     Connections {
         target: Terminalaccess
         function onNeedSudoPassword() { PopupUtils.open(authenticationDialog) }
@@ -78,6 +108,37 @@ Item {
     }
 
     property bool reloading: false
+
+    // The app grid can hide entries whose icon could not be resolved to a
+    // real file. The inventory contains many such entries on desktop.
+    property bool onlyIconApps: launchermodular.settings.showOnlyIconApps
+    // Original indexes into AppHandler.appsinfo, so the grid model stays a
+    // simple array of integers rather than QObject pointers.
+    property var visibleAppIndexes: []
+
+    function hasUsableIcon(app) {
+        if (!app || !app.icon)
+            return false
+        return app.icon.charAt(0) === "/"
+                && (app.icon.endsWith(".png") || app.icon.endsWith(".svg"))
+    }
+
+    function refreshVisibleApps() {
+        var indexes = []
+        for (var appIndex = 0; appIndex < AppHandler.appsinfo.length; appIndex++) {
+            var app = AppHandler.appsinfo[appIndex]
+            if (!onlyIconApps || hasUsableIcon(app))
+                indexes.push(appIndex)
+        }
+        visibleAppIndexes = indexes
+    }
+
+    onOnlyIconAppsChanged: refreshVisibleApps()
+
+    Connections {
+        target: AppHandler
+        function onAppinfoChanged() { home.refreshVisibleApps() }
+    }
 
     // Elements the guided tour (qml/components/Tutorial.qml) points at. A page
     // may expose such a map by name; the tour skips the steps of a page which
@@ -134,14 +195,10 @@ Item {
         }
     }
 
-    // The music player needs QtMultimedia. Without the module, simply creating
-    // the object would make the whole home page fail. An inactive Loader does
-    // not load the file at all, so the missing import cannot do any harm.
-    Loader {
-        id: homeMusicPlayer
-        active: Platform.hasMultimediaModule
-        source: "music/MusicPlayer.qml"
-    }
+    // The music player belongs to Music.qml, which owns the running Audio
+    // object and is kept alive by Main.qml while another page is shown. Home
+    // used to create a second, unused player at startup: QtMultimedia then
+    // initialised GStreamer and its cache directory before the first frame.
 
     // Filters applied to the application inventory. Shared by the two places
     // that load it: page refresh and first completion.
@@ -167,10 +224,11 @@ Item {
         listCustomIcon.model = ""
         listCustomIcon.model = launchermodular.customIconModel
         AppHandler.sort()
+        home.refreshVisibleApps()
         refreshFavorites()
-        if (launchermodular.settings.widgetVisibleWeather){
-            weatherWidget.modelWeather.reload()
-            weatherWidget.modelWeatherNext.reload()
+        if (launchermodular.settings.widgetVisibleWeather && weatherWidget.item) {
+            weatherWidget.item.modelWeather.reload()
+            weatherWidget.item.modelWeatherNext.reload()
         }
         if (launchermodular.settings.widgetVisibleLastmessage && widgetLastMessage.item) {
             widgetLastMessage.item.updateFilteredModelFunction();
@@ -343,13 +401,24 @@ Item {
                 height: search.contentHeight
                 anchors.horizontalCenter: parent.horizontalCenter
 
-                Clock {
-                    visible: launchermodular.settings.widgetVisibleClock
+                // Widgets are loaded only when they are enabled. Their light
+                // animation is immediate; the ones querying contacts, the
+                // agenda, alarms or the network load asynchronously so that
+                // the first frame never waits for a provider or a timeout.
+                Loader {
+                    id: clockWidget
+                    active: launchermodular.settings.widgetVisibleClock
+                    source: "../widgets/Clock.qml"
                     width: launchermodular.settings.widgetVisibleWeather ? listColumn.width/2 : listColumn.width
+                    height: active ? units.gu(24) : 0
                 }
-                Weather { 
+                Loader {
                     id: weatherWidget
-                    visible: launchermodular.settings.widgetVisibleWeather 
+                    active: launchermodular.settings.widgetVisibleWeather
+                    asynchronous: true
+                    source: "../widgets/Weather.qml"
+                    width: active ? listColumn.width/2 : 0
+                    height: active ? units.gu(24) : 0
                 }
 
             }
@@ -369,24 +438,34 @@ Item {
                     id: widgetLM
                     spacing: units.gu(1)
                     width: search.contentWidth
-                    Alarm {
+                    Loader {
                         id: widgetAlarm
-                        visible: launchermodular.settings.widgetVisibleAlarm
+                        active: launchermodular.settings.widgetVisibleAlarm
+                        asynchronous: true
+                        visible: active
+                        width: listColumn.width/2
+                        height: item ? item.height : 0
+                        source: "../widgets/Alarm.qml"
                     }
                     // Last call and last messages need Lomiri.History and
                     // Lomiri.Contacts, which are not installed everywhere. The
-                    // components are therefore created on demand and leave the
-                    // space empty when a module is missing.
+                    // components are therefore created on demand, only when the
+                    // widget is enabled, and leave the space empty when a
+                    // module is missing.
                     Loader {
                         id: widgetLastCall
-                        active: Platform.hasHistoryModule && Platform.hasContactsModule
-                        visible: launchermodular.settings.widgetVisibleLastcall
+                        active: launchermodular.settings.widgetVisibleLastcall
+                                && Platform.hasHistoryModule && Platform.hasContactsModule
+                        asynchronous: true
+                        visible: active
                         source: "../widgets/Lastcall.qml"
                     }
                     Loader {
                         id: widgetLastMessage
-                        active: Platform.hasHistoryModule && Platform.hasContactsModule
-                        visible: launchermodular.settings.widgetVisibleLastmessage
+                        active: launchermodular.settings.widgetVisibleLastmessage
+                                && Platform.hasHistoryModule && Platform.hasContactsModule
+                        asynchronous: true
+                        visible: active
                         source: "../widgets/Lastmessage.qml"
                     }
 
@@ -397,8 +476,9 @@ Item {
                 // the widget still lists the Nextcloud events.
                 Loader {
                   id: widgetEvent
-                  active: Platform.hasOrganizerModule
-                  visible: launchermodular.settings.widgetVisibleEvent
+                  active: launchermodular.settings.widgetVisibleEvent && Platform.hasOrganizerModule
+                  asynchronous: true
+                  visible: active
                   source: "../widgets/Event.qml"
                 }
 
@@ -471,11 +551,48 @@ Item {
                     } else if(action.startsWith("terminal:///")) {
                         var actionterm = action.replace(/^terminal:\/\/\//, "")
                         var actionsudo = actionterm.replace(/^sudo /, "sudo -S ")
-                        Terminalaccess.run(actionsudo);
+                        // Icon actions are persisted and can come from an
+                        // imported collection: without developer mode only the
+                        // simple allow-listed commands are run.
+                        if (!launchermodular.settings.developerModeEnabled
+                                && !Terminalaccess.isCommandAllowed(actionsudo)) {
+                            console.log("Terminal action refused: " + actionsudo)
+                            PopupUtils.open(actionBlockedDialog,
+                                            {"blockedText": home.blockedActionMessage("command")})
+                        } else {
+                            Terminalaccess.run(actionsudo);
+                        }
                     } else if(action.startsWith("browser:///")) {
-                        Qt.openUrlExternally(action.replace(/^browser:\/\/\//, ""));
+                        var actionUrl = action.replace(/^browser:\/\/\//, "")
+                        if (UrlGuard.isHttpUrl(actionUrl)) {
+                            Qt.openUrlExternally(actionUrl);
+                        } else {
+                            console.log("Browser action refused: " + actionUrl)
+                            PopupUtils.open(actionBlockedDialog,
+                                            {"blockedText": home.blockedActionMessage("url")})
+                        }
                     } else if(action.startsWith("internal:///")) {
-                        pageStack.push(Qt.resolvedUrl(action.replace(/^internal:\/\/\//, "")))
+                        // Only a page shipped with the launcher or present in
+                        // the personal pages directory; never an arbitrary
+                        // local QML file named by the settings.
+                        var internalPath = action.replace(/^internal:\/\/\//, "")
+                        var internalName = UrlGuard.internalPageFileName(internalPath)
+                        var internalUrl = ""
+                        if (internalName.length > 0) {
+                            if (UrlGuard.isBundledPage(internalName))
+                                internalUrl = Qt.resolvedUrl(internalName)
+                            else if (Terminalaccess.fileExists(MySettings.getHomeLocation()
+                                        + "/.launchermodular/pages/" + internalName))
+                                internalUrl = "file://" + MySettings.getHomeLocation()
+                                        + "/.launchermodular/pages/" + internalName
+                        }
+                        if (internalUrl.length > 0) {
+                            pageStack.push(internalUrl)
+                        } else {
+                            console.log("Internal action refused: " + internalPath)
+                            PopupUtils.open(actionBlockedDialog,
+                                            {"blockedText": home.blockedActionMessage("internal")})
+                        }
                     }
                 }
 
@@ -488,12 +605,14 @@ Item {
                     cellWidth: Math.floor(width/Math.floor(width/iconbasesize))
 
                     focus: true
-                    model: AppHandler.appsinfo.length
+                    model: home.visibleAppIndexes
                     interactive: false
 
                     delegate: Item {
                         width: gview.cellWidth
                         height: gview.iconbasesize
+                        property int appIndex: modelData
+                        property var app: AppHandler.appsinfo[appIndex]
 
                         Item {
                             id: itemApp
@@ -507,8 +626,15 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width
                                 height: parent.height
-                                source: AppHandler.appsinfo[index].icon && (AppHandler.appsinfo[index].icon.endsWith(".png") || AppHandler.appsinfo[index].icon.endsWith(".svg"))
-                                        ? AppHandler.appsinfo[index].icon
+                                // The grid can hold many entries. Decode off
+                                // the GUI thread and only at the displayed
+                                // size instead of keeping every source icon at
+                                // its full resolution in memory.
+                                asynchronous: true
+                                sourceSize.width: width
+                                sourceSize.height: height
+                                source: app && app.icon && (app.icon.endsWith(".png") || app.icon.endsWith(".svg"))
+                                        ? app.icon
                                         : "../../assets/placeholder-app-icon.svg"
                                 visible: if (launchermodular.settings.iconStyle == "none") { true;}else{ false;}
                             }
@@ -538,8 +664,8 @@ Item {
                                 Dialog {
                                     id: appsDialogue
 
-                                    title: AppHandler.appsinfo[index].name
-                                    text: AppHandler.appsinfo[index].getProp("Comment")
+                                    title: app ? app.name : ""
+                                    text: app ? app.getProp("Comment") : ""
 
                                     Item {
                                         height: units.gu(5)
@@ -547,7 +673,7 @@ Item {
                                         Button {
                                             anchors.left: parent.left
                                             id: uninstallButton
-                                            text: AppHandler.appsinfo[index].getProp("package_name") ? i18n.tr("Uninstall") : i18n.tr("Remove")
+                                            text: app && app.getProp("package_name") ? i18n.tr("Uninstall") : i18n.tr("Remove")
                                             height: units.gu(4)
                                             width: (parent.width/2)-units.gu(2)
                                             contentItem: Text {
@@ -564,22 +690,32 @@ Item {
                                                 color: "#0E8420"
                                             }
                                             onClicked: {
+                                                if (!app)
+                                                    return
                                                 PopupUtils.close(appsDialogue);
 
-                                                if (AppHandler.appsinfo[index].getProp("package_name")){
+                                                if (app.getProp("package_name")){
                                                     // Uninstalling a click package runs
                                                     // "sudo -S click unregister". Outside Ubuntu
                                                     // Touch the command does not exist and the
                                                     // password would be asked for nothing.
                                                     if (Platform.canUninstallApps) {
-                                                        Terminalaccess.run("sudo -S click unregister --user=phablet "+AppHandler.appsinfo[index].getProp("package_name").split("_")[0])
+                                                        // The package name comes from a
+                                                        // .desktop file: shell metacharacters
+                                                        // in it must never reach the command.
+                                                        var packageName = app.getProp("package_name").split("_")[0]
+                                                        if (/^[A-Za-z0-9._+-]+$/.test(packageName)) {
+                                                            Terminalaccess.run("sudo -S click unregister --user=phablet " + packageName)
+                                                        } else {
+                                                            console.log("Uninstall refused for invalid package name")
+                                                        }
                                                     } else {
                                                         console.log("Uninstall skipped: click tool not available")
                                                     }
 
                                                 } else {
                                                     for (var i = 0; i < launchermodular.customIconModel.count; i++) {
-                                                        if (AppHandler.appsinfo[index].name == launchermodular.customIconModel.get(i).name) {
+                                                        if (app.name == launchermodular.customIconModel.get(i).name) {
                                                             launchermodular.customIconModel.remove(i)
                                                             launchermodular.getCustomIconArray()
 
@@ -615,7 +751,8 @@ Item {
                                 anchors.fill: parent
                                 onClicked: {
                                     Haptics.play();
-                                    listColumnApps.doAction(AppHandler.appsinfo[index])
+                                    if (app)
+                                        listColumnApps.doAction(app)
                                 }
                                 onPressAndHold: {
                                     Haptics.play();
@@ -632,7 +769,7 @@ Item {
                             width: parent.width
                             font.pixelSize: units.gu(1.5)
                             wrapMode: Text.Wrap
-                            text: AppHandler.appsinfo[index].name;
+                            text: app ? app.name : "";
                             color: launchermodular.settings.textColor
                          }
 
@@ -663,6 +800,7 @@ Item {
                     //AppHandler.appsinfo.push(settingsButton)
 
                     AppHandler.sort()
+                    home.refreshVisibleApps()
                     refreshFavorites()
                     if (DEBUG_MODE) {
                         console.log(AppHandler.appsinfo[0].name);

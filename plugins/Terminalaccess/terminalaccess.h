@@ -26,6 +26,13 @@ public:
     Q_INVOKABLE bool makePath(const QString &path);
     Q_INVOKABLE int removeFilesWithExtensions(const QString &dirPath, const QStringList &extensions);
     Q_INVOKABLE bool writeBytes(const QString &path, const QByteArray &data);
+    Q_INVOKABLE bool fileExists(const QString &path);
+    Q_INVOKABLE bool appendLine(const QString &path, const QString &line);
+    // Whether a command coming from an untrusted source (a custom icon
+    // "terminal:///" action, a settings value) is on the list of commands
+    // allowed without developer mode. Checked before the command reaches
+    // "sh -c".
+    Q_INVOKABLE bool isCommandAllowed(const QString &cmdline);
 public slots:
     void fetchOutput();
     void fetchError();

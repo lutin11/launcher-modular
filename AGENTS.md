@@ -136,10 +136,11 @@ list is in `docs/KNOWN_ISSUES.md`.
 - Nextcloud credentials are stored in clear text in `Settings`: do not add any
   other persistent secret.
 - `Qt.openUrlExternally` is called on custom-icon action strings in
-  `Home.qml` (the search field itself checks `http(s)` before opening).
-- `CalculatorHelper` evaluates a user expression with `QJSEngine`.
+  `Home.qml` (the search field itself checks `http(s)` before opening);
+  schemes are now validated through `qml/helpers/UrlGuard.js` (see `SECU.md`).
+- `CalculatorHelper` evaluates a user expression with `QJSEngine`
+  (single-line, letters and quotes rejected).
 - Libertine launching is synchronous on the GUI thread.
-- `main.cpp` contains a hard-coded import path specific to arm64.
 
 ## Understanding the project
 

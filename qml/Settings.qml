@@ -66,33 +66,24 @@ Page {
                     }
                 }
 
-                Slider {
-                    id: slideOpacity
-                    anchors.horizontalCenter: parent.horizontalCenter;
-                    value: launchermodular.settings.backgroundOpacity * 100
-                    maximumValue: 100
-                    minimumValue: 0
-                    live: true
-                    onValueChanged: {
-                        launchermodular.settings.backgroundOpacity = slideOpacity.value/100
-                    } onPressedChanged: {
-                        if (pressed) {
-                            pageSettings.opacity = 0
-                            slideOpacity.opacity = 1 }
-                        else {
-                            launchermodular.settings.backgroundOpacity = slideOpacity.value/100
-                            pageSettings.opacity = 1 }
+                ListItem.Standard {
+                    showDivider: false
+                    text: "<font color=\"#ffffff\">"+i18n.tr("Developer mode")+"</font>"
+                    control: Switch {
+                        checked: launchermodular.settings.developerModeEnabled
+                        onClicked: launchermodular.settings.developerModeEnabled = checked
                     }
                 }
 
-                ListItem.Standard {
-                    id: blurSwitch
-                    showDivider: false
-                    text: "<font color=\"#ffffff\">"+i18n.tr("Background blur effect")+"</font>"
-                    control: Switch {
-                        checked:  if (launchermodular.settings.backgroundBlur == 32){ true; }else{ false;}
-                        onClicked: {if (launchermodular.settings.backgroundBlur == 32){ launchermodular.settings.backgroundBlur = 0; } else { launchermodular.settings.backgroundBlur = 32; }}
-                    }
+                // ListItem.Standard has no subText property (legacy Toolkit
+                // one): the warning is a plain label under the switch.
+                Label {
+                    width: parent.width
+                    anchors.leftMargin: units.gu(2)
+                    anchors.rightMargin: units.gu(2)
+                    wrapMode: Text.WordWrap
+                    color: "#AEA79F"
+                    text: i18n.tr("Allows custom icons to run any terminal command. Only enable this for commands you trust.")
                 }
 
             } // column

@@ -1,8 +1,9 @@
 #include <QVariant>
 #include <QString>
 #include <QUrl>
-#include <QFile>
+#include <QFileInfo>
 #include "mysettings.h"
+#include "desktopwallpaper.h"
 #include <QDir>
 #include <QStandardPaths>
 
@@ -13,12 +14,31 @@ QString MySettings::getBackgroundFile()
     QVariant answer = _acc.getUserProperty(
         "org.freedesktop.Accounts.User",
         "BackgroundFile");
-    QString filename = answer.toString();
 
-    if (filename.isEmpty() || !QFile::exists(filename))
-		    return "../assets/wallpaper.png";
-    else
-		    return filename;
+    // AccountsService is the reference on Ubuntu Touch / Lomiri. Keep its
+    // file as-is, even without a known image suffix: the platform chose it.
+    QString filename = answer.toString();
+    if (filename.startsWith(QStringLiteral("file://"), Qt::CaseInsensitive)) {
+        const QUrl url(filename);
+        if (url.isLocalFile())
+            filename = url.toLocalFile();
+    }
+    const QFileInfo accountsFile(filename);
+    if (accountsFile.isFile() && accountsFile.isReadable())
+        return accountsFile.absoluteFilePath();
+
+    // On a plain desktop AccountsService often has no BackgroundFile property,
+    // so fall back to the wallpaper of the running session (KDE, Xfce, LXQt,
+    // GNOME, Cinnamon…).
+    QString wallpaper = DesktopWallpaper::resolvePath(answer.toString());
+    if (!wallpaper.isEmpty())
+        return wallpaper;
+
+    wallpaper = DesktopWallpaper::currentWallpaper();
+    if (!wallpaper.isEmpty())
+        return wallpaper;
+
+    return "../assets/wallpaper.png";
 }
 
 void MySettings::setBackgroundFile(const QString &filename)
@@ -34,6 +54,22 @@ void MySettings::setBackgroundFile(const QString &filename)
 
 QString MySettings::getHomeLocation() {
     return QDir::homePath();
+}
+
+bool MySettings::isDirectory(const QString &path) const
+{
+    if (path.isEmpty())
+        return false;
+
+    QString expanded = path;
+    if (expanded.startsWith(QLatin1Char('~')))
+        expanded = QDir::homePath() + expanded.mid(1);
+    if (expanded.startsWith(QStringLiteral("file://"), Qt::CaseInsensitive)) {
+        const QUrl url(expanded);
+        if (url.isLocalFile())
+            expanded = url.toLocalFile();
+    }
+    return QFileInfo(expanded).isDir();
 }
 
 QString MySettings::getPicturesLocation() {

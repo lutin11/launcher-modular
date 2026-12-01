@@ -115,13 +115,15 @@ plugins sont indépendants entre eux** et ne communiquent que par QML.
 | Plugin | Rôle | Qt | Utilisé par |
 |---|---|---|---|
 | `AppHandler` | Inventaire des apps (dossiers XDG `.desktop`, conteneurs Libertine), résolution des icônes de thème, filtres, favoris, désinstallation, lancement `gio`/`gtk-launch` hors Ubuntu Touch | Core, Qml, Quick, DBus | `Main`, `Home`, `home/Settings`, `FavoriteApp` |
-| `MySettings` | Locales utilisateur, fond d'écran via D-Bus AccountsService | Core, Qml, Quick, DBus | `Main`, Musique, Vidéos, Dossiers, Nextcloud, RSS settings, `FavoriteApp`, `Pagemanagement` |
+| `MySettings` | Locales utilisateur, fond d'écran via D-Bus AccountsService puis, hors Ubuntu Touch, fond de la session de bureau (KDE/Plasma, Xfce, LXQt, GNOME/Cinnamon/MATE) | Core, Qml, Quick, DBus | `Main`, Musique, Vidéos, Dossiers, Nextcloud, RSS settings, `FavoriteApp`, `Pagemanagement` |
 | `Terminalaccess` | Exécution de commandes (`QProcess`, `sh -c`), helpers fichiers, détection de l'invite `sudo` | Core, Qml, Quick, DBus | `Home`, `MusicPlayer`, `NextcloudFolders` |
 | `NetworkHelper` | Teste une URL et détecte un flux RSS/Atom | Core, Qml, Quick, DBus | `Rss`, `rss/Settings` |
 | `ContactHelper` | Nom d'un contact depuis son id (backend `galera` codé en dur) | Qml, Quick, DBus, Contacts | `Lastcall`, `Lastmessage` |
 | `LibertineLauncher` | Lance une app Libertine via `lomiri-app-launch` | Core, Qml, Quick, DBus | `Home` |
 | `CalculatorHelper` | Mini-calculatrice (regex puis `QJSEngine`) | Core, Qml, Quick, DBus | `Home`, `widgets/Calculator` |
 | `Platform` | Dépendances réellement présentes (fichiers, binaires du `PATH`, providers, un seul service D-Bus évalué paresseusement) et texte de diagnostic | Core, Qml, Quick, DBus | `Main`, `Home`, `Help`, `Pagemanagement`, `home/Settings`, `SearchContact`, `FavoriteContact` |
+| `SecureStore` | Chiffrement AES-256-GCM des mots de passe persistés, clé locale 0600 séparée de la configuration | Core, Qml, OpenSSL | `Main`, pages Kodi/TVHeadend, réglages Nextcloud |
+| `XmltvHelper` | Téléchargement XMLTV, décompression gzip/zip vers le cache, extraction de la liste des chaînes | Core, Qml, Network, zlib | `TvGuide`, `tvguide/Settings` |
 
 Hors plugins : `WindowController` (plein écran), utilisé par `Clock` et
 `Picture`.
@@ -134,9 +136,16 @@ Cœur de l'application : bloc `Settings` (≈65 propriétés persistées), trois
 `ListModel` persistés, `SwipeView` des pages, barre de navigation, panneau de
 réglages du bord bas, dialogue de création d'icône personnalisée et masque
 pédagogique (`Tutorial`, présenté au premier lancement et relançable depuis
-l'aide). C'est aussi le principal point de couplage : presque toutes les pages,
+l'aide) et écran de choix des pages (`PagesSetup.qml`, ouvert par « Get
+started » à la fin de la visite). C'est aussi le principal point de couplage : presque toutes les pages,
 widgets et composants référencent `launchermodular`, `settings` et les
-`ListModel` racine.
+`ListModel` racine. Le fond des pages a quatre modes : système (AccountsService
+ou session de bureau), fond embarqué, image personnalisée, ou aucune image ;
+le flou et les opacités restent réglables dans les réglages de Home.
+Le mode sans image ne rend pas la fenêtre transparente sur desktop : la fenêtre
+est ARGB, mais le `Page`/`MainView` de Lomiri peint un fond opaque ; le bureau
+ne peut pas apparaître sans remplacer ce style. Le voile de couleur reste
+affiché et son opacité règle son mélange, ce qui préserve la lisibilité.
 
 ### 6.2 Pages (`qml/pages/`)
 
@@ -161,7 +170,12 @@ pages/
 | `Rss` + `rss/` | Singleton `RssModel` (LocalStorage), workers, cache U1db, `NetworkHelper` |
 | `Todo` + `todo/` | Singleton `TodoModel` (LocalStorage) |
 | `Folders` | Fichiers/dossiers, Content Hub |
+| `Notes` + `notes/` | Notes locales (LocalStorage), barre supérieure (rafraîchir, nouvelle note, réglages, aide), éditeur Markdown avec aperçu, rafraîchissement Nextcloud, suppression locale et distante, aide Markdown groupée (tableaux inclus) |
 | `NextcloudFolders` | Client WebDAV maison (`XMLHttpRequest` PROPFIND, auth Basic) |
+| `NextcloudCalendar` | CalDAV (`NextcloudCalendarModel`), vues jour/semaine/mois/année, cache local des événements pour l'affichage immédiat |
+| `TvGuide` + `tvguide/` | Grille EPG depuis un fichier XMLTV (XML, gzip ou zip) et une playlist IPTV M3U, avec sélection des chaînes à suivre, navigation par fenêtre temporelle et fiche programme en lightbox |
+| `Kodi` + `kodi/` | Télécommande JSON-RPC Kodi (navigation, lecture, volume) et grille PVR (`PVR.GetChannels`/`GetBroadcasts`) pour changer de chaîne et enregistrer |
+| `TvHeadend` + `tvheadend/` | Grille EPG TVHeadend 4.3, onglet enregistrements programmés/terminés, suppression et programmation via l'API DVR |
 
 ### 6.3 Widgets, singletons, composants
 
@@ -169,11 +183,29 @@ pages/
   (OpenWeatherMap, clé API utilisateur), `Lastcall`, `Lastmessage`, `Event`,
   `Alarm`, `Calculator`, `FavoriteApp`, `FavoriteContact`, `SearchContact`.
 - Singletons QML (`pragma Singleton`, via `qmldir`) : `RssModel`, `TodoModel`.
+- `pages/Notes.qml` : barre supérieure avec rafraîchissement Nextcloud, nouvelle
+  note, réglages de la page et aide Markdown. L'aide est une `Dialog` ouverte au
+  premier affichage puis par le bouton `?` ; sa fermeture écrit
+  `settings.launcher_markdown_help`. Les exemples sont groupés par usage
+  (niveaux de titres dans une seule carte, code en dernier) et chaque carte
+  affiche directement son rendu. `pages/notes/markdown.js` gère aussi les
+  tableaux, le texte barré et la règle horizontale. Le voile gris de la
+  `Dialog` est rendu transparent (`__dimBackgroundColor`), tout en gardant le
+  comportement modal. L'éditeur propose rafraîchissement, bascule œil/crayon et
+  suppression locale + Nextcloud.
+  À la première mise en place d'une page Notes sans note, une note d'exemple
+  « Le Markdown » reprend tous les styles avec du Lorem ipsum ; elle est
+  supprimable et `settings.launcher_notes_sample` empêche sa recréation.
 - `qml/components/` : `FeedsModel`, `Feed`, `FeedItem`, `RssChannel`,
   `RssChannelItems`, `PageUnavailable` (état vide d'une page non chargeable).
   `Tutorial` (masque pédagogique « visite guidée », instancié par `Main.qml` ;
   voit l'application à travers les ids que `Main.qml` lui passe et la propriété
   `tutorialTargets` de la page affichée).
+  `qml/PagesSetup.qml` : écran de fin de visite guidée. Il propose un catalogue
+  explicite des pages embarquées absentes du lanceur, ajoute les pages cochées,
+  enregistre immédiatement `settings.page`, puis propose d'ouvrir les réglages
+  des pages Nextcloud qui demandent un compte. Les pages déjà présentes et
+  celles dont un module manque ne sont pas proposées.
   `qml/helpers/` : `CachedHttpRequest` (worker + cache U1db),
   `PageRequirements.js` (table page embarquée → modules extérieurs requis).
 
@@ -205,13 +237,58 @@ provider manque (versions desktop, `.click` sans pile téléphonique). Règles :
 
 Détails, vérifications et limites : `docs/PACKAGING_DESKTOP.md` §10.
 
+### 6.5 Démarrage et chargement paresseux
+
+Le premier écran est la page Home. Tout ce qui n'est pas visible ne doit pas
+être payé au démarrage, surtout sur les téléphones anciens :
+
+- `Main.qml` ne compile un composant de page que lorsque son `Loader` devient
+  actif (page courante, ses deux voisines, ou les pages Home et Music gardées en
+  vie). Seule l'entrée réelle de Home est gardée en vie, pas son clone du
+  défilement circulaire : deux Home actives superposaient leurs widgets. Home
+  garde ainsi sa grille et ses widgets, ce qui supprime le délai au retour
+  depuis une autre page ; Music garde le lecteur Audio. Les
+  composants déjà compilés sont mémorisés dans `pageComponents` et partagés par
+  les deux entrées du défilement circulaire ; une page n'est donc ni parsée ni
+  compilée deux fois. Les voisines sont chargées avec `asynchronous: true`.
+- `Home` ne crée un widget que si son réglage est actif. Les widgets qui
+  interrogent les contacts, l'agenda, les alarmes ou le réseau sont chargés en
+  asynchrone. Le cas critique est `Weather` : ses deux `XmlListModel` lancent
+  des requêtes dès qu'ils reçoivent une URL, même avec le widget masqué, et un
+  délai réseau pouvait retarder la fin du premier écran de plusieurs secondes.
+  Il n'est plus instancié que si `widgetVisibleWeather` est vrai, en
+  asynchrone, et l'URL des modèles n'est affectée qu'une fois la boucle
+  d'événements démarrée.
+- `MusicPlayer` n'est instancié que par `Music.qml` : la page Home créait
+  auparavant un second lecteur inutilisé, ce qui initialisait QtMultimedia et
+  GStreamer avant le premier écran.
+- Le fond d'écran est décodé en asynchrone et avec `sourceSize` limité à la
+  dimension utile de la fenêtre ; le `FastBlur` n'est rendu que si le rayon de
+  flou est supérieur à zéro. Les icônes de la grille sont décodées en
+  asynchrone à leur taille d'affichage.
+- `NextcloudCalendarModel` conserve un instantané JSON des derniers événements
+  dans `settings.nextcloudCalendarCacheJson`, indexé par URL/utilisateur (sans
+  mot de passe). La page l'affiche aussitôt, puis `refresh()` remplace le cache
+  par les données du serveur ; un échec réseau conserve l'instantané et les
+  événements déjà affichés, et un compte changé ou un cache invalide n'affiche
+  aucun événement de l'ancien compte.
+
+Mesure de référence sur le bureau de développement (Mageia, X11, AppImage,
+une seule page Home, météo désactivée) : fin de chargement du premier écran
+d'environ 0,18 s au lieu de 9 s avant le chargement paresseux de `Weather` ;
+RSS d'environ 162 Mo contre 263 Mo. Ces chiffres sont des indicateurs bureau,
+pas une validation sur téléphone : le gain réseau et mémoire doit être
+revérifié sur l'appareil.
+
 ## 7. Dépendances
 
 **Qt C++** : Core/Gui/Qml/Quick (binaire) ; DBus (AppHandler, MySettings,
 LibertineLauncher…) ; Contacts (ContactHelper) ; Network (NetworkHelper).
-**À l'exécution** : bus D-Bus (AccountsService), `sh`, `lomiri-app-launch`,
-`click` (Ubuntu Touch) ; `gio` ou, à défaut, `gtk-launch` pour lancer les
-entrées `.desktop` hors Ubuntu Touch (`AppHandler::launchApp`).
+**À l'exécution** : bus D-Bus (AccountsService, Plasma pour le fond d'écran),
+`sh`, `lomiri-app-launch`, `click` (Ubuntu Touch) ; `gsettings` sur les
+bureaux GNOME/Cinnamon/MATE (facultatif) ; `gio` ou, à défaut, `gtk-launch`
+pour lancer les entrées `.desktop` hors Ubuntu Touch
+(`AppHandler::launchApp`).
 
 **Modules QML** (résolus à l'exécution, selon le framework — **non vérifiés
 par la CI**) :
@@ -320,7 +397,10 @@ propriétés pour les recevoir sans avertissement.
    Le `Loader` de `Main.qml` instancie `Qt.createComponent(model.directory +
    model.name)` ; l'entrée par défaut créée au premier lancement est
    `{"name": "Home.qml", "icon": "pages/home/assets/icon.svg", "data": {},
-   "directory": "pages/"}`.
+   "directory": "pages/"}`. La création passe par
+   `pageLauncher.pageComponent()` et `pageComponents` : le composant est créé
+   depuis le contexte stable de la page et réutilisé, y compris quand le modèle
+   de pages change pendant que le lanceur tourne.
 3. Ajouter les chaînes avec `i18n.tr(...)` ; les `.po` sont régénérés via la
    cible CMake `generate_pot`, pas à la main.
 4. Vérifier que tout import QML utilisé existe sur le framework cible. Si la
@@ -328,8 +408,10 @@ propriétés pour les recevoir sans avertissement.
    `Lomiri.Content`, `QtMultimedia`…), l'inscrire dans
    `qml/helpers/PageRequirements.js` : la liste « ajouter une page » la retirera
    et `Main.qml` affichera `PageUnavailable` là où elle est déjà configurée
-   (§6.4).
-4. Vérifier que tout import QML utilisé existe sur le framework cible.
+   (§6.4). Si elle doit être proposée à la fin de la visite guidée, l'ajouter
+   aussi au catalogue de `qml/PagesSetup.qml` (fichier, titre, description,
+   `needsSetup`) ; une page absente de ce catalogue reste disponible via
+   « Gérer les pages ».
 5. Facultatif — offrir la visite guidée (`qml/components/Tutorial.qml`) :
    exposer à la racine de la page une carte `tutorialTargets` dont les clés sont
    citées par les étapes et les valeurs les éléments à encadrer.
@@ -346,7 +428,9 @@ propriétés pour les recevoir sans avertissement.
    que les étapes sans cible (bienvenue, gestion des pages). Le nom
    `main.bottomBar` désigne la barre de navigation que `Main.qml` passe à
    `Tutorial`, commune à toutes les pages ; un autre nom en `main.` ne
-   correspond à rien et son étape est écartée.
+   correspond à rien et son étape est écartée. La dernière étape ouvre
+   `qml/PagesSetup.qml` : l'utilisateur y choisit les pages à ajouter et peut
+   compléter le compte des pages Nextcloud juste après leur ajout.
 
 ### Ajouter un widget
 Créer `widgets/Nom.qml` et `widgets/nom/Settings.qml`, puis l'intégrer à
@@ -369,8 +453,8 @@ add_subdirectory(plugins)
 
 # plugins/CMakeLists.txt — une ligne par plugin
 add_subdirectory(AppHandler)
-# ... (MySettings, NetworkHelper, Terminalaccess, ContactHelper,
-#      LibertineLauncher, CalculatorHelper, Platform)
+# ... (MySettings, NetworkHelper, XmltvHelper, Terminalaccess, ContactHelper,
+#      LibertineLauncher, CalculatorHelper, Platform, SecureStore)
 ```
 
 Chaque plugin s'installe avec son propre `CMakeLists.txt` (le modèle à
@@ -420,14 +504,16 @@ Pas de dépendance C++ vers un autre plugin.
 
 Liste complète, détails et priorités : `KNOWN_ISSUES.md`.
 
-- Sécurité : exécution de commandes shell et `sudo -S` ;
-  identifiants Nextcloud en clair ; `Qt.openUrlExternally` sur les actions
-  d'icônes personnalisées ; évaluation JS dans `CalculatorHelper`.
+- Sécurité : traitée par l'audit de 2026-11 (voir `SECU.md`) — exécution de
+  commandes shell `sudo -S` avec allow-list et mode développeur ;
+  identifiants Nextcloud/Kodi/TVHeadend chiffrés sans repli en clair mais clé
+  locale à côté (limite documentée) ; `Qt.openUrlExternally` validé par
+  `qml/helpers/UrlGuard.js` ; évaluation JS `CalculatorHelper` mono-ligne.
 - Robustesse : lancement Libertine synchrone dans le thread GUI ; `Terminalaccess`
   bloquant et mono-processus ; propriété `rssFeedChanged` non déclarée ;
   pointeurs bruts `AppInfo` ; sauvegarde uniquement à la destruction.
-- Portabilité : chemin d'import arm64 codé en dur dans `main.cpp` ;
-  dépendances `clickable.yaml` obsolètes ; modules QML legacy à vérifier sur
-  24.04 ; backend contacts `galera` codé en dur.
+- Portabilité : dépendances `clickable.yaml` obsolètes ; modules QML legacy à
+  vérifier sur 24.04 ; backend contacts `galera` codé en dur. (Le chemin
+  d'import arm64 de `main.cpp` est corrigé : `__ARCH_TRIPLET__`.)
 - Maintenabilité : fichiers QML monolithiques, logique métier dans les vues,
   aucun test, fichiers parasites suivis dans le dépôt.

@@ -1,0 +1,94 @@
+# Settings UI — conventions
+
+Reference for the page and widget settings. The visual reference is
+`qml/pages/nextcloudcalendar/Settings.qml`: dark background, section titles,
+explanations, dark cards and explicit action buttons.
+
+Targets: Ubuntu Touch / Lomiri (Qt 5.15, Lomiri.Components 1.3) and Linux
+desktop packages (`.deb`, `.rpm`, `.AppImage`). Do not introduce a QML module
+without checking its availability on both.
+
+## Shared components
+
+All components are in `qml/components/`; settings pages import
+`../../components`.
+
+| Component | Role |
+|---|---|
+| `SettingsPage.qml` | `Page` frame: header, back action, `#111111` background, scrollable content, `units.gu(2)` spacing. Set `headerTitle`; a page that must save before leaving sets `backHandler`. |
+| `SettingsSection.qml` | Title (`units.gu(2.2)`, bold, white), optional description (`#AEA79F`, `units.gu(1.4)`) and content column. |
+| `SettingsCard.qml` | `#1A1A1A` card, radius `units.gu(0.6)`, border `#33FFFFFF`, `units.gu(1.5)` inner margins. |
+| `SettingsPathField.qml` | Editable path + **Browse** + **Use default** + validation (`Folder not found`). |
+| `LauncherTextField.qml` | Dark text field used by all forms. |
+
+Buttons use Lomiri `Button`; primary actions use `#0E8420`, destructive
+actions `#C7162B`. Do not use HTML font colors in new labels: set `color` and
+`font.pixelSize` directly.
+
+## Path fields
+
+Use `SettingsPathField` for every local folder setting:
+
+- the field is editable and supports paste; `selectByMouse` and
+  `ImhNoPredictiveText` are required;
+- **Browse** opens the integrated `qml/pages/picture/SelectFolderPage.qml`;
+  no `Qt.labs.platform` or native dialog dependency;
+- **Use default** is shown only when a default exists;
+- the current path is validated with `MySettings.isDirectory()` after editing;
+- touch target height is `units.gu(4.5)`;
+- the picker falls back to the nearest existing folder when the stored path
+  does not exist, and has a bottom **Select this folder** button.
+
+The picker contract is either `settingName` (global settings) or
+`target` + `propertyName` (page configuration). `SettingsPathField` emits
+`edited(value)` after a user edit or selection; the page writes the setting.
+
+## Keyboard and touch
+
+- Every interactive control must be reachable with `Tab`/`Shift+Tab`
+  (`activeFocusOnTab`) and have a visible focus state.
+- `Enter` validates a path field; `Escape` cancels/closes where it does not
+  conflict with the page stack.
+- Lists used as pickers keep `focus: true`, move with the arrow keys and open
+  the current entry with `Enter`.
+- Desktop shortcuts must not reuse system-reserved combinations (`Alt+F4`,
+  `Ctrl+Alt+...` window manager shortcuts, etc.). Fixed shortcuts are
+  documented in a dedicated settings page; configurable shortcuts are not
+  part of the first phase.
+- A shortcut must remain harmless on Ubuntu Touch (external keyboard included).
+
+## Migration status
+
+- Migrated: **Picture**, **Music**, **Videos** (shared page/section/card/path
+  components; same folder picker and back action), **Folders**, **Todo** and
+  the **Clock widget** (shared page/section/card and back action), and
+  **Home settings**, now grouped into Applications, Search, Appearance and
+  Widgets cards.
+- Nextcloud folders has no local folder picker: its “Starting folder” is a
+  WebDAV path, not a filesystem folder. Notes also uses a remote Nextcloud
+  folder. They should still adopt the shared page/card layout later.
+
+## Migration order
+
+1. Path-heavy pages: Picture, Music, Videos, Nextcloud folders.
+2. Remaining page settings: Calendar, Clock, Folders, RSS, Todo, Notes.
+3. Global settings and widget settings.
+
+Apply the same section/card structure; do not rewrite behavior or settings
+keys while migrating.
+
+## Validation
+
+- Build the AppImage and launch each modified page on X11.
+- Check the QML journal for errors and the visible layout with
+  `tools/debug/xgrab.py` or a KDE/Spectacle capture.
+- Exercise the path field (typing, Browse, default, validation) and the form
+  actions; test on desktop only, then report what remains for Ubuntu Touch.
+- The CI only compiles; a green build is not a runtime validation.
+
+## Known limitation
+
+The "No wallpaper" background mode does not make the application window
+transparent: the Lomiri `Page`/`MainView` paints an opaque background. The
+opacity slider changes the colour overlay, not the desktop visibility. See
+`VALIDATION_PACKAGES.md`, section "État consolidé".

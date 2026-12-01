@@ -30,7 +30,9 @@ void CalculatorHelper::calculateExpression(const QString &expression) {
 }
 
 bool CalculatorHelper::isMathExpression(const QString &input) const {
-    QRegularExpression mathExprPattern(R"(^[0-9\.\s\+\-\*\/\%\(\)]*$)");
+    // Only spaces are allowed as whitespace: "\s" would accept newlines and
+    // evaluate a multi-line script in QJSEngine.
+    QRegularExpression mathExprPattern(R"(^[0-9\. \+\-\*\/\%\(\)]*$)");
     return mathExprPattern.match(input).hasMatch() && input.contains(QRegularExpression(R"([\+\-\*\/\%])"));
 }
 
