@@ -12,6 +12,12 @@ import "../components"
 
 Item {
     id: videos
+    anchors.fill: parent
+    // Leave room for the shared header (see Main.qml).
+    anchors.topMargin: launchermodular.pageHeaderHeight
+
+    // Shared header contract (see Main.qml).
+    readonly property string headerTitle: i18n.tr("Videos")
 
     // The folder can be changed in the page settings; the platform default is
     // used when the setting is empty.

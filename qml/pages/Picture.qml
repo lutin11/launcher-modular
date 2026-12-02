@@ -9,6 +9,12 @@ import Platform 1.0
 
 Item {
     id: picture
+    anchors.fill: parent
+    // Leave room for the shared header (see Main.qml).
+    anchors.topMargin: launchermodular.pageHeaderHeight
+
+    // Shared header contract (see Main.qml).
+    readonly property string headerTitle: i18n.tr("Pictures")
 
     property string selectedImageFilePath: ""
     property int selectedImageIndex: -1

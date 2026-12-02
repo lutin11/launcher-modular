@@ -10,11 +10,26 @@ import "notes/markdown.js" as Markdown
 Item {
     id: notesPage
     anchors.fill: parent
+    // Leave room for the shared header (see Main.qml).
+    anchors.topMargin: launchermodular.pageHeaderHeight
     property var model: NotesModel.itemModel
     // Injected by Main.qml: the settings of this page (Nextcloud export) are
     // stored by stable uid.
     property int pageIndex: -1
     property string pageUid: ""
+    // Shared header contract (see Main.qml): title and page actions, in the
+    // project-wide order add, refresh, help, then the settings gear.
+    readonly property string headerTitle: i18n.tr("Notes")
+    readonly property var headerActions: [
+        { icon: "add", name: i18n.tr("New note"),
+          action: function() { notesPage.openNote(0) } },
+        { icon: "reload", name: i18n.tr("Synchronise with Nextcloud"),
+          enabled: !notesPage.syncing,
+          activeColor: notesPage.syncing ? "#80AEA79F" : "#E95420",
+          action: function() { notesPage.syncAll() } },
+        { text: "?", name: i18n.tr("Markdown help"),
+          action: function() { notesPage.openMarkdownHelp() } }
+    ]
     // Nextcloud export, triggered by the sync button or a downward pull.
     property bool syncing: false
     property string syncStatus: ""
@@ -247,150 +262,13 @@ Item {
                          pageIndex: notesPage.pageIndex, pageUid: notesPage.pageUid })
     }
 
-    function openSettings() {
-        pageStack.push(Qt.resolvedUrl("notes/Settings.qml"),
-                       { pageIndex: notesPage.pageIndex, pageName: "Notes.qml",
-                         pageUid: notesPage.pageUid })
-    }
-
-    // Slim top bar: title, refresh, new note, page settings and Markdown help.
-    // The four actions use the same touch width so the title keeps a stable
-    // share of the bar on narrow screens.
-    Item {
-        id: notesHeader
-        anchors {
-            top: parent.top
-            left: parent.left
-            right: parent.right
-        }
-        height: units.gu(6)
-        z: 2
-
-        Rectangle {
-            anchors.fill: parent
-            color: "#111111"
-        }
-
-        Label {
-            anchors {
-                left: parent.left
-                right: headerActions.left
-                leftMargin: units.gu(2)
-                rightMargin: units.gu(1)
-                verticalCenter: parent.verticalCenter
-            }
-            text: i18n.tr("Notes")
-            color: launchermodular.settings.textColor
-            font.pixelSize: units.gu(2.2)
-            font.bold: true
-            elide: Text.ElideRight
-        }
-
-        Row {
-            id: headerActions
-            anchors {
-                right: parent.right
-                rightMargin: units.gu(1)
-                verticalCenter: parent.verticalCenter
-            }
-            height: parent.height
-            spacing: 0
-
-            Rectangle {
-                width: units.gu(5)
-                height: parent.height
-                color: "transparent"
-
-                Icon {
-                    anchors.centerIn: parent
-                    width: units.gu(2.5)
-                    height: width
-                    name: "reload"
-                    color: notesPage.syncing ? "#AEA79F" : "#E95420"
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    enabled: !notesPage.syncing
-                    onClicked: notesPage.syncAll()
-                }
-            }
-
-            Rectangle {
-                width: units.gu(5)
-                height: parent.height
-                color: "transparent"
-
-                Icon {
-                    anchors.centerIn: parent
-                    width: units.gu(2.5)
-                    height: width
-                    name: "add"
-                    color: launchermodular.settings.textColor
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: notesPage.openNote(0)
-                }
-            }
-
-            Rectangle {
-                width: units.gu(5)
-                height: parent.height
-                color: "transparent"
-
-                Icon {
-                    anchors.centerIn: parent
-                    width: units.gu(2.5)
-                    height: width
-                    name: "system-settings-symbolic"
-                    color: launchermodular.settings.textColor
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: notesPage.openSettings()
-                }
-            }
-
-            Rectangle {
-                id: helpButton
-                width: units.gu(5)
-                height: parent.height
-                color: "transparent"
-
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: units.gu(4)
-                    height: width
-                    radius: width / 2
-                    color: helpArea.pressed ? "#33FFFFFF" : "transparent"
-                    border.width: units.dp(1)
-                    border.color: "#66FFFFFF"
-
-                    Label {
-                        anchors.centerIn: parent
-                        text: "?"
-                        color: launchermodular.settings.textColor
-                        font.pixelSize: units.gu(2.2)
-                        font.bold: true
-                    }
-                }
-
-                MouseArea {
-                    id: helpArea
-                    anchors.fill: parent
-                    onClicked: notesPage.openMarkdownHelp()
-                }
-            }
-        }
-    }
-
     ListView {
         id: notesList
         anchors.fill: parent
         anchors {
             leftMargin: units.gu(2)
             rightMargin: units.gu(2)
-            topMargin: notesHeader.height + units.gu(1)
+            topMargin: units.gu(1)
         }
         clip: true
         spacing: units.gu(1)
@@ -486,7 +364,7 @@ Item {
     Rectangle {
         id: syncBanner
         anchors.top: parent.top
-        anchors.topMargin: notesHeader.height + units.gu(1.5)
+        anchors.topMargin: units.gu(1.5)
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(notesPage.width - units.gu(4), units.gu(32))
         height: syncBannerLabel.height + units.gu(1.2)

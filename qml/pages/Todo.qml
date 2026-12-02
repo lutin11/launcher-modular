@@ -11,8 +11,12 @@ Item {
     anchors {
         rightMargin: units.gu(2)
         leftMargin: units.gu(2)
-        topMargin: units.gu(2)
+        // Shared header + the page's own top padding.
+        topMargin: launchermodular.pageHeaderHeight + units.gu(2)
     }
+
+    // Shared header contract (see Main.qml).
+    readonly property string headerTitle: i18n.tr("Tasks")
 
     ListView{
         id:todoList

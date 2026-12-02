@@ -4,6 +4,12 @@ import QtOrganizer 5.0
 
 Item {
     id: calendar
+    anchors.fill: parent
+    // Leave room for the shared header (see Main.qml).
+    anchors.topMargin: launchermodular.pageHeaderHeight
+
+    // Shared header contract (see Main.qml).
+    readonly property string headerTitle: i18n.tr("Calendar")
 
     property variant datenow: new Date()
 

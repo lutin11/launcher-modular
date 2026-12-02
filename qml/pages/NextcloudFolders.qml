@@ -8,6 +8,9 @@ import Terminalaccess 1.0
 
 Item {
     id: nextcloudFolders
+    anchors.fill: parent
+    // Leave room for the shared header (see Main.qml).
+    anchors.topMargin: launchermodular.pageHeaderHeight
 
     // Not used, but for compatibility with the one injected from Main.qml
     property var pageData: ({})
@@ -18,6 +21,18 @@ Item {
     // Stable page identifier (injected by Main.qml): the configuration is
     // stored by uid in settings.pageConfigsJson, so it survives a restart.
     property string pageUid: ""
+
+    // Shared header contract (see Main.qml).
+    readonly property string headerTitle: i18n.tr("Nextcloud files")
+    readonly property var headerActions: [
+        { icon: "reload", name: i18n.tr("Reload"),
+          action: function() {
+              nextcloudFolders.loading = false
+              nextcloudFolders.selectedFiles = []
+              nextcloudFolders.fetchFolder(nextcloudFolders.currentPath)
+          } }
+    ]
+
     property string accountUrl: ""
     property string accountUser: ""
     property string accountPassword: ""
@@ -364,7 +379,8 @@ Item {
         Label {
             anchors.left: backIcon.visible ? backIcon.right : parent.left
             anchors.leftMargin: units.gu(1)
-            anchors.right: downloadIcon.visible ? downloadIcon.left : refreshIcon.left
+            anchors.right: downloadIcon.visible ? downloadIcon.left : parent.right
+            anchors.rightMargin: units.gu(1)
             anchors.verticalCenter: parent.verticalCenter
             elide: Text.ElideMiddle
             color: "#FFFFFF"
@@ -374,7 +390,7 @@ Item {
         Icon {
             id: downloadIcon
             visible: selectedFiles.length > 0
-            anchors.right: refreshIcon.left
+            anchors.right: parent.right
             anchors.rightMargin: units.gu(1)
             anchors.verticalCenter: parent.verticalCenter
             height: units.gu(2.5)
@@ -386,27 +402,6 @@ Item {
                 anchors.fill: parent
                 anchors.margins: units.gu(-1)
                 onClicked: downloadSelectedFiles()
-            }
-        }
-
-        Icon {
-            id: refreshIcon
-            anchors.right: parent.right
-            anchors.rightMargin: units.gu(1)
-            anchors.verticalCenter: parent.verticalCenter
-            height: units.gu(2.5)
-            width: height
-            name: "reload"
-            color: "#FFFFFF"
-
-            MouseArea {
-                anchors.fill: parent
-                anchors.margins: units.gu(-1)
-                onClicked: {
-                    loading = false
-                    selectedFiles = []
-                    fetchFolder(currentPath)
-                }
             }
         }
     }

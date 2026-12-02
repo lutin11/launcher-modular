@@ -13,8 +13,20 @@ import "../helpers/UrlGuard.js" as UrlGuard
 
 Item {
     id: _mainFeed
+    anchors.fill: parent
+    // Leave room for the shared header (see Main.qml).
+    anchors.topMargin: launchermodular.pageHeaderHeight
 
     clip: true
+
+    // Shared header contract (see Main.qml).
+    readonly property string headerTitle: i18n.tr("News feeds")
+    readonly property var headerActions: [
+        { icon: "reload", name: i18n.tr("Reload"),
+          enabled: !_mainFeed.refreshing,
+          activeColor: _mainFeed.refreshing ? "#80AEA79F" : "#E95420",
+          action: function() { _mainFeed.updateFeed() } }
+    ]
 
     property var model: RssModel.itemModel
     property var refreshing: cachedHttpRequestInstance.waitingForResults

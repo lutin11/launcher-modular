@@ -72,9 +72,11 @@ jamais coché par défaut.
       est visible **sur fond sombre ET sur fond clair** (ex. anneau de
       sélection détaché de la pastille, jamais une simple nuance de la même
       couleur).
-- [ ] **Désactivé/absent** : l'engrenage disparaît si la page courante n'a
-      pas de `Settings.qml` ; les éléments conditionnels (`visible`) ne
-      laissent pas leur place vide de façon incohérente.
+- [ ] **Désactivé/absent** : l'engrenage de l'en-tête est **toujours présent**
+      (sa position ne change jamais) mais **grisé** quand la page courante n'a
+      pas de `Settings.qml`, et son clic ouvre un message indiquant où créer la
+      configuration ; les éléments conditionnels (`visible`) ne laissent pas
+      leur place vide de façon incohérente.
 
 ## 4. Thème, fond et contraste
 

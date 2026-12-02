@@ -13,10 +13,19 @@ import "../helpers/UrlGuard.js" as UrlGuard
 Item {
     id: tvGuide
     anchors.fill: parent
+    // Leave room for the shared header (see Main.qml).
+    anchors.topMargin: launchermodular.pageHeaderHeight
 
     property int pageIndex: -1
     property string pageUid: ""
     property string pageName: ""
+
+    // Shared header contract (see Main.qml).
+    readonly property string headerTitle: i18n.tr("TV guide")
+    readonly property var headerActions: [
+        { icon: "reload", name: i18n.tr("Reload"), activeColor: "#E95420",
+          action: function() { tvGuide.load() } }
+    ]
 
     property string country: ""
     property string m3uUrl: ""
@@ -49,9 +58,8 @@ Item {
     readonly property real headerHeight: units.gu(4)
     readonly property real timeWidth: Math.max(width - channelColumnWidth, hours * hourWidth)
 
-    // The pushed page covers the launcher; without this opaque layer the
-    // Home page would remain visible behind the grid.
-    Rectangle { anchors.fill: parent; color: "#111111" }
+    // No opaque background: the Home background (wallpaper, colour, veil,
+    // blur) shows through every page.
 
     function pageConfig() {
         if (pageUid.length > 0) {
@@ -65,12 +73,6 @@ Item {
                 return data
         }
         return ({})
-    }
-
-    function openSettings() {
-        pageStack.push(Qt.resolvedUrl("tvguide/Settings.qml"),
-                       { pageIndex: tvGuide.pageIndex, pageName: "TvGuide.qml",
-                         pageUid: tvGuide.pageUid })
     }
 
     function localeCountry() {
@@ -526,38 +528,9 @@ Item {
     }
 
     Item {
-        id: header
-        anchors { top: parent.top; left: parent.left; right: parent.right }
-        height: units.gu(6)
-        z: 3
-        Rectangle { anchors.fill: parent; color: "#111111" }
-        Label {
-            anchors { left: parent.left; leftMargin: units.gu(2); verticalCenter: parent.verticalCenter }
-            text: i18n.tr("TV guide")
-            color: launchermodular.settings.textColor
-            font.pixelSize: units.gu(2.2)
-            font.bold: true
-        }
-        Row {
-            anchors { right: parent.right; rightMargin: units.gu(1); verticalCenter: parent.verticalCenter }
-            height: parent.height
-            Rectangle {
-                width: units.gu(5); height: parent.height; color: "transparent"
-                Icon { anchors.centerIn: parent; width: units.gu(2.5); height: width; name: "reload"; color: "#E95420" }
-                MouseArea { anchors.fill: parent; onClicked: tvGuide.load() }
-            }
-            Rectangle {
-                width: units.gu(5); height: parent.height; color: "transparent"
-                Icon { anchors.centerIn: parent; width: units.gu(2.5); height: width; name: "system-settings-symbolic"; color: launchermodular.settings.textColor }
-                MouseArea { anchors.fill: parent; onClicked: tvGuide.openSettings() }
-            }
-        }
-    }
-
-    Item {
         id: timeBar
         anchors {
-            top: header.bottom
+            top: parent.top
             left: parent.left
             right: parent.right
             leftMargin: units.gu(1)
@@ -635,6 +608,10 @@ Item {
         verticalAlignment: Text.AlignVCenter
         text: tvGuide.statusText
         color: tvGuide.statusIsError ? "#E95420" : "#AEA79F"
+        // Same as the other pages: wrap the (long) configuration messages
+        // instead of cutting them.
+        wrapMode: Text.WordWrap
+        maximumLineCount: 2
         elide: Text.ElideRight
         visible: text.length > 0
     }

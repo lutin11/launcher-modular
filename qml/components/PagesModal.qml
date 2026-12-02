@@ -20,7 +20,23 @@ Rectangle {
 
     function openModal() {
         visible = true
+        refreshPageSettings()
         refreshAvailable()
+    }
+
+    // Rows show the settings gear only when the page has a Settings.qml.
+    // Recomputed when the modal opens, keyed by the stable page uid so a
+    // reorder keeps the right gear. Reassigning the object notifies the
+    // delegates' bindings.
+    property var pageSettingsAvailable: ({})
+
+    function refreshPageSettings() {
+        var map = {}
+        for (var index = 0; index < launchermodular.pageModel.count; index++) {
+            var page = launchermodular.pageModel.get(index)
+            map[page.uid] = launchermodular.pageHasSettings(index)
+        }
+        pageSettingsAvailable = map
     }
 
     function closeModal() {
@@ -187,6 +203,14 @@ Rectangle {
         }
     }
 
+    // Gear of a row whose page has no Settings.qml: nothing to open, so the
+    // touch tells why and how a configuration can be added (see
+    // components/NoSettingsDialog, also used by the shared page header).
+    Component {
+        id: noSettingsDialog
+        NoSettingsDialog {}
+    }
+
     // Deleting a page is destructive: ask first, in the guide's format (the
     // destructive button first, semantic negative colour; Cancel grey).
     // The index is captured when the dialog opens, the list can be rebuilt
@@ -320,6 +344,10 @@ Rectangle {
                         // The reorder chevrons sit in a nested Repeater whose
                         // own index shadows the page index: remember it.
                         readonly property int pageIndex: index
+                        // Settings gear of this row, left of the bin: opens the
+                        // page configuration, or nothing when the page has no
+                        // Settings.qml.
+                        readonly property string pageUid: launchermodular.pageModel.get(index).uid
 
                         Image {
                             source: pagesModal.iconUrl(launchermodular.pageIcon(launchermodular.pageModel.get(index)))
@@ -379,6 +407,62 @@ Rectangle {
                                     target: parent
                                     radiusGu: 0.5
                                 }
+                            }
+                        }
+
+                        // Page settings: same gear as the shared page header,
+                        // left of the bin. When the page has no Settings.qml the
+                        // gear is dimmed and opens a message instead: the user
+                        // is told why nothing can be configured and how to add it.
+                        Rectangle {
+                            width: units.gu(4)
+                            height: units.gu(4)
+                            color: "transparent"
+                            Layout.alignment: Qt.AlignVCenter
+                            readonly property bool configurable:
+                                    pagesModal.pageSettingsAvailable[pageUid] === true
+                            opacity: configurable ? 1 : 0.35
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.Button
+                            Accessible.name: i18n.tr("Page settings")
+                            Accessible.description: configurable
+                                                    ? i18n.tr("Open the configuration of this page")
+                                                    : i18n.tr("This page has no configuration yet")
+
+                            function openThisPageSettings() {
+                                if (!configurable) {
+                                    PopupUtils.open(noSettingsDialog, pagesModal, {
+                                        "pageDirectory": directory,
+                                        "pageFileName": name
+                                    })
+                                    return
+                                }
+                                // Close first: the settings page is pushed on
+                                // top of the launcher, below this modal.
+                                pagesModal.closeModal()
+                                launchermodular.openPageSettings(pageIndex)
+                            }
+
+                            Icon {
+                                anchors.centerIn: parent
+                                name: "system-settings-symbolic"
+                                color: "#FFFFFF"
+                                width: units.gu(2)
+                                height: units.gu(2)
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                // Touch target gu(6), like the bin.
+                                anchors.margins: units.gu(-1)
+                                onClicked: parent.openThisPageSettings()
+                            }
+
+                            Keys.onReturnPressed: openThisPageSettings()
+                            Keys.onSpacePressed: openThisPageSettings()
+                            FocusFrame {
+                                target: parent
+                                radiusGu: 0.5
                             }
                         }
 

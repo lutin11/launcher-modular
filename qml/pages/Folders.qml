@@ -12,6 +12,12 @@ import "../components"
 
 Item {
     id: lomiriFolders
+    anchors.fill: parent
+    // Leave room for the shared header (see Main.qml).
+    anchors.topMargin: launchermodular.pageHeaderHeight
+
+    // Shared header contract (see Main.qml).
+    readonly property string headerTitle: i18n.tr("Files")
 
     property string lomiriRootFolder: MySettings.getHomeLocation()
     property var folderNameFilters: ["*"]

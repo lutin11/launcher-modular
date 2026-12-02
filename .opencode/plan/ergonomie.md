@@ -190,3 +190,141 @@
   modules QML legacy (KNOWN_ISSUES §3).
 - Aucun build ni test exécuté à ce jour — tout le contenu ci-dessus est de
   l'analyse statique.
+
+---
+
+## Lot courant — en-tête unifié des pages (consignes mainteneur, 2026-12-02)
+
+> Consignes ajoutées après le test desktop du lot Kodi/Notes. Elles remplacent
+> l'approche « en-tête propre à certaines pages » et fixent la cible commune.
+
+### Constat de départ
+- 4 pages dessinent déjà un en-tête maison : **Kodi, TvGuide, TvHeadend,
+  Notes** (nom de la page + icônes d'action).
+- Les autres pages n'ont pas d'en-tête homogène ; plusieurs peignent un fond
+  opaque (`#111111` : Kodi, Notes, TvGuide, TvHeadend, Videos) qui masque le
+  fond du launcher.
+- Une roue crantée **globale** (`contextGearButton`, `Main.qml`) doublait
+  celle des en-têtes maison ; elle est masquée sur ces pages via l'opt-in
+  `hasOwnHeaderSettings` (correctif temporaire, à remplacer par la cible
+  ci-dessous).
+
+### Cible
+1. **Toutes les pages sauf Home** ont le même en-tête : nom de la page à
+   gauche, rangée d'actions à droite.
+2. La **roue crantée** est présente sur toutes les pages et **à la même
+   position** ; elle ouvre la configuration de la page courante.
+3. À **gauche de la roue crantée**, dans un ordre constant :
+   - `+` pour l'ajout, si la page le permet ;
+   - rafraîchir (`↻`), si pertinent : **Nextcloud, Nextcloud Calendar, Notes,
+     TvGuide, TvHeadend, RSS** ;
+   - `?` pour l'aide, si la page en propose une.
+4. **Style unifié** entre toutes les pages : hauteur de barre, marges,
+   espacements, tailles et couleurs d'icônes, typographie du titre, zones
+   tactiles ≥ 9gu.
+5. **Fond** : la barre d'en-tête et la fenêtre principale n'ont **aucun fond
+   propre** ; elles laissent visible le fond configuré pour Home
+   (`backgroundMode` : système / default / custom / couleur / none). Retirer
+   les rectangles opaques des pages.
+6. Lightbox **« Gérer les pages »** : ajouter une **roue crantée à gauche de
+   la corbeille**, pour ouvrir directement les réglages de la page concernée.
+
+### Décisions (2026-12-02)
+- **En-tête centralisé dans `Main.qml`** : une seule instance, un seul style,
+  un seul endroit à maintenir. Chaque page expose un petit contrat optionnel
+  (titre + actions) ; sans contrat, l'en-tête affiche le titre déduit du nom
+  de la page et la roue crantée. Les pages personnalisées restent compatibles.
+  Le gain de ressources par rapport à un composant par page est marginal ;
+  l'argument décisif est l'uniformité et la maintenance.
+- **Fond identique à Home sur toutes les pages** : le fond global existant
+  (image + `FastBlur` + voile `backgroundOpacity`) reste visible ; on retire
+  les rectangles opaques des pages. Le mode `none` doit être un **vrai
+  transparent** : ni couleur ni image, seulement le voile d'opacité et le
+  flou configurés. Sur Ubuntu Touch la fenêtre reste opaque (contrainte
+  plateforme) ; le transparent concerne le desktop. Limite technique : le
+  flou ne peut porter que sur une image rendue par l'app ; flouter le bureau
+  derrière la fenêtre dépend du compositeur et n'est pas portable.
+- **Actions déplacées dans l'en-tête** (pas de doublon), dans l'ordre
+  `+`, `↻`, `?`. Si une page n'a aucune configuration, afficher un message
+  dans la page invitant à en ajouter une.
+- **Home** : conserve son champ de recherche ; sa roue crantée occupe
+  exactement la même position et la même taille que sur les autres pages.
+- Pages sans `Settings.qml` (pages personnelles) : la roue crantée reste **à la
+  même place** mais **grisée**, et son clic ouvre un message (`components/
+  NoSettingsDialog.qml`) qui donne le chemin exact du fichier à créer ; la même
+  roue existe dans la lightbox « Gérer les pages ». Masquer la roue ferait bouger
+  les autres éléments et ne dirait pas à l'utilisateur comment corriger.
+
+### Critères de recette (exigences mainteneur, 2026-12-02)
+Chaque livraison de ce lot doit être vérifiée sur ces points, captures à
+l'appui :
+1. **Fonctionnel** : chaque action (roue, `+`, `↻`, `?`, navigation) fait ce
+   qu'elle annonce ; états vide / chargement / erreur couverts.
+2. **Style homogène** : aucune page ne diverge (fond, hauteur d'en-tête,
+   marges, typographie, couleurs d'icônes).
+3. **Alignement** : roue crantée et actions à la même position sur toutes les
+   pages ; titres et icônes alignés.
+4. **Aucune superposition** : en-tête / contenu / barre inférieure / modales
+   ne se chevauchent pas, quelle que soit la taille.
+5. **Accessibilité** : `Accessible.role`, `Accessible.name` et
+   `Accessible.description` sur chaque action ; cibles tactiles ≥ 9gu ;
+   contraste lisible sur le fond Home (wallpaper clair compris) ; navigation
+   complète au clavier.
+6. **Navigation clavier** : Tab / Shift-Tab parcourent l'en-tête puis le
+   contenu, Entrée active, Échap ferme, focus visible (anneau) ; aucun piège
+   de focus.
+7. **Qualité de code** : hiérarchie claire, composants réutilisables,
+   commentaires utiles, pas de duplication ni de code mort.
+8. **Sécurité** : pas de nouvelle surface d'exécution, d'URL ou de secret ;
+   les actions de page restent dans le contexte de la page ; entrées
+   validées comme aujourd'hui.
+
+### Réalisation du lot (2026-12-02, non commité)
+
+Fichiers touchés : `qml/Main.qml` (en-tête partagé `pageHeader`, roue
+`pageGearButton`, contrat de page, `pageHasSettings()` / `openPageSettings()`),
+`qml/components/NoSettingsDialog.qml` (nouveau), `qml/components/PagesModal.qml`
+(roue par ligne + `refreshPageSettings()`), 14 pages migrées vers le contrat et
+sans fond opaque, `qml/pages/kodi/InstanceEditor.qml` (boutons sur deux lignes),
+`qml/components/Clock.qml` (fond transparent).
+
+Contrat de page (documenté ci-dessus) : `property string headerTitle` et
+`property var headerActions` (`{ icon | text, name, action, enabled?,
+activeColor? }`).
+
+Ce qui a été vérifié **sur desktop** (`clickable desktop`, framework
+`ubuntu-touch-24.04-1.x`, captures dans `/home/david/tmp/opencode/`) :
+
+- titre + actions + roue sur Home, Tasks, Notes (`+ ↻ ? ⚙`), Calendar, Clock,
+  Music, RSS, Files, TvGuide, TvHeadend, Kodi, Nextcloud calendar, Nextcloud
+  files : mêmes marges, même ligne, aucun doublon, aucune superposition ;
+- alignement mesuré en pixels (boîte englobante de la roue identique Home /
+  autre page : `18x17+25+19` sur les deux captures) ;
+- clics réels (XTEST) sur la roue d'en-tête, sur la roue d'une ligne de la
+  lightbox (→ page de réglages poussée), sur `↻`, sur `?`, sur les boutons des
+  dialogues ;
+- page personnalisée temporaire **sans** `Settings.qml` : roue grisée dans la
+  lightbox **et** dans l'en-tête, dialogue « No configuration » avec le chemin
+  attendu, puis suppression de la page et du fichier de test ;
+- fonds : plus aucun rectangle opaque de page, le fond de Home traverse toutes
+  les pages ;
+- `qmllint` sans erreur sur les fichiers touchés ; journal desktop sans nouvelle
+  erreur QML (seul bruit connu : `Picture.qml:165` PNG non supporté).
+
+Non vérifiable dans cet environnement (à valider sur clavier réel / appareil) :
+
+- **navigation clavier** : les événements clavier synthétiques (XTEST et
+  XSendEvent) ne sont livrés à aucune fenêtre ici (`xev` : 0 `KeyPress`) ; le
+  focus visible est implémenté (`components/FocusFrame.qml`) mais Tab / Entrée /
+  Échap restent à tester ;
+- rendu Lomiri réel (thème d'icônes du device, `Platform.isTouch`), tactile,
+  rotation, Kodi réel ;
+- un **segfault (exit 139)** observé une fois en fin de session après des glissés
+  sur la barre du bas (`desktop-hdr5.log`), **non reproduit** ensuite avec les
+  mêmes gestes ni avec des clics synthétiques ; aucune trace QML avant le crash.
+
+Cible tactile de l'en-tête : `gu(5)` de large sur toute la hauteur réservée
+(`gu(7)`, la `MouseArea` remonte jusqu'au bord de la fenêtre). Le `gu(9)` du
+guide n'est pas atteignable pour quatre actions sur un écran de ~21 `gu` de
+large ; rester à `gu(5)` est cohérent avec le reste de l'app (le standard
+interne est `gu(4,5)`, cf. `docs/SETTINGS_UI.md`).

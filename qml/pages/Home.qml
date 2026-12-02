@@ -306,9 +306,10 @@ Item {
                     left: parent.left
                     right: parent.right
                     leftMargin: units.gu(2)
-                    // Reserve the corner for the settings gear of the current
-                    // page (Main.qml), which sits above this page.
-                    rightMargin: launchermodular.contextGearVisible ? units.gu(8) : units.gu(2)
+                    // Reserve the corner for the settings gear of the shared
+                    // header (Main.qml), which floats above this page at that
+                    // exact slot on every page.
+                    rightMargin: launchermodular.pagesReady ? units.gu(8) : units.gu(2)
                 }
 
                 // Same dark "surface" as the bottom bar (see the mockup): a

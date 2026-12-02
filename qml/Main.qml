@@ -287,11 +287,44 @@ MainView {
 
     readonly property int pageCount: launchermodular.pageModel.count
 
-    // Gear in the top-right corner of the pages: it opens the settings page
-    // of the page being displayed. Pages without a Settings.qml (personal
-    // pages usually) show no gear. Qt.createComponent caches components by
-    // URL, so the availability check loads each file at most once.
+    // Height reserved at the top of every page but Home for the shared header
+    // (see pageHeader below). Single source of truth: pages use this property
+    // instead of repeating the value.
+    readonly property real pageHeaderHeight: units.gu(7)
+    // Whether the page being displayed has a Settings.qml; drives the state of
+    // the header gear (active, or dimmed with a message when there is nothing
+    // to configure). Qt.createComponent caches components by URL, so the check
+    // loads each file at most once.
     property bool contextGearVisible: false
+    // Current top-level page item (the Loader's loaded page). The shared
+    // header reads the optional page contract from it:
+    //   headerTitle   : translated title (fallback: the page file name)
+    //   headerActions : array of { icon, name, action, enabled?, activeColor? }
+    // A page that declares none of them still gets its derived title and the
+    // settings gear, so third-party pages keep working unchanged.
+    readonly property var currentPageItem: {
+        var loader = view ? view.currentItem : null
+        return loader && loader.item ? loader.item : null
+    }
+    readonly property bool currentPageIsHome: {
+        var page = currentPage()
+        return page !== null && page.name === "Home.qml"
+    }
+    readonly property string currentPageTitle: {
+        var item = launchermodular.currentPageItem
+        if (item && typeof item.headerTitle === "string" && item.headerTitle.length > 0)
+            return item.headerTitle
+        var page = currentPage()
+        if (!page)
+            return ""
+        return page.name.replace(/\.qml$/, "")
+    }
+    readonly property var currentPageActions: {
+        var item = launchermodular.currentPageItem
+        if (item && item.headerActions !== undefined && item.headerActions !== null)
+            return item.headerActions
+        return []
+    }
     // Overlay that currently owns the keyboard (the pages modal). While it is
     // set, the page-switch arrows of listApp are inert; Escape closes it.
     property var activeModal: null
@@ -305,11 +338,15 @@ MainView {
         return pageModel.get(real)
     }
 
-    function currentPageSettingsUrl() {
-        var page = currentPage()
+    // Settings page of a page (contract: <directory><name>/Settings.qml).
+    function pageSettingsUrl(page) {
         if (!page)
             return ""
         return page.directory + page.name.split(".")[0].toLowerCase() + "/Settings.qml"
+    }
+
+    function currentPageSettingsUrl() {
+        return pageSettingsUrl(currentPage())
     }
 
     // Settings pages compiled for the context gear, by url. Qt.createComponent
@@ -317,6 +354,38 @@ MainView {
     // fall back to asynchronous loading and report Loading), so the component
     // is kept and the gear refreshed once its status is known.
     property var pageSettingsComponents: ({})
+
+    // Whether the page at index has a Settings.qml. A missing file reports
+    // Component.Error immediately; a page importing the C++ plugins can be
+    // Loading and is still considered configurable. Used by "Manage pages" to
+    // show the per-row gear only when it would open something.
+    function pageHasSettings(index) {
+        if (index < 0 || index >= pageModel.count)
+            return false
+        var url = pageSettingsUrl(pageModel.get(index))
+        if (url === "")
+            return false
+        var cache = launchermodular.pageSettingsComponents
+        var component = cache[url]
+        if (component === undefined) {
+            component = Qt.createComponent(url)
+            cache[url] = component
+        }
+        return component !== null && component.status !== Component.Error
+    }
+
+    // Open the settings page of the page at index (used by "Manage pages").
+    // The page receives the same parameters as the context gear.
+    function openPageSettings(index) {
+        if (index < 0 || index >= pageModel.count)
+            return
+        var page = pageModel.get(index)
+        var url = pageSettingsUrl(page)
+        if (url === "" || !pageHasSettings(index))
+            return
+        pageStack.push(Qt.resolvedUrl(url),
+                       { pageIndex: index, pageName: page.name, pageUid: page.uid })
+    }
 
     function refreshContextGear() {
         var url = currentPageSettingsUrl()
@@ -913,12 +982,218 @@ MainView {
                     }
 
                     /* ******************************** LES PAGES COMMENCE ICI ******************************** */
+                    // Gear of a page without Settings.qml: explains where a
+                    // configuration can be added (see components/NoSettingsDialog).
+                    Component {
+                        id: noPageSettingsDialog
+                        NoSettingsDialog {}
+                    }
+
+                    // Shared header of the launcher pages. A single instance
+                    // guarantees the same title style, the same action order
+                    // and the same gear position on every page. Pages provide
+                    // their title and actions through the optional contract
+                    // (headerTitle / headerActions); otherwise the title is
+                    // derived from the file name and only the gear is shown.
+                    // Home shows the gear alone, at the same place, so its
+                    // search bar keeps the full height.
+                    Item {
+                        id: pageHeader
+                        anchors {
+                            top: parent.top
+                            left: parent.left
+                            right: parent.right
+                        }
+                        // gu(2) top margin + gu(5) gear = gu(7): the content of
+                        // the pages starts exactly below this bar.
+                        height: launchermodular.pageHeaderHeight
+                        z: 3
+
+                        Label {
+                            id: pageHeaderTitle
+                            anchors {
+                                left: parent.left
+                                leftMargin: units.gu(2)
+                                right: pageHeaderActions.left
+                                rightMargin: units.gu(1)
+                                verticalCenter: pageGearButton.verticalCenter
+                            }
+                            visible: !launchermodular.currentPageIsHome
+                            text: launchermodular.currentPageTitle
+                            color: launchermodular.settings.textColor
+                            font.pixelSize: units.gu(2.2)
+                            font.bold: true
+                            elide: Text.ElideRight
+                        }
+
+                        // Page actions, in the order given by the page
+                        // contract, always to the left of the gear.
+                        Row {
+                            id: pageHeaderActions
+                            anchors {
+                                right: pageGearButton.left
+                                rightMargin: units.gu(1)
+                                verticalCenter: pageGearButton.verticalCenter
+                            }
+                            height: pageGearButton.height
+                            spacing: 0
+
+                            Repeater {
+                                model: launchermodular.currentPageActions
+
+                                delegate: Rectangle {
+                                    // gu(5) wide keeps room for the longest
+                                    // titles ("Nextcloud calendar"); the touch
+                                    // target is widened vertically instead (see
+                                    // the MouseArea below).
+                                    width: units.gu(5)
+                                    height: pageHeaderActions.height
+                                    color: "transparent"
+                                    activeFocusOnTab: true
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: modelData.name ? modelData.name : ""
+                                    Accessible.description: modelData.description
+                                                          ? modelData.description : ""
+                                    Keys.onReturnPressed: {
+                                        if (modelData.action)
+                                            modelData.action()
+                                    }
+                                    Keys.onSpacePressed: {
+                                        if (modelData.action)
+                                            modelData.action()
+                                    }
+
+                                    Icon {
+                                        anchors.centerIn: parent
+                                        visible: !modelData.text
+                                        width: units.gu(2.5)
+                                        height: width
+                                        name: modelData.icon ? modelData.icon : ""
+                                        color: modelData.enabled === false
+                                               ? "#80AEA79F"
+                                               : (modelData.activeColor
+                                                  ? modelData.activeColor
+                                                  : launchermodular.settings.textColor)
+                                    }
+
+                                    // Optional glyph fallback for actions whose
+                                    // themed icon is not guaranteed on every
+                                    // target (e.g. the help "?").
+                                    Label {
+                                        anchors.centerIn: parent
+                                        visible: !!modelData.text
+                                        text: modelData.text ? modelData.text : ""
+                                        color: modelData.enabled === false
+                                               ? "#80AEA79F"
+                                               : launchermodular.settings.textColor
+                                        font.pixelSize: units.gu(2.2)
+                                        font.bold: true
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        // The glyph cell is gu(5) tall; reaching
+                                        // the top of the reserved band adds
+                                        // gu(2) to the touch height without
+                                        // stealing clicks from the page below.
+                                        anchors.topMargin: -units.gu(2)
+                                        enabled: modelData.enabled !== false
+                                        onClicked: {
+                                            if (modelData.action)
+                                                modelData.action()
+                                        }
+                                    }
+
+                                    FocusFrame { target: parent; radiusGu: 0.4 }
+                                }
+                            }
+                        }
+
+                        // Settings gear of the current page. Fixed slot on
+                        // every page (and on Home): topMargin gu(2), size
+                        // gu(5), rightMargin gu(2). It is always there, so the
+                        // position never changes; a page without Settings.qml
+                        // dims it and opens a message explaining how to add a
+                        // configuration instead of a settings page.
+                        Rectangle {
+                            id: pageGearButton
+                            anchors {
+                                right: parent.right
+                                rightMargin: units.gu(2)
+                                top: parent.top
+                                topMargin: units.gu(2)
+                            }
+                            width: units.gu(5)
+                            height: units.gu(5)
+                            color: "transparent"
+                            visible: launchermodular.pagesReady
+                            opacity: launchermodular.contextGearVisible ? 1 : 0.4
+                            activeFocusOnTab: visible
+                            Accessible.role: Accessible.Button
+                            Accessible.name: i18n.tr("Page settings")
+                            Accessible.description: launchermodular.contextGearVisible
+                                                    ? i18n.tr("Open the configuration of this page")
+                                                    : i18n.tr("This page has no configuration yet")
+
+                            function openSettings() {
+                                if (launchermodular.contextGearVisible) {
+                                    launchermodular.openCurrentPageSettings()
+                                    return
+                                }
+                                var page = launchermodular.currentPage()
+                                if (!page)
+                                    return
+                                PopupUtils.open(noPageSettingsDialog, pageHeader, {
+                                    "pageDirectory": page.directory,
+                                    "pageFileName": page.name
+                                })
+                            }
+
+                            Icon {
+                                anchors.centerIn: parent
+                                name: "system-settings-symbolic"
+                                color: launchermodular.settings.textColor
+                                width: units.gu(2.5)
+                                height: units.gu(2.5)
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                // Same as the page actions: the touch target
+                                // covers the whole reserved band (gu(7) tall)
+                                // and reaches the window edge, while the icon
+                                // stays at its fixed spot.
+                                anchors.topMargin: -units.gu(2)
+                                anchors.rightMargin: -units.gu(1)
+                                onClicked: pageGearButton.openSettings()
+                            }
+
+                            Keys.onReturnPressed: openSettings()
+                            Keys.onSpacePressed: openSettings()
+
+                            FocusFrame {
+                                target: pageGearButton
+                                radiusGu: 1
+                            }
+
+                            // Initial state of the first displayed page: the
+                            // gear exists once the view is set up, but no
+                            // index change has fired yet.
+                            Component.onCompleted: Qt.callLater(launchermodular.refreshContextGear)
+                        }
+                    }
+
                     SwipeView {
                         id: view
                         // Display order: [clone of the last page, real pages…,
                         // clone of the first page]; starting at 1 shows the
                         // first real page.
                         currentIndex: 1
+                        // Full height: the shared header floats above the
+                        // pages (transparent background), and every page but
+                        // Home reserves its height at the top of its root.
+                        // Home keeps its search bar at the very top and only
+                        // shares the gear slot, so nothing jumps when paging.
                         anchors.fill: parent
                         interactive: !launchermodular.settings.fullScreen
 
@@ -1042,55 +1317,6 @@ MainView {
                         }
                     }
                     /* ******************************** FIN DES PAGES ******************************** */
-
-                    // Settings gear of the current page (see refreshContextGear
-                    // above). A sibling declared after the SwipeView, so it
-                    // stays above every page; pages pushed on the PageStack
-                    // cover it as usual.
-                    Rectangle {
-                        id: contextGearButton
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        // Align the gear with the search bar of the Home page
-                        // (topMargin gu(2), height gu(5)) rather than the very
-                        // top of the page, and keep the gu(2) side margin.
-                        anchors.rightMargin: units.gu(2)
-                        anchors.topMargin: units.gu(2)
-                        width: units.gu(5)
-                        height: units.gu(5)
-                        color: "transparent"
-                        visible: launchermodular.contextGearVisible
-                        // Keyboard: reachable with Tab, Enter opens the
-                        // settings of the current page.
-                        activeFocusOnTab: visible
-                        Accessible.role: Accessible.Button
-                        Accessible.name: i18n.tr("Page settings")
-                        Keys.onReturnPressed: launchermodular.openCurrentPageSettings()
-                        Keys.onSpacePressed: launchermodular.openCurrentPageSettings()
-
-                        Icon {
-                            anchors.centerIn: parent
-                            name: "system-settings-symbolic"
-                            color: launchermodular.settings.textColor
-                            width: units.gu(2.5)
-                            height: units.gu(2.5)
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: launchermodular.openCurrentPageSettings()
-                        }
-
-                        FocusFrame {
-                            target: contextGearButton
-                            radiusGu: 1
-                        }
-
-                        // Initial state of the first displayed page: the gear
-                        // exists once the view is set up, but no index change
-                        // has fired yet.
-                        Component.onCompleted: Qt.callLater(launchermodular.refreshContextGear)
-                    }
                 }
             }
 

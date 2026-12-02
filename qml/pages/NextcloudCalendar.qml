@@ -11,6 +11,20 @@ import "../components"
 Item {
     id: calendarPage
     anchors.fill: parent
+    // Leave room for the shared header (see Main.qml).
+    anchors.topMargin: launchermodular.pageHeaderHeight
+
+    // Shared header contract (see Main.qml).
+    readonly property string headerTitle: i18n.tr("Nextcloud calendar")
+    readonly property var headerActions: [
+        { icon: "add", name: i18n.tr("New event"),
+          action: function() { calendarPage.openNewEvent() } },
+        { icon: "reload", name: i18n.tr("Reload"),
+          action: function() {
+              calendarPage.refreshDayModel()
+              NextcloudCalendarModel.refresh(60, 180)
+          } }
+    ]
 
     property int viewMode: 2       // 0 day, 1 week, 2 month, 3 year
     property date currentDate: new Date()
@@ -593,22 +607,9 @@ Item {
                 onClicked: calendarPage.goToToday()
             }
         }
-        Rectangle {
-            width: units.gu(5)
-            height: units.gu(4)
-            color: "transparent"
-            Icon {
-                anchors.centerIn: parent
-                name: "add"
-                color: launchermodular.settings.textColor
-                width: units.gu(2)
-                height: units.gu(2)
-            }
-            MouseArea {
-                anchors.fill: parent
-                onClicked: calendarPage.openNewEvent(calendarPage.currentDate)
-            }
-        }
+        // The "new event" action lives in the shared header (headerActions):
+        // it used to be repeated here, which made two plus signs on the same
+        // screen.
     }
 
     Row {
@@ -644,7 +645,13 @@ Item {
         id: statusLabel
         anchors.top: modeBar.bottom
         width: parent.width
-        height: units.gu(2.5)
+        // gu(2.5) was shorter than the line the message needs: the text was
+        // painted over the grid anchored below this label.
+        height: Math.max(units.gu(2.5), implicitHeight)
+        // The message is longer than the phone width: without wrapping it was
+        // cut on both sides of the centred label.
+        wrapMode: Text.WordWrap
+        verticalAlignment: Text.AlignVCenter
         horizontalAlignment: Text.AlignHCenter
         color: "#ED3146"
         text: {

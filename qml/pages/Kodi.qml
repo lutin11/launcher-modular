@@ -17,10 +17,29 @@ import "kodi/KodiConfig.js" as KodiConfig
 Item {
     id: kodi
     anchors.fill: parent
+    // Leave room for the shared header (see Main.qml).
+    anchors.topMargin: launchermodular.pageHeaderHeight
 
     property int pageIndex: -1
     property string pageUid: ""
     property string pageName: ""
+
+    // Shared header contract (see Main.qml): the title and the actions the
+    // page exposes next to the settings gear. Rebuilt when the controls view
+    // toggles, so the buttons only appear where they make sense.
+    readonly property string headerTitle: i18n.tr("Kodi")
+    readonly property var headerActions: {
+        if (!showControls)
+            return []
+        return [
+            { icon: "go-previous", name: i18n.tr("Back"),
+              action: function() { kodi.showControls = false } },
+            { icon: "calendar-today", name: i18n.tr("TV guide"),
+              action: function() { kodi.openGuide() } },
+            { icon: "reload", name: i18n.tr("Reload"), activeColor: "#E95420",
+              action: function() { kodi.refreshStatus() } }
+        ]
+    }
 
     property string statusText: ""
     property bool statusIsError: false
@@ -41,8 +60,8 @@ Item {
     // Set when the page config changes elsewhere (settings page saved).
     property int configRevision: launchermodular.pageConfigRevision
 
-    // Opaque page background: the pushed page otherwise shows Home through.
-    Rectangle { anchors.fill: parent; color: "#111111" }
+    // No opaque background here: the launcher background configured for Home
+    // (wallpaper, colour, veil, blur) shows through every page, as requested.
 
     function pageConfig() {
         if (pageUid.length > 0) {
@@ -329,12 +348,6 @@ Item {
         kodi.muted = !kodi.muted
     }
 
-    function openSettings() {
-        pageStack.push(Qt.resolvedUrl("kodi/Settings.qml"),
-                       { pageIndex: kodi.pageIndex, pageName: "Kodi.qml",
-                         pageUid: kodi.pageUid })
-    }
-
     // TV guide overlay page (EPG of the active instance).
     function openGuide() {
         pageStack.push(Qt.resolvedUrl("kodi/TvGrid.qml"),
@@ -359,102 +372,17 @@ Item {
     // config changes (the revision bumps on every setPageConfig).
     onConfigRevisionChanged: reloadInstances()
 
-    /* ------------------------------- header ------------------------------- */
-
-    Item {
-        id: header
-        anchors { top: parent.top; left: parent.left; right: parent.right }
-        height: units.gu(6)
-        z: 3
-        Rectangle { anchors.fill: parent; color: "#111111" }
-        Label {
-            anchors { left: parent.left; leftMargin: units.gu(2); verticalCenter: parent.verticalCenter }
-            text: i18n.tr("Kodi")
-            color: launchermodular.settings.textColor
-            font.pixelSize: units.gu(2.2)
-            font.bold: true
-        }
-        Row {
-            anchors { right: parent.right; rightMargin: units.gu(1); verticalCenter: parent.verticalCenter }
-            height: parent.height
-            spacing: 0
-
-            // Back from the controls to the instance list.
-            Rectangle {
-                width: units.gu(5); height: parent.height; color: "transparent"
-                visible: kodi.showControls
-                activeFocusOnTab: visible
-                Accessible.role: Accessible.Button
-                Accessible.name: i18n.tr("Back")
-                Keys.onReturnPressed: kodi.showControls = false
-                Keys.onSpacePressed: kodi.showControls = false
-                Icon {
-                    anchors.centerIn: parent
-                    width: units.gu(2.5); height: width
-                    name: "go-previous"
-                    color: launchermodular.settings.textColor
-                    Accessible.name: i18n.tr("Back")
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: { kodi.showControls = false }
-                }
-                FocusFrame { target: parent; radiusGu: 0.4 }
-            }
-            Rectangle {
-                width: units.gu(5); height: parent.height; color: "transparent"
-                visible: kodi.showControls
-                activeFocusOnTab: visible
-                Accessible.role: Accessible.Button
-                Accessible.name: i18n.tr("TV guide")
-                Keys.onReturnPressed: kodi.openGuide()
-                Keys.onSpacePressed: kodi.openGuide()
-                Icon { anchors.centerIn: parent; width: units.gu(2.5); height: width; name: "calendar-today"; color: launchermodular.settings.textColor }
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: kodi.openGuide()
-                }
-                FocusFrame { target: parent; radiusGu: 0.4 }
-            }
-            Rectangle {
-                width: units.gu(5); height: parent.height; color: "transparent"
-                visible: kodi.showControls
-                activeFocusOnTab: visible
-                Accessible.role: Accessible.Button
-                Accessible.name: i18n.tr("Reload")
-                Keys.onReturnPressed: kodi.refreshStatus()
-                Keys.onSpacePressed: kodi.refreshStatus()
-                Icon { anchors.centerIn: parent; width: units.gu(2.5); height: width; name: "reload"; color: "#E95420" }
-                MouseArea { anchors.fill: parent; onClicked: kodi.refreshStatus() }
-                FocusFrame { target: parent; radiusGu: 0.4 }
-            }
-            Rectangle {
-                width: units.gu(5); height: parent.height; color: "transparent"
-                activeFocusOnTab: visible
-                Accessible.role: Accessible.Button
-                Accessible.name: i18n.tr("Settings")
-                Keys.onReturnPressed: kodi.openSettings()
-                Keys.onSpacePressed: kodi.openSettings()
-                Icon {
-                    anchors.centerIn: parent
-                    width: units.gu(2.5); height: width
-                    name: "system-settings-symbolic"
-                    color: launchermodular.settings.textColor
-                    Accessible.name: i18n.tr("Settings")
-                }
-                MouseArea { anchors.fill: parent; onClicked: kodi.openSettings() }
-                FocusFrame { target: parent; radiusGu: 0.4 }
-            }
-        }
-    }
-
     Label {
         id: statusLabel
-        anchors { top: header.bottom; left: parent.left; right: parent.right; leftMargin: units.gu(2); rightMargin: units.gu(2) }
+        anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: units.gu(2); rightMargin: units.gu(2) }
         height: units.gu(4)
         verticalAlignment: Text.AlignVCenter
         text: kodi.statusText
         color: kodi.statusIsError ? "#E95420" : "#AEA79F"
+        // Wrap instead of cutting: the messages telling the user what to fix
+        // are longer than the phone width.
+        wrapMode: Text.WordWrap
+        maximumLineCount: 2
         elide: Text.ElideRight
     }
 

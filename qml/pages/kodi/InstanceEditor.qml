@@ -310,22 +310,32 @@ Dialog {
 
             Item { width: parent.width; height: units.gu(0.5) }
 
-            Row {
+            // Two rows: on a phone-width dialog the three buttons cannot
+            // share one line ("Test connection" alone takes most of it).
+            Button {
                 width: parent.width
-                spacing: units.gu(1)
+                text: i18n.tr("Test connection")
+                color: "#E95420"
+                enabled: !kodiInstanceEditor.testing
+                onClicked: kodiInstanceEditor.testConnection()
+            }
+
+            Item {
+                width: parent.width
+                height: units.gu(4)
 
                 Button {
-                    text: i18n.tr("Test connection")
-                    color: "#E95420"
-                    enabled: !kodiInstanceEditor.testing
-                    onClicked: kodiInstanceEditor.testConnection()
-                }
-                Button {
+                    anchors.left: parent.left
+                    height: units.gu(4)
+                    width: (parent.width - units.gu(1)) / 2
                     text: i18n.tr("Cancel")
                     color: Theme.palette.normal.overlaySecondaryText
                     onClicked: PopupUtils.close(kodiInstanceEditor)
                 }
                 Button {
+                    anchors.right: parent.right
+                    height: units.gu(4)
+                    width: (parent.width - units.gu(1)) / 2
                     text: i18n.tr("Save")
                     enabled: SecureStore.keyReady()
                            || passwordField.text.length === 0
