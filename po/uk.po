@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: launchermodular.lut11\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-29 20:48+0000\n"
-"PO-Revision-Date: 2026-09-06 12:51+0000\n"
+"PO-Revision-Date: 2026-12-04 16:59+0000\n"
 "Last-Translator: Serhii H <serhii@horichenko.com>\n"
 "Language-Team: Ukrainian <https://hosted.weblate.org/projects/ubports/"
 "launcher-modular/uk/>\n"
@@ -18,7 +18,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
 "n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
-"X-Generator: Weblate 2026.9.1.dev0\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 
 #: qml/Autostart.qml:15
 msgid "Autostart Modular Launcher"
@@ -413,7 +413,7 @@ msgstr "Допомога Modular Launcher"
 
 #: qml/Help.qml:51
 msgid "How to use"
-msgstr ""
+msgstr "Як користуватися"
 
 #: qml/Help.qml:64
 msgid "<br><b>Click and hold the widget to change its settings.</b>"
@@ -436,12 +436,12 @@ msgstr ""
 
 #: qml/Help.qml:108 qml/Help.qml:119
 msgid "Diagnostic"
-msgstr ""
+msgstr "Діагностика"
 
 #: qml/Help.qml:147 qml/pages/Notes.qml:578
 #: qml/pages/nextcloudcalendar/Settings.qml:699
 msgid "Close"
-msgstr ""
+msgstr "Закрити"
 
 #: qml/ImportPage.qml:13
 msgid "Choose"
@@ -537,174 +537,160 @@ msgstr "Виберіть сторінку"
 
 #: qml/Pagemanagement.qml:253
 msgid "Long press a page to move it"
-msgstr ""
+msgstr "Для переносу сторінки утримуйте її довгим натисканням"
 
 #: qml/Pagemanagement.qml:279
-#, fuzzy
 msgid "Move page"
-msgstr "Керування сторінками"
+msgstr "Перенесення сторінки"
 
 #: qml/PagesSetup.qml:40
-#, fuzzy
 msgid "Calendar"
-msgstr "Календарі"
+msgstr "Календар"
 
 #: qml/PagesSetup.qml:41
 msgid "Day, week and month views."
-msgstr ""
+msgstr "Перегляд за день, тиждень та місяць."
 
 #: qml/PagesSetup.qml:46 qml/widgets/clock/Settings.qml:12
-#, fuzzy
 msgid "Clock"
-msgstr "годинник"
+msgstr "Годинник"
 
 #: qml/PagesSetup.qml:47
 msgid "A large clock and full screen."
-msgstr ""
+msgstr "Великий годинник та весь екран."
 
 #: qml/PagesSetup.qml:52
-#, fuzzy
 msgid "Pictures"
-msgstr "зображення"
+msgstr "Фотографії"
 
 #: qml/PagesSetup.qml:53
 msgid "Browse your pictures."
-msgstr ""
+msgstr "Переглядайте свої знімки."
 
 #: qml/PagesSetup.qml:58
-#, fuzzy
 msgid "Music"
-msgstr "музика"
+msgstr "Музика"
 
 #: qml/PagesSetup.qml:59
-#, fuzzy
 msgid "Play your music."
-msgstr "Шукайте свою музику"
+msgstr "Слухайте свою музику."
 
 #: qml/PagesSetup.qml:64
-#, fuzzy
 msgid "Videos"
-msgstr "відео"
+msgstr "Відео"
 
 #: qml/PagesSetup.qml:65
-#, fuzzy
 msgid "Play your videos."
-msgstr "Шукайте свої відео"
+msgstr "Переглядайте свої відео."
 
 #: qml/PagesSetup.qml:70 qml/pages/Notes.qml:281
 #: qml/pages/notes/Settings.qml:143
 msgid "Notes"
-msgstr ""
+msgstr "Нотатки"
 
 #: qml/PagesSetup.qml:71
 msgid "Write and keep notes."
-msgstr ""
+msgstr "Записуйте та зберігайте нотатки."
 
 #: qml/PagesSetup.qml:76
 msgid "Tasks"
-msgstr ""
+msgstr "Завдання"
 
 #: qml/PagesSetup.qml:77
 msgid "Keep a list of tasks."
-msgstr ""
+msgstr "Зберігайте список завдань."
 
 #: qml/PagesSetup.qml:82
 msgid "News feeds"
-msgstr ""
+msgstr "Стрічки новин"
 
 #: qml/PagesSetup.qml:83
 msgid "Follow your news feeds."
-msgstr ""
+msgstr "Слідкуйте за своїми стрічками новин."
 
 #: qml/PagesSetup.qml:88
 msgid "Files"
-msgstr ""
+msgstr "Файли"
 
 #: qml/PagesSetup.qml:89
 msgid "Browse your files."
-msgstr ""
+msgstr "Керуйте своїми файлами."
 
 #: qml/PagesSetup.qml:94 qml/pages/TvGuide.qml:193
 msgid "TV guide"
-msgstr ""
+msgstr "Телепрограма"
 
 #: qml/PagesSetup.qml:95
 msgid "Programme grid from TVHeadend."
-msgstr ""
+msgstr "Розклад програм з TVHeadend."
 
 #: qml/PagesSetup.qml:100 qml/pages/Kodi.qml:167
 msgid "Kodi"
-msgstr ""
+msgstr "Kodi"
 
 #: qml/PagesSetup.qml:101
 msgid "Remote control for Kodi."
-msgstr ""
+msgstr "Дистанційний пульт для Kodi."
 
 #: qml/PagesSetup.qml:106
-#, fuzzy
 msgid "Nextcloud files"
-msgstr "Теки Nextcloud"
+msgstr "Файли Nextcloud"
 
 #: qml/PagesSetup.qml:107
-#, fuzzy
 msgid "Browse a Nextcloud account."
-msgstr "Спочатку налаштуйте на сторінці налаштувань свій сервер Nextcloud."
+msgstr "Перегляд облікового запису Nextcloud."
 
 #: qml/PagesSetup.qml:112
-#, fuzzy
 msgid "Nextcloud calendar"
-msgstr "Теки Nextcloud"
+msgstr "Календар Nextcloud"
 
 #: qml/PagesSetup.qml:113
-#, fuzzy
 msgid "Events from Nextcloud calendars."
-msgstr "Теки Nextcloud"
+msgstr "Події з календаря Nextcloud."
 
 #: qml/PagesSetup.qml:118
-#, fuzzy
 msgid "Choose your pages"
-msgstr "Виберіть сторінку"
+msgstr "Оберіть свої сторінки"
 
 #: qml/PagesSetup.qml:119
-#, fuzzy
 msgid "Configure your pages"
-msgstr "Налаштувати лаунчер"
+msgstr "Налаштуйте свої сторінки"
 
 #: qml/PagesSetup.qml:327
 msgid "Your launcher, your pages"
-msgstr ""
+msgstr "Ваш лаунчер, Ваші сторінки"
 
 #: qml/PagesSetup.qml:328
 msgid ""
 "Choose the pages to add now. You can change them at any time from Manage "
 "pages."
 msgstr ""
+"Оберіть, які сторінки додати. Їх можна буде змінити у будь-який час через "
+"Керування сторінками."
 
 #: qml/PagesSetup.qml:384
 msgid "Every available page is already in your launcher."
-msgstr ""
+msgstr "Кожна доступна сторінка вже є у Вашому лаунчері."
 
 #: qml/PagesSetup.qml:399
-#, fuzzy
 msgid "%1 page(s) selected"
-msgstr "Календарі не знайдено"
+msgstr "Обрано сторінок: %1"
 
 #: qml/PagesSetup.qml:404
-#, fuzzy
 msgid "Add selected pages"
-msgstr "Додано сторінку Nexctloud"
+msgstr "Додати обрані сторінки"
 
 #: qml/PagesSetup.qml:413
 msgid "Not now"
-msgstr ""
+msgstr "Не зараз"
 
 #: qml/PagesSetup.qml:414
 msgid "Finish"
-msgstr ""
+msgstr "Завершити"
 
 #: qml/PagesSetup.qml:424
 msgid "Complete the configuration"
-msgstr ""
+msgstr "Завершіть налаштування"
 
 #: qml/PagesSetup.qml:425
 msgid ""
@@ -712,25 +698,25 @@ msgid ""
 "Touch a page to open its settings. You can also do this later from Manage "
 "pages."
 msgstr ""
+"Для перегляду вмісту цих сторінок потрібен обліковий запис Nextcloud. "
+"Торкніться сторінки для відкриття налаштувань. Ви також можете зробити це "
+"пізніше через Керування сторінками."
 
 #: qml/PagesSetup.qml:449
-#, fuzzy
 msgid "Configured"
-msgstr "Налаштувати лаунчер"
+msgstr "Налаштовано"
 
 #: qml/PagesSetup.qml:450
-#, fuzzy
 msgid "Nextcloud account required"
-msgstr "Спочатку налаштуйте на сторінці налаштувань свій сервер Nextcloud."
+msgstr "Потрібен обліковий запис Nextcloud"
 
 #: qml/PagesSetup.qml:482
 msgid "Done"
-msgstr ""
+msgstr "Виконано"
 
 #: qml/PagesSetup.qml:489
-#, fuzzy
 msgid "Add more pages"
-msgstr "Додана сторінка теки"
+msgstr "Додати ще сторінки"
 
 #: qml/Settings.qml:16
 msgid "Settings"
@@ -782,7 +768,7 @@ msgstr "Тамільська - "
 
 #: qml/Translators.qml:194
 msgid "Ukrainian - "
-msgstr ""
+msgstr "Українська - "
 
 #: qml/Translators.qml:209
 msgid ""
@@ -794,38 +780,35 @@ msgstr ""
 
 #: qml/components/PageUnavailable.qml:23
 msgid "This page is not available"
-msgstr ""
+msgstr "Ця сторінка недоступна"
 
 #: qml/components/PageUnavailable.qml:40
 msgid "It requires a module that is not installed on this system: %1"
-msgstr ""
+msgstr "Для цього у системі бракує одного модуля: %1"
 
 #: qml/components/PageUnavailable.qml:42
 msgid "One of its components is missing on this system."
-msgstr ""
+msgstr "Один з цих компонентів у системі відсутній."
 
 #: qml/components/PageUnavailable.qml:51
 msgid "You can remove this page in the configuration bar."
-msgstr ""
+msgstr "Ви можете вилучити цю сторінку у панелі налаштувань."
 
 #: qml/components/SettingsPathField.qml:90
 msgid "Browse"
-msgstr ""
+msgstr "Переглянути"
 
 #: qml/components/SettingsPathField.qml:103
-#, fuzzy
 msgid "Use default"
-msgstr "За замовчуванням 60 днів"
+msgstr "Використовувати типово"
 
 #: qml/components/SettingsPathField.qml:117
-#, fuzzy
 msgid "Folder not found"
-msgstr "Календарі не знайдено"
+msgstr "Теку не знайдено"
 
 #: qml/components/Tutorial.qml:105
-#, fuzzy
 msgid "Welcome to Modular Launcher"
-msgstr "Автозапуск Modular Launcher"
+msgstr "Вітаємо у Modular Launcher"
 
 #: qml/components/Tutorial.qml:106
 msgid ""
@@ -833,10 +816,13 @@ msgid ""
 "tour shows the parts of the Home page. You can leave it at any time and find "
 "it again in the help."
 msgstr ""
+"Кожен екран цього лаунчера — це сторінка, яку Ви додаєте та налаштовуєте "
+"самостійно. Цей тур покаже елементи Домашньої сторінки. Його можна зупинити "
+"у будь-який момент та запустити спочатку через Допомогу."
 
 #: qml/components/Tutorial.qml:110
 msgid "The search bar"
-msgstr ""
+msgstr "Панель пошуку"
 
 #: qml/components/Tutorial.qml:111
 msgid ""
@@ -844,9 +830,11 @@ msgid ""
 "contacts and calculates an expression. The icon on its right opens a web "
 "search, with the engine chosen in the settings of this page."
 msgstr ""
+"Для відбору додатків на цій сторінці почніть друкувати. Те саме поле можна "
+"використовувати для пошуку контактів та математичних виразів. Значок "
+"праворуч відкриває вебпошук з обраним у налаштуваннях сторінки рушієм пошуку."
 
 #: qml/components/Tutorial.qml:115
-#, fuzzy
 msgid "The widgets"
 msgstr "Віджети"
 
@@ -1404,7 +1392,7 @@ msgstr "Ліміт днів"
 
 #: qml/pages/calendar/Settings.qml:121 qml/widgets/event/Settings.qml:113
 msgid "By default 60 days"
-msgstr "За замовчуванням 60 днів"
+msgstr "Типово 60 днів"
 
 #: qml/pages/calendar/Settings.qml:144
 #: qml/pages/nextcloudcalendar/Settings.qml:723
@@ -2451,7 +2439,7 @@ msgstr "Ліміт події"
 
 #: qml/widgets/event/Settings.qml:155
 msgid "By default 3 event"
-msgstr "За замовчуванням 3 події"
+msgstr "Типово 3 події"
 
 #: qml/widgets/favoritecontact/Settings.qml:50
 #: qml/widgets/lastcall/Settings.qml:50 qml/widgets/lastmessage/Settings.qml:50
@@ -2487,12 +2475,12 @@ msgstr "Кількість викликів :"
 
 #: qml/widgets/lastcall/Settings.qml:84 qml/widgets/lastmessage/Settings.qml:84
 msgid "By default 1"
-msgstr "За замовчуванням 60 днів"
+msgstr "Типово 1"
 
 #: qml/widgets/lastcall/Settings.qml:94
 #: qml/widgets/lastmessage/Settings.qml:120
 msgid "Default"
-msgstr "За замовчуванням"
+msgstr "Типово"
 
 #: qml/widgets/lastcall/Settings.qml:95
 msgid "Call"
