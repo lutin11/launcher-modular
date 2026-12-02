@@ -143,7 +143,10 @@ Home patterns to reuse:
   links. `MarkdownTutorialStore` keeps the seen flag. Images and nested lists
   are still not rendered.
 - **Nextcloud folders** — done: shared account, WebDAV browse, nested folders,
-  selection, download, FileProvider share. Tested on API 30 with a mock.
+  selection, download, FileProvider share. The last listing of each visited
+  folder is cached on disk and shown when the page is reopened; the refresh
+  action (icon or pull-to-refresh) is the only trigger for a new request.
+  Tested on API 30 with a mock.
 - **Nextcloud calendar** — read-only day, week and month views:
   day list, week time grid with an all-day strip, and month grid with event
   titles. Month is the default; previous/next period and Today navigation are
@@ -152,12 +155,13 @@ Home patterns to reuse:
   the shared account) and calendar selection remain. The page opens its
   settings and skips event loading until at least one calendar is saved.
   Synchronisation skips the calendar-home PROPFIND on refresh, fetches the
-  selected calendars in parallel and keeps the last events in memory while
-  refreshing. The last successful result is also written as JSON to
+  selected calendars in parallel and keeps the last result in memory and on
+  disk. The last successful result is also written as JSON to
   `filesDir/nextcloud_calendar_cache` (internal storage) and read when the
-  page is next created, so it is not empty while the server refreshes. The
-  cache is keyed by page, endpoint, user and selected calendars; it is
-  removed when the page is removed. A tap on an empty half-hour slot in the
+  page is next created; the page shows that cache instead of refreshing
+  systematically, and only the explicit refresh action queries the server
+  again. The cache is keyed by page, endpoint, user and selected calendars; it
+  is removed when the page is removed. A tap on an empty half-hour slot in the
   Week view creates a one-off event through a CalDAV PUT (title, location,
   description, duration and selected calendar). Editing/deleting existing
   events, recurrence expansion and full time-zone handling remain missing.
@@ -168,9 +172,11 @@ Home patterns to reuse:
   to 120 characters and shown on up to four lines. Tested on the emulator,
   including persistence after restart.
 - **RSS** — first version: feed list, refresh, RSS/Atom parsing, article
-  opening. No offline cache. Tested with a local mock feed. The page reloads
-  after the settings dialog is saved even without a change, and a fetch in
-  flight cannot repopulate articles once the feeds have been emptied.
+  opening. Articles are cached on disk (`filesDir/rss_articles.json`) and
+  shown when the page is reopened; a fetch runs only when no cache exists,
+  after the settings dialog is saved, or on the refresh action (icon or
+  pull-to-refresh). Tested with a local mock feed. A fetch in flight cannot
+  repopulate articles once the feeds have been emptied.
 - **TV guide** — XMLTV sources by detected country with custom URL fallback,
   ZIP/GZIP/plain parsing, channel selection and a two-day grid. The cached
   download is trimmed to the selected channels after each refresh; widening
@@ -209,8 +215,9 @@ Home patterns to reuse:
   full-screen viewer with swipe and arrow navigation; the viewer and its
   position survive an orientation change. Grid previews use a shared LRU
   thumbnail cache; system thumbnail on Android 10+, sampled decode below.
-- **Folders** — first version: SAF tree picker, browse, file sharing. No
-  search or font/colour settings yet.
+- **Folders** — first version: SAF tree picker, browse, file sharing. Listings
+  are kept in memory while the app runs. No search or font/colour settings
+  yet.
 
 Known validation gap: on the API 30 emulator, the app's target SDK causes
 `READ_EXTERNAL_STORAGE` to expose only URI-granted media; the MediaStore pages

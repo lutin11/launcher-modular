@@ -119,8 +119,9 @@ fun VideosPage(onRequestPermissions: (Array<String>) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var granted by remember { mutableStateOf(hasVideoPermission(context)) }
-    var videos by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
-    var loading by remember { mutableStateOf(false) }
+    val cachedVideos = remember { cached<List<MediaItem>>("media_videos") }
+    var videos by remember { mutableStateOf(cachedVideos ?: emptyList()) }
+    var loading by remember { mutableStateOf(granted && cachedVideos == null) }
     var error by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
@@ -137,18 +138,26 @@ fun VideosPage(onRequestPermissions: (Array<String>) -> Unit) {
                 }
             }
             loading = false
-            result.onSuccess { videos = it }
-                .onFailure { error = context.getString(R.string.media_query_error) }
+            result.onSuccess {
+                videos = it
+                PageCache.put("media_videos", it)
+            }.onFailure { error = context.getString(R.string.media_query_error) }
         }
     }
 
-    LaunchedEffect(granted) { if (granted) load() }
+    LaunchedEffect(granted) {
+        if (granted && PageCache.get("media_videos") == null)
+            load()
+    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                granted = hasVideoPermission(context)
+                val nowGranted = hasVideoPermission(context)
+                if (!nowGranted)
+                    PageCache.remove("media_videos")
+                granted = nowGranted
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -197,81 +206,89 @@ fun VideosPage(onRequestPermissions: (Array<String>) -> Unit) {
                 modifier = Modifier.padding(top = 4.dp)
             )
         }
-        when {
-            !granted -> PermissionState(
-                text = stringResource(R.string.video_permission),
-                onGrant = { onRequestPermissions(arrayOf(videoPermission())) },
-                modifier = Modifier.weight(1f)
+        if (error != null && videos.isNotEmpty()) {
+            Text(
+                text = error!!,
+                color = MaterialTheme.colorScheme.error,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 4.dp)
             )
-            loading -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) { CircularProgressIndicator() }
-            error != null -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(error!!, color = MaterialTheme.colorScheme.error)
-            }
-            filtered.isEmpty() -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    stringResource(R.string.no_videos),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+        }
+        RefreshableBox(
+            refreshing = loading && videos.isNotEmpty(),
+            onRefresh = { load() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            when {
+                !granted -> PermissionState(
+                    text = stringResource(R.string.video_permission),
+                    onGrant = { onRequestPermissions(arrayOf(videoPermission())) },
+                    modifier = Modifier.fillMaxSize()
                 )
-            }
-            else -> LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentPadding = PaddingValues(vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                items(filtered, key = { it.uri.toString() }) { item ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                val intent = Intent(Intent.ACTION_VIEW)
-                                    .setDataAndType(item.uri, item.mimeType ?: "video/*")
-                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                try {
-                                    context.startActivity(intent)
-                                } catch (error: ActivityNotFoundException) {
-                                    message = context.getString(R.string.open_media_failed)
+                loading && videos.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) { CircularProgressIndicator() }
+                error != null && videos.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(error!!, color = MaterialTheme.colorScheme.error)
+                }
+                filtered.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        stringResource(R.string.no_videos),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    items(filtered, key = { it.uri.toString() }) { item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    val intent = Intent(Intent.ACTION_VIEW)
+                                        .setDataAndType(item.uri, item.mimeType ?: "video/*")
+                                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    try {
+                                        context.startActivity(intent)
+                                    } catch (error: ActivityNotFoundException) {
+                                        message = context.getString(R.string.open_media_failed)
+                                    }
                                 }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PlayArrow,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(32.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.name,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    fontSize = 15.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = Formatter.formatFileSize(context, item.size),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 11.sp
+                                )
                             }
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(32.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = item.name,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                fontSize = 15.sp,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = Formatter.formatFileSize(context, item.size),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 11.sp
-                            )
                         }
                     }
                 }
@@ -286,8 +303,9 @@ fun PicturePage(onRequestPermissions: (Array<String>) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var granted by remember { mutableStateOf(hasImagePermission(context)) }
-    var images by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
-    var loading by remember { mutableStateOf(false) }
+    val cachedImages = remember { cached<List<MediaItem>>("media_pictures") }
+    var images by remember { mutableStateOf(cachedImages ?: emptyList()) }
+    var loading by remember { mutableStateOf(granted && cachedImages == null) }
     var error by remember { mutableStateOf<String?>(null) }
     // Saveable so that an orientation change keeps the full-screen viewer
     // open on the same picture instead of falling back to the grid.
@@ -303,18 +321,27 @@ fun PicturePage(onRequestPermissions: (Array<String>) -> Unit) {
                 runCatching { queryMedia(context, MediaStore.Images.Media.EXTERNAL_CONTENT_URI) }
             }
             loading = false
-            result.onSuccess { images = it }
-                .onFailure { error = context.getString(R.string.media_query_error) }
+            result.onSuccess {
+                images = it
+                PageCache.put("media_pictures", it)
+            }.onFailure { error = context.getString(R.string.media_query_error) }
         }
     }
 
-    LaunchedEffect(granted) { if (granted) load() }
+    LaunchedEffect(granted) {
+        if (granted && PageCache.get("media_pictures") == null)
+            load()
+    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME)
-                granted = hasImagePermission(context)
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val nowGranted = hasImagePermission(context)
+                if (!nowGranted)
+                    PageCache.remove("media_pictures")
+                granted = nowGranted
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -340,67 +367,75 @@ fun PicturePage(onRequestPermissions: (Array<String>) -> Unit) {
                 )
             }
         }
-        when {
-            !granted -> PermissionState(
-                text = stringResource(R.string.image_permission),
-                modifier = Modifier.weight(1f),
-                onGrant = {
-                    val permissions = if (Build.VERSION.SDK_INT >= 34)
-                        arrayOf(
-                            Manifest.permission.READ_MEDIA_IMAGES,
-                            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
-                        )
-                    else
-                        arrayOf(imagePermission())
-                    onRequestPermissions(permissions)
-                }
+        if (error != null && images.isNotEmpty()) {
+            Text(
+                text = error!!,
+                color = MaterialTheme.colorScheme.error,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 4.dp)
             )
-            loading -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) { CircularProgressIndicator() }
-            error != null -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(error!!, color = MaterialTheme.colorScheme.error)
-            }
-            images.isEmpty() -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    stringResource(R.string.no_images),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            else -> LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 104.dp),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                items(images.size) { index ->
-                    MediaThumbnail(
-                        context = context,
-                        item = images[index],
-                        modifier = Modifier
-                            .aspectRatio(1f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .combinedClickable(
-                                onClick = { },
-                                onDoubleClick = { viewerIndex = index }
+        }
+        RefreshableBox(
+            refreshing = loading && images.isNotEmpty(),
+            onRefresh = { load() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            when {
+                !granted -> PermissionState(
+                    text = stringResource(R.string.image_permission),
+                    modifier = Modifier.fillMaxSize(),
+                    onGrant = {
+                        val permissions = if (Build.VERSION.SDK_INT >= 34)
+                            arrayOf(
+                                Manifest.permission.READ_MEDIA_IMAGES,
+                                Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
                             )
+                        else
+                            arrayOf(imagePermission())
+                        onRequestPermissions(permissions)
+                    }
+                )
+                loading && images.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) { CircularProgressIndicator() }
+                error != null && images.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(error!!, color = MaterialTheme.colorScheme.error)
+                }
+                images.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        stringResource(R.string.no_images),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+                else -> LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 104.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    items(images.size) { index ->
+                        MediaThumbnail(
+                            context = context,
+                            item = images[index],
+                            modifier = Modifier
+                                .aspectRatio(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .combinedClickable(
+                                    onClick = { },
+                                    onDoubleClick = { viewerIndex = index }
+                                )
+                        )
+                    }
                 }
             }
         }

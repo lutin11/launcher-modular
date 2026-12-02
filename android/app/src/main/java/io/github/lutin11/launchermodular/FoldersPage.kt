@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -81,7 +82,13 @@ fun FoldersPage() {
     var currentUri by remember { mutableStateOf<Uri?>(null) }
     var currentName by remember { mutableStateOf("") }
     var history by remember { mutableStateOf<List<Pair<Uri?, String>>>(emptyList()) }
-    var entries by remember { mutableStateOf<List<FolderEntry>>(emptyList()) }
+    var entries by remember(treeUri) {
+        mutableStateOf(
+            treeUri?.let {
+                cached<List<FolderEntry>>(foldersCacheKey(it.toString(), null))
+            } ?: emptyList()
+        )
+    }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -109,11 +116,22 @@ fun FoldersPage() {
             it.uri == uri && it.isReadPermission
         }
 
-    fun load(uri: Uri?, name: String) {
+    fun load(uri: Uri?, name: String, force: Boolean = false) {
         val tree = treeUri ?: return
         if (!hasGrant(tree)) {
             error = context.getString(R.string.folder_access_lost)
             return
+        }
+        currentUri = uri
+        currentName = name
+        val key = foldersCacheKey(tree.toString(), uri)
+        if (!force) {
+            val stored = cached<List<FolderEntry>>(key)
+            if (stored != null) {
+                entries = stored
+                error = null
+                return
+            }
         }
         scope.launch {
             loading = true
@@ -122,64 +140,43 @@ fun FoldersPage() {
                 runCatching { listChildren(context, tree, uri) }
             }
             loading = false
-            currentUri = uri
-            currentName = name
-            result.onSuccess { entries = it }
-                .onFailure { error = context.getString(R.string.folders_error) }
+            result.onSuccess {
+                entries = it
+                PageCache.put(key, it)
+            }.onFailure { error = context.getString(R.string.folders_error) }
         }
     }
 
     LaunchedEffect(treeUri) {
         val tree = treeUri
-        if (tree != null && hasGrant(tree))
+        if (tree != null && hasGrant(tree) &&
+            cached<List<FolderEntry>>(foldersCacheKey(tree.toString(), null)) == null
+        )
             load(null, "")
     }
 
     BackHandler(enabled = history.isNotEmpty()) {
         val previous = history.last()
         history = history.dropLast(1)
+        entries = emptyList()
+        error = null
         load(previous.first, previous.second)
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (history.isNotEmpty()) {
-                IconButton(onClick = {
-                    val previous = history.last()
-                    history = history.dropLast(1)
-                    load(previous.first, previous.second)
-                }) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.back),
-                        tint = MaterialTheme.colorScheme.onBackground
-                    )
-                }
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.page_folders),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = currentName.ifBlank {
-                        if (treeUri == null) stringResource(R.string.no_folder)
-                        else stringResource(R.string.folder_root)
-                    },
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.page_folders),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f)
+            )
             if (treeUri != null) {
-                IconButton(onClick = { load(currentUri, currentName) }) {
+                IconButton(onClick = { load(currentUri, currentName, force = true) }) {
                     Icon(
                         imageVector = Icons.Default.Refresh,
                         contentDescription = stringResource(R.string.sync_now),
@@ -196,121 +193,171 @@ fun FoldersPage() {
             }
         }
 
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (history.isNotEmpty()) {
+                IconButton(
+                    onClick = {
+                        val previous = history.last()
+                        history = history.dropLast(1)
+                        entries = emptyList()
+                        error = null
+                        load(previous.first, previous.second)
+                    },
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.back),
+                        tint = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+            }
+            Text(
+                text = currentName.ifBlank {
+                    if (treeUri == null) stringResource(R.string.no_folder)
+                    else stringResource(R.string.folder_root)
+                },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
         message?.let {
             Text(
                 text = it,
                 color = MaterialTheme.colorScheme.error,
                 fontSize = 12.sp,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                modifier = Modifier.padding(vertical = 4.dp)
             )
         }
 
-        when {
-            treeUri == null -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+        if (error != null && entries.isNotEmpty()) {
+            Text(
+                text = error!!,
+                color = MaterialTheme.colorScheme.error,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
+        }
+
+        RefreshableBox(
+            refreshing = loading && entries.isNotEmpty(),
+            onRefresh = { load(currentUri, currentName, force = true) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            when {
+                treeUri == null -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.no_folder),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(onClick = { picker.launch(null) }) {
+                            Text(stringResource(R.string.choose_folder))
+                        }
+                    }
+                }
+                loading && entries.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) { CircularProgressIndicator() }
+                error != null && entries.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = error!!,
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 13.sp
+                        )
+                        Button(onClick = { load(currentUri, currentName, force = true) }) {
+                            Text(stringResource(R.string.retry))
+                        }
+                    }
+                }
+                entries.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = stringResource(R.string.no_folder),
+                        text = stringResource(R.string.folder_empty),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Button(onClick = { picker.launch(null) }) {
-                        Text(stringResource(R.string.choose_folder))
-                    }
                 }
-            }
-            loading -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) { CircularProgressIndicator() }
-            error != null -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = error!!,
-                        color = MaterialTheme.colorScheme.error,
-                        fontSize = 13.sp
-                    )
-                    Button(onClick = { load(currentUri, currentName) }) {
-                        Text(stringResource(R.string.retry))
-                    }
-                }
-            }
-            entries.isEmpty() -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = stringResource(R.string.folder_empty),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            else -> LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                items(entries, key = { it.uri.toString() }) { entry ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable {
-                                if (entry.isDirectory) {
-                                    history = history + (currentUri to currentName)
-                                    load(entry.uri, entry.name)
-                                } else {
-                                    val shared = shareFile(context, entry)
-                                    if (!shared)
-                                        message = context.getString(R.string.folders_share_failed)
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    items(entries, key = { it.uri.toString() }) { entry ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    if (entry.isDirectory) {
+                                        history = history + (currentUri to currentName)
+                                        entries = emptyList()
+                                        error = null
+                                        load(entry.uri, entry.name)
+                                    } else {
+                                        val shared = shareFile(context, entry)
+                                        if (!shared)
+                                            message = context.getString(R.string.folders_share_failed)
+                                    }
                                 }
-                            }
-                            .padding(horizontal = 8.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(
-                                if (entry.isDirectory) R.drawable.ic_folder
-                                else R.drawable.ic_file
-                            ),
-                            contentDescription = null,
-                            tint = if (entry.isDirectory)
-                                MaterialTheme.colorScheme.primary
-                            else
-                                MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Text(
-                            text = entry.name,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            fontSize = 15.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
+                                .padding(horizontal = 8.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(
+                                    if (entry.isDirectory) R.drawable.ic_folder
+                                    else R.drawable.ic_file
+                                ),
+                                contentDescription = null,
+                                tint = if (entry.isDirectory)
+                                    MaterialTheme.colorScheme.primary
+                                else
+                                    MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Text(
+                                text = entry.name,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                fontSize = 15.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
             }
         }
     }
 }
+
+private fun foldersCacheKey(tree: String, folder: Uri?): String =
+    "saf_folders:$tree:${folder?.toString().orEmpty()}"
 
 private fun listChildren(
     context: Context,

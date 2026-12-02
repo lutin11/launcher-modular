@@ -60,6 +60,7 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import org.xmlpull.v1.XmlPullParser
+import java.io.File
 import java.io.StringReader
 import java.net.URI
 import java.util.UUID
@@ -85,6 +86,7 @@ data class RssArticle(
 )
 
 class RssStore(context: Context) {
+    private val appContext = context.applicationContext
     private val preferences =
         context.getSharedPreferences("launcher_rss", Context.MODE_PRIVATE)
 
@@ -121,6 +123,72 @@ class RssStore(context: Context) {
         }
         preferences.edit().putString("feeds", array.toString()).apply()
     }
+
+    /**
+     * Last fetched articles, or null when the cache does not exist yet or
+     * belongs to another list of feeds.
+     */
+    fun loadArticles(feedUrls: Set<String>): List<RssArticle>? = runCatching<List<RssArticle>?> {
+        val file = articlesFile()
+        if (!file.exists())
+            return@runCatching null
+        val root = JSONObject(file.readText(Charsets.UTF_8))
+        if (root.optInt("version", 0) != 1)
+            return@runCatching null
+        val storedFeeds = root.optJSONArray("feeds") ?: return@runCatching null
+        val urls = buildSet {
+            for (index in 0 until storedFeeds.length())
+                add(storedFeeds.optString(index))
+        }
+        if (urls != feedUrls)
+            return@runCatching null
+        val array = root.optJSONArray("articles") ?: return@runCatching null
+        buildList<RssArticle> {
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                add(
+                    RssArticle(
+                        title = item.optString("title"),
+                        link = item.optString("link"),
+                        feedTitle = item.optString("feedTitle"),
+                        date = item.optLong("date")
+                    )
+                )
+            }
+        }
+    }.getOrNull()
+
+    fun saveArticles(feedUrls: Set<String>, articles: List<RssArticle>) {
+        runCatching {
+            val array = JSONArray()
+            articles.forEach {
+                array.put(
+                    JSONObject()
+                        .put("title", it.title)
+                        .put("link", it.link)
+                        .put("feedTitle", it.feedTitle)
+                        .put("date", it.date)
+                )
+            }
+            val root = JSONObject()
+                .put("version", 1)
+                .put("feeds", JSONArray(feedUrls.toList()))
+                .put("articles", array)
+            val file = articlesFile()
+            val temp = File(file.parentFile ?: appContext.filesDir, "${file.name}.tmp")
+            temp.writeText(root.toString(), Charsets.UTF_8)
+            if (!temp.renameTo(file)) {
+                file.writeText(root.toString(), Charsets.UTF_8)
+                temp.delete()
+            }
+        }
+    }
+
+    fun clearArticles() {
+        runCatching { articlesFile().delete() }
+    }
+
+    private fun articlesFile(): File = File(appContext.filesDir, "rss_articles.json")
 }
 
 @Composable
@@ -129,10 +197,14 @@ fun RssPage() {
     val store = remember { RssStore(context) }
     val scope = rememberCoroutineScope()
     var feeds by remember { mutableStateOf(store.load()) }
-    var articles by remember { mutableStateOf<List<RssArticle>>(emptyList()) }
-    // Start in the loading state when feeds already exist: the first frame
-    // would otherwise briefly show "no articles" before the fetch begins.
-    var loading by remember { mutableStateOf(feeds.isNotEmpty()) }
+    val cachedArticles = remember(feeds) {
+        store.loadArticles(feeds.map { it.url }.toSet())
+    }
+    var articles by remember { mutableStateOf(cachedArticles ?: emptyList()) }
+    // Only wait for a fetch when there is no cached result to show.
+    var loading by remember {
+        mutableStateOf(feeds.isNotEmpty() && cachedArticles == null)
+    }
     var error by remember { mutableStateOf<String?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -161,13 +233,22 @@ fun RssPage() {
             if (request != loadRequest)
                 return@launch
             loading = false
-            articles = results
-                .flatMap { it.getOrDefault(emptyList()) }
-                .sortedWith(
-                    compareByDescending<RssArticle> { it.date }
-                        .thenByDescending { it.title }
-                )
             val failures = results.count { it.isFailure }
+            if (failures < results.size) {
+                val loaded = results
+                    .flatMap { it.getOrDefault(emptyList()) }
+                    .sortedWith(
+                        compareByDescending<RssArticle> { it.date }
+                            .thenByDescending { it.title }
+                    )
+                articles = loaded
+                withContext(Dispatchers.IO) {
+                    store.saveArticles(
+                        requestedFeeds.map { it.url }.toSet(),
+                        loaded
+                    )
+                }
+            }
             when {
                 results.isNotEmpty() && failures == results.size ->
                     error = context.getString(R.string.rss_error)
@@ -178,7 +259,7 @@ fun RssPage() {
     }
 
     LaunchedEffect(Unit) {
-        if (feeds.isNotEmpty())
+        if (feeds.isNotEmpty() && cachedArticles == null)
             load()
     }
 
@@ -224,95 +305,101 @@ fun RssPage() {
                 modifier = Modifier.padding(top = 4.dp)
             )
         }
-        when {
-            feeds.isEmpty() -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+        if (error != null && articles.isNotEmpty()) {
+            Text(
+                text = error!!,
+                color = MaterialTheme.colorScheme.error,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+        RefreshableBox(
+            refreshing = loading && articles.isNotEmpty(),
+            onRefresh = { load() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            when {
+                feeds.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = stringResource(R.string.no_feeds),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Button(onClick = { showSettings = true }) {
-                        Text(stringResource(R.string.add_feed))
-                    }
-                }
-            }
-            loading -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) { CircularProgressIndicator() }
-            error != null -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(error!!, color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = { load() }) {
-                        Text(stringResource(R.string.retry))
-                    }
-                }
-            }
-            articles.isEmpty() -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = stringResource(R.string.no_articles),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            else -> LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentPadding = PaddingValues(vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(articles.size) { index ->
-                    val article = articles[index]
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                val link = article.link
-                                if (link.startsWith("http://") || link.startsWith("https://")) {
-                                    try {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
-                                    } catch (error: ActivityNotFoundException) {
-                                        message = context.getString(R.string.open_link_failed)
-                                    }
-                                }
-                            }
-                            .padding(vertical = 4.dp)
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = article.title.ifBlank { article.link },
-                            color = MaterialTheme.colorScheme.onBackground,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis
+                            text = stringResource(R.string.no_feeds),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Text(
-                            text = article.feedTitle,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Button(onClick = { showSettings = true }) {
+                            Text(stringResource(R.string.add_feed))
+                        }
+                    }
+                }
+                loading && articles.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) { CircularProgressIndicator() }
+                error != null && articles.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(error!!, color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = { load() }) {
+                            Text(stringResource(R.string.retry))
+                        }
+                    }
+                }
+                articles.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = stringResource(R.string.no_articles),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(articles.size) { index ->
+                        val article = articles[index]
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    val link = article.link
+                                    if (link.startsWith("http://") || link.startsWith("https://")) {
+                                        try {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+                                        } catch (error: ActivityNotFoundException) {
+                                            message = context.getString(R.string.open_link_failed)
+                                        }
+                                    }
+                                }
+                                .padding(vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = article.title.ifBlank { article.link },
+                                color = MaterialTheme.colorScheme.onBackground,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = article.feedTitle,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -334,6 +421,7 @@ fun RssPage() {
                     loadRequest++
                     articles = emptyList()
                     loading = false
+                    store.clearArticles()
                 } else {
                     // Reload even when the content did not change: pressing
                     // Save would otherwise leave the list cleared and the

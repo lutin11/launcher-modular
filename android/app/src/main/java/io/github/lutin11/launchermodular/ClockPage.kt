@@ -57,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -271,8 +272,10 @@ private fun ClockFace(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        val targetWidth = constraints.maxWidth * 0.92f * (settings.sizePercent / 100f)
-        val measuredWidth = remember(fontFamily, weight, italic, targetWidth) {
+        val sizeFactor = settings.sizePercent / 100f
+        val targetWidth = constraints.maxWidth * 0.92f * sizeFactor
+        val targetHeight = constraints.maxHeight * 0.92f * sizeFactor
+        val sampleSize = remember(fontFamily, weight, italic) {
             measurer.measure(
                 text = sample,
                 style = TextStyle(
@@ -283,12 +286,42 @@ private fun ClockFace(
                 ),
                 maxLines = 1,
                 softWrap = false
-            ).size.width
+            ).size
         }
-        val timeSize = if (measuredWidth > 0)
-            (100f * targetWidth / measuredWidth).coerceAtLeast(12f)
+        // Height of the date line at 100 sp, used to keep the whole block
+        // inside the screen.
+        val dateLineHeight = remember(settings.showDate, date) {
+            if (!settings.showDate)
+                0
+            else
+                measurer.measure(
+                    text = AnnotatedString(date),
+                    style = TextStyle(fontSize = 100.sp),
+                    maxLines = 1,
+                    softWrap = false
+                ).size.height
+        }
+        val spacerPx = with(LocalDensity.current) { 10.dp.toPx() }
+        var timeSize = if (sampleSize.width > 0)
+            (100f * targetWidth / sampleSize.width).coerceAtLeast(12f)
         else
             48f
+        if (sampleSize.height > 0) {
+            // Width alone overflows on a wide, short window (landscape): the
+            // time would be taller than the screen. Shrink it until the time
+            // line and the date line fit the available height.
+            repeat(if (settings.showDate) 2 else 1) {
+                val dateSize = (timeSize * 0.2f).coerceIn(10f, 28f)
+                val needed = sampleSize.height * timeSize / 100f +
+                    if (settings.showDate)
+                        spacerPx + dateLineHeight * dateSize / 100f
+                    else
+                        0f
+                if (needed > targetHeight)
+                    timeSize *= targetHeight / needed
+            }
+            timeSize = timeSize.coerceAtLeast(12f)
+        }
         val dateSize = (timeSize * 0.2f).coerceIn(10f, 28f)
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

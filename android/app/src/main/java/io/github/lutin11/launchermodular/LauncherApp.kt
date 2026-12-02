@@ -659,10 +659,7 @@ private fun NotesPage() {
                     Icon(
                         imageVector = Icons.Default.Refresh,
                         contentDescription = stringResource(R.string.sync_now),
-                        tint = if (syncSettings.configured)
-                            MaterialTheme.colorScheme.primary
-                        else
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                        tint = MaterialTheme.colorScheme.onBackground
                     )
                 }
             }

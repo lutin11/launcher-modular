@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -24,7 +25,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -102,6 +102,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -873,13 +874,28 @@ private fun ClockWidget(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (analog) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .padding(6.dp)
+            // A square filling the widget works in portrait, but in landscape
+            // the home row is as wide as the screen: the dial then became
+            // taller than the screen. Cap it to a share of the screen height
+            // there so it stays a widget instead of a full-screen circle.
+            val configuration = LocalConfiguration.current
+            val maxDiameter = (configuration.screenHeightDp * 0.45f).dp
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
             ) {
-                AnalogClock(now)
+                val diameter =
+                    if (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
+                        minOf(maxWidth, maxDiameter)
+                    else
+                        maxWidth
+                Box(
+                    modifier = Modifier
+                        .size(diameter)
+                        .padding(6.dp)
+                ) {
+                    AnalogClock(now)
+                }
             }
         } else {
             Text(

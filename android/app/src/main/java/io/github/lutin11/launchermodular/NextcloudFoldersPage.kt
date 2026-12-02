@@ -58,6 +58,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,7 +68,160 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
+
+private data class FoldersCacheKey(
+    val accountUrl: String,
+    val accountUser: String,
+    val basePath: String
+)
+
+/**
+ * Keeps the last listing of every visited folder, in memory and on disk, so
+ * that coming back to the page shows the files immediately instead of asking
+ * the server again. The account and the starting folder are part of the key:
+ * changing them invalidates the cached listing.
+ */
+private object NextcloudFoldersCache {
+
+    private const val VERSION = 1
+    private val pages =
+        mutableMapOf<String, Pair<FoldersCacheKey, MutableMap<String, List<DavEntry>>>>()
+
+    @Synchronized
+    fun get(
+        context: Context,
+        pageId: String,
+        key: FoldersCacheKey,
+        path: String
+    ): List<DavEntry>? = folders(context, pageId, key)[path]
+
+    @Synchronized
+    fun put(
+        context: Context,
+        pageId: String,
+        key: FoldersCacheKey,
+        path: String,
+        entries: List<DavEntry>
+    ) {
+        val folders = folders(context, pageId, key)
+        folders[path] = entries
+        write(context, pageId, key, folders)
+    }
+
+    @Synchronized
+    fun clear(context: Context, pageId: String) {
+        pages.remove(pageId)
+        runCatching { cacheFile(context, pageId).delete() }
+    }
+
+    private fun folders(
+        context: Context,
+        pageId: String,
+        key: FoldersCacheKey
+    ): MutableMap<String, List<DavEntry>> {
+        pages[pageId]?.let { (storedKey, folders) ->
+            if (storedKey == key)
+                return folders
+        }
+        val folders = read(context, pageId, key) ?: mutableMapOf()
+        pages[pageId] = key to folders
+        return folders
+    }
+
+    private fun cacheFile(context: Context, pageId: String): File {
+        val safeName = pageId
+            .map { if (it.isLetterOrDigit() || it == '-' || it == '_') it else '_' }
+            .joinToString("")
+        val directory = File(
+            context.applicationContext.filesDir,
+            "nextcloud_folders_cache"
+        )
+        if (!directory.exists())
+            directory.mkdirs()
+        return File(directory, "$safeName.json")
+    }
+
+    private fun write(
+        context: Context,
+        pageId: String,
+        key: FoldersCacheKey,
+        folders: Map<String, List<DavEntry>>
+    ) {
+        runCatching {
+            val folderObject = JSONObject()
+            folders.forEach { (path, entries) ->
+                val array = JSONArray()
+                entries.forEach { entry ->
+                    array.put(
+                        JSONObject()
+                            .put("name", entry.name)
+                            .put("path", entry.path)
+                            .put("folder", entry.isFolder)
+                            .put("size", entry.size)
+                    )
+                }
+                folderObject.put(path, array)
+            }
+            val root = JSONObject()
+                .put("version", VERSION)
+                .put("url", key.accountUrl)
+                .put("user", key.accountUser)
+                .put("base", key.basePath)
+                .put("folders", folderObject)
+            val file = cacheFile(context, pageId)
+            val temp = File(
+                file.parentFile ?: context.applicationContext.filesDir,
+                "${file.name}.tmp"
+            )
+            temp.writeText(root.toString(), Charsets.UTF_8)
+            if (!temp.renameTo(file)) {
+                file.writeText(root.toString(), Charsets.UTF_8)
+                temp.delete()
+            }
+        }
+    }
+
+    private fun read(
+        context: Context,
+        pageId: String,
+        key: FoldersCacheKey
+    ): MutableMap<String, List<DavEntry>>? = runCatching {
+        val file = cacheFile(context, pageId)
+        if (!file.exists())
+            return@runCatching null
+        val root = JSONObject(file.readText(Charsets.UTF_8))
+        if (root.optInt("version", 0) != VERSION)
+            return@runCatching null
+        if (root.optString("url") != key.accountUrl)
+            return@runCatching null
+        if (root.optString("user") != key.accountUser)
+            return@runCatching null
+        if (root.optString("base") != key.basePath)
+            return@runCatching null
+        val folders = root.optJSONObject("folders") ?: return@runCatching null
+        val result = mutableMapOf<String, List<DavEntry>>()
+        folders.keys().forEach { path ->
+            val array = folders.optJSONArray(path) ?: return@forEach
+            val entries = buildList {
+                for (index in 0 until array.length()) {
+                    val value = array.optJSONObject(index) ?: continue
+                    add(
+                        DavEntry(
+                            name = value.optString("name"),
+                            path = value.optString("path"),
+                            isFolder = value.optBoolean("folder"),
+                            size = value.optLong("size")
+                        )
+                    )
+                }
+            }
+            result[path] = entries
+        }
+        result
+    }.getOrNull()
+}
 
 @Composable
 fun NextcloudFoldersPage(pageId: String) {
@@ -80,9 +234,17 @@ fun NextcloudFoldersPage(pageId: String) {
     var basePath by remember(pageId) {
         mutableStateOf(normalizeDavPath(storedConfig.optString("basePath", "/")))
     }
+    val cacheKey = remember(account, basePath) {
+        FoldersCacheKey(account.url, account.user, basePath)
+    }
     var currentPath by remember(pageId) { mutableStateOf(basePath) }
     var history by remember { mutableStateOf<List<String>>(emptyList()) }
-    var entries by remember { mutableStateOf<List<DavEntry>>(emptyList()) }
+    var entries by remember(pageId, cacheKey) {
+        mutableStateOf(
+            NextcloudFoldersCache.get(context, pageId, cacheKey, basePath)
+                ?: emptyList()
+        )
+    }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -90,20 +252,42 @@ fun NextcloudFoldersPage(pageId: String) {
     var downloading by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
 
-    fun load(path: String) {
+    /**
+     * Shows the cached listing when there is one. [force] is used by the
+     * refresh icon and by pull-to-refresh; it always queries the server.
+     */
+    fun load(path: String, force: Boolean = false) {
         if (!account.configured)
             return
+        if (!force) {
+            val stored = NextcloudFoldersCache.get(context, pageId, cacheKey, path)
+            if (stored != null) {
+                entries = stored
+                error = null
+                return
+            }
+        }
+        val currentAccount = account
+        val currentKey = cacheKey
         scope.launch {
             loading = true
             error = null
             val result = withContext(Dispatchers.IO) {
-                NextcloudFoldersClient(account, basePath).list(path)
+                val listing = NextcloudFoldersClient(currentAccount, basePath).list(path)
+                if (listing.failure == null)
+                    NextcloudFoldersCache.put(
+                        context,
+                        pageId,
+                        currentKey,
+                        path,
+                        listing.entries
+                    )
+                listing
             }
             loading = false
             if (result.failure == null) {
                 entries = result.entries
             } else {
-                entries = emptyList()
                 error = foldersErrorMessage(context, result.failure, result.httpCode)
             }
         }
@@ -118,6 +302,8 @@ fun NextcloudFoldersPage(pageId: String) {
         if (!entry.isFolder)
             return
         history = history + currentPath
+        entries = emptyList()
+        error = null
         currentPath = entry.path
         selected = emptySet()
     }
@@ -125,6 +311,8 @@ fun NextcloudFoldersPage(pageId: String) {
     fun goBack() {
         if (history.isEmpty())
             return
+        entries = emptyList()
+        error = null
         currentPath = history.last()
         history = history.dropLast(1)
         selected = emptySet()
@@ -142,10 +330,13 @@ fun NextcloudFoldersPage(pageId: String) {
                     pageId,
                     JSONObject().put("basePath", updatedBasePath)
                 )
+                if (updatedAccount != account || updatedBasePath != basePath)
+                    NextcloudFoldersCache.clear(context, pageId)
                 account = updatedAccount
                 basePath = updatedBasePath
                 currentPath = updatedBasePath
                 history = emptyList()
+                entries = emptyList()
                 selected = emptySet()
                 error = null
                 showSettings = false
@@ -180,38 +371,18 @@ fun NextcloudFoldersPage(pageId: String) {
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (history.isNotEmpty()) {
-                IconButton(onClick = { goBack() }) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.back),
-                        tint = MaterialTheme.colorScheme.onBackground
-                    )
-                }
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.page_nextcloud_folders),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = currentPath,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.page_nextcloud_folders),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f)
+            )
             if (downloading) {
                 Box(
                     modifier = Modifier.size(48.dp),
@@ -246,7 +417,7 @@ fun NextcloudFoldersPage(pageId: String) {
             IconButton(onClick = {
                 selected = emptySet()
                 downloadMessage = null
-                load(currentPath)
+                load(currentPath, force = true)
             }) {
                 Icon(
                     imageVector = Icons.Default.Refresh,
@@ -263,98 +434,134 @@ fun NextcloudFoldersPage(pageId: String) {
             }
         }
 
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (history.isNotEmpty()) {
+                IconButton(
+                    onClick = { goBack() },
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.back),
+                        tint = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+            }
+            Text(
+                text = currentPath,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
         downloadMessage?.let { message ->
             Text(
                 text = message,
                 color = MaterialTheme.colorScheme.primary,
                 fontSize = 12.sp,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                modifier = Modifier.padding(vertical = 4.dp)
             )
         }
 
-        when {
-            !account.configured -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+        if (error != null && entries.isNotEmpty()) {
+            Text(
+                text = error!!,
+                color = MaterialTheme.colorScheme.error,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
+        }
+
+        RefreshableBox(
+            refreshing = loading && entries.isNotEmpty(),
+            onRefresh = { load(currentPath, force = true) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            when {
+                !account.configured -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.sync_error_config),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(onClick = { showSettings = true }) {
+                            Text(stringResource(R.string.folders_configure))
+                        }
+                    }
+                }
+                loading && entries.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+                error != null && entries.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = error!!,
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 13.sp
+                        )
+                        TextButton(onClick = { load(currentPath, force = true) }) {
+                            Text(stringResource(R.string.folders_retry))
+                        }
+                    }
+                }
+                entries.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = stringResource(R.string.sync_error_config),
+                        text = stringResource(R.string.folders_empty),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Button(onClick = { showSettings = true }) {
-                        Text(stringResource(R.string.folders_configure))
-                    }
                 }
-            }
-            loading -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator()
-            }
-            error != null -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(
-                        text = error!!,
-                        color = MaterialTheme.colorScheme.error,
-                        fontSize = 13.sp
-                    )
-                    TextButton(onClick = { load(currentPath) }) {
-                        Text(stringResource(R.string.folders_retry))
+                    items(entries, key = { it.path }) { entry ->
+                        FolderRow(
+                            entry = entry,
+                            selected = selected.contains(entry.path),
+                            onClick = {
+                                if (entry.isFolder) openFolder(entry)
+                                else selected = if (selected.contains(entry.path))
+                                    selected - entry.path
+                                else
+                                    selected + entry.path
+                            },
+                            onDownloadFolder = if (entry.isFolder) {
+                                { downloadFolder(entry) }
+                            } else {
+                                null
+                            }
+                        )
                     }
-                }
-            }
-            entries.isEmpty() -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = stringResource(R.string.folders_empty),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            else -> LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                items(entries, key = { it.path }) { entry ->
-                    FolderRow(
-                        entry = entry,
-                        selected = selected.contains(entry.path),
-                        onClick = {
-                            if (entry.isFolder) openFolder(entry)
-                            else selected = if (selected.contains(entry.path))
-                                selected - entry.path
-                            else
-                                selected + entry.path
-                        },
-                        onDownloadFolder = if (entry.isFolder) {
-                            { downloadFolder(entry) }
-                        } else {
-                            null
-                        }
-                    )
                 }
             }
         }

@@ -483,8 +483,9 @@ private data class CalendarCacheKey(
 )
 
 /**
- * Keeps the last events in memory so returning to the page is immediate while
- * a refresh runs in the background. Nothing is written to disk.
+ * Keeps the last events in memory and on disk so returning to the page shows
+ * them immediately instead of querying the server again. The explicit refresh
+ * action bypasses the cache.
  */
 private object NextcloudCalendarCache {
 
@@ -738,8 +739,18 @@ fun NextcloudCalendarPage(pageId: String) {
     }
 
     LaunchedEffect(endpoint, selected) {
-        if (endpoint.configured && selected.isNotEmpty())
-            load()
+        if (endpoint.configured && selected.isNotEmpty()) {
+            val cached = NextcloudCalendarCache.get(
+                context.applicationContext,
+                CalendarCacheKey(pageId, endpoint, selected)
+            )
+            if (cached != null) {
+                events = cached
+                error = null
+            } else {
+                load()
+            }
+        }
     }
 
     LaunchedEffect(Unit) {

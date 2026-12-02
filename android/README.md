@@ -107,8 +107,10 @@ download into the app cache and the Android share sheet (FileProvider). The
 account and starting folder are configured from the page; the connection is
 tested before saving. The account is shared with Notes. Each folder row has a
 download action that recursively fetches its contents, builds a ZIP archive
-and opens the Android share sheet, like the selected-file download. Tested
-against the local WebDAV mock, including nested folders.
+and opens the Android share sheet, like the selected-file download. The last
+listing of each visited folder is kept on disk: returning to the page shows it
+immediately, and only the refresh action (icon or pull-to-refresh) queries the
+server again. Tested against the local WebDAV mock, including nested folders.
 
 **Notes — full-screen editor.** The note editor is a full-screen screen with a
 back arrow, an editable title in the top bar, a preview/edit icon, a delete
@@ -150,9 +152,10 @@ first functional versions:
   With no selected calendar it does not load events and opens its settings;
   at least one calendar must be checked. It loads 60 days back and 180 days
   forward. Synchronisation skips the calendar-home discovery on refresh,
-  queries the selected calendars in parallel and keeps the last events in
-  memory while refreshing. Recurring events are not expanded and time zones
-  are partially handled. A tap on an empty half-hour slot in the Week view
+  queries the selected calendars in parallel and keeps the last result in
+  memory and on disk; reopening the page shows that cache and only the
+  explicit refresh action queries the server again. Recurring events are not
+  expanded and time zones are partially handled. A tap on an empty half-hour slot in the Week view
   opens a creation dialog (title, location, description, duration and target
   calendar) and writes a one-off VEVENT to the selected CalDAV calendar.
   Editing and deleting existing events, recurrence expansion and full
@@ -161,9 +164,11 @@ first functional versions:
   a day limit and calendar selection.
 - **Todo** supports add, complete and delete, stored locally; a task name can
   be up to 120 characters and is displayed on up to four lines.
-- **RSS** supports feeds, refresh and article opening; the list reloads after
-  the settings dialog is saved (even without change) and emptied feeds cannot
-  be repopulated by a fetch still in flight; there is no offline cache yet.
+- **RSS** supports feeds, refresh and article opening; articles are cached on
+  disk and shown when the page is reopened, so a fetch only runs when there is
+  no cache, after the settings dialog is saved, or on the refresh action (icon
+  or pull-to-refresh). Emptied feeds cannot be repopulated by a fetch still in
+  flight.
 - **TV guide** reads an XMLTV source (plain XML, GZIP or ZIP) and shows a
   channel-by-channel programme grid for today and the next day, with
   previous/next day navigation and programme details. The source defaults to
@@ -223,12 +228,15 @@ first functional versions:
   re-decoding the picture, older versions decode it once with a sample size,
   and at most four decodes run concurrently.
 - **Folders** uses the Storage Access Framework; the user chooses the root
-  folder. Search and font settings are not ported yet.
+  folder. Listings are kept in memory while the app runs, so returning to the
+  page does not re-read the tree unless the refresh action is used. Search and
+  font settings are not ported yet.
 
 Still not implemented: Android widgets (`AppWidgetHost`), background media
-service, RSS/TV offline caches, Nextcloud calendar edit/delete/recurrence,
-backup and dock. The TV guide, Kodi and Tvheadend pages keep their data in
-memory or in a local cache; they do not run background refreshes. The Home
+service, RSS/TV background updates, Nextcloud calendar edit/delete/recurrence,
+backup and dock. The pages that load remote data keep it in memory or in a
+local cache and do not run background refreshes: reopening a page reuses the
+cache until the refresh icon or pull-to-refresh is used. The Home
 widgets read the **system** call log, SMS, calendar and notifications (through
 a `NotificationListenerService` the user must enable in the system settings);
 other

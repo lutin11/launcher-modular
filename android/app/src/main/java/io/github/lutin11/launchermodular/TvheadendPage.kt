@@ -72,6 +72,49 @@ private data class TvheadendCancelTarget(val uuid: String, val title: String)
 
 private data class TvheadendRemoveTarget(val uuid: String, val title: String)
 
+private data class TvheadendCacheKey(
+    val baseUrl: String,
+    val user: String,
+    val maxChannels: Int
+)
+
+/**
+ * Keeps the last guide and recordings for the configured server so that
+ * swiping away from the page and back does not fetch them again. A change of
+ * server settings or the explicit refresh action forces a new request.
+ */
+private object TvheadendCache {
+
+    private var key: TvheadendCacheKey? = null
+    var guide: TvheadendGuide? = null
+    var recordings: TvheadendRecordings? = null
+
+    fun matches(settings: TvheadendSettings): Boolean =
+        key == keyOf(settings)
+
+    fun storeGuide(settings: TvheadendSettings, value: TvheadendGuide) {
+        switchTo(settings)
+        guide = value
+    }
+
+    fun storeRecordings(settings: TvheadendSettings, value: TvheadendRecordings) {
+        switchTo(settings)
+        recordings = value
+    }
+
+    private fun switchTo(settings: TvheadendSettings) {
+        val current = keyOf(settings)
+        if (key != current) {
+            key = current
+            guide = null
+            recordings = null
+        }
+    }
+
+    private fun keyOf(settings: TvheadendSettings) =
+        TvheadendCacheKey(settings.baseUrl, settings.user, settings.maxChannels)
+}
+
 @Composable
 fun TvheadendPage() {
     val context = LocalContext.current
@@ -80,8 +123,13 @@ fun TvheadendPage() {
     val zone = remember { ZoneId.systemDefault() }
     val today = remember { LocalDate.now(zone) }
     var settings by remember { mutableStateOf(store.load()) }
-    var guide by remember { mutableStateOf<TvheadendGuide?>(null) }
-    var recordings by remember { mutableStateOf<TvheadendRecordings?>(null) }
+    val cacheMatches = TvheadendCache.matches(settings)
+    var guide by remember(settings) {
+        mutableStateOf(TvheadendCache.guide.takeIf { cacheMatches })
+    }
+    var recordings by remember(settings) {
+        mutableStateOf(TvheadendCache.recordings.takeIf { cacheMatches })
+    }
     var tab by remember { mutableIntStateOf(0) }
     var selectedDate by remember { mutableStateOf(today) }
     var loading by remember { mutableStateOf(false) }
@@ -117,6 +165,7 @@ fun TvheadendPage() {
 
     fun loadGuide(clearMessage: Boolean = true) {
         val current = client ?: return
+        val currentSettings = settings
         val from = today.atStartOfDay(zone).toInstant().toEpochMilli()
         val to = today.plusDays(2).atStartOfDay(zone).toInstant().toEpochMilli()
         scope.launch {
@@ -126,19 +175,24 @@ fun TvheadendPage() {
                 messageIsError = false
             }
             val result = withContext(Dispatchers.IO) {
-                runCatching { current.guide(from, to, settings.maxChannels) }
+                runCatching {
+                    current.guide(from, to, currentSettings.maxChannels)
+                }
             }
             loading = false
-            result.onSuccess { guide = it }
-                .onFailure {
-                    message = errorMessage(it)
-                    messageIsError = true
-                }
+            result.onSuccess {
+                guide = it
+                TvheadendCache.storeGuide(currentSettings, it)
+            }.onFailure {
+                message = errorMessage(it)
+                messageIsError = true
+            }
         }
     }
 
     fun loadRecordings(clearMessage: Boolean = true) {
         val current = client ?: return
+        val currentSettings = settings
         scope.launch {
             loading = true
             if (clearMessage) {
@@ -149,11 +203,13 @@ fun TvheadendPage() {
                 runCatching { current.recordings() }
             }
             loading = false
-            result.onSuccess { recordings = it }
-                .onFailure {
-                    message = errorMessage(it)
-                    messageIsError = true
-                }
+            result.onSuccess {
+                recordings = it
+                TvheadendCache.storeRecordings(currentSettings, it)
+            }.onFailure {
+                message = errorMessage(it)
+                messageIsError = true
+            }
         }
     }
 

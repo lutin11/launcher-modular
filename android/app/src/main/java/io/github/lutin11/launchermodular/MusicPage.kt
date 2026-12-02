@@ -93,9 +93,10 @@ fun MusicPage(onRequestPermissions: (Array<String>) -> Unit) {
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                granted = context.hasPermission(musicPermission())
-                if (granted)
+                val nowGranted = context.hasPermission(musicPermission())
+                if (nowGranted && !granted)
                     viewModel.loadDirectory(force = true)
+                granted = nowGranted
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -231,7 +232,14 @@ fun MusicPage(onRequestPermissions: (Array<String>) -> Unit) {
             }
         }
 
-        Box(
+        RefreshableBox(
+            refreshing = !showPlaylists &&
+                viewModel.loading &&
+                viewModel.tracks.isNotEmpty(),
+            onRefresh = {
+                if (!showPlaylists)
+                    viewModel.loadDirectory(force = true)
+            },
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()

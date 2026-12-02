@@ -2,7 +2,118 @@
 
 Fichier de reprise en cas d'interruption. Mis à jour à chaque étape.
 
-## Demande en cours (réduction du fichier XMLTV à la sélection)
+## Demande en cours (dossiers Nextcloud + politique de rafraîchissement)
+
+1. [x] En-tête de la page « Dossiers Nextcloud » aligné sur les autres pages :
+       titre `headlineMedium`, marge 16 dp ; le dossier courant passe sous le
+       titre en 14 sp (graisse moyenne) avec la flèche de retour, au lieu
+       d'une ligne de 11 sp dans l'en-tête. Même traitement pour la page
+       « Dossiers » locale.
+2. [x] Plus de rafraîchissement systématique : cache par page et chargement
+       uniquement quand il n'y a pas encore de données. Le rafraîchissement
+       explicite reste l'icône de la barre et, sur les pages à liste, le
+       glissement vers le bas (`PullToRefreshBox`).
+       - `PageCache.kt` : cache mémoire de processus + `RefreshableBox`.
+       - Dossiers Nextcloud : cache disque par page
+         (`filesDir/nextcloud_folders_cache/<page>.json`, clé compte +
+         dossier de départ + chemin), chargé au retour sur la page ; invalidé
+         quand le compte ou le dossier de départ change.
+       - RSS : cache disque des articles (`filesDir/rss_articles.json`, clé =
+         liste des flux) ; rechargé au retour, après sauvegarde des réglages,
+         ou sur rafraîchissement explicite.
+       - Calendrier Nextcloud : utilise le cache existant au lieu de recharger
+         systématiquement.
+       - Tvheadend : guide + enregistrements en cache mémoire par serveur.
+       - Agenda local, Photos, Vidéos, Dossiers locaux : cache mémoire ; plus
+         de rechargement à chaque `ON_RESUME` (sauf perte/retour de
+         permission).
+       - Musique : plus de `loadDirectory(force = true)` à chaque `ON_RESUME`.
+       - TV guide : déjà en cache disque, inchangé.
+3. [x] Compilation / lint / émulateur / APK / documentation.
+4. [x] Bug trouvé en test et corrigé dans `RefreshableBox` : l'indicateur
+       Material3 de rafraîchissement restait figé à l'écran quand le
+       rafraîchissement se termine avant le dessin de l'animation de seuil
+       (réponse instantanée d'un cache ou d'un serveur local). Après la fin
+       du rafraîchissement, on attend la fin de l'animation en cours puis
+       `state.snapTo(0f)` pour ramener l'état au repos.
+
+### Vérifications émulateur `lm26` (lot en cours, serveur WebDAV factice 10.0.2.2:8080)
+
+- Dossiers Nextcloud : retour sur la page après aller-retour dans le pager =
+  0 PROPFIND ; redémarrage complet de l'app = 0 PROPFIND (cache disque) ;
+  icône rafraîchir = +1 ; glissement vers le bas = +1 ; entrée dans
+  `/Documents` = +1 ; retour à `/` = 0 (cache). En-tête vérifié : titre
+  aligné, chemin `/` visible sous le titre.
+- RSS : premier chargement écrit `files/rss_articles.json` ; redémarrage de
+  l'app = 0 nouveau GET, articles affichés ; aller-retour pager = 0 GET ;
+  icône et glissement = +1 GET chacun.
+- Vidéos / Agenda local : rendu correct, pas de rechargement systématique,
+  glissement vers le bas sans indicateur figé.
+- Indicateur figé : reproduction avec serveur instantané confirmée avant
+  correctif, disparu après correctif (pages Dossiers Nextcloud, RSS, Vidéos).
+- Artefact « HAUT » aperçu en capture : texte du fond d'écran de test
+  (image à bandes colorées déposée lors des tests fond d'écran), visible à
+  travers le fond translucide des pages — pas un bug de l'app.
+- Config de pages de l'émulateur restaurée (8 pages) après les tests.
+- `assembleDebug` OK ; `lintDebug` : 6 erreurs / 54 warnings (baseline).
+- Incohérence signalée par l'utilisateur : icône de rafraîchissement orange
+  sur la page Notes (elle servait d'indicateur « sync configurée »,
+  `LauncherApp.kt`) contre blanche ailleurs. Choix utilisateur : uniformiser
+  → tint `onBackground` comme sur toutes les pages ; l'état « non
+  configurée » reste signalé au clic. Vérifié sur l'émulateur : icône
+  blanche, `assembleDebug` + `lintDebug` (6/54) OK.
+- APK + SHA-256 dans `out/` :
+  `b15e2fa7929d8bba27922ed24f611e89d0be6bb77e28cd5d568c0c50cd31c446`
+  (remplace `7e226654…`, lui-même `1ee96115…`).
+
+## Lot horloge paysage (terminé, non commité)
+
+## Demande (horloge disproportionnée en paysage)
+
+1. [x] En mode paysage, l'horloge était disproportionnée et dépassait la
+       hauteur de l'écran. Deux causes distinctes :
+       - widget horloge de l'accueil (`HomePage.kt`, analogique par défaut) :
+         carré `fillMaxWidth().aspectRatio(1f)` dans une rangée aussi large
+         que l'écran → ~900 px de diamètre pour ~960 px de hauteur utile, le
+         cadran sortait de l'écran ; en paysage seulement, le diamètre est
+         plafonné à 45 % de la hauteur d'écran (`screenHeightDp`) et centré ;
+         portrait inchangé (`maxWidth`) ;
+       - page horloge (`ClockPage.kt`) : taille calculée uniquement sur la
+         largeur → dans une fenêtre large et basse, le texte dépassait la
+         hauteur. La taille est maintenant bornée aussi par la hauteur
+         disponible (ligne d'heure + ligne de date, mesurées par le
+         `TextMeasurer`) ; `sizePercent` s'applique aux deux axes ; portrait
+         inchangé.
+
+## Étapes (lot en cours)
+
+- [x] `HomePage.kt` : `BoxWithConstraints` + `LocalConfiguration` ; cap
+      paysage à 45 % de la hauteur, portrait `maxWidth` comme avant ; import
+      `aspectRatio` retiré (plus utilisé)
+- [x] `ClockPage.kt` : mesure (largeur, hauteur) à 100 sp, mesure de la ligne
+      de date, réduction itérative si le bloc dépasse la hauteur
+- [x] Compilation `assembleDebug` OK ; `lintDebug` : 6 erreurs / 54 warnings
+      (baseline stricte, rien de nouveau)
+- [x] Vérifications émulateur `lm26` (ci-dessous)
+- [x] APK + SHA-256 dans `out/` :
+      `1ee96115aaddb09e2bff72c64670903db9dc7e08f9557c0594b276a1e1af5574`
+
+## Vérifications émulateur `lm26` (lot en cours — horloge paysage)
+
+- Avant : en paysage, le cadran analogique de l'accueil mesurait ~900 px de
+  diamètre pour ~960 px de hauteur utile et sortait de l'écran ; la page
+  horloge restait dans l'écran sur ce 16:9 mais occupait 50 % de la hauteur.
+- Après : accueil paysage, cadran ~185 dp (≈ 400 px), entièrement visible
+  avec sa date ; page horloge paysage inchangée (477 px) et dans l'écran ;
+  portrait accueil et page horloge identiques à avant (captures comparées).
+- Garde-fou de la page horloge validé en abaissant temporairement le budget à
+  35 % de la hauteur : le texte passe de 477 à 233 px (facteur ensuite
+  restauré à 92 %, recompilé et revérifié).
+- Note : `wm size` réinitialise la rotation sur cet émulateur à chaque
+  changement ; les essais de fenêtre très large et basse ont été abandonnés
+  au profit du test du facteur.
+
+## Lot réduction du fichier XMLTV à la sélection (terminé)
 
 1. [x] Une fois les chaînes sélectionnées dans les réglages, réduire le
        fichier source reçu pour ne conserver que les chaînes sélectionnées.
@@ -30,7 +141,7 @@ Fichier de reprise en cas d'interruption. Mis à jour à chaque étape.
           sans ça le bouton Enregistrer tombait hors écran dès que la liste
           des chaînes (300 dp) était affichée sur écran court.
 
-## Étapes (lot en cours)
+## Étapes (lot réduction)
 
 - [x] `TvGuide.kt` : `pruneCache` / `pruneTo` ( XmlSerializer ) /
       `readPruneProgramme`, clé `KEY_RAW_CHANNELS`,

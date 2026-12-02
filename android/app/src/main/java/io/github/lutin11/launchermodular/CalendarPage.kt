@@ -110,6 +110,11 @@ private data class DeviceEvent(
     val allDay: Boolean
 )
 
+private data class DeviceCalendarData(
+    val calendars: List<DeviceCalendar>,
+    val events: List<DeviceEvent>
+)
+
 @Composable
 fun CalendarPage(onRequestPermissions: (Array<String>) -> Unit) {
     val context = LocalContext.current
@@ -117,8 +122,14 @@ fun CalendarPage(onRequestPermissions: (Array<String>) -> Unit) {
     val scope = rememberCoroutineScope()
     var settings by remember { mutableStateOf(store.load()) }
     var granted by remember { mutableStateOf(context.hasPermission(Manifest.permission.READ_CALENDAR)) }
-    var calendars by remember { mutableStateOf<List<DeviceCalendar>>(emptyList()) }
-    var events by remember { mutableStateOf<List<DeviceEvent>>(emptyList()) }
+    val cacheKey = "device_calendar:" + settings
+    val cachedData = remember(cacheKey) { cached<DeviceCalendarData>(cacheKey) }
+    var calendars by remember(cacheKey) {
+        mutableStateOf(cachedData?.calendars ?: emptyList())
+    }
+    var events by remember(cacheKey) {
+        mutableStateOf(cachedData?.events ?: emptyList())
+    }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var showSettings by remember { mutableStateOf(false) }
@@ -136,6 +147,7 @@ fun CalendarPage(onRequestPermissions: (Array<String>) -> Unit) {
             result.onSuccess { data ->
                 calendars = data.first
                 events = data.second
+                PageCache.put(cacheKey, DeviceCalendarData(data.first, data.second))
             }.onFailure {
                 error = context.getString(R.string.calendar_query_error)
             }
@@ -143,19 +155,19 @@ fun CalendarPage(onRequestPermissions: (Array<String>) -> Unit) {
     }
 
     LaunchedEffect(granted, settings) {
-        if (granted)
+        if (granted && PageCache.get(cacheKey) == null)
             load()
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, cacheKey) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 val nowGranted = context.hasPermission(Manifest.permission.READ_CALENDAR)
                 if (nowGranted != granted) {
+                    if (!nowGranted)
+                        PageCache.remove(cacheKey)
                     granted = nowGranted
-                } else if (nowGranted) {
-                    load()
                 }
             }
         }
@@ -221,79 +233,86 @@ fun CalendarPage(onRequestPermissions: (Array<String>) -> Unit) {
             }
         }
 
-        when {
-            !granted -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+        if (error != null && events.isNotEmpty()) {
+            Text(
+                text = error!!,
+                color = MaterialTheme.colorScheme.error,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+
+        RefreshableBox(
+            refreshing = loading && events.isNotEmpty(),
+            onRefresh = { load() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            when {
+                !granted -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.calendar_page_permission),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(onClick = {
+                            onRequestPermissions(arrayOf(Manifest.permission.READ_CALENDAR))
+                        }) {
+                            Text(stringResource(R.string.grant))
+                        }
+                    }
+                }
+                loading && events.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+                error != null && events.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = error!!,
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 13.sp
+                        )
+                        TextButton(onClick = { load() }) {
+                            Text(stringResource(R.string.retry))
+                        }
+                    }
+                }
+                events.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = stringResource(R.string.calendar_page_permission),
+                        text = if (calendars.isEmpty())
+                            stringResource(R.string.no_calendars_found)
+                        else
+                            stringResource(R.string.no_upcoming_events),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Button(onClick = {
-                        onRequestPermissions(arrayOf(Manifest.permission.READ_CALENDAR))
-                    }) {
-                        Text(stringResource(R.string.grant))
-                    }
                 }
-            }
-            loading -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator()
-            }
-            error != null -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = error!!,
-                        color = MaterialTheme.colorScheme.error,
-                        fontSize = 13.sp
-                    )
-                    TextButton(onClick = { load() }) {
-                        Text(stringResource(R.string.retry))
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    items(events) { event ->
+                        EventRow(
+                            event = event,
+                            onClick = { openEvent(event) }
+                        )
                     }
-                }
-            }
-            events.isEmpty() -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = if (calendars.isEmpty())
-                        stringResource(R.string.no_calendars_found)
-                    else
-                        stringResource(R.string.no_upcoming_events),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            else -> LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                contentPadding = PaddingValues(vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                items(events) { event ->
-                    EventRow(
-                        event = event,
-                        onClick = { openEvent(event) }
-                    )
                 }
             }
         }
