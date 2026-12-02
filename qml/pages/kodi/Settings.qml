@@ -1,13 +1,15 @@
 import QtQuick 2.12
-import QtQuick.Controls 2.2
 import Lomiri.Components 1.3
-import NetworkHelper 1.0
+import Lomiri.Components.Popups 1.3
 import SecureStore 1.0
 import "../../components"
-import "../../helpers/UrlGuard.js" as UrlGuard
+import "."
+import "KodiConfig.js" as KodiConfig
 
-// Settings of one Kodi remote page. The JSON-RPC endpoint is normally
-// /jsonrpc on Kodi's web server.
+// Settings of a Kodi page: management of the instances it can control
+// (create, edit, delete). The page itself shows the same list and connects
+// to an instance on demand; this page is also what the page management and
+// the context gear open (contract: pages/kodi/Settings.qml).
 SettingsPage {
     id: pageSettings
 
@@ -16,18 +18,11 @@ SettingsPage {
     property string pageUid: ""
     property string kodiPageName: i18n.tr("kodi")
 
+    property var instances: []
+    property string activeId: ""
+    property string pendingDeleteId: ""
     property string statusText: ""
     property bool statusIsError: false
-    property bool testing: false
-    property int testCounter: 0
-    property var testCallbacks: ({})
-
-    // Credentials over plain http to a machine outside the local network are
-    // readable in transit: warn the user where they type them.
-    property bool insecureCredentials:
-            serverField.text.trim().toLowerCase().indexOf("http://") === 0
-            && (userField.text.length > 0 || passwordField.text.length > 0)
-            && !UrlGuard.isLocalHostUrl(serverField.text.trim())
 
     function pageConfig() {
         if (pageUid.length > 0) {
@@ -43,162 +38,179 @@ SettingsPage {
         return ({})
     }
 
-    function endpoint() {
-        var value = serverField.text.trim().replace(/\/+$/, "")
-        if (value.length > 0 && !/\/jsonrpc$/i.test(value))
-            value += "/jsonrpc"
-        return value
+    function reloadInstances() {
+        var loaded = KodiConfig.fromConfig(pageConfig())
+        instances = loaded.instances
+        activeId = loaded.activeId
     }
 
-    function loadConfig() {
-        var config = pageConfig()
-        serverField.text = config.kodiUrl || ""
-        userField.text = config.kodiUser || ""
-        passwordField.text = config.kodiPassword || ""
+    function persistInstances() {
+        if (pageUid.length === 0)
+            return
+        launchermodular.setPageConfig(pageUid,
+            KodiConfig.toConfig(instances, activeId))
     }
 
-    function saveConfig() {
-        // The password is encrypted by setPageConfig. Without a usable key
-        // SecureStore refuses to encrypt: keep the previously stored password
-        // instead of writing a plain-text one, and say so.
-        if (passwordField.text.length > 0 && !SecureStore.keyReady()) {
-            statusText = i18n.tr("Secrets cannot be encrypted on this device. The password was not saved.")
-            statusIsError = true
-            launchermodular.setPageConfig(pageUid, {
-                "kodiUrl": serverField.text.trim().replace(/\/+$/, ""),
-                "kodiUser": userField.text,
-                "kodiPassword": pageConfig().kodiPassword || ""
+    function saveInstance(payload) {
+        var list = instances.slice()
+        var found = false
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].id === payload.id) {
+                // Without a usable encryption key the password cannot be
+                // stored: keep the one already saved for this instance.
+                var password = payload.password
+                if (password.length > 0 && !SecureStore.keyReady()) {
+                    password = list[i].password || ""
+                    statusText = i18n.tr("Secrets cannot be encrypted on this device. The password was not saved.")
+                    statusIsError = true
+                }
+                list[i] = {
+                    "id": list[i].id,
+                    "name": payload.name,
+                    "host": payload.host,
+                    "port": payload.port,
+                    "https": payload.https,
+                    "user": payload.user,
+                    "password": password
+                }
+                found = true
+                break
+            }
+        }
+        if (!found) {
+            list.push({
+                "id": KodiConfig.newId(),
+                "name": payload.name,
+                "host": payload.host,
+                "port": payload.port,
+                "https": payload.https,
+                "user": payload.user,
+                "password": SecureStore.keyReady() ? payload.password : ""
             })
-            return
         }
-        var config = {
-            "kodiUrl": serverField.text.trim().replace(/\/+$/, ""),
-            "kodiUser": userField.text,
-            "kodiPassword": passwordField.text
-        }
-        launchermodular.setPageConfig(pageUid, config)
+        instances = list
+        if (activeId.length === 0)
+            activeId = list[list.length - 1].id
+        persistInstances()
     }
 
-    function testConnection() {
-        if (testing)
-            return
-        testing = true
-        statusText = i18n.tr("Testing…")
-        statusIsError = false
-        testCounter++
-        var tag = "kodi-test-" + testCounter
-        testCallbacks[tag] = function (status, body) {
-            testing = false
-            var parsed = null
-            try { parsed = JSON.parse(body) } catch (error) { parsed = null }
-            if (status === 200 && parsed && !parsed.error)
-                statusText = i18n.tr("Connection successful")
-            else if (status === 401)
-                statusText = i18n.tr("Authentication failed")
-            else if (status === 0)
-                statusText = i18n.tr("Network error")
-            else if (parsed && parsed.error)
-                statusText = parsed.error.message || i18n.tr("Kodi refused the request")
-            else
-                statusText = i18n.tr("Server answered HTTP %1").arg(status)
-            statusIsError = !(status === 200 && parsed && !parsed.error)
+    function deleteInstance(id) {
+        var list = []
+        for (var i = 0; i < instances.length; i++) {
+            if (instances[i].id !== id)
+                list.push(instances[i])
         }
-        var headers = "Content-Type: application/json"
-        if (userField.text.length > 0 || passwordField.text.length > 0)
-            headers += "\nAuthorization: Basic " + Qt.btoa(userField.text + ":" + passwordField.text)
-        NetworkHelper.sendRequest(tag, "POST", endpoint(),
-            JSON.stringify({ jsonrpc: "2.0", id: 1, method: "JSONRPC.Ping", params: {} }),
-            headers)
+        instances = list
+        if (activeId === id)
+            activeId = list.length > 0 ? list[0].id : ""
+        persistInstances()
     }
 
-    Connections {
-        target: NetworkHelper
-        function onRequestFinished(tag, status, body) {
-            if (testCallbacks[tag]) {
-                var callback = testCallbacks[tag]
-                delete testCallbacks[tag]
-                callback(status, body)
+    function openEditor(instanceOrNull) {
+        PopupUtils.open(instanceEditorComponent, pageSettings, {
+            "instance": instanceOrNull,
+            "onSave": saveInstance
+        })
+    }
+
+    Component {
+        id: instanceEditorComponent
+        InstanceEditor { }
+    }
+
+    Component {
+        id: deleteInstanceDialog
+        Dialog {
+            id: deleteInstanceDialogue
+            title: i18n.tr("Delete configuration")
+            text: {
+                var inst = KodiConfig.byId(pageSettings.instances, pageSettings.pendingDeleteId)
+                return inst && inst.name.length > 0
+                       ? i18n.tr("Remove %1?").arg(inst.name)
+                       : i18n.tr("Remove this Kodi configuration?")
+            }
+
+            // Buttons wrapped in an Item: the Dialog's implicit Column
+            // refuses anchored children, which broke their hit-testing.
+            Item {
+                width: parent.width
+                height: units.gu(4)
+
+                Button {
+                    anchors.left: parent.left
+                    height: units.gu(4)
+                    width: (parent.width/2)-units.gu(2)
+                    text: i18n.tr("Delete")
+                    color: Theme.palette.normal.negative
+                    onClicked: {
+                        pageSettings.deleteInstance(pageSettings.pendingDeleteId)
+                        pageSettings.pendingDeleteId = ""
+                        PopupUtils.close(deleteInstanceDialogue)
+                    }
+                }
+                Button {
+                    anchors.right: parent.right
+                    height: units.gu(4)
+                    width: (parent.width/2)-units.gu(2)
+                    text: i18n.tr("Cancel")
+                    onClicked: {
+                        pageSettings.pendingDeleteId = ""
+                        PopupUtils.close(deleteInstanceDialogue)
+                    }
+                }
             }
         }
     }
 
     headerTitle: i18n.tr("Kodi settings")
-    backHandler: function() {
-        saveConfig()
-        pageStack.pop()
+
+    Component.onCompleted: reloadInstances()
+
+    Label {
+        width: parent.width - units.gu(4)
+        x: units.gu(2)
+        wrapMode: Text.WordWrap
+        color: "#AEA79F"
+        text: i18n.tr("In Kodi, enable Settings → Services → Control → Allow remote control via HTTP.")
     }
 
-    Component.onCompleted: loadConfig()
+    Label {
+        width: parent.width - units.gu(4)
+        x: units.gu(2)
+        wrapMode: Text.WordWrap
+        visible: pageSettings.statusText.length > 0
+        color: pageSettings.statusIsError ? "#E95420" : "#AEA79F"
+        text: pageSettings.statusText
+    }
 
-    SettingsSection {
-        title: i18n.tr("Kodi web server")
-        description: i18n.tr("Kodi must allow remote control through its web server. The address usually ends with :8080; /jsonrpc is appended automatically.")
+    Label {
+        width: parent.width - units.gu(4)
+        x: units.gu(2)
+        visible: pageSettings.instances.length === 0
+        color: "#FFFFFF"
+        text: i18n.tr("No Kodi configured yet. Add one to control it from this page.")
+    }
 
-        SettingsCard {
-            Column {
-                width: parent.width
-                spacing: units.gu(1.2)
-
-                Label { text: i18n.tr("Server URL"); color: "#FFFFFF" }
-                LauncherTextField {
-                    id: serverField
-                    width: parent.width
-                    placeholderText: "http://kodi:8080"
-                    inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoPredictiveText
-                }
-
-                Label { text: i18n.tr("Username (optional)"); color: "#FFFFFF" }
-                LauncherTextField {
-                    id: userField
-                    width: parent.width
-                    inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
-                }
-
-                Label { text: i18n.tr("Password (optional)"); color: "#FFFFFF" }
-                LauncherTextField {
-                    id: passwordField
-                    width: parent.width
-                    echoMode: TextInput.Password
-                    inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
-                }
-
-                Label {
-                    width: parent.width
-                    visible: pageSettings.insecureCredentials
-                    wrapMode: Text.WordWrap
-                    color: "#E95420"
-                    text: i18n.tr("Credentials would be sent unencrypted. Use an https address, or a password dedicated to this device.")
-                }
-
-                Row {
-                    width: parent.width
-                    spacing: units.gu(1)
-                    Button {
-                        width: (parent.width - units.gu(1)) / 2
-                        text: i18n.tr("Test connection")
-                        color: "#0E8420"
-                        enabled: !testing
-                        onClicked: pageSettings.testConnection()
-                    }
-                    Button {
-                        width: (parent.width - units.gu(1)) / 2
-                        text: i18n.tr("Save")
-                        onClicked: {
-                            pageSettings.saveConfig()
-                            pageSettings.statusText = i18n.tr("Saved")
-                            pageSettings.statusIsError = false
-                        }
-                    }
-                }
-
-                Label {
-                    width: parent.width
-                    visible: text.length > 0
-                    wrapMode: Text.WordWrap
-                    color: pageSettings.statusIsError ? "#E95420" : "#AEA79F"
-                    text: pageSettings.statusText
-                }
-            }
+    InstanceList {
+        width: parent.width - units.gu(4)
+        x: units.gu(2)
+        instances: pageSettings.instances
+        activeId: pageSettings.activeId
+        unnamedLabel: i18n.tr("Kodi")
+        // From here the rows only edit: connecting happens on the Kodi page.
+        onActivated: pageSettings.openEditor(KodiConfig.byId(pageSettings.instances, instanceId))
+        onEditRequested: pageSettings.openEditor(KodiConfig.byId(pageSettings.instances, instanceId))
+        onRemoveRequested: {
+            pageSettings.pendingDeleteId = instanceId
+            PopupUtils.open(deleteInstanceDialog)
         }
+    }
+
+    Button {
+        x: units.gu(2)
+        width: parent.width - units.gu(4)
+        text: i18n.tr("+ Add a configuration")
+        color: "#E95420"
+        onClicked: pageSettings.openEditor(null)
     }
 }
