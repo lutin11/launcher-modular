@@ -187,6 +187,59 @@ Rectangle {
         }
     }
 
+    // Deleting a page is destructive: ask first, in the guide's format (the
+    // destructive button first, semantic negative colour; Cancel grey).
+    // The index is captured when the dialog opens, the list can be rebuilt
+    // while the dialog is up.
+    property int pendingDeleteIndex: -1
+
+    Component {
+        id: deletePageDialog
+        Dialog {
+            id: deletePageDialogue
+            title: i18n.tr("Delete page")
+            text: pagesModal.pendingDeleteIndex >= 0
+                  && pagesModal.pendingDeleteIndex < launchermodular.pageModel.count
+                  ? i18n.tr("Remove %1 from the launcher?").arg(
+                        i18n.tr(launchermodular.pageModel.get(pagesModal.pendingDeleteIndex)
+                            .name.split(".")[0]))
+                  : i18n.tr("Remove this page from the launcher?")
+
+            // Buttons wrapped in an Item: the Dialog's implicit Column
+            // refuses anchored children ("Column will not function"), which
+            // broke the hit-testing of the buttons.
+            Item {
+                width: parent.width
+                height: units.gu(4)
+
+                Button {
+                    anchors.left: parent.left
+                    height: units.gu(4)
+                    width: (parent.width/2)-units.gu(2)
+                    text: i18n.tr("Delete")
+                    // Lomiri Button.color takes a colour value: the semantic
+                    // negative colour of the guide (audit U7).
+                    color: Theme.palette.normal.negative
+                    onClicked: {
+                        pagesModal.removePage(pagesModal.pendingDeleteIndex)
+                        pagesModal.pendingDeleteIndex = -1
+                        PopupUtils.close(deletePageDialogue)
+                    }
+                }
+                Button {
+                    anchors.right: parent.right
+                    height: units.gu(4)
+                    width: (parent.width/2)-units.gu(2)
+                    text: i18n.tr("Cancel")
+                    onClicked: {
+                        pagesModal.pendingDeleteIndex = -1
+                        PopupUtils.close(deletePageDialogue)
+                    }
+                }
+            }
+        }
+    }
+
     /* **************************** contenu **************************** */
 
     // Dim backdrop: a click outside the panel closes the modal.
@@ -313,6 +366,19 @@ Rectangle {
                                     enabled: parent.enabledMove
                                     onClicked: pagesModal.movePage(pageIndex, modelData)
                                 }
+
+                                // Keyboard: Tab reaches each chevron, Enter or
+                                // Space moves the page like a click.
+                                activeFocusOnTab: enabledMove
+                                Accessible.role: Accessible.Button
+                                Accessible.name: modelData === -1 ? i18n.tr("Move up")
+                                                                  : i18n.tr("Move down")
+                                Keys.onReturnPressed: pagesModal.movePage(pageIndex, modelData)
+                                Keys.onSpacePressed: pagesModal.movePage(pageIndex, modelData)
+                                FocusFrame {
+                                    target: parent
+                                    radiusGu: 0.5
+                                }
                             }
                         }
 
@@ -332,9 +398,31 @@ Rectangle {
                                 height: units.gu(2)
                             }
 
+                            function requestDelete() {
+                                pagesModal.pendingDeleteIndex = index
+                                // Parented to the modal: opened on the
+                                // default layer the dialog would sit
+                                // behind the modal panel.
+                                PopupUtils.open(deletePageDialog, pagesModal)
+                            }
+
                             MouseArea {
                                 anchors.fill: parent
-                                onClicked: pagesModal.removePage(index)
+                                // Touch target gu(6) (audit U5).
+                                anchors.margins: units.gu(-1)
+                                onClicked: parent.requestDelete()
+                            }
+
+                            // Keyboard: Enter on this stop opens the same
+                            // confirmation as the click.
+                            activeFocusOnTab: visible
+                            Accessible.role: Accessible.Button
+                            Accessible.name: i18n.tr("Delete page")
+                            Keys.onReturnPressed: requestDelete()
+                            Keys.onSpacePressed: requestDelete()
+                            FocusFrame {
+                                target: parent
+                                radiusGu: 0.5
                             }
                         }
                     }
@@ -357,56 +445,82 @@ Rectangle {
                 Repeater {
                     model: availableModel
 
-                    delegate: RowLayout {
+                    delegate: Item {
                         width: modalColumn.width
                         height: units.gu(5)
-                        spacing: units.gu(1)
 
-                        Image {
-                            source: pagesModal.iconUrl(iconSource)
-                            sourceSize.width: units.gu(3)
-                            sourceSize.height: units.gu(3)
-                            fillMode: Image.PreserveAspectFit
-                            asynchronous: true
-                            Layout.preferredWidth: units.gu(4)
-                            Layout.preferredHeight: units.gu(3)
+                        function addThisPage() {
+                            if (custom) {
+                                // Parented to the modal, like the delete
+                                // confirmation: the default layer is behind it.
+                                PopupUtils.open(customPageConfirmDialog, pagesModal, {
+                                    "pageFileName": fileName,
+                                    "pageDirectory": directory,
+                                    "pageIcon": iconSource
+                                })
+                            } else {
+                                pagesModal.addPage(fileName, baseName, directory, iconSource)
+                            }
                         }
 
-                        Label {
-                            text: i18n.tr(baseName)
-                            color: "#FFFFFF"
-                            font.pixelSize: units.gu(2)
-                            elide: Text.ElideRight
-                            Layout.fillWidth: true
+                        // The whole row adds the page, not only the small
+                        // affordance on its right: a click anywhere on the
+                        // line used to do nothing, which read as a dead
+                        // control.
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: parent.addThisPage()
                         }
 
-                        // Orange chevron: adds the page to the launcher.
-                        Rectangle {
-                            width: units.gu(4)
-                            height: units.gu(4)
-                            color: "transparent"
-                            Layout.alignment: Qt.AlignVCenter
+                        // Keyboard: Tab stops on the row, Enter or Space adds
+                        // the page.
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: i18n.tr(baseName)
+                        Keys.onReturnPressed: addThisPage()
+                        Keys.onSpacePressed: addThisPage()
+                        FocusFrame {
+                            target: parent
+                            radiusGu: 0.5
+                        }
 
-                            Icon {
-                                anchors.centerIn: parent
-                                name: "go-up"
-                                color: "#E95420"
-                                width: units.gu(2)
-                                height: units.gu(2)
+                        RowLayout {
+                            anchors.fill: parent
+                            spacing: units.gu(1)
+
+                            Image {
+                                source: pagesModal.iconUrl(iconSource)
+                                sourceSize.width: units.gu(3)
+                                sourceSize.height: units.gu(3)
+                                fillMode: Image.PreserveAspectFit
+                                asynchronous: true
+                                Layout.preferredWidth: units.gu(4)
+                                Layout.preferredHeight: units.gu(3)
                             }
 
-                            MouseArea {
-                                anchors.fill: parent
-                                onClicked: {
-                                    if (custom) {
-                                        PopupUtils.open(customPageConfirmDialog, {
-                                            "pageFileName": fileName,
-                                            "pageDirectory": directory,
-                                            "pageIcon": iconSource
-                                        })
-                                    } else {
-                                        pagesModal.addPage(fileName, baseName, directory, iconSource)
-                                    }
+                            Label {
+                                text: i18n.tr(baseName)
+                                color: "#FFFFFF"
+                                font.pixelSize: units.gu(2)
+                                elide: Text.ElideRight
+                                Layout.fillWidth: true
+                            }
+
+                            // Orange plus: adds the page to the launcher. A
+                            // chevron read as a navigation affordance and
+                            // gave the impression the row was inert.
+                            Rectangle {
+                                width: units.gu(4)
+                                height: units.gu(4)
+                                color: "transparent"
+                                Layout.alignment: Qt.AlignVCenter
+
+                                Icon {
+                                    anchors.centerIn: parent
+                                    name: "list-add"
+                                    color: "#E95420"
+                                    width: units.gu(2)
+                                    height: units.gu(2)
                                 }
                             }
                         }

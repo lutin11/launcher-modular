@@ -124,7 +124,7 @@ Page {
                             }
                             // A personal page is code that runs with the
                             // rights of the launcher: confirm before adding.
-                            PopupUtils.open(customPageConfirmDialog, {
+                            PopupUtils.open(customPageConfirmDialog, pageSettings, {
                                 "pageFileName": fileName,
                                 "pageBaseName": fileBaseName
                             })
@@ -253,6 +253,60 @@ Page {
         }
     }
 
+    // Index of the page waiting for the deletion confirmation, -1 when none.
+    // The index is captured when the dialog opens because grid delegates can
+    // be recycled while the dialog is up.
+    property int pendingDeleteIndex: -1
+
+    // Guide format for destructive actions (audit U7): the destructive button
+    // carries the semantic negative colour and comes first, the secondary
+    // "Cancel" stays grey.
+    Component {
+        id: deletePageDialog
+        Dialog {
+            id: deletePageDialogue
+            title: i18n.tr("Delete page")
+            text: pageSettings.pendingDeleteIndex >= 0
+                  && pageSettings.pendingDeleteIndex < launchermodular.pageModel.count
+                  ? i18n.tr("Remove %1 from the launcher?").arg(
+                        i18n.tr(launchermodular.pageModel.get(pageSettings.pendingDeleteIndex)
+                            .name.split(".")[0]))
+                  : i18n.tr("Remove this page from the launcher?")
+
+            Button {
+                text: i18n.tr("Delete")
+                // Lomiri Button.color takes a colour value: the semantic
+                // negative colour of the guide (audit U7).
+                color: Theme.palette.normal.negative
+                onClicked: {
+                    var index = pageSettings.pendingDeleteIndex
+                    pageSettings.pendingDeleteIndex = -1
+                    PopupUtils.close(deletePageDialogue)
+                    if (index < 0 || index >= launchermodular.pageModel.count)
+                        return
+                    // A Home page is required: never delete the last one.
+                    if (launchermodular.pageModel.get(index).name.split(".")[0].toLowerCase() === "home"
+                            && pageSettings.homeCount() <= 1)
+                        return
+                    if (index === pageSettings.selectedIndex)
+                        pageSettings.selectedIndex = -1
+                    else if (index < pageSettings.selectedIndex)
+                        pageSettings.selectedIndex--
+                    launchermodular.pageModel.remove(index)
+                }
+            }
+
+            Button {
+                text: i18n.tr("Cancel")
+                color: Theme.palette.normal.overlaySecondaryText
+                onClicked: {
+                    pageSettings.pendingDeleteIndex = -1
+                    PopupUtils.close(deletePageDialogue)
+                }
+            }
+        }
+    }
+
     // Index of the page selected for reordering, -1 when none. A long press
     // selects a page; the arrows above the list then move it.
     property int selectedIndex: -1
@@ -311,11 +365,16 @@ Page {
                     anchors.leftMargin: units.gu(2)
                     anchors.verticalCenter: parent.verticalCenter
                     visible: pageSettings.hasSelectedPage
-                    color: pageSettings.canMoveLeft ? "#ffffff" : "#666666"
+                    // Disabled state is conveyed by opacity alone (audit U6:
+                    // no hard-coded grey on themed icons).
                     opacity: pageSettings.canMoveLeft ? 1 : 0.5
+                    Accessible.name: i18n.tr("Move page left")
 
                     MouseArea {
                         anchors.fill: parent
+                        // Touch target gu(6) (audit U5), negative margins grow
+                        // the MouseArea beyond the icon.
+                        anchors.margins: units.gu(-1)
                         enabled: pageSettings.canMoveLeft
                         onClicked: pageSettings.moveSelectedPage(-1)
                     }
@@ -337,11 +396,15 @@ Page {
                     anchors.rightMargin: units.gu(2)
                     anchors.verticalCenter: parent.verticalCenter
                     visible: pageSettings.hasSelectedPage
-                    color: pageSettings.canMoveRight ? "#ffffff" : "#666666"
+                    // Disabled state is conveyed by opacity alone (audit U6).
                     opacity: pageSettings.canMoveRight ? 1 : 0.5
+                    Accessible.name: i18n.tr("Move page right")
 
                     MouseArea {
                         anchors.fill: parent
+                        // Touch target gu(6) (audit U5), negative margins grow
+                        // the MouseArea beyond the icon.
+                        anchors.margins: units.gu(-1)
                         enabled: pageSettings.canMoveRight
                         onClicked: pageSettings.moveSelectedPage(1)
                     }
@@ -450,15 +513,18 @@ Page {
 
                         MouseArea {
                             anchors.fill: parent
-                            onClicked:{
+                            // Enlarge the touch target from gu(4) to gu(6)
+                            // without moving the icon (audit U5): negative
+                            // margins grow the MouseArea beyond the icon.
+                            anchors.margins: units.gu(-1)
+                            onClicked: {
                                 if (name.split(".")[0].toLowerCase() === "home"
                                         && pageSettings.homeCount() <= 1)
                                     return
-                                if (index === pageSettings.selectedIndex)
-                                    pageSettings.selectedIndex = -1
-                                else if (index < pageSettings.selectedIndex)
-                                    pageSettings.selectedIndex--
-                                launchermodular.pageModel.remove(index)
+                                // Deleting a page is destructive: ask first
+                                // (audit U7).
+                                pageSettings.pendingDeleteIndex = index
+                                PopupUtils.open(deletePageDialog)
                             }
                         }
 

@@ -98,6 +98,27 @@ Item {
         return i18n.tr("This internal page cannot be opened. Only pages of this launcher and of the personal pages directory can be linked.")
     }
 
+    // Shown when a shortcut cannot be started or an app cannot be uninstalled.
+    // A console message alone leaves the user clicking on nothing (audit U8).
+    Component {
+        id: launchFailedDialog
+        Dialog {
+            id: launchFailedDialogue
+            property string failedTitle: i18n.tr("Cannot start")
+            property string failedText: ""
+            title: failedTitle
+            width: parent.width
+            text: failedText
+
+            Button {
+                width: parent.width
+                height: units.gu(4)
+                text: i18n.tr("Close")
+                onClicked: PopupUtils.close(launchFailedDialogue)
+            }
+        }
+    }
+
     Connections {
         target: Terminalaccess
         function onNeedSudoPassword() { PopupUtils.open(authenticationDialog) }
@@ -548,6 +569,8 @@ Item {
                             LibertineLauncher.launchLibertineApp(container, action);
                         } else {
                             console.log("Libertine launch skipped: lomiri-app-launch or container missing")
+                            PopupUtils.open(launchFailedDialog,
+                                            {"failedText": i18n.tr("This application runs in a Libertine container. lomiri-app-launch or the container is not available on this system.")})
                         }
                     } else if(action.startsWith("application:///")) {
                         // On Ubuntu Touch the application:/// scheme is handled
@@ -558,6 +581,8 @@ Item {
                             Qt.openUrlExternally(action);
                         } else if (!AppHandler.launchApp(action)) {
                             console.log("Launch failed for " + action);
+                            PopupUtils.open(launchFailedDialog,
+                                            {"failedText": i18n.tr("The application could not be started.")})
                         }
                     } else if(action.startsWith("terminal:///")) {
                         var actionterm = action.replace(/^terminal:\/\/\//, "")
@@ -719,9 +744,15 @@ Item {
                                                             Terminalaccess.run("sudo -S click unregister --user=phablet " + packageName)
                                                         } else {
                                                             console.log("Uninstall refused for invalid package name")
+                                                            PopupUtils.open(launchFailedDialog,
+                                                                            {"failedTitle": i18n.tr("Cannot uninstall"),
+                                                                             "failedText": i18n.tr("The package name of this application is invalid, uninstalling it was refused.")})
                                                         }
                                                     } else {
                                                         console.log("Uninstall skipped: click tool not available")
+                                                        PopupUtils.open(launchFailedDialog,
+                                                                        {"failedTitle": i18n.tr("Cannot uninstall"),
+                                                                         "failedText": i18n.tr("Uninstalling applications is only possible on Ubuntu Touch (the click tool is not available here).")})
                                                     }
 
                                                 } else {

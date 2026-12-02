@@ -16,6 +16,8 @@ QControls.TextArea {
     selectionColor: "#E95420"
     selectedTextColor: "#FFFFFF"
     selectByMouse: true
+    // Keyboard navigation: Tab must be able to stop on every form field.
+    activeFocusOnTab: true
     leftPadding: units.gu(1)
     rightPadding: units.gu(1)
     topPadding: units.gu(0.6)

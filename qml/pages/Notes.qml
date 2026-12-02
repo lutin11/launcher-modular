@@ -1,6 +1,7 @@
 import QtQuick 2.12
 import Lomiri.Components 1.3
 import Lomiri.Components.Popups 1.3
+import "../components"
 import "notes"
 import "notes/markdown.js" as Markdown
 
@@ -409,15 +410,23 @@ Item {
         delegate: Item {
             width: notesList.width
             height: noteCard.height + units.gu(1)
+            // Keyboard: Enter opens the note, like a tap on the card.
+            activeFocusOnTab: true
+            Accessible.role: Accessible.Button
+            Accessible.name: model.title.length > 0 ? model.title : i18n.tr("Untitled")
+            Keys.onReturnPressed: notesPage.openNote(model.id)
+            Keys.onSpacePressed: notesPage.openNote(model.id)
 
             Rectangle {
                 id: noteCard
                 width: parent.width
                 height: noteContent.height + units.gu(2)
-                radius: units.gu(0.8)
-                color: "#1A1A1A"
+                radius: units.gu(0.6)
+                // Same row surface as the highlighted lines of the Nextcloud
+                // calendar settings: orange tint, thin orange border.
+                color: "#26E95420"
                 border.width: units.dp(1)
-                border.color: "#22FFFFFF"
+                border.color: "#33E95420"
 
                 Column {
                     id: noteContent
@@ -432,7 +441,9 @@ Item {
                     Label {
                         width: parent.width
                         text: model.title.length > 0 ? model.title : i18n.tr("Untitled")
-                        color: launchermodular.settings.textColor
+                        // Orange title, like the instance rows of Kodi and
+                        // the highlighted lines of the calendar settings.
+                        color: "#E95420"
                         font.pixelSize: units.gu(1.8)
                         font.bold: true
                         elide: Text.ElideRight
@@ -453,6 +464,10 @@ Item {
             MouseArea {
                 anchors.fill: parent
                 onClicked: notesPage.openNote(model.id)
+            }
+
+            FocusFrame {
+                target: noteCard
             }
         }
     }

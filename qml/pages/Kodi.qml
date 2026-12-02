@@ -1,9 +1,19 @@
 import QtQuick 2.12
 import QtQuick.Layouts 1.12
 import Lomiri.Components 1.3
+import Lomiri.Components.Popups 1.3
 import NetworkHelper 1.0
+import SecureStore 1.0
+import "../components"
+import "kodi"
+import "kodi/KodiConfig.js" as KodiConfig
 
-// Remote control for Kodi through its JSON-RPC API.
+// Remote control for Kodi through its JSON-RPC API, with several Kodi
+// instances per page. The page opens on the list of the configured
+// instances (no connection is made before the user chooses one); tapping a
+// row connects the controls to that instance. Instances are edited in a
+// dialog and stored in the per-page configuration, passwords encrypted by
+// the launcher's SecureStore.
 Item {
     id: kodi
     anchors.fill: parent
@@ -19,6 +29,17 @@ Item {
     property var callbacks: ({})
     property int requestCounter: 0
     property string nowPlaying: ""
+
+    // Model of the page: see kodi/KodiConfig.js.
+    property var instances: []
+    property string activeId: ""
+    // false: instance list; true: controls of the active instance.
+    property bool showControls: false
+    // Volume/mute of the active instance, read from Kodi on connect.
+    property int volume: 50
+    property bool muted: false
+    // Set when the page config changes elsewhere (settings page saved).
+    property int configRevision: launchermodular.pageConfigRevision
 
     // Opaque page background: the pushed page otherwise shows Home through.
     Rectangle { anchors.fill: parent; color: "#111111" }
@@ -37,18 +58,153 @@ Item {
         return ({})
     }
 
-    function endpoint(config) {
-        var value = String((config && config.kodiUrl) || "").trim().replace(/\/+$/, "")
-        if (value.length > 0 && !/\/jsonrpc$/i.test(value))
-            value += "/jsonrpc"
-        return value
+    function reloadInstances() {
+        var loaded = KodiConfig.fromConfig(pageConfig())
+        instances = loaded.instances
+        activeId = loaded.activeId
+        if (instances.length === 0)
+            showControls = false
+    }
+
+    function persistInstances() {
+        if (pageUid.length === 0)
+            return
+        launchermodular.setPageConfig(pageUid,
+            KodiConfig.toConfig(instances, activeId))
+    }
+
+    function activeInstance() {
+        return KodiConfig.byId(instances, activeId)
+    }
+
+    // Payload of the editor dialog: update in place or append, then persist.
+    function saveInstance(payload) {
+        var list = instances.slice()
+        var found = false
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].id === payload.id) {
+                // Without a usable encryption key the password cannot be
+                // stored: keep the one already saved for this instance.
+                var password = payload.password
+                if (password.length > 0 && !SecureStore.keyReady()) {
+                    password = list[i].password || ""
+                    statusText = i18n.tr("Secrets cannot be encrypted on this device. The password was not saved.")
+                    statusIsError = true
+                }
+                list[i] = {
+                    "id": list[i].id,
+                    "name": payload.name,
+                    "host": payload.host,
+                    "port": payload.port,
+                    "https": payload.https,
+                    "user": payload.user,
+                    "password": password
+                }
+                found = true
+                break
+            }
+        }
+        if (!found) {
+            list.push({
+                "id": KodiConfig.newId(),
+                "name": payload.name,
+                "host": payload.host,
+                "port": payload.port,
+                "https": payload.https,
+                "user": payload.user,
+                "password": SecureStore.keyReady() ? payload.password : ""
+            })
+        }
+        instances = list
+        if (activeId.length === 0)
+            activeId = list[list.length - 1].id
+        persistInstances()
+    }
+
+    function deleteInstance(id) {
+        var list = []
+        for (var i = 0; i < instances.length; i++) {
+            if (instances[i].id !== id)
+                list.push(instances[i])
+        }
+        instances = list
+        if (activeId === id) {
+            activeId = list.length > 0 ? list[0].id : ""
+            showControls = false
+        }
+        persistInstances()
+    }
+
+    // Tapping a row: only then the page connects (no probe on display).
+    function openInstance(id) {
+        activeId = id
+        persistInstances()
+        showControls = true
+        refreshStatus()
+    }
+
+    property string pendingDeleteId: ""
+    Component {
+        id: deleteInstanceDialog
+        Dialog {
+            id: deleteInstanceDialogue
+            title: i18n.tr("Delete configuration")
+            text: {
+                var inst = KodiConfig.byId(kodi.instances, kodi.pendingDeleteId)
+                return inst && inst.name.length > 0
+                       ? i18n.tr("Remove %1?").arg(inst.name)
+                       : i18n.tr("Remove this Kodi configuration?")
+            }
+
+            // Buttons wrapped in an Item: the Dialog's implicit Column
+            // refuses anchored children, which broke their hit-testing.
+            Item {
+                width: parent.width
+                height: units.gu(4)
+
+                Button {
+                    anchors.left: parent.left
+                    height: units.gu(4)
+                    width: (parent.width/2)-units.gu(2)
+                    text: i18n.tr("Delete")
+                    color: Theme.palette.normal.negative
+                    onClicked: {
+                        kodi.deleteInstance(kodi.pendingDeleteId)
+                        kodi.pendingDeleteId = ""
+                        PopupUtils.close(deleteInstanceDialogue)
+                    }
+                }
+                Button {
+                    anchors.right: parent.right
+                    height: units.gu(4)
+                    width: (parent.width/2)-units.gu(2)
+                    text: i18n.tr("Cancel")
+                    onClicked: {
+                        kodi.pendingDeleteId = ""
+                        PopupUtils.close(deleteInstanceDialogue)
+                    }
+                }
+            }
+        }
+    }
+
+    Component {
+        id: instanceEditorComponent
+        InstanceEditor { }
+    }
+
+    function openEditor(instanceOrNull) {
+        PopupUtils.open(instanceEditorComponent, kodi, {
+            "instance": instanceOrNull,
+            "onSave": kodi.saveInstance
+        })
     }
 
     function request(method, params, callback) {
-        var config = pageConfig()
-        var url = endpoint(config)
+        var inst = activeInstance()
+        var url = KodiConfig.endpoint(inst)
         if (url.length === 0) {
-            statusText = i18n.tr("Configure the Kodi server in this page's settings.")
+            statusText = i18n.tr("Add a Kodi configuration first.")
             statusIsError = true
             return
         }
@@ -56,10 +212,10 @@ Item {
         var tag = "kodi-" + requestCounter
         callbacks[tag] = callback
         var headers = "Content-Type: application/json"
-        if ((config.kodiUser && config.kodiUser.length > 0)
-                || (config.kodiPassword && config.kodiPassword.length > 0))
+        if ((inst.user && inst.user.length > 0)
+                || (inst.password && inst.password.length > 0))
             headers += "\nAuthorization: Basic "
-                    + Qt.btoa((config.kodiUser || "") + ":" + (config.kodiPassword || ""))
+                    + Qt.btoa((inst.user || "") + ":" + (inst.password || ""))
         NetworkHelper.sendRequest(tag, "POST", url,
             JSON.stringify({ jsonrpc: "2.0", id: requestCounter, method: method,
                              params: params || {} }), headers)
@@ -106,12 +262,13 @@ Item {
                 connected = false
                 statusText = status === 401 ? i18n.tr("Authentication failed")
                                              : status === 0 ? i18n.tr("Network error")
-                                                            : i18n.tr("Kodi did not answer")
+                                                            : i18n.tr("Could not reach Kodi. Check the address and the web server.")
                 statusIsError = true
                 return
             }
             connected = true
             statusIsError = false
+            readVolume()
             request("Player.GetActivePlayers", {}, function (activeStatus, activeBody) {
                 var active = null
                 try { active = JSON.parse(activeBody) } catch (error) { active = null }
@@ -139,10 +296,50 @@ Item {
         })
     }
 
+    // Volume and mute of the current state, so the slider matches Kodi.
+    function readVolume() {
+        request("Application.GetProperties",
+                { properties: ["volume", "muted"] },
+                function (status, body) {
+            var parsed = null
+            try { parsed = JSON.parse(body) } catch (error) { parsed = null }
+            if (status === 200 && parsed && parsed.result) {
+                if (typeof parsed.result.volume === "number") {
+                    kodi.volume = parsed.result.volume
+                    volumeSlider.value = parsed.result.volume
+                }
+                if (typeof parsed.result.muted === "boolean")
+                    kodi.muted = parsed.result.muted
+            }
+        })
+    }
+
+    // Slider moved: send the value once the finger settles (Kodi answers
+    // every SetVolume, one request per pixel would flood it).
+    Timer {
+        id: volumeDebounce
+        interval: 300
+        onTriggered: kodi.send("Application.SetVolume", { volume: kodi.volume })
+    }
+
+    function toggleMute() {
+        send("Application.SetMute", { mute: !kodi.muted })
+        // SetMute echoes the new state; assume it applied, the next
+        // refreshStatus() re-reads the truth.
+        kodi.muted = !kodi.muted
+    }
+
     function openSettings() {
         pageStack.push(Qt.resolvedUrl("kodi/Settings.qml"),
                        { pageIndex: kodi.pageIndex, pageName: "Kodi.qml",
                          pageUid: kodi.pageUid })
+    }
+
+    // TV guide overlay page (EPG of the active instance).
+    function openGuide() {
+        pageStack.push(Qt.resolvedUrl("kodi/TvGrid.qml"),
+            { pageIndex: kodi.pageIndex, pageName: "Kodi.qml",
+              pageUid: kodi.pageUid })
     }
 
     Connections {
@@ -156,8 +353,13 @@ Item {
         }
     }
 
-    Component.onCompleted: refreshStatus()
-    onPageUidChanged: refreshStatus()
+    Component.onCompleted: reloadInstances()
+    onPageUidChanged: reloadInstances()
+    // The list is edited by the settings page too: re-read it when the page
+    // config changes (the revision bumps on every setPageConfig).
+    onConfigRevisionChanged: reloadInstances()
+
+    /* ------------------------------- header ------------------------------- */
 
     Item {
         id: header
@@ -175,25 +377,73 @@ Item {
         Row {
             anchors { right: parent.right; rightMargin: units.gu(1); verticalCenter: parent.verticalCenter }
             height: parent.height
+            spacing: 0
+
+            // Back from the controls to the instance list.
             Rectangle {
                 width: units.gu(5); height: parent.height; color: "transparent"
+                visible: kodi.showControls
+                activeFocusOnTab: visible
+                Accessible.role: Accessible.Button
+                Accessible.name: i18n.tr("Back")
+                Keys.onReturnPressed: kodi.showControls = false
+                Keys.onSpacePressed: kodi.showControls = false
+                Icon {
+                    anchors.centerIn: parent
+                    width: units.gu(2.5); height: width
+                    name: "go-previous"
+                    color: launchermodular.settings.textColor
+                    Accessible.name: i18n.tr("Back")
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: { kodi.showControls = false }
+                }
+                FocusFrame { target: parent; radiusGu: 0.4 }
+            }
+            Rectangle {
+                width: units.gu(5); height: parent.height; color: "transparent"
+                visible: kodi.showControls
+                activeFocusOnTab: visible
+                Accessible.role: Accessible.Button
+                Accessible.name: i18n.tr("TV guide")
+                Keys.onReturnPressed: kodi.openGuide()
+                Keys.onSpacePressed: kodi.openGuide()
                 Icon { anchors.centerIn: parent; width: units.gu(2.5); height: width; name: "calendar-today"; color: launchermodular.settings.textColor }
                 MouseArea {
                     anchors.fill: parent
-                    onClicked: pageStack.push(Qt.resolvedUrl("kodi/TvGrid.qml"),
-                        { pageIndex: kodi.pageIndex, pageName: "Kodi.qml",
-                          pageUid: kodi.pageUid })
+                    onClicked: kodi.openGuide()
                 }
+                FocusFrame { target: parent; radiusGu: 0.4 }
             }
             Rectangle {
                 width: units.gu(5); height: parent.height; color: "transparent"
+                visible: kodi.showControls
+                activeFocusOnTab: visible
+                Accessible.role: Accessible.Button
+                Accessible.name: i18n.tr("Reload")
+                Keys.onReturnPressed: kodi.refreshStatus()
+                Keys.onSpacePressed: kodi.refreshStatus()
                 Icon { anchors.centerIn: parent; width: units.gu(2.5); height: width; name: "reload"; color: "#E95420" }
                 MouseArea { anchors.fill: parent; onClicked: kodi.refreshStatus() }
+                FocusFrame { target: parent; radiusGu: 0.4 }
             }
             Rectangle {
                 width: units.gu(5); height: parent.height; color: "transparent"
-                Icon { anchors.centerIn: parent; width: units.gu(2.5); height: width; name: "system-settings-symbolic"; color: launchermodular.settings.textColor }
+                activeFocusOnTab: visible
+                Accessible.role: Accessible.Button
+                Accessible.name: i18n.tr("Settings")
+                Keys.onReturnPressed: kodi.openSettings()
+                Keys.onSpacePressed: kodi.openSettings()
+                Icon {
+                    anchors.centerIn: parent
+                    width: units.gu(2.5); height: width
+                    name: "system-settings-symbolic"
+                    color: launchermodular.settings.textColor
+                    Accessible.name: i18n.tr("Settings")
+                }
                 MouseArea { anchors.fill: parent; onClicked: kodi.openSettings() }
+                FocusFrame { target: parent; radiusGu: 0.4 }
             }
         }
     }
@@ -208,6 +458,83 @@ Item {
         elide: Text.ElideRight
     }
 
+    /* --------------------------- instance list --------------------------- */
+
+    Item {
+        id: listArea
+        anchors {
+            top: statusLabel.bottom
+            left: parent.left
+            right: parent.right
+            bottom: parent.bottom
+        }
+        visible: !kodi.showControls
+
+        Flickable {
+            id: listFlick
+            anchors {
+                top: parent.top
+                left: parent.left
+                right: parent.right
+                bottom: addButton.top
+                margins: units.gu(2)
+            }
+            contentHeight: listColumn.height
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
+
+            Column {
+                id: listColumn
+                width: parent.width
+                spacing: units.gu(1.5)
+
+                Label {
+                    width: parent.width
+                    visible: kodi.instances.length > 0
+                    color: launchermodular.settings.textColor
+                    text: i18n.tr("Choose which Kodi to connect to:")
+                }
+
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    visible: kodi.instances.length === 0
+                    color: "#AEA79F"
+                    text: i18n.tr("No Kodi configured yet. Add one to control it from this page.")
+                }
+
+                InstanceList {
+                    width: parent.width
+                    instances: kodi.instances
+                    activeId: kodi.activeId
+                    unnamedLabel: i18n.tr("Kodi")
+                    onActivated: kodi.openInstance(instanceId)
+                    onEditRequested: kodi.openEditor(KodiConfig.byId(kodi.instances, instanceId))
+                    onRemoveRequested: {
+                        kodi.pendingDeleteId = instanceId
+                        PopupUtils.open(deleteInstanceDialog)
+                    }
+                }
+            }
+        }
+
+        // Bottom action of the mock-up: a full-width orange button.
+        Button {
+            id: addButton
+            anchors {
+                bottom: parent.bottom
+                left: parent.left
+                right: parent.right
+                margins: units.gu(2)
+            }
+            text: i18n.tr("+ Add a configuration")
+            color: "#E95420"
+            onClicked: kodi.openEditor(null)
+        }
+    }
+
+    /* ------------------------------ controls ------------------------------ */
+
     Flickable {
         anchors {
             top: statusLabel.bottom
@@ -216,6 +543,7 @@ Item {
             bottom: parent.bottom
             margins: units.gu(2)
         }
+        visible: kodi.showControls
         contentHeight: controls.height
         clip: true
 
@@ -271,11 +599,22 @@ Item {
                             enabled: modelData.method.length > 0
                             onClicked: kodi.send(modelData.method, {})
                         }
+                        // Keyboard: Enter sends the same Input.* command.
+                        activeFocusOnTab: !modelData.empty
+                        Accessible.role: Accessible.Button
+                        Accessible.name: modelData.label.length > 0 ? modelData.label
+                                                                    : modelData.method
+                        Keys.onReturnPressed: kodi.send(modelData.method, {})
+                        Keys.onSpacePressed: kodi.send(modelData.method, {})
+                        FocusFrame {
+                            target: parent
+                            visible: !modelData.empty && target.activeFocus
+                        }
                     }
                 }
             }
 
-            // Playback and volume.
+            // Playback.
             Row {
                 width: parent.width
                 spacing: units.gu(0.5)
@@ -301,39 +640,89 @@ Item {
                             color: launchermodular.settings.textColor
                         }
                         MouseArea { anchors.fill: parent; onClicked: kodi.action(modelData.action) }
+                        // Keyboard: Enter on this stop triggers the same action.
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: modelData.action
+                        Keys.onReturnPressed: kodi.action(modelData.action)
+                        Keys.onSpacePressed: kodi.action(modelData.action)
+                        FocusFrame { target: parent; radiusGu: 0.6 }
                     }
                 }
             }
 
+            // Volume: mute button + slider (the former +/- keys moved the
+            // volume one step at a time without showing the level).
             Row {
                 width: parent.width
                 spacing: units.gu(1)
+
                 Rectangle {
-                    width: (parent.width - units.gu(2)) / 3
-                    height: units.gu(5)
+                    width: units.gu(6)
+                    height: units.gu(6)
                     radius: units.gu(0.6)
-                    color: "#1A1A1A"
-                    border.width: units.dp(1); border.color: "#33FFFFFF"
-                    Label { anchors.centerIn: parent; text: "−"; color: "#FFFFFF"; font.pixelSize: units.gu(2) }
-                    MouseArea { anchors.fill: parent; onClicked: kodi.action("volumedown") }
+                    color: kodi.muted ? "#26E95420" : "#1A1A1A"
+                    border.width: units.dp(1)
+                    border.color: kodi.muted ? "#E95420" : "#33FFFFFF"
+
+                    Icon {
+                        anchors.centerIn: parent
+                        width: units.gu(2.5)
+                        height: width
+                        name: kodi.muted ? "audio-volume-muted" : "audio-volume-high"
+                        color: launchermodular.settings.textColor
+                        Accessible.name: i18n.tr("Mute")
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        anchors.margins: units.gu(-1)
+                        onClicked: kodi.toggleMute()
+                    }
+                    // Keyboard: Enter toggles mute.
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: i18n.tr("Mute")
+                    Keys.onReturnPressed: kodi.toggleMute()
+                    Keys.onSpacePressed: kodi.toggleMute()
+                    FocusFrame { target: parent; radiusGu: 0.6 }
                 }
-                Rectangle {
-                    width: (parent.width - units.gu(2)) / 3
-                    height: units.gu(5)
-                    radius: units.gu(0.6)
-                    color: "#1A1A1A"
-                    border.width: units.dp(1); border.color: "#33FFFFFF"
-                    Label { anchors.centerIn: parent; text: i18n.tr("Mute"); color: "#FFFFFF" }
-                    MouseArea { anchors.fill: parent; onClicked: kodi.action("mute") }
+
+                Slider {
+                    id: volumeSlider
+                    width: parent.width - units.gu(6) - units.gu(1)
+                    anchors.verticalCenter: parent.verticalCenter
+                    minimumValue: 0
+                    maximumValue: 100
+                    // Keyboard: Tab stops on the slider, arrows move it. The
+                    // arrows must not reach the page-switch handler while the
+                    // slider is focused.
+                    activeFocusOnTab: true
+                    Keys.onLeftPressed: {
+                        value = Math.max(minimumValue, value - 5)
+                        event.accepted = true
+                    }
+                    Keys.onRightPressed: {
+                        value = Math.min(maximumValue, value + 5)
+                        event.accepted = true
+                    }
+                    // No binding on value: dragging would break it. The
+                    // state from Kodi is pushed into the slider explicitly
+                    // (readVolume), the user gesture is pulled back here.
+                    onValueChanged: {
+                        if (Math.round(value) !== kodi.volume) {
+                            kodi.volume = Math.round(value)
+                            volumeDebounce.restart()
+                        }
+                    }
+                    Accessible.name: i18n.tr("Volume")
                 }
-                Rectangle {
-                    width: (parent.width - units.gu(2)) / 3
-                    height: units.gu(5)
-                    radius: units.gu(0.6)
-                    color: "#1A1A1A"
-                    border.width: units.dp(1); border.color: "#33FFFFFF"
-                    Label { anchors.centerIn: parent; text: "+"; color: "#FFFFFF"; font.pixelSize: units.gu(2) }
-                    MouseArea { anchors.fill: parent; onClicked: kodi.action("volumeup") }
+
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: kodi.muted ? i18n.tr("Muted") : String(kodi.volume)
+                    color: "#AEA79F"
+                    width: units.gu(5)
+                    horizontalAlignment: Text.AlignRight
                 }
             }
 

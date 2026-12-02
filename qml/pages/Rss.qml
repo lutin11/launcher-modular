@@ -21,7 +21,12 @@ Item {
     property var currentSearch: null
     property var currentSection: null
     property var channelsList: []
-    property bool isFeeds: false
+    // Derived state, not an imperative flag: the former assignment scheme left
+    // the empty state visible when updateFeed() was re-entered while a request
+    // was still running (early return set isFeeds to false after the articles
+    // of the first pass had already been appended), and the asynchronous
+    // db.transaction of buildModel() missed the feeds on first display.
+    readonly property bool isFeeds: model ? model.count > 0 : false
     property bool completed: false
 
     function feedCount() {
@@ -128,15 +133,17 @@ Item {
             feedCount() === 0 ||
             _mainFeed.refreshing ||
             listSortingTimer.running) {
-
-            _mainFeed.isFeeds = false
+            // Nothing to fetch: the empty state follows the feed count
+            // through the isFeeds binding, never an assignment here.
             return
         }
 
         if (Connectivity.status === NetworkingStatus.Offline) {
             if (DEBUG_MODE) console.log("Limited connectivity... not updating.")
 
-            if (feedList.model && feedList.model.length)
+            // Keep the cached articles (FeedsModel is a ListModel: count,
+            // not length).
+            if (feedList.model && feedList.model.count > 0)
                 return
         }
 
@@ -144,9 +151,6 @@ Item {
 
         feedList.model.clear()
         channelsList = []
-
-        _mainFeed.isFeeds =
-            RssModel.itemModel.count > 0
 
         for (let i = 0;
              i < RssModel.itemModel.count;

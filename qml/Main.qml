@@ -1,5 +1,6 @@
 import QtQuick 2.12
 import QtQuick.Layouts 1.12
+import QtQuick.Window 2.12
 import QtGraphicalEffects 1.12
 import Qt.labs.settings 1.0
 import Qt.labs.folderlistmodel 2.12
@@ -291,6 +292,9 @@ MainView {
     // pages usually) show no gear. Qt.createComponent caches components by
     // URL, so the availability check loads each file at most once.
     property bool contextGearVisible: false
+    // Overlay that currently owns the keyboard (the pages modal). While it is
+    // set, the page-switch arrows of listApp are inert; Escape closes it.
+    property var activeModal: null
 
     function currentPage() {
         if (pageModel.count === 0)
@@ -308,16 +312,37 @@ MainView {
         return page.directory + page.name.split(".")[0].toLowerCase() + "/Settings.qml"
     }
 
+    // Settings pages compiled for the context gear, by url. Qt.createComponent
+    // cannot always load synchronously (documents importing the C++ plugins
+    // fall back to asynchronous loading and report Loading), so the component
+    // is kept and the gear refreshed once its status is known.
+    property var pageSettingsComponents: ({})
+
     function refreshContextGear() {
         var url = currentPageSettingsUrl()
         if (url === "") {
             contextGearVisible = false
             return
         }
-        var component = Qt.createComponent(url, Qt.Synchronous)
-        if (component.status !== Component.Ready)
-            console.warn("Page settings failed to compile:", url, component.errorString())
+        var cache = launchermodular.pageSettingsComponents
+        var component = cache[url]
+        if (component === undefined) {
+            component = Qt.createComponent(url)
+            cache[url] = component
+            component.statusChanged.connect(function () {
+                if (component.status === Component.Error)
+                    console.warn("Page settings failed to compile:", url,
+                                 component.errorString())
+                // Re-evaluate the gear of the page this component belongs to.
+                if (url === launchermodular.currentPageSettingsUrl())
+                    launchermodular.refreshContextGear()
+            })
+        }
+        // A still-loading settings page shows the gear: it almost always
+        // ends Ready, and a later Error re-runs this function through
+        // statusChanged and hides it again.
         contextGearVisible = component.status === Component.Ready
+                || component.status === Component.Loading
     }
 
     function openCurrentPageSettings() {
@@ -396,6 +421,13 @@ MainView {
 
     function realToDisplay(real) {
         return pageCount <= 1 ? 0 : real + 1
+    }
+
+    // Select a real page from the bottom bar (mouse click or keyboard Enter).
+    function gotoRealPage(real) {
+        if (real === displayToReal(view.currentIndex))
+            return
+        view.setCurrentIndex(realToDisplay(real))
     }
 
     // The SwipeView resets its currentIndex when its content model changes
@@ -591,6 +623,43 @@ MainView {
 
     PageStack {
         id: pageStack
+        // Keyboard navigation for the whole launcher (audit: navigation
+        // 100 % clavier). Key events that no focused child consumes (text
+        // fields keep their arrows for the cursor) bubble up here from the
+        // focus scope of the launcher page (see listApp):
+        //   Left/Right : previous/next page (launcher pages only)
+        //   Up/Down    : open/close the settings bar
+        //   Escape     : close modal, then settings bar, then pushed page
+        Keys.onPressed: {
+            if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
+                // The launcher shows the root page: depth 0 in Lomiri's
+                // PageStack, the pushed pages start at 1.
+                if (launchermodular.activeModal || pageStack.depth > 0)
+                    return
+                if (event.key === Qt.Key_Left)
+                    view.decrementCurrentIndex()
+                else
+                    view.incrementCurrentIndex()
+                event.accepted = true
+            } else if (event.key === Qt.Key_Escape) {
+                if (launchermodular.activeModal) {
+                    launchermodular.activeModal.closeModal()
+                    event.accepted = true
+                } else if (bottomBarSettings.position > 0) {
+                    bottomBarSettings.close()
+                    event.accepted = true
+                } else if (pageStack.depth > 0) {
+                    pageStack.pop()
+                    event.accepted = true
+                }
+            }
+        }
+        // When a pushed page pops back to the launcher, its focus scope is
+        // destroyed with it and the arrows would die: give the focus back to
+        // the launcher page.
+        onDepthChanged: if (depth === 0)
+            Qt.callLater(function () { listApp.forceActiveFocus() })
+
         // The desktop title bar takes its height from the window, so that the
         // pages are never covered by it. On Ubuntu Touch it is invisible.
         anchors.topMargin: desktopTitleBar.visible ? desktopTitleBar.height : 0
@@ -800,6 +869,48 @@ MainView {
                     id: listApp
                     anchors.fill: parent
                     color: "transparent"
+                    // Holds the focus while nothing else needs it, so the key
+                    // handling of pageStack is reachable from the very first
+                    // key press (unhandled keys bubble up to it). The binding
+                    // lets Qt restore it when the window is (re)activated;
+                    // the explicit request covers the very first start.
+                    focus: true
+                    // Up/Down open and close the settings bar. Handled here,
+                    // on the focused item itself: the Lomiri Page above
+                    // consumes the vertical arrows before they bubble up.
+                    Keys.onUpPressed: {
+                        if (!launchermodular.activeModal && pageStack.depth === 0
+                                && !launchermodular.settings.fullScreen) {
+                            bottomBarSettings.open()
+                            event.accepted = true
+                        }
+                    }
+                    Keys.onDownPressed: {
+                        if (!launchermodular.activeModal
+                                && bottomBarSettings.position > 0) {
+                            bottomBarSettings.close()
+                            event.accepted = true
+                        }
+                    }
+                    Component.onCompleted: Qt.callLater(function () {
+                        listApp.forceActiveFocus()
+                    })
+                    // The pages of the stack are focus scopes that reset
+                    // their child focus when they load; the launcher arrows
+                    // and Tab would then reach nothing. Take the focus back
+                    // whenever the window has no focused item at all (never
+                    // steal it from a field the user is typing in).
+                    onActiveFocusChanged: {
+                        if (!activeFocus) {
+                            Qt.callLater(function () {
+                                var wnd = listApp.Window.window
+                                if (wnd && wnd.activeFocusItem === null
+                                        && !launchermodular.activeModal
+                                        && pageStack.depth === 0)
+                                    listApp.forceActiveFocus()
+                            })
+                        }
+                    }
 
                     /* ******************************** LES PAGES COMMENCE ICI ******************************** */
                     SwipeView {
@@ -949,6 +1060,13 @@ MainView {
                         height: units.gu(5)
                         color: "transparent"
                         visible: launchermodular.contextGearVisible
+                        // Keyboard: reachable with Tab, Enter opens the
+                        // settings of the current page.
+                        activeFocusOnTab: visible
+                        Accessible.role: Accessible.Button
+                        Accessible.name: i18n.tr("Page settings")
+                        Keys.onReturnPressed: launchermodular.openCurrentPageSettings()
+                        Keys.onSpacePressed: launchermodular.openCurrentPageSettings()
 
                         Icon {
                             anchors.centerIn: parent
@@ -961,6 +1079,11 @@ MainView {
                         MouseArea {
                             anchors.fill: parent
                             onClicked: launchermodular.openCurrentPageSettings()
+                        }
+
+                        FocusFrame {
+                            target: contextGearButton
+                            radiusGu: 1
                         }
 
                         // Initial state of the first displayed page: the gear
@@ -1044,6 +1167,19 @@ MainView {
                             height: units.gu(4)
                             width: units.gu(3)
                             color: "transparent"
+                            // Keyboard: Tab reaches the page icons, Enter or
+                            // Space selects the page.
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.PageTab
+                            Accessible.name: (index >= 0 && index < launchermodular.pageModel.count)
+                                             ? launchermodular.pageModel.get(index).name.split(".")[0]
+                                             : ""
+                            Keys.onReturnPressed: launchermodular.gotoRealPage(index)
+                            Keys.onSpacePressed: launchermodular.gotoRealPage(index)
+                            FocusFrame {
+                                target: parent
+                                radiusGu: 0.5
+                            }
                             Icon {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 anchors.verticalCenter: parent.verticalCenter
@@ -1145,6 +1281,10 @@ MainView {
                     // icons in the stacking order.
                     color: "#111111"
                     z: 1
+                    // Plain Rectangle: expose it to assistive technologies
+                    // like the button it is (audit U10).
+                    Accessible.role: Accessible.Button
+                    Accessible.name: i18n.tr("Manage pages")
 
                     Column {
                         anchors.centerIn: parent
@@ -1462,6 +1602,20 @@ MainView {
             // Déclaré après la barre de réglages pour la recouvrir.
             PagesModal {
                 id: pagesModal
+                // Keyboard: while the modal is open it owns the focus, Escape
+                // closes it, and the global page-switch arrows stay inert.
+                focus: visible
+                Keys.onEscapePressed: {
+                    pagesModal.closeModal()
+                    event.accepted = true
+                }
+                onVisibleChanged: {
+                    launchermodular.activeModal = visible ? pagesModal : null
+                    // Give the focus back to the launcher so the arrows work
+                    // again after the modal closes.
+                    if (!visible)
+                        listApp.forceActiveFocus()
+                }
             }
 
             Rectangle {

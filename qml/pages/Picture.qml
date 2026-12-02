@@ -60,17 +60,21 @@ Item {
         }
     }
 
+    // Themed navigation icons instead of the private back.svg/next.svg: the
+    // Lomiri style renders go-previous/go-next as chevrons in the in-app icon
+    // style. White keeps them readable over arbitrary photos.
     Icon {
         id: previousImageChevron
         anchors.left: parent.left
         anchors.leftMargin: units.gu(2)
         anchors.verticalCenter: parent.verticalCenter
-        source: "../../assets/back.svg"
+        name: "go-previous"
         height: units.gu(4)
         width: units.gu(4)
         color: "#FFFFFF"
         antialiasing: true
         visible: selectedImageFilePath !== "" && selectedImageIndex > 0
+        Accessible.name: i18n.tr("Previous image")
         z: 1
 
         MouseArea {
@@ -85,12 +89,13 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: units.gu(2)
         anchors.verticalCenter: parent.verticalCenter
-        source: "../../assets/next.svg"
+        name: "go-next"
         height: units.gu(4)
         width: units.gu(4)
         color: "#FFFFFF"
         antialiasing: true
         visible: selectedImageFilePath !== "" && selectedImageIndex < folderModel.count - 1
+        Accessible.name: i18n.tr("Next image")
         z: 1
 
         MouseArea {
