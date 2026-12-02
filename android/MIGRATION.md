@@ -172,7 +172,11 @@ Home patterns to reuse:
   after the settings dialog is saved even without a change, and a fetch in
   flight cannot repopulate articles once the feeds have been emptied.
 - **TV guide** — XMLTV sources by detected country with custom URL fallback,
-  ZIP/GZIP/plain parsing, channel selection and a two-day grid. Tested against
+  ZIP/GZIP/plain parsing, channel selection and a two-day grid. The cached
+  download is trimmed to the selected channels after each refresh; widening
+  the selection later re-downloads the full source. The grid renders
+  only the blocks near the visible time window (quantised) to stay smooth on
+  dense sources. Tested against
   a local ZIP source; no M3U stream playback.
 - **Kodi** — JSON-RPC remote with a connection test and several named
   instances. The page opens on the on-page instance list (select, add, edit,

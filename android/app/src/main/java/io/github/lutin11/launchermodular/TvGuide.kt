@@ -9,12 +9,16 @@ import java.io.FileOutputStream
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStreamWriter
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 import java.util.zip.ZipInputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,6 +27,7 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlSerializer
 
 data class TvChannel(
     val id: String,
@@ -78,12 +83,42 @@ class TvGuideStore(context: Context) {
         url.isNotBlank() && rawSourceUrl() == url && rawFile().isFile()
 
     fun markRawSource(url: String) {
-        preferences.edit().putString(KEY_RAW_URL, url).apply()
+        preferences.edit()
+            .putString(KEY_RAW_URL, url)
+            .remove(KEY_RAW_CHANNELS)
+            .apply()
     }
 
     fun clearRawSource() {
         runCatching { rawFile().delete() }
-        preferences.edit().remove(KEY_RAW_URL).apply()
+        preferences.edit()
+            .remove(KEY_RAW_URL)
+            .remove(KEY_RAW_CHANNELS)
+            .apply()
+    }
+
+    /**
+     * Channels kept in the cached source once it has been pruned to the
+     * selection (null while the cache still holds the complete download).
+     */
+    fun rawKeptChannels(): Set<String>? = try {
+        val raw = preferences.getString(KEY_RAW_CHANNELS, null) ?: return null
+        val array = JSONArray(raw)
+        buildSet {
+            for (index in 0 until array.length()) {
+                val value = array.optString(index)
+                if (value.isNotBlank())
+                    add(value)
+            }
+        }
+    } catch (error: Exception) {
+        null
+    }
+
+    fun markRawKept(channels: Set<String>) {
+        preferences.edit()
+            .putString(KEY_RAW_CHANNELS, JSONArray(channels.toList()).toString())
+            .apply()
     }
 
     fun lastFetchedAt(): Long = preferences.getLong(KEY_FETCHED_AT, 0L)
@@ -209,6 +244,7 @@ class TvGuideStore(context: Context) {
         const val KEY_SOURCE = "source_url"
         const val KEY_SELECTED = "selected_channels"
         const val KEY_RAW_URL = "raw_source_url"
+        const val KEY_RAW_CHANNELS = "raw_channels"
         const val KEY_FETCHED_AT = "fetched_at"
     }
 }
@@ -269,9 +305,19 @@ class TvGuideRepository(context: Context) {
         selectedChannelIds: Set<String>,
         forceDownload: Boolean
     ): List<TvProgramme> = withContext(Dispatchers.IO) {
-        if (forceDownload || !store.hasRawSource(url))
-            download(url)
         val selected = selectedChannelIds
+        var needed = forceDownload || !store.hasRawSource(url)
+        if (!needed) {
+            // A cache pruned to an earlier selection cannot answer for a
+            // channel it does not contain: fetch the complete source again.
+            val kept = store.rawKeptChannels()
+            if (kept != null && selected.isNotEmpty() &&
+                !selected.all { it in kept }
+            )
+                needed = true
+        }
+        if (needed)
+            download(url)
         if (selected.isEmpty())
             return@withContext emptyList()
         val now = System.currentTimeMillis()
@@ -279,8 +325,199 @@ class TvGuideRepository(context: Context) {
         val to = now + TimeUnit.DAYS.toMillis(4)
         val programmes = parseProgrammes(store.rawFile(), selected, from, to)
         store.saveProgrammes(programmes, System.currentTimeMillis())
+        // Keep only the selected channels in the cached file from now on.
+        pruneCache(selected)
         programmes
     }
+
+    /**
+     * Rewrites the cached source so it only holds the selected channels (all
+     * their programmes, whatever the time), then remembers that set. This is
+     * the "reduce the received file" step: a complete download is dropped to
+     * the size of the user's selection. Returns null when nothing was pruned
+     * (no cache, already trimmed to exactly these channels, or the reduced
+     * file could not be written and verified). Only elements the app actually
+     * reads are kept (channel id and name, programme times, title, subtitle,
+     * description, category); icons and other metadata are dropped.
+     */
+    suspend fun pruneCache(selectedChannelIds: Set<String>): Long? = withContext(Dispatchers.IO) {
+        val file = store.rawFile()
+        if (selectedChannelIds.isEmpty() || !file.isFile)
+            return@withContext null
+        if (store.rawKeptChannels() == selectedChannelIds)
+            return@withContext null
+        val before = file.length()
+        val temporary = File(file.parentFile, "tvguide_prune.tmp")
+        try {
+            val written = pruneTo(file, selectedChannelIds, temporary)
+            if (written == 0L)
+                return@withContext null
+            // Only replace the cache once the reduced file reads back.
+            if (parseChannels(temporary).isEmpty())
+                return@withContext null
+            if (!temporary.renameTo(file))
+                return@withContext null
+            store.markRawKept(selectedChannelIds)
+            (before - file.length()).coerceAtLeast(0L)
+        } catch (error: Exception) {
+            null
+        } finally {
+            temporary.delete()
+        }
+    }
+
+    // Streams a reduced XMLTV (selected channels and their programmes, on the
+    // full time range) to `target`. Returns how many programmes were written.
+    private fun pruneTo(
+        source: File,
+        selected: Set<String>,
+        target: File
+    ): Long {
+        var programmes = 0L
+        var tvOpen = false
+        val serializer = Xml.newSerializer()
+        val output = OutputStreamWriter(
+            GZIPOutputStream(FileOutputStream(target), 8192),
+            Charsets.UTF_8
+        )
+        output.use { writer ->
+            serializer.setOutput(writer)
+            serializer.startDocument("UTF-8", true)
+            val parser = newParser(openSource(source))
+            var event = parser.eventType
+            while (event != XmlPullParser.END_DOCUMENT) {
+                if (event == XmlPullParser.START_TAG) {
+                    when (localName(parser)) {
+                        "channel" -> readChannel(parser)?.let { channel ->
+                            if (channel.id in selected) {
+                                if (!tvOpen) {
+                                    serializer.startTag(null, "tv")
+                                    tvOpen = true
+                                }
+                                serializer.startTag(null, "channel")
+                                serializer.attribute(null, "id", channel.id)
+                                serializer.startTag(null, "display-name")
+                                serializer.text(channel.name)
+                                serializer.endTag(null, "display-name")
+                                serializer.endTag(null, "channel")
+                            }
+                        }
+                        "programme" -> readPruneProgramme(parser, selected)?.let { programme ->
+                            if (!tvOpen) {
+                                serializer.startTag(null, "tv")
+                                tvOpen = true
+                            }
+                            serializer.startTag(null, "programme")
+                            serializer.attribute(null, "channel", programme.channelId)
+                            serializer.attribute(null, "start", formatXmltvDate(programme.start))
+                            serializer.attribute(null, "stop", formatXmltvDate(programme.stop))
+                            writeTextElement(serializer, "title", programme.title)
+                            writeTextElement(serializer, "sub-title", programme.subtitle)
+                            writeTextElement(serializer, "desc", programme.description)
+                            writeTextElement(serializer, "category", programme.category)
+                            serializer.endTag(null, "programme")
+                            programmes++
+                        }
+                    }
+                }
+                event = parser.next()
+            }
+            if (tvOpen)
+                serializer.endTag(null, "tv")
+            serializer.endDocument()
+        }
+        return programmes
+    }
+
+    // Reads one <programme> fully (the caller's parser must stay aligned),
+    // keeping only what the app uses; null when unselected or unusable.
+    private class PrunedProgramme(
+        val channelId: String,
+        val start: Long,
+        val stop: Long,
+        val title: String,
+        val subtitle: String,
+        val description: String,
+        val category: String
+    )
+
+    private fun readPruneProgramme(
+        parser: XmlPullParser,
+        selected: Set<String>
+    ): PrunedProgramme? {
+        val channelId = parser.getAttributeValue(null, "channel").orEmpty()
+        var start = parseXmltvDate(parser.getAttributeValue(null, "start"))
+        var stop = parseXmltvDate(parser.getAttributeValue(null, "stop"))
+        if (stop <= start)
+            stop = start + TimeUnit.MINUTES.toMillis(30)
+        val keep = channelId in selected && start > 0L
+        var title = ""
+        var subtitle = ""
+        var description = ""
+        var category = ""
+        val depth = parser.depth
+        var event = parser.next()
+        while (event != XmlPullParser.END_DOCUMENT) {
+            if (event == XmlPullParser.END_TAG &&
+                parser.depth == depth &&
+                localName(parser) == "programme"
+            )
+                break
+            if (event == XmlPullParser.START_TAG && keep) {
+                when (localName(parser)) {
+                    "title" -> {
+                        val value = parser.nextText().trim()
+                        if (value.isNotBlank() && title.isBlank())
+                            title = value
+                    }
+                    "sub-title" -> {
+                        val value = parser.nextText().trim()
+                        if (value.isNotBlank() && subtitle.isBlank())
+                            subtitle = value
+                    }
+                    "desc" -> {
+                        val value = parser.nextText().trim()
+                        if (value.isNotBlank() && description.isBlank())
+                            description = value.take(600)
+                    }
+                    "category" -> {
+                        val value = parser.nextText().trim()
+                        if (value.isNotBlank() && category.isBlank())
+                            category = value
+                    }
+                }
+            }
+            event = parser.next()
+        }
+        if (!keep || title.isBlank() || stop <= start)
+            return null
+        return PrunedProgramme(
+            channelId = channelId,
+            start = start,
+            stop = stop,
+            title = title,
+            subtitle = subtitle,
+            description = description,
+            category = category
+        )
+    }
+
+    private fun writeTextElement(
+        serializer: XmlSerializer,
+        name: String,
+        value: String
+    ) {
+        if (value.isBlank())
+            return
+        serializer.startTag(null, name)
+        serializer.text(value)
+        serializer.endTag(null, name)
+    }
+
+    private fun formatXmltvDate(epochMillis: Long): String =
+        Instant.ofEpochMilli(epochMillis)
+            .atZone(ZoneId.systemDefault())
+            .format(DATE_OUTPUT_PATTERN)
 
     private fun download(url: String) {
         val request = Request.Builder()
@@ -566,5 +803,6 @@ class TvGuideRepository(context: Context) {
         const val MAX_DOWNLOAD_BYTES = 150L * 1024 * 1024
         const val MAX_XML_BYTES = 350L * 1024 * 1024
         val DATE_PATTERN = Regex("""(\d{14})\s*([+-]\d{4})?""")
+        val DATE_OUTPUT_PATTERN = DateTimeFormatter.ofPattern("yyyyMMddHHmmss Z")
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,7 +46,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -73,6 +77,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -486,6 +492,31 @@ internal fun TvGrid(
     val byChannel = remember(programmes) {
         programmes.groupBy { it.channelId }
     }
+    // Width of one row's scrollable viewport (measured on the header, which
+    // has the same width as every row: both sit after a TvChannelWidth
+    // column). Needed to know which minutes are on screen.
+    var viewportPx by remember { mutableIntStateOf(0) }
+    // Minutes whose blocks are composed at all. Without this every row built
+    // its whole day (dozens of blocks per channel with XMLTV sources), which
+    // made the grid scroll in jumps; the rows now render only the visible
+    // window plus a two-hour margin on each side. The window is quantised to
+    // whole hours and held in a derivedStateOf, so horizontal scrolling does
+    // not recompose the rows every frame — only when the window shifts.
+    val visibleMinutes = remember(minuteWidthPx) {
+        derivedStateOf {
+            val scrollMinutes = if (minuteWidthPx > 0f)
+                horizontal.value / minuteWidthPx
+            else
+                0f
+            val across = if (minuteWidthPx > 0f)
+                viewportPx / minuteWidthPx
+            else
+                0f
+            val from = floor((scrollMinutes - 120f).coerceAtLeast(0f) / 60f) * 60f
+            val to = ceil((scrollMinutes + across + 120f) / 60f) * 60f
+            from to to
+        }
+    }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -516,6 +547,7 @@ internal fun TvGrid(
                     .weight(1f)
                     .height(TvHeaderHeight)
                     .clip(RoundedCornerShape(4.dp))
+                    .onSizeChanged { viewportPx = it.width }
                     .horizontalScroll(horizontal)
             ) {
                 Box(Modifier.width(totalWidth).fillMaxHeight()) {
@@ -574,6 +606,7 @@ internal fun TvGrid(
                             .horizontalScroll(horizontal)
                     ) {
                         Box(Modifier.width(totalWidth).fillMaxHeight()) {
+                            val (fromMinute, toMinute) = visibleMinutes.value
                             for (programme in channelProgrammes) {
                                 val start = programme.start.coerceAtLeast(dayStart)
                                 val stop = programme.stop.coerceAtMost(dayStart + TimeUnit.DAYS.toMillis(1))
@@ -581,6 +614,13 @@ internal fun TvGrid(
                                     continue
                                 val startMinute = (start - dayStart) / 60000f
                                 val duration = (stop - start) / 60000f
+                                // Keep only the blocks overlapping the window
+                                // (offsets stay absolute, the window just
+                                // skips composing what cannot be seen).
+                                if (startMinute >= toMinute ||
+                                    startMinute + duration <= fromMinute
+                                )
+                                    continue
                                 val isNow = now in programme.start until programme.stop
                                 TvProgrammeBlock(
                                     programme = programme,
@@ -804,7 +844,14 @@ private fun TvGuideSettingsDialog(
                 .padding(16.dp)
                 .imePadding()
         ) {
-            Column(Modifier.padding(16.dp)) {
+            Column(
+                modifier = Modifier
+                    // The channel list alone can take 300 dp: without this
+                    // the Save row falls off short screens once channels
+                    // are loaded.
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp)
+            ) {
                 Text(
                     text = stringResource(R.string.tv_settings_title),
                     style = MaterialTheme.typography.titleLarge,
@@ -996,10 +1043,16 @@ private fun TvGuideSettingsDialog(
     }
 }
 
+// DateTimeFormatter is immutable and thread-safe: the time formatter is
+// created once, not per programme block and per recomposition. The date-time
+// one stays per call: used once per page, and binding it to a constant locale
+// would go stale if the user changes locale at runtime.
+private val TvTimeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
 private fun formatTime(epochMillis: Long, zone: ZoneId): String =
     Instant.ofEpochMilli(epochMillis)
         .atZone(zone)
-        .format(DateTimeFormatter.ofPattern("HH:mm"))
+        .format(TvTimeFormatter)
 
 private fun formatDateTime(epochMillis: Long, zone: ZoneId): String =
     Instant.ofEpochMilli(epochMillis)

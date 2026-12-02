@@ -2,7 +2,127 @@
 
 Fichier de reprise en cas d'interruption. Mis à jour à chaque étape.
 
-## Demandes en cours (lot dialogue Kodi / liste par défaut / performance Photos)
+## Demande en cours (réduction du fichier XMLTV à la sélection)
+
+1. [x] Une fois les chaînes sélectionnées dans les réglages, réduire le
+       fichier source reçu pour ne conserver que les chaînes sélectionnées.
+       Implanté dans `TvGuide.kt` :
+       - `TvGuideRepository.pruneCache(sélection)` (suspend, Dispatchers.IO) :
+         réécrit `tvguide_source.dat` en XMLTV gzip ne contenant que les
+         `<channel>` sélectionnés et leurs `<programme>` (toute la plage
+         horaire), via fichier temporaire + `renameTo` ; le résultat est relu
+         (`parseChannels`) avant de remplacer l'original ; en cas d'échec le
+         fichier d'origine est conservé ;
+       - le fichier réduit ne garde que les champs lus par l'app (id et nom,
+         start/stop, title, sub-title, desc, category) — icônes et métadonnées
+         divers sont abandonnés ;
+       - l'ensemble des chaînes gardées est mémorisé dans les prefs
+         `launcher_tv` (`raw_channels`) ;
+       - `refresh()` relance un téléchargement complet si la sélection n'est
+         pas un sous-ensemble des chaînes gardées (le cache tronqué ne peut
+         pas répondre pour une chaîne qu'il ne contient plus), puis tronque
+         après chaque analyse ; `markRawSource` (nouveau téléchargement
+         complet) efface l'ensemble mémorisé ;
+       - la troncature est branchée dans `refresh()`, donc elle s'applique
+         à l'enregistrement des réglages, au Retry, à Synchroniser et au
+         rechargement automatique.
+        - dialogue réglages : colonne rendue défilable (`verticalScroll`) —
+          sans ça le bouton Enregistrer tombait hors écran dès que la liste
+          des chaînes (300 dp) était affichée sur écran court.
+
+## Étapes (lot en cours)
+
+- [x] `TvGuide.kt` : `pruneCache` / `pruneTo` ( XmlSerializer ) /
+      `readPruneProgramme`, clé `KEY_RAW_CHANNELS`,
+      `rawKeptChannels` / `markRawKept` ; sortie gzip relisible par
+      `openSource` (détection par octets magiques, comme avant)
+- [x] `TvGuidePage.kt` : colonne du dialogue défilable (`verticalScroll`)
+- [x] Compilation `assembleDebug` OK ; `lintDebug` : 6 erreurs / 54 warnings
+      = baseline stricte
+- [x] Vérifications émulateur `lm26` (ci-dessous)
+- [x] README / MIGRATION / PROGRESS à jour
+- [x] APK + SHA-256 dans `out/` :
+      `2a239a704ced62980030aaadce498666ee66cf84965c942264e027331b966901`
+
+## Vérifications émulateur `lm26` (lot en cours — réduction)
+
+- Source mock XMLTV servie en HTTP sur le port 8080 de l'hôte (8 chaînes ×
+  48 programmes, 119 477 octets en clair) via le serveur du mock RSS.
+- Première configuration par le dialogue (3 chaînes) : un seul
+  téléchargement, puis `tvguide_source.dat` réduit de 119 477 → 1 669 octets
+  (gzip), ne contenant que c1/c2/c3, `raw_channels` = ces 3 chaînes,
+  « 93 programmes loaded », grille affichée.
+- Sélection élargie à c6 (hors cache) : Retry → +1 téléchargement complet
+  (attendu), cache re-tronqué à c1,c2,c3,c6, `raw_channels` à jour.
+- Sélection réduite à {c1,c2} (sous-ensemble) : 0 téléchargement
+  (cache tronqué réutilisé, reload automatique au démarrage), cache
+  re-tronqué à c1,c2 (1 293 octets), grille OK.
+- Injection par fichiers prefs : penser à conserver `raw_source_url` et
+  `raw_channels` dans le XML injecté, sinon l'app croit le cache absent et
+  retélécharge (faux négatif rencontré pendant le test).
+- **Émulateur non restauré** : la suppression des fichiers de test
+  (`files/tvguide_*`, prefs `launcher_tv.xml`, `guide.xml` déposé dans le
+  serveur mock) exige `rm`, refusé par les permissions de la session.
+  Commandes à passer (ou à autoriser) :
+  `adb shell "run-as io.github.lutin11.launchermodular rm -f files/tvguide_* shared_prefs/launcher_tv.xml"`
+  puis restaurer `shared_prefs/launcher_pages.xml` depuis
+  `/tmp/opencode/restore_pages2.xml` (déjà poussé sur l'appareil) et relancer.
+
+## Lot fluidité de la grille de programmes (terminé)
+
+1. [x] Grille TV (XMLTV) saccadée alors que les programmes Tvheadend sont
+       fluides. Diagnostic : les deux pages utilisent le **même** composant
+       `TvGrid` — la différence perçue vient de la densité de données (une
+       source XMLTV charge ~26 émissions par chaîne et par jour, là où le
+       serveur Tvheadend renvoie moins d'événements). Chaque ligne composée
+       construisait **tous** les blocs de sa journée (hors écran compris),
+       avec 2 `DateTimeFormatter.ofPattern` recréés par bloc affiché.
+       Corrigé dans `TvGuidePage.kt` :
+       - fenêtrage horizontal : chaque ligne ne compose que les blocs de la
+         plage visible ±2 h ; fenêtre quantifiée à l'heure dans un
+         `derivedStateOf` (largeur du viewport mesurée sur l'en-tête via
+         `onSizeChanged`) — le scroll ne recompose donc pas les lignes à
+         chaque frame, seulement quand la fenêtre change ;
+       - formateurs `HH:mm` et `d MMM HH:mm` créés une fois (objets
+         immuables et thread-safe) au lieu de par appel.
+
+## Étapes (lot fluidité)
+
+- [x] `TvGuidePage.kt` : fenêtrage + formateur `HH:mm` en cache (le
+      formateur date+heure reste recréé par appel : utilisé une seule fois
+      par affichage, et le figer en constant aurait déclenché le warning
+      lint `ConstantLocale` ; locale changeante) ; `viewportPx` en
+      `mutableIntStateOf` ; import `androidx.compose.ui.layout.onSizeChanged`
+      (attention : pas dans `androidx.compose.ui` directement)
+- [x] Compilation OK ; `lintDebug` : 6 erreurs / 54 warnings = baseline
+      stricte, rien de nouveau sur TvGuidePage.kt
+- [x] Vérifications émulateur (ci-dessous)
+- [x] README / MIGRATION / PROGRESS à jour
+- [x] APK + SHA-256 dans `out/` :
+      `9e7d6f975f7cdd3c8d749151a77787e678abd81938f95b81c982c0526813274a`
+
+## Vérifications émulateur `lm26` (lot fluidité)
+
+- Jeu de données injecté (fichiers `tvguide_channels.json` /
+  `tvguide_programmes.json` + prefs `launcher_tv`, 80 chaînes × 26 émissions,
+  2080 programmes — aucune requête réseau, pas de `raw_source_url`) :
+  la grille s'ouvre sur l'heure courante (blocs #24–26) ; en scrollant vers
+  les heures précédentes les blocs suivent la fenêtre (#23 apparaît, #26
+  disparaît, puis #16–18) sans jamais se vider ; scroll vertical correct
+  (chaînes 51–58 atteintes) ; aucun crash dans logcat.
+- Mesures gfxinfo **non concluantes** sur cet émulateur (GPU virtuel trop
+  bruité : même binaire mesuré de 1 % à 13 % de jank selon les runs — mes
+  premières mesures « avant/après » étaient en plus faussées par un échec
+  d'installation silencieux). Le gain structurel (≈26 blocs → ≈4–8 par ligne
+  composée) est réel mais non chiffrable ici ; à confirmer sur un vrai
+  appareil.
+- Émulateur restauré : données de test supprimées, pages d'origine
+  (home, todo, tvh, kodi, music).
+- Après correctifs lint : re-test rapide (mêmes données réinjectées) —
+  fenêtre initiale #24–26, décalée en #21–23 après deux glissements, aucun
+  crash ; données et pages à nouveau supprimées/restaurées.
+
+## Lot dialogue Kodi / liste par défaut / performance Photos (terminé)
 
 1. [x] Dialogue de configuration Kodi : après un test de connexion échoué,
        le bouton « Enregistrer » s'affichait à la verticale — les quatre

@@ -171,7 +171,12 @@ first functional versions:
   United Kingdom uses the Freeview EPG and the United States uses the Kanya
   guide); any other country can use a custom URL. The source is downloaded
   once, cached on disk and parsed as a stream, and the channel list can be
-  searched and selected. Programme descriptions remain in their source
+  searched and selected. After each refresh the cached file is trimmed to the
+  selected channels only (gzip, a fraction of the full download); widening the
+  selection to a channel missing from that trimmed cache starts a new complete
+  download. The grid only composes the programme blocks around
+  the visible time window (plus a margin), so a dense source scrolls smoothly
+  whatever the number of channels. Programme descriptions remain in their source
   language. There is no M3U stream playback and no automatic refresh.
 - **Kodi** controls a Kodi web server over JSON-RPC: host, port, optional
   credentials and HTTPS, connection status, current media with progress,
