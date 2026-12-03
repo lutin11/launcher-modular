@@ -141,15 +141,23 @@ Item {
 
     Rectangle {
         id: searchBar
-        height: units.gu(5)
-        width: parent.width
+        height: launchermodular.entryBarHeight
         color: "transparent"
+
+        // Same shape and disposition as the "New todo" field (see the
+        // entryBar* properties in Main.qml).
+        anchors {
+            left: parent.left
+            right: parent.right
+            leftMargin: launchermodular.entryBarSideMargin
+            rightMargin: launchermodular.entryBarSideMargin
+        }
 
         Rectangle {
             id: searchVideoBackground
             color: launchermodular.settings.backgroundColor
-            radius: units.gu(1)
-            opacity: 0.3
+            radius: launchermodular.entryBarRadius
+            opacity: launchermodular.entryBarWashOpacity
             anchors.fill: parent
         }
         Icon {
@@ -157,8 +165,10 @@ Item {
             visible: videoFileModel.folder != "file://" + rootVideo && searchField.text.length === 0
             anchors {
                 left: searchBar.left
-                rightMargin: units.gu(launchermodular.settings.videoFontSize)
-                leftMargin: units.gu(launchermodular.settings.videoFontSize)
+                // Fixed margin, like the other entry bars: the font-size
+                // setting must not drive a position.
+                rightMargin: units.gu(1)
+                leftMargin: units.gu(1)
                 verticalCenter: parent.verticalCenter
             }
             height: parent.height*0.5
@@ -192,10 +202,14 @@ Item {
             Text {
                 anchors.fill: parent
                 anchors.leftMargin: units.gu(2)
+                anchors.rightMargin: units.gu(1)
+                elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter
-                color: "#aaaaaa" // Light grey color for placeholder
+                color: launchermodular.entryBarPlaceholderColor
                 text: i18n.tr("Search your video")
                 visible: searchField.text.length == 0
+                // The font size stays the user's setting on this page
+                // (videoFontSize); only the shape and colours are shared.
                 font.pixelSize: units.gu(launchermodular.settings.videoFontSize)
             }
             inputMethodHints: Qt.ImhNoPredictiveText
@@ -205,11 +219,12 @@ Item {
                     searchDebounce.restart()
                 } else {
                     searchDebounce.stop()
-                    searchResults.clear()
-                    if(videoFileModel.folder == "file://" + rootVideo) {
-                        videoFileModel.folder = ""; // force refresh
-                    }
-                    videoFileModel.folder = rootVideo
+                    searchTerm = ""
+                    // Back to the initial state: reassigning the same folder
+                    // emits nothing (Qt deduplicates the value), so waiting
+                    // for a status change here would leave the list empty.
+                    // Refill the visible model directly.
+                    initSearchModel()
                 }
             }
         }
@@ -307,5 +322,13 @@ Item {
                 }
             } // Item
         }// delegate Rectangle
+    }
+
+    // Same format as the centred messages of the other pages: no video in
+    // the folder (or a search without result).
+    EmptyStateMessage {
+        visible: searchResults.count === 0
+        text: searchTerm.length > 0 ? i18n.tr("No video matching the search.")
+                                    : i18n.tr("No video to display.")
     }
 }

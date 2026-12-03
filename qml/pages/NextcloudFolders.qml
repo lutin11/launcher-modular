@@ -5,6 +5,7 @@ import Lomiri.Content 1.3
 import MySettings 1.0
 import Lomiri.DownloadManager 1.2
 import Terminalaccess 1.0
+import "../components"
 
 Item {
     id: nextcloudFolders
@@ -406,20 +407,11 @@ Item {
         }
     }
 
-    // Message displayed if not configure
-    Column {
-        anchors.centerIn: parent
-        width: parent.width - units.gu(4)
+    // Message displayed if not configure: centred, in the launcher text
+    // colour (same format as the other pages).
+    EmptyStateMessage {
         visible: !configured()
-        spacing: units.gu(1)
-
-        Label {
-            width: parent.width
-            wrapMode: Text.WordWrap
-            horizontalAlignment: Text.AlignHCenter
-            color: "#AEA79F"
-            text: i18n.tr("Configure your Nextcloud server in this page's settings first.")
-        }
+        text: i18n.tr("Configure your Nextcloud server in this page's settings first.")
     }
 
     // Error message

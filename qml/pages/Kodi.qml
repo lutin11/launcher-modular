@@ -423,14 +423,6 @@ Item {
                     text: i18n.tr("Choose which Kodi to connect to:")
                 }
 
-                Label {
-                    width: parent.width
-                    wrapMode: Text.WordWrap
-                    visible: kodi.instances.length === 0
-                    color: "#AEA79F"
-                    text: i18n.tr("No Kodi configured yet. Add one to control it from this page.")
-                }
-
                 InstanceList {
                     width: parent.width
                     instances: kodi.instances
@@ -444,6 +436,13 @@ Item {
                     }
                 }
             }
+        }
+
+        // Same format as the centred messages of the other pages (replaces
+        // the grey line that used to sit at the top of the list).
+        EmptyStateMessage {
+            visible: kodi.instances.length === 0
+            text: i18n.tr("No Kodi configured yet. Add one to control it from this page.")
         }
 
         // Bottom action of the mock-up: a full-width orange button.

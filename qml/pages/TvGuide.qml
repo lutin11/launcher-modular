@@ -546,8 +546,18 @@ Item {
             Rectangle {
                 width: units.gu(5)
                 height: parent.height
-                radius: units.gu(0.5)
-                color: "#1A1A1A"
+                radius: launchermodular.entryBarRadius
+                color: "transparent"
+
+                // Same translucent wash as the entry bars (see the entryBar*
+                // properties in Main.qml), kept behind the glyph.
+                Rectangle {
+                    anchors.fill: parent
+                    color: launchermodular.settings.backgroundColor
+                    opacity: launchermodular.entryBarWashOpacity
+                    radius: launchermodular.entryBarRadius
+                }
+
                 Icon {
                     anchors.centerIn: parent
                     width: units.gu(2.2)
@@ -572,8 +582,17 @@ Item {
             Rectangle {
                 width: units.gu(5)
                 height: parent.height
-                radius: units.gu(0.5)
-                color: "#1A1A1A"
+                radius: launchermodular.entryBarRadius
+                color: "transparent"
+
+                // Same translucent wash as the entry bars, kept behind the glyph.
+                Rectangle {
+                    anchors.fill: parent
+                    color: launchermodular.settings.backgroundColor
+                    opacity: launchermodular.entryBarWashOpacity
+                    radius: launchermodular.entryBarRadius
+                }
+
                 Icon {
                     anchors.centerIn: parent
                     width: units.gu(2.2)
@@ -587,8 +606,17 @@ Item {
             Rectangle {
                 width: units.gu(5)
                 height: parent.height
-                radius: units.gu(0.5)
-                color: "#1A1A1A"
+                radius: launchermodular.entryBarRadius
+                color: "transparent"
+
+                // Same translucent wash as the entry bars, kept behind the label.
+                Rectangle {
+                    anchors.fill: parent
+                    color: launchermodular.settings.backgroundColor
+                    opacity: launchermodular.entryBarWashOpacity
+                    radius: launchermodular.entryBarRadius
+                }
+
                 Label {
                     anchors.centerIn: parent
                     text: i18n.tr("Now")
@@ -613,7 +641,12 @@ Item {
         wrapMode: Text.WordWrap
         maximumLineCount: 2
         elide: Text.ElideRight
-        visible: text.length > 0
+        // When there is nothing to show (no channel, or no programme for
+        // this period), the same information is already displayed centred in
+        // the page (the Labels below): showing both reads as a duplicate. The
+        // status line only complements a guide that has programmes (channel
+        // count) or reports an error while data is displayed.
+        visible: text.length > 0 && !(!tvGuide.loading && !tvGuide.hasPrograms)
     }
 
     Flickable {

@@ -31,7 +31,10 @@ Item {
             LauncherTextField {
                 id:inp
                 placeholderText: i18n.tr("Enter password")
-                echoMode: TextInput.Password
+                rightPadding: units.gu(4)
+                // Eye inside the field, like every other password here.
+                echoMode: sudoPasswordReveal.shown ? TextInput.Normal : TextInput.Password
+                PasswordReveal { id: sudoPasswordReveal }
             }
             Item {
                 height: units.gu(5)
@@ -298,7 +301,7 @@ Item {
 
             Rectangle {
                 id: search
-                height: units.gu(5)
+                height: launchermodular.entryBarHeight
                 width: parent.width
                 color: "transparent"
 
@@ -312,16 +315,15 @@ Item {
                     rightMargin: launchermodular.pagesReady ? units.gu(8) : units.gu(2)
                 }
 
-                // Same dark "surface" as the bottom bar (see the mockup): a
-                // solid near-black pill with a subtle outline, instead of the
-                // translucent wash which made the placeholder unreadable on
-                // bright wallpapers.
+                // Same surface as every other entry bar (see the entryBar*
+                // properties in Main.qml): a translucent wash of the page
+                // background colour, no outline, one shared radius. The solid
+                // near-black pill it replaces hid the wallpaper of Home.
                 Rectangle {
                     id: searchBackground
-                    color: "#111111"
-                    radius: height / 2
-                    border.width: units.dp(1)
-                    border.color: "#3D3D3D"
+                    color: launchermodular.settings.backgroundColor
+                    opacity: launchermodular.entryBarWashOpacity
+                    radius: launchermodular.entryBarRadius
                     anchors.fill: parent
                 }
                 Icon {
@@ -376,10 +378,10 @@ Item {
                         anchors.rightMargin: units.gu(1)
                         elide: Text.ElideRight
                         verticalAlignment: Text.AlignVCenter
-                        color: "#E0E0E0" // Near-white placeholder, readable on the dark surface
+                        color: launchermodular.entryBarPlaceholderColor
                         text: i18n.tr("Search your phone and online sources")
                         visible: searchField.text.length == 0
-                        font.pixelSize: units.gu(1.5)
+                        font.pixelSize: launchermodular.entryBarFontSize
                     }
                     inputMethodHints: Qt.ImhNoPredictiveText
                     onTextChanged: {

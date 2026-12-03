@@ -3,6 +3,7 @@ import QtQuick.Layouts 1.12
 import Lomiri.Components 1.3
 import Lomiri.Components.Popups 1.3
 import NetworkHelper 1.0
+import "../components"
 
 // TVHeadend 4.3 guide and recordings, accessed through its HTTP API.
 Item {
@@ -29,6 +30,10 @@ Item {
     property bool loading: false
     property string statusText: ""
     property bool statusIsError: false
+    // Whether the current tab shows no data: the message then moves to the
+    // centre of the page (emptyState below) instead of the status line.
+    readonly property bool emptyStateVisible: !loading && (viewMode === 0 ? channels.length === 0
+                                                                          : recordings.length === 0)
     property var channels: []
     property var recordings: []
     property var callbacks: ({})
@@ -369,7 +374,21 @@ Item {
         wrapMode: Text.WordWrap
         maximumLineCount: 2
         elide: Text.ElideRight
-        visible: text.length > 0
+        // When the current tab has nothing to show, the message is displayed
+        // centred in the page instead (see emptyState below); showing it both
+        // at the top and in the middle would read as a duplicate.
+        visible: text.length > 0 && !tvheadend.emptyStateVisible
+    }
+
+    // Same format as the centred messages of the other pages (TvGuide, Notes,
+    // Rss): one sentence in the launcher text colour, centred in the page.
+    EmptyStateMessage {
+        id: emptyState
+        visible: tvheadend.emptyStateVisible
+        text: tvheadend.statusText.length > 0 ? tvheadend.statusText
+                                              : (tvheadend.viewMode === 0
+                                                 ? i18n.tr("No programme found for this period.")
+                                                 : i18n.tr("No recording found."))
     }
 
     Flickable {

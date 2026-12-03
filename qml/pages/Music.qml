@@ -6,6 +6,7 @@ import Qt.labs.folderlistmodel 2.12
 import Lomiri.Thumbnailer 0.1
 import MySettings 1.0
 import QtSystemInfo 5.0 // for screen saver
+import "../components"
 import "./music/"
 
 Item {
@@ -252,15 +253,23 @@ Item {
     Rectangle {
         id: searchBar
         visible: !playlistViewActive
-        height: units.gu(5)
-        width: parent.width
+        height: launchermodular.entryBarHeight
         color: "transparent"
+
+        // Same shape and disposition as the "New todo" field (see the
+        // entryBar* properties in Main.qml).
+        anchors {
+            left: parent.left
+            right: parent.right
+            leftMargin: launchermodular.entryBarSideMargin
+            rightMargin: launchermodular.entryBarSideMargin
+        }
 
         Rectangle {
             id: searchMusicBackground
             color: launchermodular.settings.backgroundColor
-            radius: units.gu(1)
-            opacity: 0.3
+            radius: launchermodular.entryBarRadius
+            opacity: launchermodular.entryBarWashOpacity
             anchors.fill: parent
         }
 
@@ -269,8 +278,10 @@ Item {
             visible: musicFileModel.folder != "file://" + rootMusic && searchField.text.length === 0
             anchors {
                 left: searchBar.left
-                rightMargin: units.gu(launchermodular.settings.musicFontSize)
-                leftMargin: units.gu(launchermodular.settings.musicFontSize)
+                // Fixed margin, like the other entry bars: the font-size
+                // setting must not drive a position.
+                rightMargin: units.gu(1)
+                leftMargin: units.gu(1)
                 verticalCenter: parent.verticalCenter
             }
             height: parent.height*0.5
@@ -311,11 +322,13 @@ Item {
                         searchDebounce.restart()
                     } else {
                         searchDebounce.stop()
-                        searchResults.clear()
-                        if(musicFileModel.folder == "file://" + rootMusic) {
-                            musicFileModel.folder = ""; // force refresh
-                        }
-                        musicFileModel.folder = rootMusic
+                        searchTerm = ""
+                        // Back to the initial state: reassigning the same
+                        // folder emits nothing (Qt deduplicates the value),
+                        // so waiting for a status change here would leave the
+                        // list empty (see parseNextFolder below). Refill the
+                        // visible model directly.
+                        initSearchModel()
                     }
                 }
             }
@@ -324,10 +337,14 @@ Item {
             Text {
                 anchors.fill: parent
                 anchors.leftMargin: units.gu(2)
+                anchors.rightMargin: units.gu(1)
+                elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter
-                color: "#aaaaaa" // Light grey color for placeholder
+                color: launchermodular.entryBarPlaceholderColor
                 text: i18n.tr("Search your music")
                 visible: searchInput.text.length == 0
+                // The font size stays the user's setting on this page
+                // (musicFontSize); only the shape and colours are shared.
                 font.pixelSize: units.gu(launchermodular.settings.musicFontSize)
             }
         }
@@ -522,5 +539,14 @@ Item {
         playlistManager: playlistManager
         musicPlayer: musicPlayer
         onPlaylistLoaded: playlistViewActive = true
+    }
+
+    // Same format as the centred messages of the other pages: no music in
+    // the folder (or a search without result). Hidden while the playlist
+    // view is shown.
+    EmptyStateMessage {
+        visible: !playlistViewActive && searchResults.count === 0
+        text: searchTerm.length > 0 ? i18n.tr("No music matching the search.")
+                                    : i18n.tr("No music to display.")
     }
 }

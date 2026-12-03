@@ -152,8 +152,11 @@ SettingsPage {
                 LauncherTextField {
                     id: passwordField
                     width: parent.width
-                    echoMode: TextInput.Password
+                    rightPadding: units.gu(4)
+                    // The eye (inside the field, right) toggles clear text.
+                    echoMode: passwordReveal.shown ? TextInput.Normal : TextInput.Password
                     inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
+                    PasswordReveal { id: passwordReveal }
                 }
 
                 Label {

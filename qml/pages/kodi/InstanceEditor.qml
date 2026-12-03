@@ -252,42 +252,22 @@ Dialog {
 
             Item {
                 width: parent.width
-                height: passwordField.height
+                // Fixed height (the implicit height of a LauncherTextField):
+                // deriving it from the field while the field fills the item
+                // would be a layout loop (the Dialog's Column forbids
+                // anchored children, see the note at the Flickable above).
+                height: units.gu(4.5)
 
                 LauncherTextField {
                     id: passwordField
-                    anchors {
-                        left: parent.left
-                        right: revealButton.left
-                        rightMargin: units.gu(1)
-                    }
-                    width: parent.width
-                    echoMode: TextInput.Password
+                    anchors.fill: parent
+                    rightPadding: units.gu(4)
+                    // The eye (inside the field, right) toggles clear text;
+                    // it replaces the former "Show"/"Hide" text button so all
+                    // password fields of the app behave the same way.
+                    echoMode: passwordReveal.shown ? TextInput.Normal : TextInput.Password
                     inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData | Qt.ImhNoAutoUppercase
-                }
-
-                // Reveal action of the password field.
-                Label {
-                    id: revealButton
-                    anchors {
-                        right: parent.right
-                        rightMargin: units.gu(1)
-                        verticalCenter: parent.verticalCenter
-                    }
-                    text: passwordField.echoMode === TextInput.Password
-                          ? i18n.tr("Show") : i18n.tr("Hide")
-                    color: "#E95420"
-                    font.pixelSize: units.gu(1.8)
-
-                    MouseArea {
-                        anchors.fill: parent
-                        anchors.margins: -units.gu(1)
-                        onClicked: {
-                            passwordField.echoMode =
-                                passwordField.echoMode === TextInput.Password
-                                ? TextInput.Normal : TextInput.Password
-                        }
-                    }
+                    PasswordReveal { id: passwordReveal }
                 }
             }
 

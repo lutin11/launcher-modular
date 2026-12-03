@@ -1,6 +1,7 @@
 import QtQuick 2.12
 import Lomiri.Components 1.3
 import QtOrganizer 5.0
+import "../components"
 
 Item {
     id: calendar
@@ -199,5 +200,14 @@ Item {
                 }
             }
         }
+    }
+
+    // Same format as the centred messages of the other pages: no calendar
+    // selected, or no event in the period shown.
+    EmptyStateMessage {
+        visible: calendarPageModel.count === 0
+        text: launchermodular.settings.selectedCalendarPageIds.length === 0
+              ? i18n.tr("No calendar selected. Open the settings to choose the calendars to show.")
+              : i18n.tr("No event in the next days.")
     }
 }

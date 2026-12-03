@@ -291,6 +291,24 @@ MainView {
     // (see pageHeader below). Single source of truth: pages use this property
     // instead of repeating the value.
     readonly property real pageHeaderHeight: units.gu(7)
+
+    // Look of the inline entry bars (the search fields and the "new …" fields).
+    // One spec for all of them: a translucent wash of the page background
+    // colour, so the wallpaper set on Home keeps showing through, with one
+    // height, one radius and one font size. Used by Home (search), Todo
+    // ("New todo"), Folders, Music, Videos ("Search …") and the Music
+    // playlists field. The wash is always a Rectangle *behind* the content:
+    // setting the opacity on the bar itself would also dim its icons and text.
+    readonly property real entryBarHeight: units.gu(5)
+    readonly property real entryBarRadius: units.gu(1)
+    readonly property real entryBarSideMargin: units.gu(2)
+    readonly property real entryBarFontSize: units.gu(1.5)
+    readonly property color entryBarPlaceholderColor: "#aaaaaa"
+    readonly property real entryBarWashOpacity: 0.3
+    // Height of the bottom bar of the launcher (bottomBarLayout below). Pages
+    // that dock something at their bottom (the Music player) reserve it.
+    readonly property real bottomBarHeight: units.gu(5)
+
     // Whether the page being displayed has a Settings.qml; drives the state of
     // the header gear (active, or dimmed with a message when there is nothing
     // to configure). Qt.createComponent caches components by URL, so the check
@@ -1325,7 +1343,7 @@ MainView {
             Rectangle {
                 id: bottomBarLayout
                 color: "#111111"
-                height: units.gu(5)
+                height: launchermodular.bottomBarHeight
                 visible: !launchermodular.settings.fullScreen
 
                 anchors {
@@ -1881,10 +1899,15 @@ MainView {
                             width: parent.width-units.gu(4)
                             spacing: units.gu(2)
                             anchors.horizontalCenter: parent.horizontalCenter
+                            // Plain translated strings: the OptionSelector
+                            // delegate paints them with the theme's own text
+                            // colours. Wrapping them in <font color=…> froze a
+                            // palette value at creation time and put HTML inside
+                            // translatable strings.
                             property var modelCustom: [
-                              { title: "<font color=\""+Theme.palette.normal.backgroundText+"\">"+i18n.tr("Website")+"</font>", descr: "<font color=\""+Theme.palette.normal.baseText+"\">"+i18n.tr("Open this URL in the web browser")+"</font>", style:"website" },
-                              { title: "<font color=\""+Theme.palette.normal.backgroundText+"\">"+i18n.tr("Terminal command")+"</font>", descr: "<font color=\""+Theme.palette.normal.baseText+"\">"+i18n.tr("Run a command in a terminal")+"</font>", style:"terminal" },
-                              { title: "<font color=\""+Theme.palette.normal.backgroundText+"\">"+i18n.tr("Launch app")+"</font>", descr: "<font color=\""+Theme.palette.normal.baseText+"\">"+i18n.tr("Launch an app")+"</font>", style:"appid" }
+                              { title: i18n.tr("Website"), descr: i18n.tr("Open this URL in the web browser"), style:"website" },
+                              { title: i18n.tr("Terminal command"), descr: i18n.tr("Run a command in a terminal"), style:"terminal" },
+                              { title: i18n.tr("Launch app"), descr: i18n.tr("Launch an app"), style:"appid" }
                             ]
 
                             LomiriShape {
@@ -1920,15 +1943,20 @@ MainView {
                                 }
                             }
 
-                            TextField {
+                            // LauncherTextField, not a bare QtQuick.Controls
+                            // TextField: the Controls style is light and does
+                            // not follow the Lomiri theme, which made the text
+                            // (white in the dark theme) invisible on the light
+                            // field. The component carries its own dark surface,
+                            // readable on a light card as well as a dark one.
+                            LauncherTextField {
                                 id: appTitle
                                 width: parent.width
-                                color: Theme.palette.normal.backgroundText
                                 anchors {
                                     left: parent.left
                                     right: parent.right
                                 }
-                                placeholderText: i18n.tr("The <b>title</b> to be shown in the app list")
+                                placeholderText: i18n.tr("The title to be shown in the app list")
                             }
 
                             ListItem.ItemSelector {
@@ -1942,19 +1970,18 @@ MainView {
                                 }
                             }
 
-                            TextField {
+                            LauncherTextField {
                                 id: appAction
                                 width: parent.width
-                                color: Theme.palette.normal.backgroundText
                                 anchors {
                                     left: parent.left
                                     right: parent.right
                                 }
                                 inputMethodHints: Qt.ImhNoAutoUppercase
                                 placeholderText: {
-                                    if(typeIconCustom.model[typeIconCustom.selectedIndex].style === "website"){i18n.tr("<b>Action</b> example: ")+"https://forums.ubports.com/"}
-                                    else if(typeIconCustom.model[typeIconCustom.selectedIndex].style === "terminal"){i18n.tr("<b>Action</b> example: ")+"sudo reboot"}
-                                    else if(typeIconCustom.model[typeIconCustom.selectedIndex].style === "appid"){i18n.tr("<b>Action</b> example: ")+"dialer-app.desktop"}
+                                    if(typeIconCustom.model[typeIconCustom.selectedIndex].style === "website"){i18n.tr("Action, for example ")+"https://forums.ubports.com/"}
+                                    else if(typeIconCustom.model[typeIconCustom.selectedIndex].style === "terminal"){i18n.tr("Action, for example ")+"sudo reboot"}
+                                    else if(typeIconCustom.model[typeIconCustom.selectedIndex].style === "appid"){i18n.tr("Action, for example ")+"dialer-app.desktop"}
                                     else ""
                                 }
                             }
