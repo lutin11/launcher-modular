@@ -19,6 +19,7 @@ dans un second fichier.
 | `docs/SETTINGS_UI.md` | Conventions d'interface des pages de réglages (composants partagés, champs de chemin, clavier) | Vivant | Créer/modifier une page de réglages |
 | `docs/UI_VALIDATION.md` | Checklist de validation UI/UX et **cycle de vérification obligatoire avant livrable** | Vivant, contraignant | Livrer tout changement d'interface |
 | `docs/LIGHT_DARK_WORK.md` | État des lieux et plan page par page du support thème sombre/clair (couleurs en dur, jetons, régressions) | Plan de travail | Toucher aux couleurs/thèmes, préparer la bascule |
+| `docs/UX_ROADMAP.md` | Analyse, points bloquants et phases du lot UX demandé (états vides « Add … », grille TV, horloge, catégories Home, widget notifications, environnements de test, tri IDEA) | Plan de travail, daté | Préparer ou reprendre un point du lot UX |
 | `docs/QT6.md` | Préparation Qt 6 : ce qui est prêt, blocages, procédure | Note de préparation, datée | Toucher C++/CMake/API Qt |
 | `docs/PACKAGING_DESKTOP.md` | Étude du packaging desktop : faisabilité, dépendances réelles, AppImage, détection de capacités | Référence technique, datée | Modifier `packaging/desktop/` |
 | `docs/PACKAGING_WORKLOG.md` | Journal de session **figé au 24/11/2026** | Archive | Comprendre l'historique, jamais comme référence |

@@ -1,0 +1,288 @@
+# Route d'organisation UX — Launcher Modular
+
+Statut : **plan de travail** (aucun code de ce lot n'est encore écrit).
+Date : décembre 2026, branche `ergonomie`. Source : retours du mainteneur
+(captures desktop validées par comptage de pixels, voir `DEBUG_README.md`).
+
+Ce document analyse les besoins demandés, identifie les points bloquants et
+ordonne le travail. Il ne remplace pas `docs/LIGHT_DARK_WORK.md` (thème
+clair/sombre), qu'il croise aux points signalés.
+
+## 0. Exigences transversales (à chaque lot)
+
+- **Accessibilité et navigation clavier** : tout nouvel élément (bouton,
+  section, ligne de widget) doit être atteignable au clavier et montrer le
+  anneau de focus (`components/FocusFrame.qml`), exposer `Accessible.role`
+  et un nom, et garder un ordre de focus = ordre visuel (mécanisme en place
+  depuis le commit « navigation clavier »).
+- **Harmonie** : réutiliser les jetons `entryBar*` / `bottomBarHeight` et les
+  composants partagés (`EmptyStateMessage`, en-tête de `Main.qml`) ; aucune
+  couleur codée en dur nouvelle (voir `LIGHT_DARK_WORK.md` §3).
+- **Preuve** : distinguer systématiquement « compile », « testé desktop »,
+  « testé appareil » ; recocher `docs/UI_VALIDATION.md` à chaque livraison.
+
+## 1. Analyse besoin par besoin
+
+### A. Deux environnements de test Clickable (données fictives / vide)
+
+**État vérifié** : `clickable desktop --help` expose `--docker-image
+DOCKER_IMAGE` (et `--skip-image-setup`) ; le conteneur desktop monte le HOME
+hôte `~/.clickable/home` sur `/home/phablet` (vu dans `docker inspect`) ;
+`--dbus` existe aussi. Deux voies donc, toutes deux réelles :
+
+1. **Deux jeux de données (recommandé d'abord)** : scripts
+   `tools/testdata/seed-full.sh` et `tools/testdata/seed-empty.sh` qui
+   remplacent le contenu de `~/.clickable/home` avant
+   `clickable desktop` : dossiers `~/Music`, `~/Videos`, `~/Pictures` avec
+   médias factices (petits WAV/WebP), `~/.launchermodular` préconfiguré
+   (toutes pages activées, chemins, une instance Kodi et un TVHeadend
+   hors-ligne, un faux flux RSS local). Coût nul, aucune maintenance d'image.
+2. **Deux images Docker (pour la CI ou le partage)** : `Dockerfile` dérivés
+   `FROM clickable/amd64-ut24.04-1.x-<hash>` + `COPY` du squelette dans
+   `/home/phablet`, lancés par
+   `CLICKABLE_FRAMEWORK=ubuntu-touch-24.04-1.x clickable desktop --skip-image-setup --docker-image launchermodular-test:seeded`.
+
+**Points d'attention** : les données « seedées » ne doivent contenir que des
+identifiants manifestement fictifs (règle AGENTS : aucun secret) ; l'image
+dérivée doit être reconstruite à chaque changement de hash du framework ;
+les deux environnements ne remplacent pas le test appareil.
+
+### B. Page Vidéos : « rien ne remonte » (anomalie)
+
+**Mécanisme vérifié** (`qml/pages/Videos.qml`) : dossier racine = réglage
+`folderVideo` sinon `MySettings.getVideoLocation()` =
+`QStandardPaths::MoviesLocation` ; parcours récursif asynchrone piloté par les
+`onStatusChanged` de `FolderListModel` ; état vide « No video to display. ».
+
+**Causes candidates** (à départager sur l'appareil) :
+1. `MoviesLocation` non défini sur l'appareil ou vidéo stockée ailleurs
+   (carte SD, Téléchargements) → dossier vide ;
+2. chaîne de parsing interrompue (le parcours dépend d'une suite
+   d'événements `Ready` ; une erreur de lecture d'un sous-dossier peut figer
+   la récursion avec une liste vide, sans `Error` visible) ;
+3. formats : la liste de filtres couvre mp4/mkv/webm/… mais pas p.ex. `.ts`.
+
+**Plan** : journaliser `rootVideo`, `status` et `error` (drapeau `DEBUG_MODE`
+seulement) ; message d'état vide nommant le dossier exploré ; bouton
+« Modifier le dossier » (pattern D). **Bloquant : reproduction sur l'appareil
+nécessaire** — demander au mainteneur si le message centré s'affiche ou si
+la page est totalement blanche, et le chemin réel de ses vidéos.
+
+### C. Musique : barre de lecture non collée à la barre du bas
+
+**État vérifié** (`music/MusicPlayer.qml`) : `anchors.bottom: parent.bottom`
+avec `bottomMargin = bottomBarHeight` → affleurant quand la barre du bas est
+visible. **Candidate principale** : en mode plein écran
+(`settings.fullScreen`, barre masquée — `Main.qml` `bottomBarLayout.visible`),
+la marge de `gu(5)` reste → bande vide. Autres pistes : remontée du clavier
+virtuel non rendue, état développé (`gu(16)`) après interaction.
+
+**Plan** : matrice de reproduction desktop {barre visible/plein écran} ×
+{développée/repliée} × {rotation} × {clavier ouvert/fermé} ; correction
+attendue une ligne :
+`bottomMargin: settings.fullScreen ? 0 : bottomBarHeight`.
+**Question au mainteneur** : l'option plein écran est-elle activée chez lui ?
+
+### D. Généraliser le motif RSS : message centré + bouton « Add … »
+
+**Motif de référence vérifié** (`Rss.qml` l. 237-269) : Label blanc centré
+(ajout de la page en file) + `Button` sous le message ouvrant les réglages de
+la page (`pageStack.push(.../Settings.qml)`).
+
+**Plan** :
+1. étendre `components/EmptyStateMessage.qml` (ou composant jumeau
+   `EmptyStateWithAction`) : propriété `actionText` + signal ouvrant les
+   réglages de la page courante via le point d'entrée existant de
+   `Main.qml` (`openPageSettings` / engrenage contextuel) — ne pas dupliquer
+   la logique d'ouverture ;
+2. appliquer aux pages « non configurées » : Files, Music, Videos (dossier
+   introuvable), Calendar, NextcloudFolders, NextcloudCalendar, TvGuide,
+   TvHeadend, et les états « recherche sans résultat » restent **sans**
+   bouton (message seul) ;
+3. **Kodi** : remplacer le bouton texte `+ Add a configuration` par le motif
+   harmonisé (« Add a Kodi server »), sans `+`, aligné sous le message.
+
+Accessibilité : `Button` Lomiri = focusable nativement ; ajouter l'anneau de
+focus et le nom accessible ; vérifier Tab/Entrée sur chaque page modifiée.
+
+### E. TV guide et TVHeadend : grille non étirée sur page large
+
+**Défaut vérifié** : `timeWidth = Math.max(largeur utile, hours × hourWidth)`
+(`TvGuide.qml:59`, `TvHeadend.qml:50`) mais **l'en-tête d'heures et les
+cellules gardent une largeur fixe `hourWidth = gu(9)`** (Repeater
+`TvGuide.qml:706-719`) ; quand la page est plus large que `hours × 9gu`, les
+programmes (positionnés à l'échelle `timeWidth`) se désalignent de la grille
+horaires et la droite paraît vide.
+
+**Plan** : rendre `hourWidth` adaptatif dans les deux pages :
+`max(gu(9), (width − channelColumnWidth) / hours)` — le défilement horizontal
+disparaît quand toutes les plages tiennent, et réapparaît sinon ; les
+positionnements `programX/programWidth` utilisent déjà `timeWidth`.
+Vérifiable desktop en redimensionnant la fenêtre + rotation.
+
+### F. Horloge Home pixellisée
+
+**Cause vérifiée** (`widgets/Clock.qml` + assets) : cadran PNG **600×600**
+descendu à ~128 px d'affichage **sans mipmaps** (aliasing), aiguilles PNG
+10×300 / 10×312 mises à l'échelle puis tournées.
+
+**Plan sans coût par frame** :
+- `mipmap: true` sur les images de cadran (génération unique, mémoire
+  modeste, rendu GPU) ; `smooth: true` ;
+- aiguilles : `sourceSize` calé sur la taille d'affichage × devicePixelRatio,
+  ou déclinaison **SVG** des aiguilles et du cadran (même mécanisme
+  d'`Image`+rotation, rendu net à toute taille) ;
+- garder l'animation par rotation uniquement (pas de Canvas redrawn).
+
+Vérification : captures desktop à plusieurs tailles de fenêtre + comparaison
+avant/après ; l'option plein écran et les densités appareil restent à valider
+sur l'appareil.
+
+### G. Home : regroupement optionnel des applications par catégorie
+
+**État vérifié** : `plugins/AppHandler` (`appinfo.cpp`) lit nom/icône/exécution
+des fichiers `.desktop` mais **pas le champ `Categories`** ; les applications
+sont posées sur Home sans groupement.
+
+**Plan** :
+1. **C++** (`AppHandler`/`AppInfo`) : exposer `categories` (liste lue depuis
+   la clé `Categories=` des `.desktop`, y compris apps Libertine/snap/flatpak
+   déjà parcourues) — le C++ reste un fournisseur de service, pas de logique
+   d'affichage ;
+2. **mapping JS** centralisé (`helpers/AppCategories.js`) → les 10 groupes
+   demandés (dont « Développement », catégorie propre, réponse du mainteneur) :
+   Internet (`Network`, `WebBrowser`…), Bureautique (`Office`),
+   Graphique (`Graphics`), Son et Vidéo (`AudioVideo`, `Audio`, `Video`),
+   Outils (`Utilities`, `System`, `TerminalEmulator`), Développement
+   (`Development`, IDE et éditeurs), Sciences (`Science`), Éducatif
+   (`Education`), Documentation (`Documentation`, `Help`), **Autres** (aucune
+   catégorie connue — cas des apps Libertine/snap qui omettent souvent
+   `Categories`) ;
+3. **UI** : `GridView.sections` sur Home, en-tête de section non focusable
+   dans le style des titres existants ; les catégories vides n'affichent rien
+   (une section n'existe que si au moins un item la porte) ; option
+   `appsGroupByCategory` (défaut `false`) dans les réglages de Home ;
+4. ordre de focus = ordre visuel (les sections sont dans l'ordre de la vue).
+
+**Bloquants** : valider le mapping avec le mainteneur ; vérifier le coût de
+`sections` sur un très grand nombre d'applications (repli possible :
+regroupement en amont dans le modèle plutôt que filtrage par section).
+
+### H. Nouveau widget « dernières notifications » (par défaut sous Événements)
+
+**Point bloquant vérifié** : l'image cible ne contient **aucun module QML ni
+service D-Bus de notifications** (inventaire du conteneur : rien hors Telepathy
+; pas de `Unity.Indicator*`) et QML pur ne parle pas D-Bus. L'API réelle du
+serveur de notifications Lomiri sur l'appareil (nom d'interface, méthodes
+d'historique) **n'est pas vérifiée ici et ne doit pas être inventée**.
+
+**Plan en deux temps** :
+1. **Spike appareil** (préalable obligatoire) : via `Terminalaccess` (app
+   unconfined) ou `qdbus`, énumérer les noms `com.lomiri.*` /
+   `org.freedesktop.Notifications`, chercher un accès à l'historique ;
+   consigner l'interface exacte dans `docs/ARCHITECTURE.md` ;
+2. **si accessible** : nouveau plugin C++ `NotificationsHelper` (DBus
+   **asynchrone**, aucun appel bloquant dans le fil UI — règle AGENTS),
+   widget `widgets/Notifications.qml` + son `Settings.qml` (nombre max,
+   toucher = action possible), Loader dans `Home.qml` **placé après le bloc
+   `Event.qml`** (`Home.qml:517`), réglage `widgetVisibleNotifications`
+   (widget optionnel : défaut désactivé, position « sous Événements » dès
+   l'activation) ;
+3. **si aucune API d'historique** : variante dégraissée (le launcher
+   n'enregistre que les notifications émises pendant qu'il tourne, via le
+   signal `Notify`) — à accepter explicitement ou renoncer.
+
+Accessibilité : chaque ligne de notification = élément focusable avec texte
+complet ; ne pas clignoter ni défiler automatiquement (confort de lecture).
+
+### I. Avertissements et erreurs remontés par IDEA (tri)
+
+Tri effectué sur pièces (qmllint est vierge sur ces fichiers, et l'exécution
+desktop prouve le comportement) :
+
+1. **Faux positifs — ne pas toucher au code** :
+   - `Main.qml` 389/417/419 « Expression expected / Statement expected » :
+     lignes relues (`Qt.createComponent`, `cache[url] = component`,
+     `statusChanged.connect`) syntaxiquement valides en Qt 5 ;
+   - `Main.qml` 1917 « Duplicate label » : deux propriétés `source` dans des
+     objets distincts (`LomiriShape` + son `Image` interne) — correct en QML ;
+   - « Void function return value is used » dans des liaisons, « 'height'
+     should probably not be assigned to 'width' » quand `height: width` est
+     l'idiome volontaire (icônes carrées), « 'return' is unnecessary » :
+     bruit de l'inspecteur JS appliqué au QML ;
+   - « Contents of collection … never queried » et « value assigned to
+     'cleaned' is never used » : la collection/valeur **est** renvoyée
+     (vérifié `protectSecrets`, `sanitizeName`).
+2. **Corrections réelles — à faire** (sans changer le comportement) :
+   - `==`/`!=` → `===`/`!==` avec conversion explicite `String()` là où un
+     type `Url` est comparé à une chaîne (gardiens `folder != "file://" + root`
+     dans Folders/Music/Videos — comparateur **comportemental**, à tester) ;
+   - déclarations `var` dupliquées dans la même portée (`Home.qml` 187-210,
+     `TvGuide.qml` 319/329, `TvHeadend.qml` 148/174) ;
+   - paramètres inutilisés (`body` tvheadend/Settings 89, `fileName`
+     MusicPlayer 261) : préfixer `_` ou retirer ;
+   - `nextcloudfolders/Settings.qml:167` : balise HTML **obsolète** dans une
+     chaîne — viole aussi la règle AGENTS « pas de HTML dans les chaînes
+     traduites » → correction réelle ;
+   - `fileIsDir ? true : false` → `!!fileIsDir` ; variable locale redondante
+     `aFolder`.
+3. **Politique** : pas de réécriture massive des 68 fichiers (bruit de diff,
+   risque de régression). Corriger (2) dans un passage dédié à bas coût,
+   qmllint + captures avant/après sur les pages concernées ; noter les faux
+   positifs ici pour ne pas y revenir.
+
+## 2. Points bloquants résumés
+
+| # | Besoin | Blocage | Levée |
+|---|---|---|---|
+| 1 | H notifications | API historique Lomiri non vérifiée ; pas de module dans l'image | spike `qdbus` sur l'appareil |
+| 2 | B vidéos | reproduction appareil nécessaire (message vu ? chemin réel ?) | retour mainteneur + logs DEBUG |
+| 3 | C player | cause à confirmer (plein écran ?) | matrice desktop + réponse mainteneur |
+| 4 | G catégories | mapping à valider ; `Categories` absent de beaucoup d'apps Libertine/snap → « Autres » | accord sur le mapping |
+| 5 | A environnements | choisir jeu de données (script) vs images (CI) | décision mainteneur |
+| 6 | D/E/F… | interactions avec le thème clair | définir les jetons (`LIGHT_DARK_WORK.md` §4.1) avant D/G/H |
+
+## 3. Route proposée (phases)
+
+| Phase | Contenu | Coût | Vérification |
+|---|---|---|---|
+| 1 | Bugs à portée : **C** player (condition plein écran), **E** grille TV adaptative, **I** corrections réelles | Bas | desktop + redimensionnement + clavier |
+| 2 | **D** motif « message + Add … » (composant + toutes pages + Kodi), **F** rendu horloge | Moyen | desktop, captures avant/après |
+| 3 | **A** jeux de test seedés/vide (scripts ; images ensuite si demandé) et **B** diagnostic Vidéos instrumenté | Moyen | desktop ; appareil pour B |
+| 4 | **G** catégories Home (C++ + `sections`) | Moyen+ | desktop gros jeu d'apps ; appareil |
+| 5 | **H** notifications — spike d'abord, puis plugin + widget si l'API existe | Élevé | **appareil obligatoire** |
+
+Chaque phase se livre avec : qmllint, captures desktop par pointeur
+(`tools/debug/`), checklist `UI_VALIDATION.md` dont les lignes clavier et
+contraste, et mention explicite de ce qui reste à valider sur l'appareil.
+
+## 4. Questions ouvertes au mainteneur — réponses reçues (déc. 2026)
+
+1. **Vidéos** : sur la version clickable, la page affiche bien « No video to
+   display. » → la page n'est pas blanche ; reste à connaître le chemin réel
+   des vidéos sur l'appareil (l'instrumentation `DEBUG_MODE` du dossier
+   exploré garde tout son intérêt).
+2. **Player Musique** : aucune option plein écran vue ; les tests se font en
+   **redimensionnant la fenêtre** → la matrice de reproduction desktop se
+   fait par redimensionnement (barre visible/masquée selon la hauteur).
+3. **Environnements de test** : **directement deux images Docker** (une
+   seedée avec données fictives pour les captures d'écran et la vidéo de
+   démonstration, une vide). Les scripts de jeux de données restent la brique
+   interne des images.
+4. **Catégories** : « Développement » est **une catégorie propre** (IDEA,
+   VSCodium…) — les groupes demandés sont donc Internet, Bureautique,
+   Graphique, Son et Vidéo, Outils, **Développement**, Sciences, Éducatif,
+   Documentation, Autres.
+5. **Notifications** : confirmé — widget **désactivé par défaut**, position
+   « après Événements » à l'activation.
+
+## 5. Résolu en parallèle : SIGSEGV « dernière page » du RPM 2.5.0-25
+
+Le crash (jusqu'ici attribué à la page Kodi) survient en fait **en atteignant
+la dernière page**, par swipe gauche/droite ou au clavier : la pagination
+circulaire rend alors actif le **clone de Home**, dont l'incubation asynchrone
+déclenche `applyAppFilters()`/`permaFilter()` sur un inventaire contenant des
+`AppInfo` **dangling** (objets possédés par QML mais référencés, et détruits,
+par `AppHandler`). Diagnostic complet, preuve par cores et A/B avant/après
+dans `docs/KNOWN_ISSUES.md` §2.5 ; correctif dans `plugins/AppHandler`
+(propriété des entrées empruntées + hook `destroyed()`), validé desktop.

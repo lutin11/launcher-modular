@@ -118,6 +118,11 @@ jamais coché par défaut.
 - [ ] Comparaison **élément par élément avec la maquette** de référence
       (croquis utilisateur), en zoomant les zones difficiles : bords droits,
       angles, jonctions barre/contenu.
+- [ ] **Nouvel asset SVG** : une seule couleur plate (les icônes sont teintées
+      par `Icon.color`/`ColorOverlay`), **sans `<text>` ni dégradé** (QtSvg ne
+      les rend pas — un point d'interrogation se dessine en tracé), gabarit des
+      icônes de page (96×96, `#808080`) ; rastériser l'asset hors de l'app et
+      vérifier le rendu **gris / blanc / orange** avant de l'utiliser.
 
 ## 7. Cible d'exécution
 
@@ -167,3 +172,12 @@ jamais coché par défaut.
   coordonnées de clic dans la fenêtre.
 - Les captures d'écran se lisent **avant** de conclure ; ne jamais cocher un
   contrôle « capture prise » sans avoir regardé la capture.
+- **`Qt.file` vaut `undefined` dans cette application** (moteur `QQmlEngine`
+  nu, pas `QQmlApplicationEngine`) : `Qt.file.exists(...)` échoue à l'exécution
+  par `TypeError: Cannot read property 'exists' of undefined`, sans que
+  `qmllint` le signale. Pour tester l'existence d'un fichier depuis le QML,
+  utiliser `Terminalaccess.fileExists(chemin)` (un `QFile::exists`, sans
+  `QProcess`).
+- Une icône de page absente ne journalise **rien d'autre** que
+  `Cannot open: file:///…` : la présence de cette ligne est le test de
+  l'état « vide » d'une icône, et son absence valide le repli.

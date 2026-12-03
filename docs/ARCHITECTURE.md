@@ -396,6 +396,15 @@ l'exécution.
    }
    ```
 
+L'icône n'est pas un prérequis : elle se résout à l'affichage par
+`launchermodular.pageIcon(page)` — l'entrée `icon` si le fichier existe, sinon
+`pages/<nomminuscule>/assets/icon.svg`, sinon `assets/default-page-icon.svg`
+(le « ? » d'une page sans icône), et `Terminalaccess.fileExists` sert à tester
+l'existence (`Qt.file` n'est pas disponible dans ce moteur). Une page
+personnalisée peut donc être ajoutée sans icône ; si son auteur en ajoute une
+plus tard dans `~/.launchermodular/pages/<nom>/assets/icon.svg`, elle est
+utilisée sans que la configuration enregistrée ait à changer.
+
 La page de réglages reçoit `pageIndex` (position), `pageName` et `pageUid`
 (stable) via `pageStack.push()`. Une page tierce doit déclarer ces trois
 propriétés pour les recevoir sans avertissement.

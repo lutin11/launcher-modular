@@ -3,7 +3,7 @@
 
 Name:           launchermodular
 Version:        2.5.0
-Release:        25%{?dist}
+Release:        26%{?dist}
 Summary:        Alternative full-screen launcher for Ubuntu Touch / Lomiri
 
 License:        GPL-3.0-or-later
@@ -72,6 +72,16 @@ install -Dpm0644 launchermodular.svg \
 %{_datadir}/icons/hicolor/scalable/apps/launchermodular.svg
 
 %changelog
+* Thu Dec 03 2026 Launcher Modular <noreply@example.com> - 2.5.0-26
+- Fix the crash reached by going to the last page (swipe or keyboard): the
+  custom icons of Home are AppInfo objects owned by QML, and AppHandler
+  deleted them or kept pointers to them after QML destroyed them. It now
+  tracks the borrowed entries, drops them from its lists on destroyed() and
+  only deletes the objects it created.
+- Page with no icon of its own (typically a personal page without
+  assets/icon.svg): show a default question-mark icon in the bottom bar, the
+  page modal and page management instead of an empty slot.
+
 * Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-25
 - Normalise the page icons (calendar, clock, folders, Home, Kodi, Music,
   Nextcloud, Notes, Pictures, RSS, Tasks, TV guide, TVHeadend and Videos) so

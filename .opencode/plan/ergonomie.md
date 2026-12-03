@@ -328,3 +328,186 @@ Cible tactile de l'en-tête : `gu(5)` de large sur toute la hauteur réservée
 guide n'est pas atteignable pour quatre actions sur un écran de ~21 `gu` de
 large ; rester à `gu(5)` est cohérent avec le reste de l'app (le standard
 interne est `gu(4,5)`, cf. `docs/SETTINGS_UI.md`).
+
+## Anomalie RPM n°2 — SIGSEGV « dernière page » : diagnostic et correctif (déc. 2026)
+
+**Correction d'une note précédente** : le segfault observé en fin de session
+(`desktop-hdr5.log`, puis « non reproduit ») n'a rien à voir avec Kodi ni avec
+la barre du bas. Le mainteneur précise qu'il survient **en atteignant la
+dernière page**, par glissement gauche/droite ou au clavier.
+
+**Cause (prouvée dans le code et par cores).** Les icônes personnalisées de
+`Home.qml` créent des `AppInfo` **possédés par QML** (Repeater/Loader) et les
+poussent dans l'inventaire C++ (`AppHandler.appsinfo.push(customButton)`).
+`AppHandler` les traite comme siennes : `reload()`, `clear_appinfo()` et
+`permaFilter()` font `qDeleteAll`/`delete` sur ces objets →
+
+- suppression d'une icône perso, reprise en main de Home (`refreshHomePage()`,
+  pull-to-refresh, `Terminalaccess.onFinished`), et surtout **incubation
+  asynchrone du clone circulaire de Home** (page adjacente quand on atteint la
+  dernière page) : la liste garde des pointeurs **fous** que `permaFilter()`,
+  `reloadFav()` et `sort()` déréférencent → SIGSEGV ;
+- chemin inverse : le C++ détruit des objets QML encore vivants.
+
+Les 4 cores du RPM 2.5.0-25 ont la même signature
+(`permaFilter` → `AppInfo::haveProp` → `QMap::contains`, variante
+`QmlListWrapper::virtualGet`) ; le `qml/` du RPM est identique à l'arbre → le
+bug est bien dans la branche courante, pas une régression de version.
+
+**Reproduction desktop (avant correctif)** : clé `customIcon` injectée dans le
+conf Qt.labs.Settings (`tools/debug/seed-customicon.py`, icône + action
+`terminal:///echo bonjour`) + timer temporaire dans `Home.qml` qui rejoue la
+suppression d'icône puis les appels du cycle de Home. Core obtenu :
+`AppInfo::getProp` ← `AppHandler::reloadFav` ← signal `appinfoChanged` — même
+famille que les cores du RPM.
+
+**Correctif** (`plugins/AppHandler`, contenu dans le plugin, aucun changement
+QML) : règle de propriété explicite.
+
+- `adoptBorrowed()` : les entrées poussées depuis QML (`append_appinfo`) sont
+  rangées dans `_qmlOwned` et un hook `QObject::destroyed` les retire des trois
+  listes dès que QML les détruit (sans `delete`, sans `emit` : émettre pendant
+  la destruction exécuterait des liaisons sur un objet en cours de mort) ;
+- `releaseApp()` : oublie l'entrée si QML la possède, sinon la détruit ;
+  `releaseAll()` copie la liste avant de la vider (le hook `destroyed` modifie
+  les listes vivantes) ;
+- `reload()`, `clear_appinfo()`, `permaFilter()` passent par ces deux
+  fonctions ; `reload()` relâche aussi `_hideByFilter` (fuite : ces pointeurs
+  n'étaient jamais libérés) et remet `_filtering` à false ;
+- `at_appinfo`/`at_fav_appinfo` vérifient l'index (une liaison QML peut évaluer
+  un indice devenu faux après un retrait).
+
+Les trois listes sont des **partitions disjointes** des mêmes objets
+(`reloadFav`, `tempFilter`, `resetTempFilter` les déplacent) : pas de double
+libération dans `reload()`.
+
+**Validation A/B (desktop, `clickable desktop`, framework 24.04-1.x)** :
+
+- sans correctif, même seed, mêmes timers → **SIGSEGV** (core 537033, pile
+  `AppInfo::getProp` ← `reloadFav`) ;
+- avec correctif, même seed, mêmes timers → journal complet
+  « remove custom icon » → « permaFilter + sort » → « survécu », application
+  vivante, inventaire et favoris intacts, icône bien retirée du conf ;
+- avec correctif, **scénario du mainteneur** : seed + 42 changements de page
+  (1re → dernière, franchissement de la frontière circulaire, retours) →
+  aucune chute, aucune erreur QML nouvelle ;
+- `cmake --build` du plugin seul (image Docker `amd64-ut24.04-1.x`) : vert,
+  sans avertissement, sur la base `HEAD` et sur le correctif.
+
+Reste à valider **sur l'appareil** avec un RPM reconstruit : la suppression du
+crash in situ (le banc desktop prouve le mécanisme, pas l'environnement).
+
+**Suivi (non bloquant, non corrigé)** : pendant la vie du clone de Home, celui-ci
+pousse ses propres copies des icônes perso dans l'inventaire partagé → doublons
+visibles dans la recherche jusqu'à la destruction du clone (le hook `destroyed`
+les retire alors proprement). À traiter avec la pagination si le doublon gêne.
+
+## Icône par défaut d'une page sans icône (déc. 2026)
+
+Demande du mainteneur : une page personnalisée est sensée fournir une icône,
+mais quand elle n'en a aucune, il faut un repli (un « ? »).
+
+**État du code avant** : `Main.qml::pageIcon()` renvoyait `page.icon` sans
+vérifier le fichier, puis `pages/<nom>/assets/icon.svg` ; pour une page
+personnalisée sans `assets/icon.svg`, les deux chemins sont inexistants →
+**emplacement vide** dans la barre du bas et la modale, plus des
+`Cannot open: file:///…/.launchermodular/pages/<nom>/assets/icon.svg` dans le
+journal. `Pagemanagement.qml` cherchait même les pages personnelles sous
+`pages/` (chemin embarqué) au lieu de `~/.launchermodular/pages/`.
+
+**Choix : résolution à l'affichage, pas à l'ajout.** Rien n'est réécrit dans
+`settings.page` ; si l'auteur de la page dépose plus tard une icône, elle est
+utilisée sans toucher à la configuration.
+
+- asset `assets/default-page-icon.svg` : 96×96, une seule couleur plate
+  (`#808080`), cercle + point d'interrogation **en tracé** (QtSvg ne rend pas
+  `<text>`), gabarit des icônes de page embarquées ;
+- `Main.qml` : `defaultPageIcon`, `pageIconExists()` (via
+  `Terminalaccess.fileExists`, un `QFile::exists` — `Qt.file` est `undefined`
+  dans ce moteur) et `pageIcon()` qui enchaîne `icon` → icône du dossier de la
+  page → « ? » ; les deux gardes `index` hors plage de la barre du bas pointent
+  maintenant sur la même icône ;
+- `components/PagesModal.qml` : `iconUrl()` vide → « ? », ligne « pages
+  disponibles » passée par `pageIcon()` ;
+- `Pagemanagement.qml` : les deux listes passent par `pageIcon()`, la liste des
+  pages personnelles avec le bon dossier.
+
+**Vérifications (desktop, captures `/tmp/icon-*.png`)** : `qmllint` sans
+nouvelle erreur ; journal sans `TypeError` ni `Cannot open` ; modale « Gérer
+les pages » → la page personnelle ajoutée `Noconfig` et la page personnelle non
+ajoutée `Noicon2` affichent toutes deux le « ? » ; la barre du bas affiche le
+« ? » pour l'onglet de `Noconfig` ; aucune régression des autres icônes (toutes
+les pages embarquées ont leur `icon.svg`, vérifié par boucle).
+
+**Reste** : `Noicon2.qml` (et `Noconfig.qml`, page de test antérieure) traînent
+dans `~/.clickable/home/.launchermodular/pages/` — `rm` est refusé ici, à
+supprimer à la main.
+
+## Crash restant quand on maintient une fleche (dec. 2026)
+
+Signale apres le RPM `2.5.0-26` : plus de crash au changement de page, mais un
+crash quand on **maintient** une fleche de direction. Deux cores (651193,
+661636) a la meme signature, dans un module Qt, plus dans AppHandler :
+
+```
+#0-#1  libqmlxmllistmodelplugin.so   qmlContext(this) -> QQmlContext::engine() -> lecture a engine+0x10 (engine = NULL)
+#2-#4  libQt5Qml.so                  appel d'une methode JavaScript depuis le plugin
+#11    libqmlxmllistmodelplugin.so   beginInsertRows/endInsertRows -> QQuickXmlListModel::replyFinished()
+#12+   QObject::event / boucle d'evenements
+```
+
+Le desassemblage du plugin embarque (`/opt/launchermodular/usr/qml/QtQuick/XmlListModel/`)
+montre la sequence `qmlContext` → `engine()` → `mov 0x10(%rax),%rcx` **sans test
+du NULL** : une reponse reseau est traitee par un `XmlListModel` dont le contexte
+QML est mort. Le plugin est Qt 5.15.13, identique dans l'AppImage, le RPM et le
+desktop : rien ne peut etre corrige dans Qt ici.
+
+**Ou est la fenetre de course** : `qml/Main.qml` charge les pages avec
+`Loader { active: displayDistance <= 1 || keepAlive }`, donc maintenir une fleche
+detruit et recree les pages voisines en boucle pendant que leurs requetes sont en
+vol. Trois pages consomment `XmlListModel` : RSS (le plus expose : `RssChannel`
+et `RssChannelItems` crees avec `createObject(null)`, puis `get()` et
+`destroy()` dans `statusChanged`), le widget meteo et le guide TV.
+
+**Ce qui est verifie** : la fenetre est reellement atteignable. Une page de test
+(hors depot) avec un modele orphelin pointant vers un faux flux local montrait
+`status 2 (Loading)` puis « page detruite », et le serveur voyait les connexions
+abandonnees pendant l'attente. **Ce qui n'est pas verifie** : le plantage du
+plugin lui-meme, non reproduit sur ce profil desktop — la condition exacte qui
+laisse le modele survivre a son contexte n'est pas etablie.
+
+**Piste de correctif cote appli** (a valider sur l'appareil ou avec un profil qui
+plante) : couper les telechargements avant que l'objet ne meure (`source = ""`,
+garder les modeles crees dans une liste videe dans `Component.onDestruction`) et
+ne plus appeler `get()`/`destroy()` depuis `statusChanged`. Consigne dans
+`docs/KNOWN_ISSUES.md` §2.8. Contournement pour l'utilisateur : taper la fleche
+au lieu de la maintenir, ou retirer la page RSS et le widget meteo.
+
+### Resolve (dec. 2026 au soir)
+
+Le signal du mainteneur est decisive : sans la page RSS ni le widget meteo,
+plus de crash. Le mecanisme est donc bien un `XmlListModel` dont la reponse
+arrive apres la mort du contexte : les modeles de `qml/pages/Rss.qml` sont les
+seuls crees **sans parent** (`createObject(null)`), donc ils ne meurent pas avec
+la page, et leur gestionnaire `statusChanged` les reference — le duo ne survit
+que jusqu'au prochain ramasse-miettes. Les modeles declares en dur (meteo,
+guide TV) sont enfants de l'element et meurent avec lui : rien a changer de ce
+cote-la.
+
+Correctif applique dans `qml/pages/Rss.qml` : chaque modele cree est enregistre
+dans `openModels` et libere par `releaseModel()`, qui **coupe la requete avant**
+de detruire (`source` et `xml` a `""`) et refuse d'agir deux fois sur le meme
+modele ; `Component.onDestruction` libere ce qui trainerait encore, pendant que
+le contexte est vivant. Verifie en desktop : la page affiche toujours les
+articles d'un flux (15 articles d'un flux local), `qmllint` propre. Non verifie
+: le plantage du module Qt n'a jamais ete reproduit ici (faux flux repondant
+apres 5 s, quatre pages RSS forcees, minuteur de changement de page toutes les
+350 ms — aucune base de core). A valider sur l'appareil, RSS configure, fleche
+maintenue.
+
+Trouve au passage, consignee dans `docs/KNOWN_ISSUES.md` §2.4 : `feedCacheTimeout`
+est lu dans `Rss.qml` sans etre declare dans le bloc `Settings` de `Main.qml`
+(erreur verifiee en desktop : « Cannot assign to non-existent property »). La
+duree de validite du cache vaut donc `NaN`, le cache n'est jamais juge frais, et
+chaque visite de la page re-telecharge tous les flux — ce qui multipliait
+l'exposition au crash. En attente d'un accord sur la valeur (15 minutes ?).

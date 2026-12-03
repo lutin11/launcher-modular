@@ -109,18 +109,84 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
    the "reload feeds after change" mechanism likely only works by accident
    (reload on page visibility). → Declare the property or replace the flag
    with a direct call.
-5. **Raw `AppInfo*` pointers exposed to QML** via `QQmlListProperty`;
-   `AppHandler::reload()` does `qDeleteAll` then reloads. If QML still holds
-   a reference in between (deferred binding), this is a potential
-   use-after-free. Check under AddressSanitizer or redesign with parented
-   objects plus a reset signal.
+   `appSettings.feedCacheTimeout`, read at the same place to size the feed
+   cache (`qml/pages/Rss.qml`, `cachingTimeMiliSec`), is undeclared for the
+   same reason: verified on desktop, where assigning it fails with
+   `Cannot assign to non-existent property "feedCacheTimeout"`. The binding
+   therefore evaluates to `NaN`, `age < NaN` is always false, and the cached
+   response is never considered fresh: every visit to the page downloads all
+   the feeds again. That also multiplies the exposure to item 8. → Declare
+   `property int feedCacheTimeout: 15` (minutes) in the `Settings` block of
+   `qml/Main.qml`, the unit being the one `qml/pages/Rss.qml` multiplies by
+   60000.
+5. **Raw `AppInfo*` pointers exposed to QML** via `QQmlListProperty` —
+   **diagnosed and fixed on branch `ergonomie` (December 2026)**. Mechanism,
+   confirmed by the RPM cores of 2.5.0-25 (SIGSEGV in
+   `AppInfo::haveProp/getProp` ← `AppHandler::permaFilter/reloadFav`, during
+   the asynchronous incubation of a page) and reproduced on desktop (core
+   with the same signature): the custom icons of `Home.qml` create `AppInfo`
+   objects **owned by the Repeater/Loader** and push them into
+   `AppHandler._appinfos`; when the instance holding them is destroyed — the
+   circular clone of Home (adjacent when reaching the last page by swipe or
+   arrow keys), the Repeater reset of `refreshHomePage()`, or the Remove
+   dialog — the C++ lists keep dangling pointers (`reloadFav`/`permaFilter`/
+   `sort` then dereference freed memory → crash), while the inverse path
+   (`reload()`/`permaFilter()` doing `qDeleteAll`/`delete` on entries QML
+   still owns) deleted live QML objects. Fix: `AppHandler` now tracks the
+   borrowed (`_qmlOwned`) entries, connects `QObject::destroyed` to remove
+   them from all three lists, and deletes only the objects it created
+   itself; `at_appinfo`/`at_fav_appinfo` bound-check the index. The crash
+   requires at least one custom icon — if a crash on the last page is ever
+   observed **without** any custom icon, look elsewhere. Follow-up (not a
+   crash): while the Home clone is active it pushes its own copies of the
+   custom icons into the shared inventory (visible duplicates until the
+   clone is destroyed).
 6. **Root ListModels saved only in `Component.onDestruction` of
    `Main.qml`**: a crash or `SIGKILL` loses the latest
    pages/favorites/icons changes. Save on every mutation (as the custom-icon
    dialog already does).
 7. **`LibertineWorker::run()` re-injects `DISPLAY` with a `":0"` default**
    (`TODO` in the code) — fragile under Wayland/XWayland.
-8. **The configuration drawer depends on the page count, and on a binding
+8. **Crash while an arrow key is held on — `QtQuick.XmlListModel`
+   (RSS page; fix applied December 2026, awaiting a device test)**. After the
+   `AppInfo` fix (item 5), two new cores of `2.5.0-26` (pids 651193 and
+   661636, same stack twice) crashed somewhere else: SIGSEGV inside
+   `libqmlxmllistmodelplugin.so` (Qt 5.15.13, the plugin shipped in the
+   AppImage/RPM). Frame #11 is the code that calls
+   `QAbstractItemModel::beginInsertRows`/`endInsertRows`, i.e.
+   `QQuickXmlListModel::replyFinished()`; frames #2-#4 are a call from that
+   handler into a JavaScript method (`QQmlEngine` `QObjectMethod`), and frames
+   #0-#1 are the plugin doing `qmlContext(this)` -> `QQmlContext::engine()` and
+   reading `engine + 0x10` while the engine pointer is null (the disassembly at
+   `+0x122cc`/`+0x122d9` shows the sequence, with no null check). In other
+   words: a reply is processed by an `XmlListModel` whose QML context is
+   already gone, and the JavaScript handler runs one step too late. Confirmed
+   by the reporter: removing the RSS page and the weather widget makes the
+   crash disappear.
+   Why RSS is the exposed one: its `RssChannel`/`RssChannelItems` models are
+   created with `createObject(null)`, so they have no parent and do not die
+   with the page, and their `statusChanged` handler refers back to the model -
+   the pair only dies when the garbage collector breaks that cycle, which can
+   happen after the page's context is gone. Pages are loaded by
+   `Loader { active: displayDistance <= 1 || keepAlive }` in `qml/Main.qml`, so
+   holding a direction key destroys and recreates the neighbours in a loop, and
+   item 4 makes every visit download all the feeds again. The weather widget
+   and the TV guide were checked and need nothing: their models are declared
+   inline in the document, so they are children of the item and die with it,
+   reply included.
+   Fix applied in `qml/pages/Rss.qml`: every model the page creates is tracked
+   in `openModels` and released through `releaseModel()`, which cuts the
+   request first (`source` and `xml` set to `""`) and refuses to act twice on
+   the same model; `Component.onDestruction` releases whatever is still open
+   while the context is still alive. Verified: on desktop the page still reads
+   a feed and lists its articles (15 items from a local test feed), and
+   `qmllint` is clean. Not verified: the plugin crash itself was never produced
+   on this desktop profile - a fake feed with a 5-second reply, four forced RSS
+   pages and a timer changing the page every 350 ms did not crash it. The fix
+   closes the race window in a way consistent with the stack; it is not a
+   demonstrated cure and needs a device test with feeds configured, holding a
+   direction key.
+9. **The configuration drawer depends on the page count, and on a binding
    broken at first use**: `bottomBarSettings` in `qml/Main.qml` is a
    `QtQuick.Controls 2` `Drawer` (`Main.qml` imports `QtQuick.Controls 2.2`
    after `Lomiri.Components 1.3`, and Lomiri exposes no `Drawer` type), opened
@@ -226,3 +292,8 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 | 9 | Single source of truth for the version | Low | Low |
 | 10 | Split `Main.qml` / `Home.qml` and freeze an explicit API for custom pages | Medium | High |
 | 11 | Make the configuration drawer reachable on a fresh install and after a button press (see §2.8) | Medium | Low |
+| 12 | Music player bar: stays detached from the bottom bar (suspected: `bottomMargin: bottomBarHeight` kept while `settings.fullScreen` hides the bar) — matrix repro then conditional margin (see `UX_ROADMAP.md` §1.C) | Medium | Very low |
+| 13 | Videos page shows nothing on device: instrument the folder root/status and log under `DEBUG_MODE`, name the scanned folder in the empty message; needs device reproduction (see `UX_ROADMAP.md` §1.B) | High | Low |
+| 14 | TvGuide/TvHeadend: header hour cells keep a fixed `gu(9)` while `timeWidth` grows with the page → misalignment and empty right side on wide layouts; make `hourWidth` adaptive (see `UX_ROADMAP.md` §1.E) | Medium | Low |
+| 15 | Home clock renders pixelated: 600×600 face downscaled without mipmaps, 10-px hands scaled and rotated; enable `mipmap`/`smooth` or ship SVG art (see `UX_ROADMAP.md` §1.F) | Low | Very low |
+| 16 | IDEA inspection triage: real fixes only (`===` with explicit `String()` on `FolderListModel.folder` guards, duplicated `var`, unused parameters, obsolete HTML tag in `nextcloudfolders/Settings.qml:167`); the reported `Main.qml` parse errors are false positives (see `UX_ROADMAP.md` §1.I) | Low | Low |
