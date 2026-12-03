@@ -33,6 +33,51 @@ Item {
     property var currentSearch: null
     property var currentSection: null
     property var channelsList: []
+
+    // The models used to read a feed are created without a parent, and each of
+    // them keeps a connection to the function that reads it, which refers back
+    // to the model: the pair only dies when the garbage collector breaks the
+    // cycle. When the page is destroyed while a response is on its way — the
+    // SwipeView destroys and recreates its neighbours while a direction key is
+    // held — the model can still be alive with a context that is not, and
+    // QtQuick.XmlListModel then dereferences a null engine and the launcher
+    // crashes (docs/KNOWN_ISSUES.md §2.8). Every model is therefore tracked
+    // here and released by the page, and a response that arrives after the
+    // page is gone finds nothing.
+    property var openModels: []
+
+    function trackModel(model) {
+        _mainFeed.openModels = _mainFeed.openModels.concat([model])
+        return model
+    }
+
+    // Cancel the reply first, then release the model: aborting the request is
+    // what keeps Qt from delivering a response to an object being destroyed.
+    // Being in the list, or not, is what says whether a model was released
+    // already: a handler can call this again while it is still running.
+    function releaseModel(model) {
+        var rest = _mainFeed.openModels.slice()
+        var index = rest.indexOf(model)
+
+        if (index === -1) return
+
+        rest.splice(index, 1)
+        _mainFeed.openModels = rest
+
+        model.source = ""
+        model.xml = ""
+        model.destroy()
+    }
+
+    Component.onDestruction: {
+        var models = _mainFeed.openModels.slice()
+
+        for (var i = 0; i < models.length; ++i)
+            _mainFeed.releaseModel(models[i])
+
+        _mainFeed.openModels = []
+    }
+
     // Derived state, not an imperative flag: the former assignment scheme left
     // the empty state visible when updateFeed() was re-entered while a request
     // was still running (early return set isFeeds to false after the articles
@@ -360,9 +405,11 @@ Item {
                 }
 
                 const channel =
-                    channelComponent.createObject(
-                        null,
-                        {}
+                    _mainFeed.trackModel(
+                        channelComponent.createObject(
+                            null,
+                            {}
+                        )
                     )
 
                 if (!channel) {
@@ -392,7 +439,7 @@ Item {
                             loadChannelData
                         )
 
-                        channel.destroy()
+                        _mainFeed.releaseModel(channel)
 
                         return
                     }
@@ -434,7 +481,7 @@ Item {
                             loadChannelData
                         )
 
-                        channel.destroy()
+                        _mainFeed.releaseModel(channel)
 
                         return
                     }
@@ -459,7 +506,7 @@ Item {
 
                     loadChannelItems(channelData)
 
-                    channel.destroy()
+                    _mainFeed.releaseModel(channel)
                 }
 
                 channel.statusChanged.connect(
@@ -500,9 +547,11 @@ Item {
             }
 
             const channelItems =
-                channelItemsComponent.createObject(
-                    null,
-                    {}
+                _mainFeed.trackModel(
+                    channelItemsComponent.createObject(
+                        null,
+                        {}
+                    )
                 )
 
             if (!channelItems) {
@@ -539,7 +588,7 @@ Item {
                         parseChannelItems
                     )
 
-                    channelItems.destroy()
+                    _mainFeed.releaseModel(channelItems)
 
                     return
                 }
@@ -559,7 +608,7 @@ Item {
                         parseChannelItems
                     )
 
-                    channelItems.destroy()
+                    _mainFeed.releaseModel(channelItems)
 
                     return
                 }
@@ -599,7 +648,7 @@ Item {
                     parseChannelItems
                 )
 
-                channelItems.destroy()
+                _mainFeed.releaseModel(channelItems)
             }
 
             channelItems.statusChanged.connect(
