@@ -98,7 +98,16 @@ Page {
                             LomiriShape {
                                 source: Image {
                                     id: customPageImage
-                                    source: "pages/" + fileBaseName.toLowerCase() + "/assets/icon.svg"
+                                    // Personal pages keep their icon beside
+                                    // themselves; when they ship none, the
+                                    // "?" of an unknown page is shown.
+                                    source: launchermodular.pageIcon({
+                                        "icon": MySettings.getHomeLocation()
+                                                + "/.launchermodular/pages/"
+                                                + fileBaseName.toLowerCase()
+                                                + "/assets/icon.svg",
+                                        "name": fileName
+                                    })
                                     sourceSize.width: units.gu(4)
                                     sourceSize.height: units.gu(4)
                                     asynchronous: true
@@ -208,7 +217,15 @@ Page {
                             LomiriShape {
                                 source: Image {
                                     id: pageImage
-                                    source: "pages/" + fileBaseName.toLowerCase() + "/assets/icon.svg"
+                                    // Same rule as everywhere: the icon of the
+                                    // page directory, or the "?" of a page that
+                                    // has none.
+                                    source: launchermodular.pageIcon({
+                                        "icon": "pages/"
+                                                + fileBaseName.toLowerCase()
+                                                + "/assets/icon.svg",
+                                        "name": fileName
+                                    })
                                     sourceSize.width: units.gu(4)
                                     sourceSize.height: units.gu(4)
                                     asynchronous: true

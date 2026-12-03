@@ -496,14 +496,43 @@ MainView {
     }
 
     // Icon of a page. Profiles created before the icon was stored, or entries
-    // added without one, get the icon of the page directory instead of the
-    // generic smiley.
+    // added without one, get the icon of the page directory; a personal page
+    // ships that icon only by convention, and a file can be deleted after the
+    // page was added, so the existence is checked here and everything that
+    // draws a page icon goes through this function: an unknown page shows a
+    // neutral "?" instead of an empty slot.
+    readonly property string defaultPageIcon: "../assets/default-page-icon.svg"
+
+    // Does an icon path point at a real file? The paths stored in the page
+    // model are relative to qml/ (the folder of this file); absolute paths and
+    // file:// URLs, the ones of personal pages, are used as they are. The
+    // check goes through Terminalaccess.fileExists (a plain QFile::exists, no
+    // process): this engine has no Qt.file.
+    function toLocalFile(url) {
+        var text = url.toString()
+        if (text.indexOf("file://") === 0)
+            text = text.substring("file://".length)
+        return decodeURIComponent(text)
+    }
+
+    function pageIconExists(icon) {
+        if (!icon || icon.length === 0)
+            return false
+        var path = (icon.charAt(0) === "/" || icon.indexOf("://") !== -1)
+                ? icon : Qt.resolvedUrl(icon)
+        return Terminalaccess.fileExists(launchermodular.toLocalFile(path))
+    }
+
     function pageIcon(page) {
-        if (page && page.icon && page.icon.length > 0)
+        if (page && launchermodular.pageIconExists(page.icon))
             return page.icon
-        if (page && page.name)
-            return "pages/" + page.name.replace(".qml", "").toLowerCase() + "/assets/icon.svg"
-        return "../assets/happy-full.svg"
+        if (page && page.name) {
+            var own = "pages/" + page.name.replace(".qml", "").toLowerCase()
+                    + "/assets/icon.svg"
+            if (launchermodular.pageIconExists(own))
+                return own
+        }
+        return launchermodular.defaultPageIcon
     }
 
     function realToDisplay(real) {
@@ -1429,7 +1458,7 @@ MainView {
                                 anchors.verticalCenter: parent.verticalCenter
                                 source: (index >= 0 && index < launchermodular.pageModel.count)
                                         ? launchermodular.pageIcon(launchermodular.pageModel.get(index))
-                                        : "../assets/happy-full.svg"
+                                        : launchermodular.defaultPageIcon
                                 height: units.gu(2)
                                 width: units.gu(2)
                                 color: index === launchermodular.displayToReal(view.currentIndex) ? "#E95420" : "#FFFFFF"
@@ -1455,7 +1484,7 @@ MainView {
                                         view.setCurrentIndex(launchermodular.realToDisplay(index));
                                         iconBottomBar.source = (index >= 0 && index < launchermodular.pageModel.count)
                                            ? launchermodular.pageIcon(launchermodular.pageModel.get(index))
-                                           : "../assets/happy-full.svg"
+                                           : launchermodular.defaultPageIcon
                                     }
                                 }
                             }

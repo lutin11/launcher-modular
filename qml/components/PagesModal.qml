@@ -94,10 +94,11 @@ Rectangle {
 
     // The icons stored in the page model are relative to qml/ (the folder of
     // Main.qml); this component lives in qml/components/, so rebase them.
-    // Absolute paths and file:// URLs are already usable as they are.
+    // Absolute paths and file:// URLs are already usable as they are. An empty
+    // icon means a page nothing was found for: the same "?" as everywhere else.
     function iconUrl(icon) {
         if (!icon || icon.length === 0)
-            return ""
+            return Qt.resolvedUrl("../" + launchermodular.defaultPageIcon)
         if (icon.indexOf("file://") === 0 || icon.charAt(0) === "/")
             return icon
         return Qt.resolvedUrl("../" + icon)
@@ -573,7 +574,14 @@ Rectangle {
                             spacing: units.gu(1)
 
                             Image {
-                                source: pagesModal.iconUrl(iconSource)
+                                // Through pageIcon(): a personal page ships no
+                                // icon most of the time and shows the "?" of a
+                                // page nothing was found for.
+                                source: pagesModal.iconUrl(
+                                            launchermodular.pageIcon({
+                                                "icon": iconSource,
+                                                "name": fileName
+                                            }))
                                 sourceSize.width: units.gu(3)
                                 sourceSize.height: units.gu(3)
                                 fillMode: Image.PreserveAspectFit
