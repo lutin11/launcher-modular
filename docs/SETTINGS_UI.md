@@ -60,8 +60,9 @@ The picker contract is either `settingName` (global settings) or
 ## Migration status
 
 - Migrated: **Picture**, **Music**, **Videos** (shared page/section/card/path
-  components; same folder picker and back action), **Folders**, **Todo** and
-  the **Clock widget** (shared page/section/card and back action), and
+  components; same folder picker and back action), **Folders**, **Todo**, the
+  **Clock widget** (shared page/section/card and back action), **News feeds**
+  (Feeds and Refresh cards, the feed list being a card of its own) and
   **Home settings**, now grouped into Applications, Search, Appearance and
   Widgets cards.
 - Nextcloud folders has no local folder picker: its “Starting folder” is a
@@ -96,3 +97,18 @@ The "No wallpaper" background mode does not make the application window
 transparent: the Lomiri `Page`/`MainView` paints an opaque background. The
 opacity slider changes the colour overlay, not the desktop visibility. See
 `VALIDATION_PACKAGES.md`, section "État consolidé".
+
+The opposite report — “the default wallpaper is not applied after choosing it” —
+is **not** a failure of the mode. Verified on desktop (2026-12-04, profile
+`backgroundMode=default`): the `Image` reaches `Ready` on
+`install/assets/wallpaper.png`, and lowering « Overlay opacity » makes the
+bundled purple/orange wallpaper appear at once. What hides it is the colour
+overlay above the image (`settings.backgroundOpacity`, black at `0.7` by
+default): comparing two captures of the Home page, one without any wallpaper and
+one with the default wallpaper, gives a mean per-channel difference of 0.0 over
+the background area — a few RGB units. Choosing an image therefore looks like
+nothing happened, and the picker pops straight back to the Home settings, which
+reads as a refusal. Two ways to improve it, to be arbitrated with the
+maintainer: put a hint about « Overlay opacity » in the background picker, or
+lower the overlay when a wallpaper is picked (that last one changes a setting
+the user owns, so it is not applied here).

@@ -286,3 +286,38 @@ déclenche `applyAppFilters()`/`permaFilter()` sur un inventaire contenant des
 par `AppHandler`). Diagnostic complet, preuve par cores et A/B avant/après
 dans `docs/KNOWN_ISSUES.md` §2.5 ; correctif dans `plugins/AppHandler`
 (propriété des entrées empruntées + hook `destroyed()`), validé desktop.
+
+## 6. Livré en parallèle : réglage « Auto refresh » de la page News feeds
+
+Demande du mainteneur : un interrupteur « Auto refresh » sur *on* par défaut,
+donnant accès à une fréquence de rafraîchissement réglée sur 15 min, fréquence
+sans effet quand l'interrupteur est éteint (rafraîchissement alors uniquement
+manuel), implémentation soignée côté accessibilité.
+
+- Deux propriétés déclarées dans le bloc `Settings` de `qml/Main.qml` (règle 1) :
+  `rssAutoRefresh` (vrai par défaut) et `rssRefreshMinutes` (15). L'ancienne
+  durée de cache `feedCacheTimeout`, lue sans être déclarée, disparaît avec.
+- `qml/pages/Rss.qml` : minuteur **one-shot** réarmé par `scheduleAutoRefresh()`
+  — pas un minuteur `repeat` dont le `running` serait lié, parce que `restart()`
+  casserait le binding. Il ne tourne que **page visible** et avec au moins un
+  flux ; il est réarmé à l'arrivée des articles, à l'affichage de la page et
+  après chaque relecture demandée à la main. La fenêtre de cache du helper
+  d'HTTP suit l'intervalle (0 quand l'interrupteur est éteint, donc le bouton
+  « Recharger » va toujours chercher sur le réseau).
+- `qml/pages/rss/Settings.qml` : page migrée vers `SettingsPage` /
+  `SettingsSection` / `SettingsCard`, avec une section « Refresh » — ligne
+  `RowLayout` + `Label` + `Switch` pour l'interrupteur,
+  `ListItemHeader.ItemSelector` pour la fréquence (5/15/30/60 min).
+  Accessibilité : `Accessible.name`/`description` sur les deux réglages,
+  `activeFocusOnTab`, cible tactile `gu(4.5)`, fréquence **grisée et désactivée**
+  quand l'interrupteur est éteint, et son effet écrit en toutes lettres
+  (« Les nouveaux articles sont chargés sur un minuteur. » / « Les articles ne
+  sont chargés que quand vous rechargez la page. »).
+
+Vérifié desktop (flux local servis sur `127.0.0.1`, hors réseau extérieur) : la
+page et ses réglages s'affichent, l'interrupteur écrit `rssAutoRefresh` dans le
+profil et grise/active la fréquence, le minuteur part à l'intervalle réglé
+(60 s avec 1 min) et déclenche le rechargement. Restent à valider **sur
+l'appareil** : le fetch réel derrière `Lomiri.Connectivity` (le conteneur
+annonce `Offline`, voir `DEBUG_README.md` §7) et le choix d'une fréquence au
+tactile dans le pop-up de liste.

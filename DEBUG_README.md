@@ -68,6 +68,7 @@ export DISPLAY=:1 XAUTHORITY=/tmp/.docker.xauth WIN_ID=0x2000016
 python3 tools/debug/xact.py origin            # position de la fenêtre sur le root
 python3 tools/debug/xact.py sclick X Y        # clic (press+release) dans la fenêtre
 python3 tools/debug/xact.py sdrag X1 Y1 X2 Y2 # glisser-déposer (ex. swipe du bord bas)
+python3 tools/debug/xact.py key Right         # touche clavier (voir §6.3)
 python3 tools/debug/xact.py resize 900 640    # redimensionne la fenêtre
 ```
 
@@ -84,16 +85,124 @@ Modes `click`/`drag` (XTEST) conservés dans le script mais **sans effet** ici.
 
 ## 6. Données de test (profils)
 
-- Paramètres persistés (`Qt.labs.settings`) : `~/.config/launchermodular.lut11/launchermodular.lut11.conf`
-  → **sauvegarder avant test** : `cp ~/.config/launchermodular.lut11/launchermodular.lut11.conf /tmp/…bak`
-  et restaurer après (`cp` en sens inverse). Sauvegarde applicative seulement à
-  la destruction propre (`Component.onDestruction` de `Main.qml`) ; un
-  `docker stop` n'écrit pas forcément → la conf hôte garde l'état d'avant.
-- Le nombre de pages visible dans la barre du bas = clé `page=` de ce fichier
-  (liste de Variant) ; modifier ce fichier avant lancement = modifier l'état de départ.
+- **Le profil utilisé par `clickable desktop` n'est pas celui de l'hôte** : le
+  conteneur tourne avec `HOME=/home/phablet`, monté depuis
+  `~/.clickable/home`. Le fichier de réglages est donc
+  `~/.clickable/home/.config/launchermodular.lut11/launchermodular.lut11.conf`.
+- **Sauvegarder avant test** : `cp <conf> /tmp/…bak` et restaurer après. La
+  sauvegarde applicative n'a lieu qu'à la destruction propre
+  (`Component.onDestruction` de `Main.qml`) ; un `docker stop` ou un `kill -9`
+  n'écrit pas → le fichier garde l'état d'avant.
+- Les listes (pages, favoris, icônes perso) sont écrites en binaire QDataStream
+  échappé par QSettings : on ne les édite pas à la main. Les outils ci-dessous
+  le font, avec vérification aller-retour.
+
+### 6.1 Lire et écrire le profil — `tools/debug/qsettings_variant.py`
+
+Format constaté (Qt 5.15, vérifié avec deux sondes C++ qui écrivent puis relisent
+le fichier, hors de l'application) :
+
+- un **scalaire** s'écrit en texte simple, sans `@Variant` : `rssAutoRefresh=true`,
+  `rssRefreshMinutes=15`. Une chaîne n'est entre guillemets que si Qt y est
+  obligée (vide, espace en bout, ou forme de groupe `[...]`) : `cityName=Paris`.
+- une **liste** s'écrit **un bloc `@Variant(...)` par élément**, séparés par
+  `", "` (forme que cette Qt écrit pour une liste de maps). Un bloc unique de
+  type `QVariantList` (type 9) est **aussi bien relu** : c'est la forme que
+  produisent les outils, sans les ambiguïtés de quoting de la forme multiple.
+- un bloc dont la charge utile contient `"` est **entouré de guillemets**, et une
+  guillemet de données s'écrit `\"` ; le `QString` null vaut `0xFFFFFFFF`
+  (distinct de la chaîne vide) ; les échappements `\x` sont au plus court
+  (`\x5`, et le `a` qui suit devient `\x61` pour ne pas l'absorber).
+- le type 67 (`QColor`) est conservé **opaque** (spec 1 octet + 4×`qint16`
+  a,r,g,b + 2 octets) : il n'est pas décodé mais réécrit à l'identique.
+
+```sh
+python3 tools/debug/qsettings_variant.py list           # les cles du profil
+python3 tools/debug/qsettings_variant.py dump page      # une cle, en clair
+python3 tools/debug/qsettings_variant.py set rssRefreshMinutes 5
+python3 tools/debug/qsettings_variant.py set backgroundMode '"default"'
+python3 tools/debug/qsettings_variant.py check          # tout verifier (exit 1 sinon)
+```
+
+La valeur est du **JSON** : un texte s'écrit donc entre guillemets JSON à
+l'intérieur du shell (`'"default"'`, `'""'` pour une chaine vide), un tableau
+comme `'[{"name":"IDEA","icon":"/absent.svg","action":"/bin/true"}]'`.
+
+`check` décode puis réécrit chaque valeur en mémoire et n'échoue que si la valeur
+changée n'est pas relue à l'identique ; une simple différence de **forme**
+(échappement `\1` au lieu de `\x01`, chaîne non guillemetée) est signalée en
+information, ce n'est pas une anomalie. À lancer avant d'éditer un profil créé
+par une autre version de Qt.
+
+### 6.1bis Vérifier la compilation des QML — `qml-compile-check.sh`
+
+`clickable desktop` ne signale les erreurs de QML que pour les fichiers qu'il
+charge réellement ; une page de réglages non ouverte, c'est un écran blanc au
+bout du clic. La sonde compile tout `qml/` (ou une liste de fichiers) avec le
+`qmlscene` du conteneur, plateforme `offscreen` :
+
+```sh
+sh tools/debug/qml-compile-check.sh                    # tout l'arbre
+sh tools/debug/qml-compile-check.sh pages/Rss.qml      # ou des fichiers
+```
+
+Elle a attrapé, sur des fichiers pourtant « ouverts et fonctionnels » à
+l'œil, deux erreurs que seul le compilateur voit : `Accessible.live` (propriété
+attachée inexistante en Qt 5.15) et `icon.name:` au lieu de `iconName:`.
+
+### 6.2 Préparer un état de départ — `set-pages.py`, `seed-customicon.py`
+
+```sh
+python3 tools/debug/set-pages.py list
+python3 tools/debug/set-pages.py add Rss.qml --icon pages/rss/assets/icon.svg
+python3 tools/debug/set-pages.py remove Rss.qml --all
+python3 tools/debug/set-pages.py only Home.qml
+python3 tools/debug/seed-customicon.py seed    # une tuile d'icone perso
+python3 tools/debug/seed-customicon.py clear
+```
+
+Les deux refusent d'écrire si l'application tourne (`--force` pour passer) et
+laissent une copie `.bak-<horodatage>` à côté du fichier. Utile pour reproduire
+un défaut sans piloter le dialogue « Gérer les pages », ou pour mettre
+plusieurs exemplaires d'une page et observer ce que fait l'enchaînement des
+pages.
+
+### 6.3 Fenêtres, molette, clavier — `wlist.py`, `xact.py`
+
+```sh
+export DISPLAY=:1 XAUTHORITY=/tmp/.docker.xauth
+python3 tools/debug/wlist.py launcher     # id + classe + taille, avec la ligne export
+python3 tools/debug/xact.py wheel X Y 5   # molette (Flickable), plus naturel qu'un drag
+python3 tools/debug/xact.py key Right     # une touche (navigation clavier de Main.qml)
+```
+
+`wlist.py` remplace `xprop -root _NET_CLIENT_LIST` puis un `xprop -id` par
+fenêtre. `key` envoie la touche par `XSendEvent` après avoir posé le focus :
+si rien ne bouge, cliquer une fois dans la fenêtre puis réessayer — sous
+Xwayland le focus réel de la fenêtre commande la réception. La molette passe
+par XTEST (boutons 4/5) : comme tout ce qui est XTEST, sans effet garanti sous
+Xwayland.
+
+⚠️ `/tmp/.docker.xauth` est **recréé à chaque lancement** du conteneur et peut
+se retrouver à 0 bytes après l'arrêt : un `_NET_CLIENT_LIST` vide ou des
+propriétés illisibles viennent de là, pas de l'outil.
 
 ## 7. Limites connues de la méthode
 
+- **Les delegates d'un `ItemSelector` (pop-up de liste Lomiri) ne reçoivent pas
+  les clics synthétiques** de `xact.py sclick`, ni Escape/Flèches/Entrée du mode
+  `key` : le pop-up s'ouvre bien (le clic sur la ligne y parvient), le choix au
+  clavier ou à la souris synthétique non. Une seule fenêtre X est listée par
+  `wlist.py`, les popups Lomiri vivent dans la même, et XTEST n'est pas honoré
+  sous Xwayland. C'est une limite de l'outillage, pas des pages : le même idiom
+  est utilisé dans `picture/Settings.qml` et `home/Settings.qml`. Valider le
+  choix d'une option au tactile sur l'appareil.
+- **`Lomiri.Connectivity` annonce `Offline` dans le conteneur** (`status = 0`,
+  pas de NetworkManager). Les pages qui gardent leur cache hors-ligne — RSS en
+  particulier, `updateFeed()` sort tôt si des articles sont déjà affichés —
+  n'émettent donc **aucune requête réseau** en desktop : un minuteur
+  d'auto-refresh qui tire sans fetch n'est pas un minuteur cassé. Vérifier
+  d'abord `Connectivity.status`, puis neutraliser la garde le temps du test.
 - La barre du bas n'est plus un popup (item ordinaire depuis le correctif de
   rotation, voir §8) : les clics synthétiques doivent l'atteindre comme le reste
   de la page — à re-vérifier. Les vrais popups (dialogues Lomiri, par exemple la

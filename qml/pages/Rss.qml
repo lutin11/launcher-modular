@@ -86,6 +86,16 @@ Item {
     readonly property bool isFeeds: model ? model.count > 0 : false
     property bool completed: false
 
+    // Refresh policy, set in qml/pages/rss/Settings.qml: the switch decides
+    // between a timed reload and a reload the user asks for, the interval says
+    // how often. Read from appSettings rather than copied, so that changing
+    // either in the settings page is taken into account by a page that is
+    // already alive.
+    readonly property bool autoRefreshEnabled: appSettings.rssAutoRefresh === true
+    readonly property int refreshMinutes:
+        appSettings.rssRefreshMinutes > 0 ? appSettings.rssRefreshMinutes : 15
+    readonly property int refreshIntervalMs: refreshMinutes * 60000
+
     function feedCount() {
         return RssModel.itemModel ? RssModel.itemModel.count : 0
     }
@@ -98,11 +108,19 @@ Item {
         completed = true
         if (feedCount() > 0)
             _mainFeed.updateFeed()
+        // The feeds are read asynchronously: with none counted yet the timer
+        // stays off here and is armed by the sorting timer, once the articles
+        // of the first pass have arrived.
+        scheduleAutoRefresh()
     }
 
     onVisibleChanged: {
-        if (!visible || !completed)
+        if (!visible || !completed) {
+            // Hidden: nothing to fetch in the background.
+            if (!visible)
+                autoRefreshTimer.stop()
             return
+        }
         // A page shown for the first time may have been created before the
         // feeds were stored: read them again, then load them once.
         if (feedCount() === 0)
@@ -117,6 +135,7 @@ Item {
             _mainFeed.updateFeed()
             launchermodular.settings.rssFeedChanged = false
         }
+        scheduleAutoRefresh()
     }
 
     Component {
@@ -164,8 +183,49 @@ Item {
             if (DEBUG_MODE) console.log("Timer Sorting..")
 
             feedList.model.sort()
+            // The articles of this pass have arrived: the next automatic
+            // reload is counted from now.
+            _mainFeed.scheduleAutoRefresh()
         }
     }
+
+    // Timed reload, when the "Auto refresh" switch is on. Only while the page
+    // is shown: a page of the launcher that is not on screen has nothing to
+    // refresh, and the SwipeView may not even keep it alive; a reload that
+    // nobody sees would only cost data and battery. Switching the setting off
+    // stops the timer, and the reload button or the pull remain the only ways
+    // to fetch.
+    //
+    // A single-shot timer driven by scheduleAutoRefresh() rather than a
+    // repeating one with a bound "running": the countdown has to restart on
+    // every fetch, manual included, and start()/restart() on a property that
+    // carries a binding would silently break it.
+    Timer {
+        id: autoRefreshTimer
+
+        interval: _mainFeed.refreshIntervalMs
+        repeat: false
+
+        onTriggered: {
+            _mainFeed.updateFeed()
+            // Counted from here even when updateFeed() declined to fetch (an
+            // offline page, a pass already running): the next attempt is one
+            // interval away, and nothing is retried in a loop.
+            _mainFeed.scheduleAutoRefresh()
+        }
+    }
+
+    // (Re)arms the timed reload, or stops it when the page must not refresh by
+    // itself any more.
+    function scheduleAutoRefresh() {
+        if (autoRefreshEnabled && visible && feedCount() > 0)
+            autoRefreshTimer.restart()
+        else
+            autoRefreshTimer.stop()
+    }
+
+    onAutoRefreshEnabledChanged: scheduleAutoRefresh()
+    onRefreshMinutesChanged: scheduleAutoRefresh()
 
     CachedHttpRequest {
         id: cachedHttpRequestInstance
@@ -176,8 +236,15 @@ Item {
         onlyReturnFreshCache:
             Connectivity.status !== NetworkingStatus.Offline
 
+        // Auto refresh on: the window is the interval itself, so a feed is
+        // fetched at most once per interval however often the page is shown.
+        // Off: 0, and CachedHttpRequest then never finds a response fresh, so
+        // every manual reload really goes to the network — an offline page
+        // still falls back on the stored articles (onlyReturnFreshCache).
+        // The former value, appSettings.feedCacheTimeout, was never declared in
+        // Main.qml and read as NaN (docs/KNOWN_ISSUES.md §2.4).
         cachingTimeMiliSec:
-            appSettings.feedCacheTimeout * 60000
+            _mainFeed.autoRefreshEnabled ? _mainFeed.refreshIntervalMs : 0
 
         recachingFactor: 0.25
         cachedResponseIsEnough: true
@@ -205,6 +272,12 @@ Item {
         }
 
         if (DEBUG_MODE) console.log("updating the feeds..")
+
+        // A reload the user asked for re-phases the countdown too: the next
+        // automatic pass is one interval away. An early return above leaves the
+        // countdown as it was, which is what an offline or busy page should do;
+        // autoRefreshTimer arms itself again when it fires.
+        scheduleAutoRefresh()
 
         feedList.model.clear()
         channelsList = []

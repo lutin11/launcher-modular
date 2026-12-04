@@ -691,6 +691,12 @@ MainView {
         property bool widgetVisibleLastmessage: true
         property bool widgetVisibleEvent: true
         property int itemsToLoadPerChannel: 7
+        // News feeds: the page reloads its feeds on a timer while this switch
+        // is on (qml/pages/Rss.qml), and only when the reload button is
+        // pressed when it is off. The interval is configured next to the
+        // switch (qml/pages/rss/Settings.qml).
+        property bool rssAutoRefresh: true
+        property int rssRefreshMinutes: 15
         property var selectedCalendarIds: []
         property var selectedCalendarPageIds: []
 
@@ -711,7 +717,8 @@ MainView {
         // Last events fetched from Nextcloud, so a calendar page can display
         // its previous content while the network refresh runs.
         property string nextcloudCalendarCacheJson: ''
-        // Set when a feed is added in the RSS settings; the RSS page reloads.
+        // Written by the feed settings when a feed is added or removed, read
+        // by the news feeds page, which reloads once and clears it.
         property bool rssFeedChanged: false
         // Per-page configurations, indexed by the stable page uid and stored as
         // JSON because the settings backend does not serialise nested maps.

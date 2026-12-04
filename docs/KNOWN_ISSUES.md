@@ -107,18 +107,31 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
    in the `Settings` block of `qml/Main.qml`. With `Qt.labs.settings`
    (C++ `QQmlSettings`), assigning an undeclared property fails at runtime:
    the "reload feeds after change" mechanism likely only works by accident
-   (reload on page visibility). → Declare the property or replace the flag
-   with a direct call.
+   (reload on page visibility).
+   **Fixed on branch `ergonomie` (December 2026)**: the property is now declared
+   in the `Settings` block of `qml/Main.qml`, and removing a feed sets it too, so
+   the page no longer keeps showing the articles of a feed that is gone.
    `appSettings.feedCacheTimeout`, read at the same place to size the feed
    cache (`qml/pages/Rss.qml`, `cachingTimeMiliSec`), is undeclared for the
    same reason: verified on desktop, where assigning it fails with
    `Cannot assign to non-existent property "feedCacheTimeout"`. The binding
    therefore evaluates to `NaN`, `age < NaN` is always false, and the cached
    response is never considered fresh: every visit to the page downloads all
-   the feeds again. That also multiplies the exposure to item 8. → Declare
-   `property int feedCacheTimeout: 15` (minutes) in the `Settings` block of
-   `qml/Main.qml`, the unit being the one `qml/pages/Rss.qml` multiplies by
-   60000.
+   the feeds again. That also multiplies the exposure to item 8. Fixed on the
+   same branch: the cache window is no longer a setting nothing can write, it
+   follows the refresh policy of the page — `rssAutoRefresh` and
+   `rssRefreshMinutes`, declared in the same `Settings` block and configured
+   in `qml/pages/rss/Settings.qml` (see `docs/SETTINGS_UI.md`). With the switch
+   off the window is 0, so a reload the user asks for always goes to the
+   network, while an offline page still falls back on the stored articles.
+   Verified on desktop (branch build, local RSS server, 2026-12-04): the timed
+   reload fires at the configured interval (60 s with `rssRefreshMinutes=1`) and
+   fetches once per shot. Note for whoever tests this on a desktop:
+   `updateFeed()` keeps the older guard « `Connectivity.status === Offline` →
+   keep the cached articles », and `Lomiri.Connectivity` reports `Offline` inside
+   the clickable container, where the articles come from the cache. The timed
+   reload is thus observable end to end only on a device, or with that guard set
+   aside for the test.
 5. **Raw `AppInfo*` pointers exposed to QML** via `QQmlListProperty` —
    **diagnosed and fixed on branch `ergonomie` (December 2026)**. Mechanism,
    confirmed by the RPM cores of 2.5.0-25 (SIGSEGV in

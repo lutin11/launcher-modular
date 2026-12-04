@@ -50,6 +50,12 @@ jamais coché par défaut.
       clique.
 - [ ] **Cible tactile** ≥ `units.gu(4)` de côté (les points dessinés peuvent
       être petits, leur zone `MouseArea` reste grande).
+- [ ] **Accessibilité d'un réglage** : chaque commande d'une page de réglages a
+      un `Accessible.name` (ce que l'on règle) et un `Accessible.description`
+      (l'effet courant, en toutes lettres) ; elle est atteignable au clavier
+      (`activeFocusOnTab: true`) ; un réglage secondaire grisé est aussi
+      `enabled: false`, pas seulement changé de couleur — un lecteur d'écran
+      n'a pas de gris.
 - [ ] **Pas de zone morte** : aucun espace qui avale les clics sans effet
       (surveiller les `MouseArea` `anchors.fill` de conteneurs parents).
 - [ ] **Fermetures** : chaque pop-up/modale/tiroir a au moins un moyen de

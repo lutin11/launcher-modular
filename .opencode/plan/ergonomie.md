@@ -510,4 +510,69 @@ est lu dans `Rss.qml` sans etre declare dans le bloc `Settings` de `Main.qml`
 (erreur verifiee en desktop : « Cannot assign to non-existent property »). La
 duree de validite du cache vaut donc `NaN`, le cache n'est jamais juge frais, et
 chaque visite de la page re-telecharge tous les flux — ce qui multipliait
-l'exposition au crash. En attente d'un accord sur la valeur (15 minutes ?).
+l'exposition au crash.
+
+### Reglage « Auto refresh » de la page News feeds (dec. 2026)
+
+Demande du mainteneur : un switch « Auto refresh » sur on par defaut, donnant
+acces a une frequence de rafraichissement reglee sur 15 mn ; frequence sans
+effet quand le switch est off (rafraichissement alors uniquement manuel) ;
+accessibilite soignee.
+
+- `qml/Main.qml`, bloc `Settings` : `rssAutoRefresh` (true) et
+  `rssRefreshMinutes` (15). `feedCacheTimeout` (jamais declare, lu `NaN`) est
+  remplace : la fenetre de cache suit desormais ces deux reglages.
+- `qml/pages/Rss.qml` : minuteur **one-shot** `autoRefreshTimer`, rearme par
+  `scheduleAutoRefresh()` (un minuteur `repeat` avec `running` lie n'aurait pas
+  supporte les `restart()` successifs). Il ne tourne que page visible et avec au
+  moins un flux ; rearme a l'arrivee des articles, a l'affichage de la page, et
+  apres chaque relecture demandee a la main.
+- `qml/pages/rss/Settings.qml` : migree vers `SettingsPage`/`SettingsSection`/
+  `SettingsCard`, section « Refresh » (Interrupteur + `ItemSelector` 5/15/30/60
+  min). Accessibilite : `Accessible.name`/`description`, `activeFocusOnTab`,
+  cible `gu(4.5)`, frequence grisee **et** `enabled: false` quand le switch est
+  off, effet ecrit en toutes lettres.
+
+Verifie en desktop (flux local `127.0.0.1:8043`, hors reseau exterieur) : page
+et reglages affiches, switch ecrit `rssAutoRefresh` dans le profil et active/
+desactive la frequence, selecteur ouvert avec la valeur courante cochee, minuteur
+parti a l'intervalle regle (60 s avec 1 min) et declenchant le rechargement ;
+`tools/debug/qml-compile-check.sh` propre sur `Main.qml`, `pages/Rss.qml`,
+`pages/rss/Settings.qml`. Le fetch reseau n'est **observable en desktop** qu'en
+neutralisant la garde « hors-ligne » de `updateFeed()` : `Lomiri.Connectivity`
+annonce `Offline` dans le conteneur (`DEBUG_README.md` §7). Reste a valider sur
+l'appareil : fetch reel et choix de la frequence au tactile dans le popup de
+liste.
+
+### Triage des rapports RPM du mainteneur (dec. 2026)
+
+- **Segfault avec « `FavoriteApp.qml:87` … Cannot open:
+  file:///home/david/.local/share/idea/bin/idea.svg »** : **non reproduit ici**.
+  Deux favoris dont les fichiers d'icone n'existent pas (`idea.svg` et un chemin
+  invente) ne donnent que des avertissements `QQuickImage`, sans core, sur
+  plusieurs demarrages. L'icone introuvable n'est donc pas la cause : la
+  signature du crash des RPM 2.5.0-25 est celle d'`AppInfo` dangling
+  (`docs/KNOWN_ISSUES.md` §2.5), corrige dans `plugins/AppHandler` et inclus
+  dans le RPM 2.5.0-25/26 — demander un test avec le paquet reconstruit.
+  Change cote UI : `qml/widgets/FavoriteApp.qml` affiche desormais l'icone
+  neutre `assets/placeholder-app-icon.svg` quand le fichier de l'icone a disparu
+  (verifie en desktop : tuiles IDEA/Editor avec l'icône neutre, plus aucun
+  « Cannot open » dans le journal) et nomme le fichier illisible dans le journal.
+- **Fond d'ecran par defaut « non applique »** : le mode est bien applique
+  (verifie avec une sonde : `Image` en `Ready` sur
+  `build/.../install/assets/wallpaper.png`, `mode=default`). Ce qui le rend
+  meconnaissable, c'est la couche sombre par dessus (`backgroundOpacity` 0,7 de
+  noir par defaut) : deux captures, avec et sans fond, ne different en moyenne
+  que de 0 sur la zone de fond. Diagnostic et pistes dans `docs/SETTINGS_UI.md`
+  (« Known limitation »). Pas change sans arbitrage du mainteneur : baisser
+  l'opacite serait toucher un reglage qui lui appartient.
+- **Louve absente des barres de recherche** : les barres utilisent deja
+  l'icone de theme (`Icon { name: "find" }`, soit `image://theme/find`) — elle
+  s'affiche sur le desktop de test. Le signalement va avec l'autre
+  (« `image://theme/toolkit_chevron-ltr_1gu` introuvable ») : sur la machine du
+  mainteneur le theme d'icônes Lomiri n'est pas complet. Piste proposee :
+  embarquer les deux SVG dans `assets/` plutot que dependre du theme — a
+  confirmer avant de toucher quatre pages.
+- **`qt.qpa.plugin: Could not find the Qt platform plugin "wayland"`** :
+  a caracteriser (presence ou non du plugin wayland, et fait que l'app vise X11
+  via le `.desktop`). Consigne, pas encore instruite.

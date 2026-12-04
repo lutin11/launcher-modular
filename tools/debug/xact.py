@@ -47,7 +47,26 @@ class XMotion(C.Structure):
                 ("state", C.c_uint), ("is_visible", C.c_int),
                 ("_pad", C.c_char * (96 - 88))]
 
-KEY = 0x200  # 2^9? no: ButtonPressMask=2^4? See below
+class XKey(C.Structure):
+    """Same layout as XBtn: the button field becomes the keycode."""
+    _fields_ = [("type", C.c_int), ("_p0", C.c_int), ("serial", C.c_ulong),
+                ("send_event", C.c_int), ("_p1", C.c_int), ("display", C.c_void_p),
+                ("window", C.c_ulong), ("root", C.c_ulong), ("subwindow", C.c_ulong),
+                ("time", C.c_ulong), ("x", C.c_int), ("y", C.c_int),
+                ("x_root", C.c_int), ("y_root", C.c_int),
+                ("state", C.c_uint), ("keycode", C.c_uint), ("same_screen", C.c_int),
+                ("_pad", C.c_char * (96 - 88))]
+
+
+KeyPressMask = 1 << 0
+# The names the QML keyboard navigation of Main.qml reacts to, and a few more.
+KEYSYMS = {
+    "Tab": 0xFF09, "Return": 0xFF0D, "Escape": 0xFF1B, "BackSpace": 0xFF08,
+    "Space": 0xFF20, "Left": 0xFF51, "Up": 0xFF52, "Right": 0xFF53,
+    "Down": 0xFF54, "Page_Up": 0xFF55, "Page_Down": 0xFF56, "Home": 0xFF50,
+    "End": 0xFF57, "Delete": 0xFFFF,
+}
+
 ButtonMotionMask = 1 << 3
 ButtonPressMask = 1 << 4
 ButtonReleaseMask = 1 << 5
@@ -87,14 +106,12 @@ def s_motion(x, y, state=0):
 
 def s_press(x, y, button=1):
     e = XBtn()
-    e.type = STRUCTURE_NOTIFY  # placeholder fixed below
     e.type = 4  # ButtonPress
     e.send_event = 1
     e.display = _d
     e.window = WID
     e.root = _root()
-    m_time = 0
-    e.time = m_time
+    e.time = 0
     e.x, e.y = x, y
     rx, ry = _win_root()
     e.x_root, e.y_root = rx + x, ry + y
@@ -136,6 +153,47 @@ def sdrag(x1, y1, x2, y2, steps=20, pause=0.6):
         s_motion(x1 + (x2 - x1) * i // steps, y1 + (y2 - y1) * i // steps, state=0x100)
         time.sleep(0.02)
     s_release(x2, y2)
+    time.sleep(pause)
+
+
+def s_key(name, pause=0.6):
+    """Press and release one key on the window (XSendEvent, like the clicks).
+
+    The window is focused first: Qt routes key events to the focused window,
+    and XSendEvent does not move the focus by itself. Under Xwayland this
+    reaches the app only while its own input focus is on it; if nothing
+    happens, click inside the window once and retry.
+    """
+    keysym = KEYSYMS.get(name)
+    if keysym is None:
+        if len(name) != 1:
+            sys.exit("unknown key %r (known: %s)"
+                     % (name, ", ".join(sorted(KEYSYMS))))
+        keysym = ord(name)
+    x11.XKeysymToKeycode.restype = C.c_uint
+    x11.XKeysymToKeycode.argtypes = [C.c_void_p, C.c_ulong]
+    keycode = x11.XKeysymToKeycode(_d, C.c_ulong(keysym))
+    if not keycode:
+        sys.exit("no keycode for %r on this keyboard" % name)
+    x11.XSetInputFocus.argtypes = [C.c_void_p, C.c_ulong, C.c_ulong, C.c_ulong]
+    x11.XSetInputFocus(_d, C.c_ulong(WID), C.c_ulong(1), C.c_ulong(0))  # RevertToParent
+    x11.XSync(DPY, C.c_int(False))
+    rx, ry = _win_root()
+    for etype in (2, 3):  # KeyPress, KeyRelease
+        e = XKey()
+        e.type = etype
+        e.send_event = 1
+        e.display = _d
+        e.window = WID
+        e.root = _root()
+        e.subwindow = WID
+        e.time = 0
+        e.x, e.y = 0, 0
+        e.x_root, e.y_root = rx, ry
+        e.state = 0
+        e.keycode = keycode
+        e.same_screen = 1
+        _send(e, KeyPressMask)
     time.sleep(pause)
 
 
@@ -206,6 +264,9 @@ if __name__ == "__main__":
     elif cmd == "wheel":
         wheel(int(sys.argv[2]), int(sys.argv[3]),
               int(sys.argv[4]) if len(sys.argv) > 4 else 3)
+    elif cmd == "key":
+        for name in sys.argv[2:]:
+            s_key(name)
     elif cmd == "resize":
         resize(int(sys.argv[2]), int(sys.argv[3]))
     print("size=", size(), flush=True)
