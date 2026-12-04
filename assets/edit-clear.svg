@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!--
+  Cross used by the search fields to clear what was typed, when the icon theme
+  of the session does not provide "edit-clear" (see qml/components/ThemedIcon.qml).
+
+  Drawn in #808080 on purpose: that is the key colour Lomiri's Icon looks for
+  when it colourises an icon, so the same file stays correct both shown as is
+  and recoloured with Icon::color.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <g fill="none" stroke="#808080" stroke-width="7" stroke-linecap="round">
+    <circle cx="48" cy="48" r="28"/>
+    <path d="M 38 38 L 58 58"/>
+    <path d="M 58 38 L 38 58"/>
+  </g>
+</svg>

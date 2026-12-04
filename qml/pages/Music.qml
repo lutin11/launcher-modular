@@ -349,7 +349,7 @@ Item {
             }
         }
 
-        Icon {
+        ThemedIcon {
             id: iconSearch
             anchors {
                 right: searchBar.right
@@ -359,7 +359,9 @@ Item {
             }
             height: parent.height*0.5
             width: height
-            name: {
+            // See Home.qml: the glyph of the theme may be missing on a desktop,
+            // assets/ carries a copy of both names used here.
+            themeName: {
                 if (searchField.text.length > 0) {
                     "edit-clear"
                 } else {

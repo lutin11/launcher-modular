@@ -326,7 +326,7 @@ Item {
                     radius: launchermodular.entryBarRadius
                     anchors.fill: parent
                 }
-                Icon {
+                ThemedIcon {
                     id: iconSearch
                     anchors {
                         left: search.left
@@ -336,7 +336,11 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     height: parent.height*0.5
                     width: height
-                    name: {
+                    // ThemedIcon, not Icon: a desktop session whose icon theme
+                    // knows neither name (RPM, AppImage) would leave this slot
+                    // blank, and a search field without its magnifier reads as
+                    // a dead control. assets/ carries both glyphs.
+                    themeName: {
                         if (searchField.text.length > 0) {
                             "edit-clear"
                         } else {

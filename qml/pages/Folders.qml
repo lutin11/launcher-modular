@@ -719,7 +719,7 @@ Item {
             }
         }
 
-        Icon {
+        ThemedIcon {
             id: iconSearch
 
             anchors {
@@ -742,7 +742,9 @@ Item {
             width:
                 height
 
-            name: {
+            // See Home.qml: the glyph of the theme may be missing on a desktop,
+            // assets/ carries a copy of both names used here.
+            themeName: {
                 if (searchField.text.length > 0)
                     return "edit-clear"
 
