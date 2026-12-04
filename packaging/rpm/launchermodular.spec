@@ -3,7 +3,7 @@
 
 Name:           launchermodular
 Version:        2.5.0
-Release:        26%{?dist}
+Release:        27%{?dist}
 Summary:        Alternative full-screen launcher for Ubuntu Touch / Lomiri
 
 License:        GPL-3.0-or-later
@@ -72,6 +72,23 @@ install -Dpm0644 launchermodular.svg \
 %{_datadir}/icons/hicolor/scalable/apps/launchermodular.svg
 
 %changelog
+* Fri Dec 04 2026 Launcher Modular <noreply@example.com> - 2.5.0-27
+- News feeds: an "Auto refresh" switch, on by default, with a refresh interval
+  of 5, 15, 30 or 60 minutes. The interval is greyed out and has no effect when
+  the switch is off: the page then reloads only when the reload button is
+  pressed, and never while the page is hidden. The settings page moves to the
+  shared settings layout, with names, descriptions and keyboard focus on every
+  row.
+- Favourite whose icon file is gone (application moved, updated to another
+  path or uninstalled): show the placeholder of the applications without an
+  icon instead of an empty tile, and name the unreadable file in the log.
+- Search fields: keep the magnifier, and the cross which clears the text, when
+  the icon theme of the session does not provide them; the two glyphs are now
+  bundled in the package.
+- Background picker: say that a colour layer is drawn over the wallpaper and
+  name "Overlay opacity", which is what made the default wallpaper look
+  "not applied". The setting itself is left untouched.
+
 * Thu Dec 03 2026 Launcher Modular <noreply@example.com> - 2.5.0-26
 - Fix the crash reached by going to the last page (swipe or keyboard): the
   custom icons of Home are AppInfo objects owned by QML, and AppHandler
