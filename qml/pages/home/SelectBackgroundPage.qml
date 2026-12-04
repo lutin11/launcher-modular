@@ -152,6 +152,27 @@ Page {
 
                     onClicked: backgroundPicker.chooseMode("none")
                 }
+
+                // Report of the maintainer: picking the default wallpaper
+                // looked like nothing happened. The mode is applied and the
+                // image loads, but the colour layer drawn above it (the
+                // «Overlay opacity» slider of the Home settings, 70 % of black
+                // by default) hides it to a few RGB units, and this page pops
+                // straight back. So the picker says where the knob is; it does
+                // not touch the setting, which belongs to the user.
+                //
+                // Inside fixedOptions on purpose: the file list below sizes
+                // itself from fixedOptions.height.
+                Label {
+                    width: parent.width - units.gu(4)
+                    x: units.gu(2)
+                    wrapMode: Text.WordWrap
+                    color: "#AEA79F"
+                    font.pixelSize: units.gu(1.4)
+                    visible: launchermodular.effectiveBackgroundMode !== "none"
+                             && launchermodular.effectiveBackgroundMode !== "color"
+                    text: i18n.tr("A colour layer is drawn over the wallpaper. If the image stays hard to see, lower 'Overlay opacity' in the Home settings.")
+                }
             }
 
             FolderListModel {
