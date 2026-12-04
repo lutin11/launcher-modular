@@ -1,4 +1,5 @@
 import QtQuick 2.12
+import QtQuick.Window 2.10
 import Lomiri.Components 1.3
 import QtGraphicalEffects 1.12
 import MySettings 1.0
@@ -90,8 +91,12 @@ Column {
                 width: units.gu(8)*launchermodular.settings.iconSize
                 height: units.gu(8)*launchermodular.settings.iconSize
                 asynchronous: true
-                sourceSize.width: width
-                sourceSize.height: height
+                // See the icon grid of Home: decode at device resolution, and
+                // filter when the source size does not match the tile.
+                sourceSize.width: width * Screen.devicePixelRatio
+                sourceSize.height: height * Screen.devicePixelRatio
+                smooth: true
+                mipmap: true
                 // A favorite keeps the icon path it had when it was added. An
                 // application which is later moved, uninstalled or updated to
                 // another location leaves that path dangling, and Qt then only

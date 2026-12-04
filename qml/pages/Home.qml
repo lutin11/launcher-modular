@@ -1,4 +1,5 @@
 import QtQuick 2.12
+import QtQuick.Window 2.10
 import QtQuick.Layouts 1.12
 import QtGraphicalEffects 1.12
 import Qt.labs.settings 1.0
@@ -674,8 +675,12 @@ Item {
                                 // size instead of keeping every source icon at
                                 // its full resolution in memory.
                                 asynchronous: true
-                                sourceSize.width: width
-                                sourceSize.height: height
+                                // Decode at the resolution which is really shown
+                                // (device pixels), not the logical size: on a
+                                // dense screen « width » asks for half of it.
+                                sourceSize.width: width * Screen.devicePixelRatio
+                                sourceSize.height: height * Screen.devicePixelRatio
+                                smooth: true
                                 source: app && app.icon && (app.icon.endsWith(".png") || app.icon.endsWith(".svg"))
                                         ? app.icon
                                         : "../../assets/placeholder-app-icon.svg"
