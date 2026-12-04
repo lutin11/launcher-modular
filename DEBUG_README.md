@@ -150,6 +150,30 @@ Elle a attrapé, sur des fichiers pourtant « ouverts et fonctionnels » à
 l'œil, deux erreurs que seul le compilateur voit : `Accessible.live` (propriété
 attachée inexistante en Qt 5.15) et `icon.name:` au lieu de `iconName:`.
 
+Trois pièges de `qmlscene`, toutes trois vérifiées dans ce conteneur :
+
+- il **refuse tout argument positionnel** après le fichier (« `x` does not
+  exist ») : la liste à vérifier ne peut pas passer en paramètre, elle est
+  écrite dans la sonde, générée une fois par lot ;
+- ses lignes `console.log` portent le préfixe `qml: ` ;
+- il **ne rend pas la main** sur `Qt.quit()` (plateforme `offscreen`) et peut
+  même vider son core en fin de course : le `timeout` est donc placé **dans** le
+  conteneur (`timeout 240 qmlscene …`), un `timeout` sur le seul client docker
+  laisserait le conteneur vivant.
+
+D'où les règles de lecture : un lot est jugé sur sa ligne de synthèse, le
+résultat est découpé en lots (`PER_BATCH`, 10 par défaut) pour qu'une page qui
+bloque à son chargement ne contamine pas les autres, et une exécution sans ligne
+de synthèse **n'est pas** un succès. `exit 1` = un fichier ne compile pas,
+`exit 2` = sonde interrompue (à relancer), `exit 0` = tout compile.
+
+Les fichiers `pragma Singleton` (et ceux qui en utilisent un) sortent du champ :
+`QQmlComponent` les refuse, le launcher les charge par leur module (`qmldir`).
+Ils sont comptés à part, en `SKIP`. Dernier état mesuré sur l'arbre complet,
+2026-12-04 : 85 fichiers compilent, 4 hors portée de la sonde
+(`pages/rss/RssModel.qml`, `pages/nextcloudcalendar/NextcloudCalendarModel.qml`,
+`pages/NextcloudCalendar.qml`, `pages/nextcloudcalendar/Settings.qml`), 0 échec.
+
 ### 6.2 Préparer un état de départ — `set-pages.py`, `seed-customicon.py`
 
 ```sh
