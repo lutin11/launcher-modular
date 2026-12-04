@@ -188,8 +188,11 @@
   pixelDensity) sur téléphone vs desktop.
 - Desktop Ubuntu/Mint/Mageia : chemin home réel, sudo, disponibilité des
   modules QML legacy (KNOWN_ISSUES §3).
-- Aucun build ni test exécuté à ce jour — tout le contenu ci-dessus est de
-  l'analyse statique.
+- Aucun build ni test exécuté **à la date de l'audit** : tout le contenu de la
+  première partie est de l'analyse statique. Les sections datées qui suivent
+  (« Lot courant », « Anomalie RPM », « Réglage Auto refresh », « Triage des
+  rapports RPM ») rendent compte des builds et validations desktop réellement
+  exécutés depuis, et de ce qui reste à valider sur l'appareil.
 
 ---
 
@@ -563,16 +566,40 @@ liste.
   `build/.../install/assets/wallpaper.png`, `mode=default`). Ce qui le rend
   meconnaissable, c'est la couche sombre par dessus (`backgroundOpacity` 0,7 de
   noir par defaut) : deux captures, avec et sans fond, ne different en moyenne
-  que de 0 sur la zone de fond. Diagnostic et pistes dans `docs/SETTINGS_UI.md`
-  (« Known limitation »). Pas change sans arbitrage du mainteneur : baisser
-  l'opacite serait toucher un reglage qui lui appartient.
-- **Louve absente des barres de recherche** : les barres utilisent deja
-  l'icone de theme (`Icon { name: "find" }`, soit `image://theme/find`) — elle
-  s'affiche sur le desktop de test. Le signalement va avec l'autre
-  (« `image://theme/toolkit_chevron-ltr_1gu` introuvable ») : sur la machine du
-  mainteneur le theme d'icônes Lomiri n'est pas complet. Piste proposee :
-  embarquer les deux SVG dans `assets/` plutot que dependre du theme — a
-  confirmer avant de toucher quatre pages.
+  que de 0 sur la zone de fond. Diagnostic dans `docs/SETTINGS_UI.md`
+  (« Known limitation »). **Corrige par un indice** (accord du mainteneur,
+  dec. 2026) : sous les trois modes du selecteur de fond
+  (`qml/pages/home/SelectBackgroundPage.qml`), une ligne explique qu'une couche
+  de couleur est posee sur le fond et nomme le reglage « Overlay opacity » ;
+  elle est masquee en modes `none` et `color`, et placee dans `fixedOptions`
+  pour que la liste de fichiers continue de se dimensionner sur sa hauteur.
+  Verifie en desktop (`cap-bg-picker-hint.png`). Le reglage `backgroundOpacity`
+  n'est pas ecrit : il appartient a l'utilisateur.
+- **Louve absente des barres de recherche** : **corrige** (dec. 2026, apres
+  accord du mainteneur). Un nom inconnu du theme ne dessine rien et ne dit rien
+  : le champ parait vide. Nouveau composant `qml/components/ThemedIcon.qml` :
+  il interroge le theme comme un `Icon` (le nom est conserve tant que la reponse
+  n'est pas une erreur) et bascule sur un fichier embarque en cas d'erreur.
+  `assets/find.svg` et `assets/edit-clear.svg` (dessines en `#808080`, la
+  couleur cle de la colorisation Lomiri, donc corrects aussi avec `Icon::color`) ;
+  `Home.qml`, `Folders.qml`, `Music.qml`, `Videos.qml` utilisent `themeName` au
+  lieu de `name`.
+  Verifie en desktop : (1) theme disponible => nom conserve,
+  `themeAvailable=true`, rendu inchange ; (2) nom absent =>
+  `themeAvailable=false`, `name` vide, `source` sur l'asset, et capture de Home
+  avec `themeName: "zz-bogus-test"` + `fallbackAsset: "find"` : la loupe reste
+  dessinee (zone de 18x18 px differente de celle du theme) ; (3) `fallbackAsset`
+  vide => rien d'affiche, pas d'erreur. Limite assumée : une cinquantaine
+  d'autres noms dependent toujours du theme (un glyph a embarquer par nom) ;
+  `toolkit_chevron-ltr_1gu`, signale sur la meme machine, est demande par Lomiri
+  Components lui-meme, hors de portee de l'application.
+- **Decalage entre le commit `47f8d74` et son message** : le commit nomme
+  « Correction visibilite loupe » alors que son contenu est le repli d'icone
+  des favoris (`qml/widgets/FavoriteApp.qml`, 15 lignes). Signale au
+  mainteneur, qui a demande de corriger reellement la loupe avant le RPM :
+  voir la ligne ci-dessus. L'historique n'est pas reecrit sans accord, donc le
+  message reste inexact et le journal du RPM 2.5.0-27 enonce les deux points
+  separement.
 - **`qt.qpa.plugin: Could not find the Qt platform plugin "wayland"`** :
   a caracteriser (presence ou non du plugin wayland, et fait que l'app vise X11
   via le `.desktop`). Consigne, pas encore instruite.

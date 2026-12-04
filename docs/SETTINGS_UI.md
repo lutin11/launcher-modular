@@ -108,7 +108,10 @@ default): comparing two captures of the Home page, one without any wallpaper and
 one with the default wallpaper, gives a mean per-channel difference of 0.0 over
 the background area — a few RGB units. Choosing an image therefore looks like
 nothing happened, and the picker pops straight back to the Home settings, which
-reads as a refusal. Two ways to improve it, to be arbitrated with the
-maintainer: put a hint about « Overlay opacity » in the background picker, or
-lower the overlay when a wallpaper is picked (that last one changes a setting
-the user owns, so it is not applied here).
+reads as a refusal. Fixed with a hint rather than by writing a setting the user
+owns: the background picker (`qml/pages/home/SelectBackgroundPage.qml`) now states, under the three
+modes, that a colour layer is drawn over the wallpaper and names « Overlay
+opacity » when it is hard to see. Verified on desktop (2026-12-04): the line is
+visible under Default / System / No wallpaper, hidden in the modes which have no
+image (`none`, `color`), and the file list below still sizes itself correctly
+(the hint sits inside `fixedOptions`, whose height the list subtracts).

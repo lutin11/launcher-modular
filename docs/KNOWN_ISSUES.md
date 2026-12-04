@@ -246,6 +246,20 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 5. **Inconsistent import versions** across QML files (`QtQuick 2.4` /
    `2.12` / `2.15`, `QtQuick.Controls 2.2` vs `2.12`): harmless while the
    modules exist, but blurs multi-framework support.
+ 6. **Icons come from the icon theme of the session**: about fifty
+    `Icon { name: "..." }` in `qml/` (navigation `go-previous`/`go-next`,
+    `delete`, `tick`, `system-settings-symbolic`, `call-start`, media controls,
+    weather glyphs). Ubuntu Touch installs the Lomiri theme; a desktop session
+    (`.deb`, AppImage, RPM) may run another one, and an unknown name paints
+    **nothing**: the control simply looks empty. That is how the RPM maintainer
+    got "the magnifier is missing from the search fields".
+    *Partially fixed*: `qml/components/ThemedIcon.qml` asks the theme first and
+    shows a bundled file of `assets/` when the theme answers with an error;
+    `find` and `edit-clear` (the four search fields) use it, with
+    `assets/find.svg` and `assets/edit-clear.svg`. Extending it to the other
+    names means shipping one glyph each. Not fixable from the application:
+    `toolkit_chevron-ltr_1gu`, reported missing on the same machine, is asked
+    for by Lomiri Components itself.
 
 ## 4. Architecture and maintainability
 

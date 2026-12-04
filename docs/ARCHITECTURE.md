@@ -525,8 +525,10 @@ Liste complète, détails et priorités : `KNOWN_ISSUES.md`.
   locale à côté (limite documentée) ; `Qt.openUrlExternally` validé par
   `qml/helpers/UrlGuard.js` ; évaluation JS `CalculatorHelper` mono-ligne.
 - Robustesse : lancement Libertine synchrone dans le thread GUI ; `Terminalaccess`
-  bloquant et mono-processus ; propriété `rssFeedChanged` non déclarée ;
-  pointeurs bruts `AppInfo` ; sauvegarde uniquement à la destruction.
+  bloquant et mono-processus ; pointeurs bruts `AppInfo` (corrigé sur la branche
+  `ergonomie`, voir §2.5 de `KNOWN_ISSUES.md`) ; sauvegarde uniquement à la
+  destruction. La propriété `rssFeedChanged`, un temps lue sans être déclarée,
+  l'est désormais dans le bloc `Settings` de `Main.qml`.
 - Portabilité : dépendances `clickable.yaml` obsolètes ; modules QML legacy à
   vérifier sur 24.04 ; backend contacts `galera` codé en dur. (Le chemin
   d'import arm64 de `main.cpp` est corrigé : `__ARCH_TRIPLET__`.)
