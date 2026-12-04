@@ -92,7 +92,21 @@ Column {
                 asynchronous: true
                 sourceSize.width: width
                 sourceSize.height: height
-                source: icon
+                // A favorite keeps the icon path it had when it was added. An
+                // application which is later moved, uninstalled or updated to
+                // another location leaves that path dangling, and Qt then only
+                // logs "Cannot open" while the tile stays empty: show the
+                // placeholder of the applications without an icon, and name the
+                // file which is gone.
+                property string placeholder: "../../assets/placeholder-app-icon.svg"
+                // A stored placeholder is written relative to another file and
+                // would not resolve from here: the copy next to this one is
+                // used for it, as for the missing files.
+                source: (icon && icon.indexOf("placeholder-app-icon.svg") < 0
+                         && launchermodular.pageIconExists(icon)) ? icon : placeholder
+                onStatusChanged:
+                    if (status === Image.Error)
+                        console.log("FavoriteApps: icon not readable " + icon)
                 visible: if (launchermodular.settings.iconStyle == "none") { true;}else{ false;}
             }
 
