@@ -104,14 +104,26 @@ is **not** a failure of the mode. Verified on desktop (2026-12-04, profile
 `install/assets/wallpaper.png`, and lowering « Overlay opacity » makes the
 bundled purple/orange wallpaper appear at once. What hides it is the colour
 overlay above the image (`settings.backgroundOpacity`, black at `0.7` by
-default): comparing two captures of the Home page, one without any wallpaper and
-one with the default wallpaper, gives a mean per-channel difference of 0.0 over
-the background area — a few RGB units. Choosing an image therefore looks like
-nothing happened, and the picker pops straight back to the Home settings, which
-reads as a refusal. Fixed with a hint rather than by writing a setting the user
-owns: the background picker (`qml/pages/home/SelectBackgroundPage.qml`) now states, under the three
-modes, that a colour layer is drawn over the wallpaper and names « Overlay
-opacity » when it is hard to see. Verified on desktop (2026-12-04): the line is
-visible under Default / System / No wallpaper, hidden in the modes which have no
-image (`none`, `color`), and the file list below still sizes itself correctly
-(the hint sits inside `fixedOptions`, whose height the list subtracts).
+default). Measured on 2026-12-04/05 on the same profile, same window (960 x
+1017), captures of the whole frame: « default » wallpaper with the layer at 0.7
+against no wallpaper at all differ by **227 pixels out of 976 320** (and those
+are the rows which refreshed); with the layer at 0 the same choice paints the
+purple/orange art over the whole page (`cap-wp-mode-default.png`,
+`cap-wp-mode-none.png`, `cap-wp-default-overlay0.png`). The maths agrees: the
+wallpaper averages RGB 140/45/80, so 30 % of it over black averages 42/13/24 — a
+near-black plum. Choosing an image therefore looks like nothing happened, and
+the picker pops straight back to the Home settings, which reads as a refusal.
+
+A hint was added first, rather than writing a setting the user owns: the picker
+(`qml/pages/home/SelectBackgroundPage.qml`) states, under the three modes, that a
+colour layer is drawn over the wallpaper and names « Overlay opacity » when it is
+hard to see. Verified on desktop: the line is visible under Default / System / No
+wallpaper, hidden in the modes which have no image (`none`, `color`), and the file
+list below still sizes itself correctly (the hint sits inside `fixedOptions`,
+whose height the list subtracts). **The maintainer reported 2.5.0-27 with that
+hint installed that the choice still does nothing**, which is consistent with the
+measurement: explaining the layer does not uncover the wallpaper. What should
+happen when a wallpaper is picked — lower the layer automatically, stop popping
+back so the slider is under the finger, or drop the layer when an image is set —
+is a product decision and is listed as open in `.opencode/plan/ergonomie.md`.
+

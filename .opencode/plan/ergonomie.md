@@ -603,3 +603,54 @@ liste.
 - **`qt.qpa.plugin: Could not find the Qt platform plugin "wayland"`** :
   a caracteriser (presence ou non du plugin wayland, et fait que l'app vise X11
   via le `.desktop`). Consigne, pas encore instruite.
+
+## Retour du mainteneur sur 2.5.0-27 (dec. 2026 au soir)
+
+Le RPM 2.5.0-27 a ete construit par le mainteneur avec la recette de `README.md`
+(« Building the desktop packages ») et teste sur son bureau. Deux points restent
+ouverts, cinq lignes de log ont ete signalees.
+
+- **Fond d'ecran par defaut « non applique » : confirme, et l'indice ne suffit
+  pas.** Mesure des 4-5 dec. (desktop, fenetre 960 x 1017, meme profil, captures
+  de la frame entiere) : « fond par defaut avec la couche a 0,7 » contre « aucun
+  fond » = **227 pixels differents sur 976 320** ; la meme capture avec la couche
+  a 0 peind l'oeuvre violette/orange sur toute la page (`cap-wp-mode-default.png`,
+  `cap-wp-mode-none.png`, `cap-wp-default-overlay0.png`). Le PNG moyenne
+  140/45/80 ; a 30 % cela fait 42/13/24, un prune quasi noir. Le mode est donc
+  applique, l'image chargee (aucune erreur dans les logs du mainteneur ni ici),
+  et le rendu indiscernable. **Decision attendue** : baisser la couche au moment
+  ou un fond est choisi, ne pas popper pour laisser le curseur sous le doigt, ou
+  ne plus peindre la couche quand une image est choisie. Diagnostic complet dans
+  `docs/SETTINGS_UI.md`.
+- **Horloge et meteo pixellisees : corrige** (commit « Netter l'horloge et
+  retablir la resolution reelle des icones »). Mesure des bords du cadran :
+  76 pixels de gris intermediate avant, 426 apres (et 420 pixels blanc plein
+  avant, 16 apres) — les contours n'etaient plus que du tout-ou-rien. Cause :
+  `Image.smooth` par defaut a `false` sur des reduction fortes (cadran 600 px,
+  aiguilles 10 x 300 px), et `sourceSize` pose sur la taille logique au lieu des
+  pixels. La meteo n'est pas instantiee en desktop sans ville configuree : son
+  correctif est compile, pas encore vu a l'ecran.
+- **Bruit de log attendu, sans effet visible** :
+  * `image://theme/toolkit_chevron-rtl_1gu` et `-ltr_1gu` : demande par Lomiri
+    Components, pas par le launcher (aucune occurrence dans le depot) — hors de
+    portee de l'application ;
+  * `image://theme/find` en deux exemplaires (`Icon.qml:115` puis
+    `ThemedIcon.qml:42`) : c'est la sonde de `ThemedIcon` qui repond erreur puis
+    bascule sur l'asset embarque. Le glyph s'affiche (la loupe n'est plus
+    signalee) ; faire taire la ligne reviendrait a ne plus interroger le theme ;
+  * `could not retrieve client config: "The name com.lomiri.Thumbnailer was not
+    provided by any .service files"` : emis a l'import de `Lomiri.Thumbnailer
+    0.1`, absent d'une session desktop. L'app ne demande `image://thumbnailer/`
+    que quand `Platform.isTouch` est vrai (`qml/pages/Picture.qml` l. 23-31) et
+    lit le fichier sinon ;
+  * `libpng warning: iCCP: known incorrect sRGB profile` : aucun PNG charge par
+    l'application n'est en cause (les trois `assets/samples/*.png` qui portent un
+    ICC ne sont references par aucun QML) ; la ligne vient d'une image
+    exterieure, icones du systeme ou fond du bureau. Sans effet ;
+  * `QQuickImage: Cannot open: file:///home/david/.local/share/idea/bin/idea.svg`
+    : favori pointant un fichier supprime. La tuile affiche le repli depuis
+    `47f8d74` et le log nomme le fichier manquant, ce qui est le comportement
+    voulu. Ce favori fictif reste dans le profil du conteneur de test.
+- **Crash « fleche maintenue »** : le rapport 2.5.0-27 ne signale plus de crash.
+  Aucun core n'a ete produit ici sur 2.5.0-26 ni 2.5.0-27 ; a retester sur
+  l'appareil.
