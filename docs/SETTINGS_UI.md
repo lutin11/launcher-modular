@@ -127,13 +127,30 @@ layer, see below), the card answers the user on the spot:
   background) do not follow the light mode yet, which is what makes those
   pages hard to read on a light layer; migrating them to
   `launchermodular.backgroundTextColor` is the remaining work of this feature.
+- **Two opacity notions, one visible slider at a time**: « Wallpaper opacity »
+  is the transparency of the picture itself (`settings.backgroundImageOpacity`);
+  « Overlay opacity » is the dark/light layer drawn above it
+  (`settings.backgroundOpacity`). They are distinct because a photo can be
+  fully visible and still dimmed by a readable layer. In "color" mode, though,
+  there is no picture: the layer rectangle paints the palette colour, so
+  `backgroundOpacity` alone carries the transparency and the card shows a
+  single « Colour opacity » slider driving it (the old design showed a second,
+  greyed-out « Wallpaper opacity » there, which read as a broken control and
+  prompted the question above). In "none" mode the same value is named
+  « Background opacity » (how much of the desktop shows through). The card
+  keeps a dim caption explaining the difference below the sliders. The
+  blur slider is only shown when there is something to soften (not on a flat
+  colour, not on the desktop). `backgroundImageOpacity` stays in `Settings` —
+  existing profiles keep their photo transparency — but the reset no longer
+  touches it: `1.0` (picture fully visible, the layer alone manages
+  readability) is its declared default.
 - **Reset appearance**: restores exactly `backgroundMode="default"`,
-  `backgroundImageOpacity=0.75`, `backgroundBlur=50`, `backgroundOpacity=0.1`
-  and leaves the light mode (a light layer must not survive a reset with a
-  white text). The values are stated under the button. The handler also sets
-  the switch's `checked` imperatively: a user click on a Lomiri `Switch`
-  replaces its binding by the hand-set value, so writing the setting alone
-  would leave the switch green over a `false` setting.
+  `backgroundBlur=50`, `backgroundOpacity=0.1` and leaves the light mode (a
+  light layer must not survive a reset with a white text). The values are
+  stated under the button. The handler also sets the switch's `checked`
+  imperatively: a user click on a Lomiri `Switch` replaces its binding by the
+  hand-set value, so writing the setting alone would leave the switch green
+  over a `false` setting.
 - **Background URLs are absolute**: `launchermodular.backgroundImageSource`
   only returns results of `Qt.resolvedUrl` or `file://` URLs. A relative
   string is resolved by each `Image` against **its own** file, which breaks

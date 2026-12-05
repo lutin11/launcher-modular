@@ -78,11 +78,14 @@ install -Dpm0644 launchermodular.svg \
   a slider is visible where the finger is even on a phone screen, and the
   labels of the card switch between dark and light to stay readable on it; a
   preview row shows the icon style and the colour of the text; a "Reset
-  appearance" button restores the default wallpaper, the wallpaper opacity at
-  75 %, the blur at 50 and the overlay at 10 %; a "Light overlay" switch draws
-  a white layer instead of a dark one and switches the text of the widgets to
-  dark. This answers "choosing the default wallpaper does nothing": the
-  wallpaper was applied, but hidden under the dark layer.
+  appearance" button restores the default wallpaper, the blur at 50 and the
+  overlay at 10 %; a "Light overlay" switch draws a white layer instead of a
+  dark one and switches the text of the widgets to dark. No control is greyed
+  out any more: the flat-colour mode shows a single "Colour opacity" slider
+  (there is no picture left to fade, so one setting is enough) and a caption
+  explains the difference between wallpaper and overlay opacity. This answers
+  "choosing the default wallpaper does nothing": the wallpaper was applied,
+  but hidden under the dark layer.
 - Clock, weather and application icons: ask each image for as many pixels as
   the screen shows and smooth the clock face and its hands; the clock and the
   weather were reported pixelated.

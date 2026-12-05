@@ -489,8 +489,25 @@ SettingsPage {
                 // Spacer (see above: no topPadding on Lomiri Labels).
                 Item { width: parent.width; height: units.gu(0.5) }
 
+                // One set of sliders for every background, and no disabled
+                // control: the user reported that « Wallpaper opacity » froze
+                // once a colour was chosen, and asked what distinguishes it
+                // from the overlay. What the mode decides is which sliders
+                // exist, not whether they answer:
+                //  - wallpaper (default, custom or system): the picture has
+                //    its own opacity, its blur, and the dark/light layer above
+                //    it has one too — three distinct sliders;
+                //  - flat colour: the colour IS the background, one slider
+                //    (« Colour opacity ») drives its transparency; a second
+                //    one on the same value, as before, only made the two
+                //    sliders fight;
+                //  - no wallpaper: one slider (« Background opacity ») drives
+                //    how much of the desktop shows through the colour.
+                // There is therefore no setting hidden behind a dead slider.
                 Label {
-                    text: i18n.tr("Wallpaper opacity")
+                    text: launchermodular.effectiveBackgroundMode === "color"
+                          ? i18n.tr("Colour opacity")
+                          : i18n.tr("Wallpaper opacity")
                     color: appearanceInk
                     font.pixelSize: units.gu(1.4)
                 }
@@ -500,16 +517,27 @@ SettingsPage {
                     minimumValue: 0
                     maximumValue: 100
                     live: true
-                    enabled: launchermodular.effectiveBackgroundMode !== "none"
-                             && launchermodular.effectiveBackgroundMode !== "color"
-                    value: launchermodular.settings.backgroundImageOpacity * 100
-                    onValueChanged: launchermodular.settings.backgroundImageOpacity = value / 100
+                    // In the image modes the opacity of the picture; in the
+                    // colour mode that of the colour (Main.qml applies
+                    // backgroundOpacity to the palette colour there).
+                    value: launchermodular.effectiveBackgroundMode === "color"
+                           ? launchermodular.settings.backgroundOpacity * 100
+                           : launchermodular.settings.backgroundImageOpacity * 100
+                    onValueChanged: {
+                        if (launchermodular.effectiveBackgroundMode === "color")
+                            launchermodular.settings.backgroundOpacity = value / 100
+                        else
+                            launchermodular.settings.backgroundImageOpacity = value / 100
+                    }
                 }
 
                 Label {
                     text: i18n.tr("Wallpaper blur")
                     color: appearanceInk
                     font.pixelSize: units.gu(1.4)
+                    // Nothing to soften on a flat colour or on the desktop.
+                    visible: launchermodular.effectiveBackgroundMode !== "color"
+                             && launchermodular.effectiveBackgroundMode !== "none"
                 }
 
                 Slider {
@@ -517,28 +545,45 @@ SettingsPage {
                     minimumValue: 0
                     maximumValue: 64
                     live: true
-                    enabled: launchermodular.effectiveBackgroundMode !== "none"
-                             && launchermodular.effectiveBackgroundMode !== "color"
+                    visible: launchermodular.effectiveBackgroundMode !== "color"
+                             && launchermodular.effectiveBackgroundMode !== "none"
                     value: launchermodular.settings.backgroundBlur
                     onValueChanged: launchermodular.settings.backgroundBlur = Math.round(value)
                 }
 
                 Label {
                     text: launchermodular.effectiveBackgroundMode === "none"
-                          || launchermodular.effectiveBackgroundMode === "color"
                           ? i18n.tr("Background opacity")
                           : i18n.tr("Overlay opacity")
                     color: appearanceInk
                     font.pixelSize: units.gu(1.4)
+                    // In "color" mode this value is the one of the slider
+                    // above, which took the name « Colour opacity ».
+                    visible: launchermodular.effectiveBackgroundMode !== "color"
                 }
 
                 Slider {
+                    id: overlaySlider
                     width: parent.width
                     minimumValue: 0
                     maximumValue: 100
                     live: true
+                    visible: launchermodular.effectiveBackgroundMode !== "color"
                     value: launchermodular.settings.backgroundOpacity * 100
                     onValueChanged: launchermodular.settings.backgroundOpacity = value / 100
+                }
+
+                Label {
+                    // The answer to « what is the difference between the two
+                    // opacity sliders », next to them.
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    color: appearanceInkDim
+                    font.pixelSize: units.gu(1.2)
+                    visible: launchermodular.effectiveBackgroundMode !== "color"
+                    text: launchermodular.effectiveBackgroundMode === "none"
+                          ? i18n.tr("How much of the desktop shows through the colour.")
+                          : i18n.tr("Wallpaper opacity fades the picture itself, overlay opacity the colour layer above it.")
                 }
 
                 // Spacer (see above: no topPadding on Lomiri Labels).
@@ -599,10 +644,9 @@ SettingsPage {
                     iconName: "revert"
                     activeFocusOnTab: true
                     Accessible.name: i18n.tr("Reset appearance")
-                    Accessible.description: i18n.tr("Restores the default wallpaper, the wallpaper opacity at 75 %, the blur at 50 and the overlay at 10 %.")
+                    Accessible.description: i18n.tr("Restores the default wallpaper, the blur at 50 and the overlay at 10 %.")
                     onClicked: {
                         launchermodular.settings.backgroundMode = "default"
-                        launchermodular.settings.backgroundImageOpacity = 0.75
                         launchermodular.settings.backgroundBlur = 50
                         launchermodular.settings.backgroundOpacity = 0.1
                         // The reset is also the way back out of the light mode:
@@ -622,7 +666,7 @@ SettingsPage {
                     wrapMode: Text.WordWrap
                     color: appearanceInkDim
                     font.pixelSize: units.gu(1.3)
-                    text: i18n.tr("Default wallpaper, wallpaper opacity 75 %, blur 50, overlay 10 %.")
+                    text: i18n.tr("Default wallpaper, blur 50, overlay 10 %.")
                 }
             }
         }

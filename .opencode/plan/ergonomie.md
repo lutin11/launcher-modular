@@ -719,3 +719,25 @@ Et question : comment la couleur de police suit-elle le fond ?
   pas : c'est ce qui rend certaines pages peu lisibles en mode clair ; leur
   migration vers `backgroundTextColor` est le chantier restant, a lancer
   apres accord sur le perimetre.
+
+### Fusion des reglages d'opacite (retour utilisateur, 5 dec.)
+
+Question : « si je choisis une couleur, le wallpaper opacity n'est plus
+modifiable ; quelle difference entre wallpaper opacity et background opacity ?
+sinon conserver uniquement background opacity ».
+
+- Reponse : les deux ont un sens avec une image (opacite de la photo puis
+  voile au-dessus) ; en mode couleur unie la photo a disparu et un seul
+  reglage suffit — c'est deja le cas dans le rendu de Main.qml (le rectangle
+  de couche peint la couleur de la palette a `backgroundOpacity`).
+- Applique dans la carte : plus aucun curseur `enabled: false`. En mode
+  couleur, un seul curseur « Colour opacity » qui ecrit `backgroundOpacity`
+  (l'ancien troisieme curseur, doublon sur la meme valeur, est masque) ; le
+  flou est masque quand il n'y a rien a flouter (couleur unie, pas de fond) ;
+  une legende grise sous les curseurs explique « Wallpaper opacity fades the
+  picture itself, overlay opacity the colour layer above it ».
+- Le reset ne touche plus `backgroundImageOpacity` : sa valeur declaree est
+  1,0 (photo pleine, la couche seule gere la lisibilite) et le texte du
+  bouton ne promet plus « 75 % ». Les profils existants gardent leur reglage.
+- Main.qml : commentaire sur le role de chaque opacite dans le bloc Settings ;
+  le rendu etait deja correct (image masquee en mode couleur).

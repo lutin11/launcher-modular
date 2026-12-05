@@ -376,9 +376,9 @@ livrer sur la page Home Settings :
   `appearanceInk` (voir `backgroundTextColor`). Les réglages étant partagés,
   les curseurs agissent aussi sur les pages réelles.
 - **Reset** : `Button { iconName: "revert" }` écrivant exactement
-  `backgroundMode = "default"`, `backgroundImageOpacity = 0.75`,
-  `backgroundBlur = 50`, `backgroundOpacity = 0.1` ; il sort aussi du mode
-  clair et la valeur visée est rappelée sous le bouton.
+  `backgroundMode = "default"`, `backgroundBlur = 50`,
+  `backgroundOpacity = 0.1` ; il sort aussi du mode clair et la valeur visée
+  est rappelée sous le bouton.
 - **Mode clair/sombre** : propriété `backgroundOverlayLight` déclarée dans le
   bloc `Settings` de `qml/Main.qml` (règle 1). La propriété en lecture seule
   `launchermodular.backgroundOverlayColor` centralise la couleur de la couche
@@ -393,6 +393,25 @@ livrer sur la page Home Settings :
   était résolue par chaque `Image` relativement à SON fichier : correct pour
   `Main.qml` et `Pagemanagement.qml`, noir pour l'aperçu de
   `pages/home/Settings.qml`, trois niveaux plus bas (constaté en capture).
+
+Deuxième retour utilisateur le même soir : « si je choisis une couleur, le
+wallpaper opacity n'est plus modifiable ; quelle est la différence entre
+wallpaper opacity et background opacity, y a-t-il un intérêt à distinguer les
+deux ? sinon conserver uniquement background opacity ».
+
+- **Réponse** : les deux réglages sont distincts *quand il y a une image*
+  (l'opacité de la photo, puis le voile sombre/clair au-dessus) ; en mode
+  couleur unie, il n'y a plus de photo et **un seul réglage reste utile**,
+  `backgroundOpacity`, qui porte la transparence de la couleur.
+- **Appliqué** : plus aucun curseur grisé. En mode couleur, la carte n'affiche
+  qu'un curseur « Colour opacity » (écrit `backgroundOpacity`) ; le flou est
+  masqué là où il n'y a rien à flouter (couleur unie, pas de fond d'écran) ;
+  une légende en gris explique la différence sous les deux curseurs en mode
+  image. Le reset ne touche plus `backgroundImageOpacity` (déclaré à 1,0 :
+  photo pleine, la couche seule gère la lisibilité) et sa mention « 75 % » a
+  disparu du texte du bouton comme du journal de la spec.
+- Les profils existants gardent leur opacité d'image : le réglage reste
+  déclaré dans le bloc `Settings`, seuls le reset et l'affichage changent.
 
 Vérifié desktop (fenêtre 560×1040, captures `cap-prev-*.png`,
 `cap-preview-light.png`, `cap-light-home.png`, `cap-dark-home.png`) : l'aperçu

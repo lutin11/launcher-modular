@@ -1224,17 +1224,18 @@ le provider manque).
   page/widget des paquets.
 - **2026-12-05** — **RPM `2.5.0-28`** construit dans `out/`
   (`launchermodular-2.5.0-28.mga10.x86_64.rpm`, sha256
-  `5f30d8b2c07767b31c7e522a5ea2c340c67d81ecb948703ef3fee3a496ca8669`,
+  `e62995677e651fad0dcf6868119f2cd9f421a88c92fc780b804a3718d90a37f7`,
   59,8 Mo) avec la recette du `README.md` : AppImage d'abord
   (`Launcher_Modular-2.5.0-x86_64.AppImage`, sha256
-  `d99ce25790f37c6447e601cc518cb77c77bfda579dc81644f1886b109095b496`), puis
+  `93a990939607f2ea5e299be380ff6ef44c4babaf7b145c0cda47c1d9fe3c9d7f`), puis
   `build-rpm.sh` dans `mageia:10`. Contenu vérifié dans le paquet : theme
   d'icônes de repli `share/icons/hicolor` porté à 53 SVG, dont `find.svg` et
   les deux `toolkit_chevron-*-1gu` qui manquaient sur le poste du mainteneur ;
   `%changelog` et `Release: 28` corrects. Le paquet a été reconstruit le 2026-12-05 après la
 deuxième itération « Appearance » (la carte entière porte le fond, texte
-adaptatif) ; vérifié dans le RPM : `appearanceInk` et `backgroundTextColor`
-bien présents. Comportement **non testé ici dans le
+adaptatif) puis après la fusion des réglages d'opacité (plus aucun curseur
+grisé, « Colour opacity » unique en mode couleur unie) ; vérifié dans le RPM
+: `appearanceInk`, `backgroundTextColor` et `Colour opacity` bien présents. Comportement **non testé ici dans le
   RPM** (pas de session desktop Mageia) : les trois nouveaux réglages
   d'apparence (aperçu, reset, mode clair) l'ont été en `clickable desktop`, le
   rendu des chevrons et de la loupe sur la machine du mainteneur reste à

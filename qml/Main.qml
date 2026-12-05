@@ -659,6 +659,10 @@ MainView {
         // Initial colour of the palette in the Home settings: the palette
         // entry point is there (see qml/pages/home/Settings.qml).
         property color backgroundCustomColor: '#1B2A41'
+        // Transparency of the wallpaper picture itself, distinct from
+        // backgroundOpacity (the colour layer above it). In "color" mode the
+        // picture is gone and backgroundOpacity applies to the flat colour
+        // instead, so this one plays no role there and stays at its default.
         property real backgroundImageOpacity: 1.0
         property real backgroundOpacity: 0.7
         property int backgroundBlur: 0
