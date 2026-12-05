@@ -93,6 +93,12 @@ install -Dpm0644 launchermodular.svg \
   asked through ThemedIcon or a multi-line binding (the magnifier), and the
   two chevrons drawn by Lomiri Components itself, reported missing in the
   logs of the maintainer.
+- Bottom bar: the icon of the current page is now centred on the bar, the
+  neighbours sliding on both sides, instead of the whole row being centred
+  (the icon of the last pages sat near the three-dots button); the Music
+  player bar is docked against the bottom bar's orange border instead of
+  floating one bar-height above it (the page area already ends at the bar,
+  the extra margin doubled the reservation — issue 12 of the register).
 
 * Fri Dec 04 2026 Launcher Modular <noreply@example.com> - 2.5.0-27
 - News feeds: an "Auto refresh" switch, on by default, with a refresh interval
