@@ -1224,18 +1224,20 @@ le provider manque).
   page/widget des paquets.
 - **2026-12-05** — **RPM `2.5.0-28`** construit dans `out/`
   (`launchermodular-2.5.0-28.mga10.x86_64.rpm`, sha256
-  `e62995677e651fad0dcf6868119f2cd9f421a88c92fc780b804a3718d90a37f7`,
+  `628446c8c8460f4d2a640a26a53e092e2a43aa7bb10a48cdaf517cbd41880302`,
   59,8 Mo) avec la recette du `README.md` : AppImage d'abord
   (`Launcher_Modular-2.5.0-x86_64.AppImage`, sha256
-  `93a990939607f2ea5e299be380ff6ef44c4babaf7b145c0cda47c1d9fe3c9d7f`), puis
+  `9b4271edad601829f908f046ab8901edc5537fe05cebb5443672af3b65ffdd3b`), puis
   `build-rpm.sh` dans `mageia:10`. Contenu vérifié dans le paquet : theme
   d'icônes de repli `share/icons/hicolor` porté à 53 SVG, dont `find.svg` et
   les deux `toolkit_chevron-*-1gu` qui manquaient sur le poste du mainteneur ;
   `%changelog` et `Release: 28` corrects. Le paquet a été reconstruit le 2026-12-05 après la
 deuxième itération « Appearance » (la carte entière porte le fond, texte
 adaptatif) puis après la fusion des réglages d'opacité (plus aucun curseur
-grisé, « Colour opacity » unique en mode couleur unie) ; vérifié dans le RPM
-: `appearanceInk`, `backgroundTextColor` et `Colour opacity` bien présents. Comportement **non testé ici dans le
+grisé, « Colour opacity » unique en mode couleur unie) et après le centrage
+de l'icône courante dans la barre du bas et le player musique collé à la
+bordure ; vérifié dans le RPM : `appearanceInk`, `backgroundTextColor`,
+`Colour opacity` et la marge supprimée de `MusicPlayer.qml` bien présents. Comportement **non testé ici dans le
   RPM** (pas de session desktop Mageia) : les trois nouveaux réglages
   d'apparence (aperçu, reset, mode clair) l'ont été en `clickable desktop`, le
   rendu des chevrons et de la loupe sur la machine du mainteneur reste à
