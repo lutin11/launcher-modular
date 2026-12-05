@@ -1234,10 +1234,16 @@ le provider manque).
   `%changelog` et `Release: 28` corrects. Le paquet a été reconstruit le 2026-12-05 après la
 deuxième itération « Appearance » (la carte entière porte le fond, texte
 adaptatif) puis après la fusion des réglages d'opacité (plus aucun curseur
-grisé, « Colour opacity » unique en mode couleur unie) et après le centrage
+grisé, « Colour opacity » unique en mode couleur unie), après le centrage
 de l'icône courante dans la barre du bas et le player musique collé à la
-bordure ; vérifié dans le RPM : `appearanceInk`, `backgroundTextColor`,
-`Colour opacity` et la marge supprimée de `MusicPlayer.qml` bien présents. Comportement **non testé ici dans le
+bordure, puis après le correctif TVHeadend (`NetworkHelper` répondant aux
+défis Digest — l'authentification Digest est la seule que TVHeadend accepte) ;
+empreintes actuelles : RPM
+`2129814d11d7303c6b2d97d3fb006c9cc6f6b087fa4f20cfdd69d991f2cab4b6`, AppImage
+`61a02ce42c662f070ea69a8cd8a5922df516ce3a2e571ec06fb041e42e295de1`. Vérifié
+dans le RPM : `appearanceInk`, `backgroundTextColor`,
+`Colour opacity`, la marge supprimée de `MusicPlayer.qml` et les symboles
+`AuthNetworkAccessManager` de `libNetworkHelper.so` bien présents. Comportement **non testé ici dans le
   RPM** (pas de session desktop Mageia) : les trois nouveaux réglages
   d'apparence (aperçu, reset, mode clair) l'ont été en `clickable desktop`, le
   rendu des chevrons et de la loupe sur la machine du mainteneur reste à
