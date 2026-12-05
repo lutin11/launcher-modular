@@ -256,10 +256,17 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
     *Partially fixed*: `qml/components/ThemedIcon.qml` asks the theme first and
     shows a bundled file of `assets/` when the theme answers with an error;
     `find` and `edit-clear` (the four search fields) use it, with
-    `assets/find.svg` and `assets/edit-clear.svg`. Extending it to the other
-    names means shipping one glyph each. Not fixable from the application:
-    `toolkit_chevron-ltr_1gu`, reported missing on the same machine, is asked
-    for by Lomiri Components itself.
+    `assets/find.svg` and `assets/edit-clear.svg`.
+    *Fixed for the desktop packages*: `packaging/desktop/collect-icons.py`
+    scans the QML (including `ThemedIcon { themeName: … }` and multi-line
+    `name: { … }` bindings) and copies the named icons of the build themes into
+    a minimal `hicolor` theme installed with the `.deb`, the AppImage and the
+    RPM — `hicolor` is the fallback theme of every freedesktop `QIcon`, and the
+    launchers put it in `XDG_DATA_DIRS`. Icons asked for by Lomiri Components
+    itself and invisible to the scan (`toolkit_chevron-ltr_1gu`,
+    `toolkit_chevron-rtl_1gu`) are listed in `EXTRA_NAMES`. Measured in the
+    build container (Suru present): 50 icons collected, 0 missing. Rendering
+    on the maintainer's desktop is to be confirmed with 2.5.0-28.
 
 ## 4. Architecture and maintainability
 

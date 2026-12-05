@@ -91,6 +91,39 @@ keys while migrating.
   actions; test on desktop only, then report what remains for Ubuntu Touch.
 - The CI only compiles; a green build is not a runtime validation.
 
+## The Appearance card (Home settings)
+
+`qml/pages/home/Settings.qml` owns the icon style, the wallpaper and the colour
+layer. Because changing those used to look like nothing happened (the dark
+layer, see below), the card answers the user on the spot:
+
+- **Preview**: a `units.gu(13)` rectangle at the top of the card paints the
+  live background stack — the wallpaper at its own opacity, its blur scaled to
+  the preview, the colour layer at its current opacity — plus two app tiles in
+  the selected icon style (`LomiriShape`, the pattern of
+  `Pagemanagement.qml`) and the application name in `settings.textColor`.
+  Decorative: `Accessible.ignored: true`; the controls below carry the names.
+- **Light overlay**: `settings.backgroundOverlayLight` (declared in the
+  `Settings` block of `qml/Main.qml`, rule 1) draws a white layer instead of a
+  dark one. `launchermodular.backgroundOverlayColor` is the single place which
+  resolves the layer colour (flat palette colour in "color" mode, white in
+  light mode, `backgroundColor` otherwise): use it for any new surface above
+  the wallpaper, never `backgroundColor` directly. The switch also sets
+  `settings.textColor` (`#111111`/`#FFFFFF`) so that the widget text follows
+  the layer. **Limitation**: pages which hard-code white labels (about 160
+  occurrences of `"#FFFFFF"`) do not follow the light mode yet; migrating them
+  to `settings.textColor` is the remaining work of this feature.
+- **Reset appearance**: restores exactly `backgroundMode="default"`,
+  `backgroundImageOpacity=0.75`, `backgroundBlur=50`, `backgroundOpacity=0.1`
+  and leaves the light mode (a light layer must not survive a reset with a
+  white text). The values are stated under the button.
+- **Background URLs are absolute**: `launchermodular.backgroundImageSource`
+  only returns results of `Qt.resolvedUrl` or `file://` URLs. A relative
+  string is resolved by each `Image` against **its own** file, which breaks
+  silently for any consumer not sitting next to `Main.qml` — the preview drew
+  a black rectangle from `qml/pages/home/`. Keep it that way when touching the
+  background stack.
+
 ## Known limitation
 
 The "No wallpaper" background mode does not make the application window
@@ -122,8 +155,8 @@ wallpaper, hidden in the modes which have no image (`none`, `color`), and the fi
 list below still sizes itself correctly (the hint sits inside `fixedOptions`,
 whose height the list subtracts). **The maintainer reported 2.5.0-27 with that
 hint installed that the choice still does nothing**, which is consistent with the
-measurement: explaining the layer does not uncover the wallpaper. What should
-happen when a wallpaper is picked — lower the layer automatically, stop popping
-back so the slider is under the finger, or drop the layer when an image is set —
-is a product decision and is listed as open in `.opencode/plan/ergonomie.md`.
+measurement: explaining the layer does not uncover the wallpaper. The answer was
+given on 2026-12-05 and shipped (roadmap §7, and the section above): the card
+shows a live preview of everything it changes, **Reset appearance** restores
+readable defaults, and **Light overlay** offers a white layer with dark text.
 

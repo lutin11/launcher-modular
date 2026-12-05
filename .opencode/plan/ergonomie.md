@@ -654,3 +654,39 @@ ouverts, cinq lignes de log ont ete signalees.
 - **Crash « fleche maintenue »** : le rapport 2.5.0-27 ne signale plus de crash.
   Aucun core n'a ete produit ici sur 2.5.0-26 ni 2.5.0-27 ; a retester sur
   l'appareil.
+
+### Reponses du 5 dec. et livraison « Appearance » (dans 2.5.0-28)
+
+Les trois choix demandes au mainteneur sont arrives et sont livres sur la page
+Home Settings (detail dans `docs/UX_ROADMAP.md` §7 et la section « The
+Appearance card » de `docs/SETTINGS_UI.md`) :
+
+- **Aperçu dynamique** en tete de l'encadre : fond + opacite de l'image +
+  flou (mis a l'echelle) + couche + style d'icônes + couleur du texte, peints
+  en direct ; les curseurs agissent aussi sur les pages reelles.
+- **Reset appearance** : `backgroundMode=default`, `backgroundImageOpacity =
+  0.75`, `backgroundBlur = 50`, `backgroundOpacity = 0.1`, sortie du mode
+  clair ; valeurs rappelées sous le bouton.
+- **Mode clair/sombre** : `backgroundOverlayLight` (déclarée dans le bloc
+  `Settings`, règle 1) + propriété `launchermodular.backgroundOverlayColor`
+  utilisée par le fond de `Main.qml`, l'aperçu et `Pagemanagement.qml` ; le
+  switch fait suivre `settings.textColor`.
+- Au passage, **vrai bug trouvé** : `backgroundImageSource` renvoyait une
+  chaîne relative (`../assets/wallpaper.png`), résolue par chaque `Image`
+  contre SON fichier — l'aperçu, trois répertoires plus bas, restait noir.
+  La propriété renvoie maintenant `Qt.resolvedUrl(...)` (URL absolue).
+
+Vérifié desktop par vrais clics XTEST (le pointeur est téléporté dans la
+fenêtre, outil `xclick2.py` hors dépôt) : l'aperçu rend le fond par défaut
+flouté (`cap-prev-3.png`) ; « Light overlay » écrit `backgroundOverlayLight =
+true` et `textColor = #111111`, la Home passe en couche claire lisible
+(`cap-light-home.png`) ; « Reset appearance » remis blur 32 → 50, mode clair →
+faux, textColor → #FFFFFF (`cap-prev-10.png`). Limites : les pages au texte
+blanc codé en dur (~160 occurrences) ne suivent pas encore le mode clair ;
+tactile, rotation et densité réelle restent à valider sur l'appareil.
+
+Outil de test : la molette (`xact.py wheel`) atteint la `Flickable` et les
+curseurs mais pas les `Button`/`Switch` ; XTEST après téléportation du pointeur
+les atteint (`/home/david/tmp/opencode/xclick2.py`). Un clic « à l'aveugle »
+sans téléportation ne fait rien et ne doit plus être interprété comme une
+régression.

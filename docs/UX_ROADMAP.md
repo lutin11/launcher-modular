@@ -352,3 +352,52 @@ profil et grise/active la fréquence, le minuteur part à l'intervalle réglé
 l'appareil** : le fetch réel derrière `Lomiri.Connectivity` (le conteneur
 annonce `Offline`, voir `DEBUG_README.md` §7) et le choix d'une fréquence au
 tactile dans le pop-up de liste.
+
+## 7. Livré en parallèle : encadré « Appearance » — aperçu, reset, mode clair (2026-12-05)
+
+Réponses du mainteneur (5 déc.) aux questions posées après le RPM 2.5.0-27, à
+livrer sur la page Home Settings :
+
+1. « que l'ensemble de l'encadré Appearance montre dynamiquement les
+   changements apportés sur cette partie pour tous les réglages d'apparence » ;
+2. « Ajouter un bouton "reset" qui remet le font d'écran par défaut, le
+   réglage de wallpaper opacité sur 75, blur 50, opacity 10 » ;
+3. « Ajouter un mode clair/sombre qui change la couleur de l'opacité
+   blanc/noir ».
+
+- **Aperçu** (`qml/pages/home/Settings.qml`, bloc « Preview ») : un rectangle
+  de `gu(13)` de haut peint la pile de fond en direct — fond d'écran à son
+  opacité, flou mis à l'échelle du bloc, couche colorée au réglage courant —,
+  deux tuiles reprenant le style d'icônes choisi (`LomiriShape`, motif de
+  `Pagemanagement.qml`) et le nom de l'application dans `settings.textColor`.
+  Les réglages étant partagés, les curseurs agissent aussi sur les pages
+  réelles sans quitter la configuration.
+- **Reset** : `Button { iconName: "revert" }` écrivant exactement
+  `backgroundMode = "default"`, `backgroundImageOpacity = 0.75`,
+  `backgroundBlur = 50`, `backgroundOpacity = 0.1` ; il sort aussi du mode
+  clair et la valeur visée est rappelée sous le bouton.
+- **Mode clair/sombre** : propriété `backgroundOverlayLight` déclarée dans le
+  bloc `Settings` de `qml/Main.qml` (règle 1). La propriété en lecture seule
+  `launchermodular.backgroundOverlayColor` centralise la couleur de la couche
+  (couleur unie de la palette en mode « color », blanc en mode clair, sinon
+  `backgroundColor`) et équipe le fond de `Main.qml`, l'aperçu et le rectangle
+  de `Pagemanagement.qml`. Le `Switch` fait suivre `settings.textColor`
+  (#111111 / #FFFFFF) pour que le texte des widgets reste lisible.
+  Accessibilité : `Accessible.name`/`description` avec l'effet courant en
+  toutes lettres, `activeFocusOnTab`.
+- **Corrigé au passage** : `backgroundImageSource` renvoie désormais une URL
+  absolue (`Qt.resolvedUrl`). La chaîne relative `../assets/wallpaper.png`
+  était résolue par chaque `Image` relativement à SON fichier : correct pour
+  `Main.qml` et `Pagemanagement.qml`, noir pour l'aperçu de
+  `pages/home/Settings.qml`, trois niveaux plus bas (constaté en capture).
+
+Vérifié desktop (fenêtre 560×1040, captures `cap-prev-*.png`,
+`cap-preview-light.png`, `cap-light-home.png`, `cap-dark-home.png`) : l'aperçu
+rend le fond par défaut flouté avec les tuiles et le nom ; « Light overlay »
+activé par un vrai clic (XTEST) écrit `backgroundOverlayLight=true` +
+`textColor=#111111` et la Home passe à la couche blanche avec texte sombre
+lisible ; « Reset appearance » restaure les quatre valeurs (mesuré : blur
+32 → 50, mode clair → éteint, textColor → #FFFFFF). Limites connues : les
+pages qui peignent leur propre texte blanc en dur ne suivent pas encore le
+mode clair (`docs/SETTINGS_UI.md`) ; rotation, densité réelle et tactile
+restent à valider sur l'appareil.
