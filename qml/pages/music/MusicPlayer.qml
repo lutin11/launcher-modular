@@ -14,11 +14,14 @@ Rectangle {
     color: "transparent"
     anchors.left: parent.left
     anchors.right: parent.right
-    // Docked above the launcher's bottom bar: that bar is opaque and painted
-    // over the pages, so docking at the window bottom hid its own last row of
-    // controls behind it.
+    // Docked directly on the bottom of the page area: that area already ends
+    // at the top of the launcher's bottom bar (Main.qml, the background
+    // rectangle is anchored « bottom: bottomBarLayout.top » when the bar is
+    // visible), so no margin is needed to stay clear of it — an extra
+    // bottomMargin of bottomBarHeight doubled the reservation and detached
+    // the player from the orange border (maintainer report). In full screen
+    // the page area reaches the window bottom and the player follows it.
     anchors.bottom: parent.bottom
-    anchors.bottomMargin: launchermodular.bottomBarHeight
 
     // The wash is a Rectangle behind the content: setting the opacity on
     // musicPlayer itself would also dim its labels and buttons.

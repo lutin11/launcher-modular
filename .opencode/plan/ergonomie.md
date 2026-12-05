@@ -741,3 +741,31 @@ sinon conserver uniquement background opacity ».
   bouton ne promet plus « 75 % ». Les profils existants gardent leur reglage.
 - Main.qml : commentaire sur le role de chaque opacite dans le bloc Settings ;
   le rendu etait deja correct (image masquee en mode couleur).
+
+### Barre du bas et barre de lecture (demandes utilisateur, 5 dec.)
+
+1) « L'icone de la page courante devrait etre centree dans la barre du bas. »
+- Le `PageIndicator` (QtQuick Controls 2, import Main.qml) disposait toute sa
+  rangee centree : l'icone courante des dernieres pages tombait a droite, sous
+  le bouton trois points.
+- Corrige dans `Main.qml` : `padding: 0` + `transform: Translate` qui decale
+  la rangee de `currentIndex * (delegateWidth + spacing) + delegateWidth/2`
+  depuis le centre, donc l'icone courante est sur l'axe de la barre et les
+  voisines glissent de part et d'autre (animation 150 ms). Le delegate
+  reprend sa largeur via `indicator.delegateWidth` pour que le calcul reste
+  juste. Les bouts peuvent toujours passer sous le bouton trois points
+  opaque : seule l'icone courante compte et elle est centree.
+2) « Sur la page musique, la barre de player n'est pas colleee a la bordure
+   orange du bas. » (probleme n° 12 du registre)
+- Cause : la zone de page s'arrete deja au haut de la barre
+  (`background.bottom = bottomBarLayout.top`) ; `MusicPlayer.qml` ajoutait
+  `bottomMargin: bottomBarHeight` par-dessus → bande vide de gu(5) au-dessus
+  de la bordure orange. L'hypothese §1.C (plein écran seulement) etait
+  fausse ; le commentaire du fichier (« barre peinte par-dessus les pages »)
+  etait obsolete.
+- Corrige : marge supprimee (collée a la bordure barre visible, en bas de
+  fenetre en plein écran). Commentaire de `bottomBarHeight` mis a jour ;
+  KNOWN_ISSUES n° 12 et UX_ROADMAP §1.C marqués corrigés (validation appareil
+  a faire).
+- Test desktop prepare : `test-tone.wav` (isine 440 Hz, 3 s) depose dans
+  `~/.clickable/home/Music` pour rendre le joueur visible.

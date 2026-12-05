@@ -305,8 +305,9 @@ MainView {
     readonly property real entryBarFontSize: units.gu(1.5)
     readonly property color entryBarPlaceholderColor: "#aaaaaa"
     readonly property real entryBarWashOpacity: 0.3
-    // Height of the bottom bar of the launcher (bottomBarLayout below). Pages
-    // that dock something at their bottom (the Music player) reserve it.
+    // Height of the bottom bar of the launcher (bottomBarLayout below). The
+    // page area is anchored above the bar, so pages never dock through it;
+    // the Tutorial and the settings bar use this to stay clear of it.
     readonly property real bottomBarHeight: units.gu(5)
 
     // Whether the page being displayed has a Settings.qml; drives the state of
@@ -1470,17 +1471,37 @@ MainView {
                         count: launchermodular.pageCount
                         currentIndex: launchermodular.displayToReal(view.currentIndex)
                         interactive: false //= dont intercept press
-                        // Stays centred; with many pages its ends reach under
-                        // the three-dots button, which is opaque and above it
-                        // (see pagesMenuButton): the icons there are hidden
-                        // and the click belongs to the button, not to them.
+                        padding: 0
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: units.gu(2)
 
+                        // The icon of the current page sits on the axis of
+                        // the bar, the neighbours sliding on both sides: the
+                        // row stays centred as a whole, so the icon of the
+                        // last pages ended at the far right, under the
+                        // three-dots button, away from the thumb. The
+                        // indicator of QtQuick Controls 2 lays its delegates
+                        // out in a Row, one pitch apart (delegate width plus
+                        // spacing, padding zeroed above): shifting the row by
+                        // the pitch of everything before the current index
+                        // brings that delegate onto the centre. The ends of
+                        // the row may still reach under the opaque
+                        // three-dots button (pagesMenuButton), as before;
+                        // only the current icon matters and it is centred.
+                        readonly property real delegateWidth: units.gu(3)
+                        transform: Translate {
+                            x: indicator.width / 2
+                               - indicator.currentIndex * (indicator.delegateWidth + indicator.spacing)
+                               - indicator.delegateWidth / 2
+                            Behavior on x {
+                                NumberAnimation { duration: 150 }
+                            }
+                        }
+
                         delegate: Rectangle {
                             height: units.gu(4)
-                            width: units.gu(3)
+                            width: indicator.delegateWidth
                             color: "transparent"
                             // Keyboard: Tab reaches the page icons, Enter or
                             // Space selects the page.

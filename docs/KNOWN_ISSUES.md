@@ -326,7 +326,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 | 9 | Single source of truth for the version | Low | Low |
 | 10 | Split `Main.qml` / `Home.qml` and freeze an explicit API for custom pages | Medium | High |
 | 11 | Make the configuration drawer reachable on a fresh install and after a button press (see §2.8) | Medium | Low |
-| 12 | Music player bar: stays detached from the bottom bar (suspected: `bottomMargin: bottomBarHeight` kept while `settings.fullScreen` hides the bar) — matrix repro then conditional margin (see `UX_ROADMAP.md` §1.C) | Medium | Very low |
+| 12 | Music player bar: stays detached from the bottom bar — **corrigé 2026-12-05** : `bottomMargin` de `bottomBarHeight` supprimée (la zone de page s'arrête déjà au haut de la barre, la marge doublait la réservation) ; reste à valider sur l'appareil (voir `UX_ROADMAP.md` §1.C) | Medium | Very low |
 | 13 | Videos page shows nothing on device: instrument the folder root/status and log under `DEBUG_MODE`, name the scanned folder in the empty message; needs device reproduction (see `UX_ROADMAP.md` §1.B) | High | Low |
 | 14 | TvGuide/TvHeadend: header hour cells keep a fixed `gu(9)` while `timeWidth` grows with the page → misalignment and empty right side on wide layouts; make `hourWidth` adaptive (see `UX_ROADMAP.md` §1.E) | Medium | Low |
 | 15 | Home clock renders pixelated: 600×600 face downscaled without mipmaps, 10-px hands scaled and rotated; enable `mipmap`/`smooth` or ship SVG art (see `UX_ROADMAP.md` §1.F) | Low | Very low |

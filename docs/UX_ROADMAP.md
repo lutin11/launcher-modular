@@ -99,20 +99,20 @@ seulement) ; message d'état vide nommant le dossier exploré ; bouton
 nécessaire** — demander au mainteneur si le message centré s'affiche ou si
 la page est totalement blanche, et le chemin réel de ses vidéos.
 
-### C. Musique : barre de lecture non collée à la barre du bas
+### C. Musique : barre de lecture non collée à la barre du bas — CORRIGÉ (2026-12-05)
 
-**État vérifié** (`music/MusicPlayer.qml`) : `anchors.bottom: parent.bottom`
-avec `bottomMargin = bottomBarHeight` → affleurant quand la barre du bas est
-visible. **Candidate principale** : en mode plein écran
-(`settings.fullScreen`, barre masquée — `Main.qml` `bottomBarLayout.visible`),
-la marge de `gu(5)` reste → bande vide. Autres pistes : remontée du clavier
-virtuel non rendue, état développé (`gu(16)`) après interaction.
+**Cause réelle** (contre l'hypothèse initiale) : la zone des pages s'arrête
+déjà au haut de la barre du bas (`background.bottom = bottomBarLayout.top`
+dans `Main.qml`), donc `MusicPlayer.qml` ajoutait une `bottomMargin` de
+`bottomBarHeight` **par-dessus** cette réservation → bande vide de `gu(5)`
+au-dessus de la bordure orange, en permanence (pas seulement en plein écran).
+Le commentaire du fichier (« la barre est peinte par-dessus les pages ») était
+obsolète.
 
-**Plan** : matrice de reproduction desktop {barre visible/plein écran} ×
-{développée/repliée} × {rotation} × {clavier ouvert/fermé} ; correction
-attendue une ligne :
-`bottomMargin: settings.fullScreen ? 0 : bottomBarHeight`.
-**Question au mainteneur** : l'option plein écran est-elle activée chez lui ?
+**Correction** : marge supprimée — le joueur est ancré sur le bas de la zone
+de page, donc collé à la bordure orange barre visible, et en bas de fenêtre en
+plein écran (où la zone de page descend jusqu'au bas). `bottomBarHeight` ne
+sert plus qu'à la barre elle-même, au tutoriel et au tiroir de réglages.
 
 ### D. Généraliser le motif RSS : message centré + bouton « Add … »
 
