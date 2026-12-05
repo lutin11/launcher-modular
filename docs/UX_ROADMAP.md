@@ -365,13 +365,16 @@ livrer sur la page Home Settings :
 3. « Ajouter un mode clair/sombre qui change la couleur de l'opacité
    blanc/noir ».
 
-- **Aperçu** (`qml/pages/home/Settings.qml`, bloc « Preview ») : un rectangle
-  de `gu(13)` de haut peint la pile de fond en direct — fond d'écran à son
-  opacité, flou mis à l'échelle du bloc, couche colorée au réglage courant —,
-  deux tuiles reprenant le style d'icônes choisi (`LomiriShape`, motif de
-  `Pagemanagement.qml`) et le nom de l'application dans `settings.textColor`.
-  Les réglages étant partagés, les curseurs agissent aussi sur les pages
-  réelles sans quitter la configuration.
+- **Carte vivante** (`qml/pages/home/Settings.qml`) : ce n'est plus un simple
+  encadré d'aperçu — toute la carte Appearance porte la pile de fond en direct
+  (fond d'écran à son opacité, flou mis à l'échelle de la carte, couche
+  colorée au réglage courant), donc l'effet d'un curseur est visible là où est
+  le doigt, même sur petit écran. Une rangée d'aperçu en tête garde ce que le
+  fond ne peut pas montrer : deux tuiles dans le style d'icônes choisi
+  (`LomiriShape`, motif de `Pagemanagement.qml`) et le nom de l'application
+  dans `settings.textColor` ; les libellés de la carte suivent
+  `appearanceInk` (voir `backgroundTextColor`). Les réglages étant partagés,
+  les curseurs agissent aussi sur les pages réelles.
 - **Reset** : `Button { iconName: "revert" }` écrivant exactement
   `backgroundMode = "default"`, `backgroundImageOpacity = 0.75`,
   `backgroundBlur = 50`, `backgroundOpacity = 0.1` ; il sort aussi du mode
@@ -401,3 +404,15 @@ lisible ; « Reset appearance » restaure les quatre valeurs (mesuré : blur
 pages qui peignent leur propre texte blanc en dur ne suivent pas encore le
 mode clair (`docs/SETTINGS_UI.md`) ; rotation, densité réelle et tactile
 restent à valider sur l'appareil.
+
+Deux pièges rencontrés et corrigés pendant cette itération, à retenir pour
+toute carte similaire :
+
+- recaler un fond sur la `SettingsCard` par `parent:` + `anchors.fill:`
+  déclarés ensemble échoue (« Cannot anchor to an item that isn't a parent or
+  sibling », la page ne se charge plus) — il faut faire les deux dans
+  `Component.onCompleted` ;
+- un clic utilisateur sur un `Switch` remplace son binding par la valeur
+  posée à la main : après un changement externe du réglage (le reset), le
+  switch reste affiché à l'ancien état tant que le code ne remet `checked`
+  impérativement pas.

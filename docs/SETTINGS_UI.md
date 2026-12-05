@@ -97,12 +97,24 @@ keys while migrating.
 layer. Because changing those used to look like nothing happened (the dark
 layer, see below), the card answers the user on the spot:
 
-- **Preview**: a `units.gu(13)` rectangle at the top of the card paints the
-  live background stack — the wallpaper at its own opacity, its blur scaled to
-  the preview, the colour layer at its current opacity — plus two app tiles in
-  the selected icon style (`LomiriShape`, the pattern of
-  `Pagemanagement.qml`) and the application name in `settings.textColor`.
-  Decorative: `Accessible.ignored: true`; the controls below carry the names.
+- **Live card**: the Appearance card wears the background it configures — the
+  whole card, not a box: the wallpaper at its own opacity, its blur scaled to
+  the card, the colour layer at its current opacity. On a phone-sized screen
+  the effect of a slider is therefore visible where the finger is, without
+  scrolling to a separate preview. A preview row at the top keeps what the
+  background alone cannot show: two app tiles in the selected icon style
+  (`LomiriShape`, the pattern of `Pagemanagement.qml`) and the application
+  name in `settings.textColor`. The layer is `Accessible.ignored: true`, and
+  it re-parents itself onto the card in `Component.onCompleted` — a child
+  declared in a `SettingsCard` lands in its content column, and anchoring it
+  to the card in the same breath fails with « Cannot anchor to an item that
+  isn't a parent or sibling », which stops the page from loading.
+- **Text above the live card**: the card's labels use `appearanceInk` and
+  `appearanceInkDim`, backed by `launchermodular.backgroundTextColor` — the
+  readable colour above the layer (the layer's luminance weighted by its own
+  opacity: dark over a light layer or a light flat colour, white over a dark
+  one, which keeps white text on a 10 % light layer over a dark wallpaper).
+  Never hard-code `"#FFFFFF"` inside this card.
 - **Light overlay**: `settings.backgroundOverlayLight` (declared in the
   `Settings` block of `qml/Main.qml`, rule 1) draws a white layer instead of a
   dark one. `launchermodular.backgroundOverlayColor` is the single place which
@@ -111,12 +123,17 @@ layer, see below), the card answers the user on the spot:
   the wallpaper, never `backgroundColor` directly. The switch also sets
   `settings.textColor` (`#111111`/`#FFFFFF`) so that the widget text follows
   the layer. **Limitation**: pages which hard-code white labels (about 160
-  occurrences of `"#FFFFFF"`) do not follow the light mode yet; migrating them
-  to `settings.textColor` is the remaining work of this feature.
+  occurrences of `"#FFFFFF"`, mostly page headers and cards over the
+  background) do not follow the light mode yet, which is what makes those
+  pages hard to read on a light layer; migrating them to
+  `launchermodular.backgroundTextColor` is the remaining work of this feature.
 - **Reset appearance**: restores exactly `backgroundMode="default"`,
   `backgroundImageOpacity=0.75`, `backgroundBlur=50`, `backgroundOpacity=0.1`
   and leaves the light mode (a light layer must not survive a reset with a
-  white text). The values are stated under the button.
+  white text). The values are stated under the button. The handler also sets
+  the switch's `checked` imperatively: a user click on a Lomiri `Switch`
+  replaces its binding by the hand-set value, so writing the setting alone
+  would leave the switch green over a `false` setting.
 - **Background URLs are absolute**: `launchermodular.backgroundImageSource`
   only returns results of `Qt.resolvedUrl` or `file://` URLs. A relative
   string is resolved by each `Image` against **its own** file, which breaks

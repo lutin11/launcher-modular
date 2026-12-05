@@ -73,14 +73,16 @@ install -Dpm0644 launchermodular.svg \
 
 %changelog
 * Sat Dec 05 2026 Launcher Modular <noreply@example.com> - 2.5.0-28
-- Home settings, Appearance card: a preview at the top of the card shows the
-  wallpaper, its opacity and blur, the colour layer above it, the icon style
-  and the colour of the text while they are changed; a "Reset appearance"
-  button restores the default wallpaper, the wallpaper opacity at 75 %, the
-  blur at 50 and the overlay at 10 %; a "Light overlay" switch draws a white
-  layer instead of a dark one and switches the text of the widgets to dark.
-  This answers "choosing the default wallpaper does nothing": the wallpaper
-  was applied, but hidden under the dark layer.
+- Home settings, Appearance card: the whole card wears the background it
+  configures — wallpaper, opacity, blur and colour layer —, so the effect of
+  a slider is visible where the finger is even on a phone screen, and the
+  labels of the card switch between dark and light to stay readable on it; a
+  preview row shows the icon style and the colour of the text; a "Reset
+  appearance" button restores the default wallpaper, the wallpaper opacity at
+  75 %, the blur at 50 and the overlay at 10 %; a "Light overlay" switch draws
+  a white layer instead of a dark one and switches the text of the widgets to
+  dark. This answers "choosing the default wallpaper does nothing": the
+  wallpaper was applied, but hidden under the dark layer.
 - Clock, weather and application icons: ask each image for as many pixels as
   the screen shows and smooth the clock face and its hands; the clock and the
   weather were reported pixelated.

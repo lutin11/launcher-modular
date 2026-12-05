@@ -690,3 +690,32 @@ curseurs mais pas les `Button`/`Switch` ; XTEST après téléportation du pointe
 les atteint (`/home/david/tmp/opencode/xclick2.py`). Un clic « à l'aveugle »
 sans téléportation ne fait rien et ne doit plus être interprété comme une
 régression.
+
+### Deuxieme iteration « Appearance » (retour utilisateur, 5 dec. au soir)
+
+Demande : l'aperçu ne doit pas etre un simple encadre — la section entiere,
+et donc le fond des sliders eux-memes, doit porter les reglages (sur petit
+ecran d'smartphone, l'apercu est hors ecran pendant qu'on agit sur un curseur).
+Et question : comment la couleur de police suit-elle le fond ?
+
+- Toute la carte Appearance porte desormais la pile de fond (fond d'ecran +
+  opacite + flou a l'echelle de la carte + couche), via un Rectangle recalé
+  sur la SettingsCard dans `Component.onCompleted` (declare avec
+  `anchors.fill` en meme temps que `parent:`, l'ancrage echoue et la page ne
+  se charge plus — erreur vue en journal). La rangee « Preview » ne garde que
+  les tuiles et le nom (style d'icônes + couleur du texte).
+- Nouvelle propriete `launchermodular.backgroundTextColor` : luminance de la
+  couche ponderee par son opacite (> 0,28 → texte #111111, sinon #FFFFFF).
+  Les 11 libellés de la carte passent sur `appearanceInk`/`appearanceInkDim`.
+  Mesure desktop : couche claire a 0,55 → carte pastel a texte sombre ;
+  retour au reset (couche 0,10) → carte sombre a texte blanc.
+- Le clic utilisateur casse le binding `checked` du Switch : le reset remet
+  donc `overlayLightSwitch.checked = false` imperativement (verifie : apres
+  reset, switch gris et reglage false).
+- Reponse ecrite a la question police : deux mecanismes coexistent —
+  `settings.textColor` (persiste, bascule avec le mode clair, lu par les
+  widgets) et `backgroundTextColor` (derivé, utilise par la carte vivante).
+  Les pages au blanc codé en dur (~160 occurrences, 43 fichiers) ne suivent
+  pas : c'est ce qui rend certaines pages peu lisibles en mode clair ; leur
+  migration vers `backgroundTextColor` est le chantier restant, a lancer
+  apres accord sur le perimetre.

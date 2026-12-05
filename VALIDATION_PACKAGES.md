@@ -1224,14 +1224,17 @@ le provider manque).
   page/widget des paquets.
 - **2026-12-05** — **RPM `2.5.0-28`** construit dans `out/`
   (`launchermodular-2.5.0-28.mga10.x86_64.rpm`, sha256
-  `bb54b845c22ac7b2a6c7b8fc4e6d9048a1856e16ddaba3aed0bef2a760374a39`,
+  `5f30d8b2c07767b31c7e522a5ea2c340c67d81ecb948703ef3fee3a496ca8669`,
   59,8 Mo) avec la recette du `README.md` : AppImage d'abord
   (`Launcher_Modular-2.5.0-x86_64.AppImage`, sha256
-  `1cd67a45583a7167e88d5ef1acf93978af526e9c76753b8084c0cd5cba94b7c0`), puis
+  `d99ce25790f37c6447e601cc518cb77c77bfda579dc81644f1886b109095b496`), puis
   `build-rpm.sh` dans `mageia:10`. Contenu vérifié dans le paquet : theme
   d'icônes de repli `share/icons/hicolor` porté à 53 SVG, dont `find.svg` et
   les deux `toolkit_chevron-*-1gu` qui manquaient sur le poste du mainteneur ;
-  `%changelog` et `Release: 28` corrects. Comportement **non testé ici dans le
+  `%changelog` et `Release: 28` corrects. Le paquet a été reconstruit le 2026-12-05 après la
+deuxième itération « Appearance » (la carte entière porte le fond, texte
+adaptatif) ; vérifié dans le RPM : `appearanceInk` et `backgroundTextColor`
+bien présents. Comportement **non testé ici dans le
   RPM** (pas de session desktop Mageia) : les trois nouveaux réglages
   d'apparence (aperçu, reset, mode clair) l'ont été en `clickable desktop`, le
   rendu des chevrons et de la loupe sur la machine du mainteneur reste à
