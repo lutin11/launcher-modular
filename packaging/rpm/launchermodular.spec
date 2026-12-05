@@ -3,7 +3,7 @@
 
 Name:           launchermodular
 Version:        2.5.0
-Release:        27%{?dist}
+Release:        28%{?dist}
 Summary:        Alternative full-screen launcher for Ubuntu Touch / Lomiri
 
 License:        GPL-3.0-or-later
@@ -72,6 +72,23 @@ install -Dpm0644 launchermodular.svg \
 %{_datadir}/icons/hicolor/scalable/apps/launchermodular.svg
 
 %changelog
+* Sat Dec 05 2026 Launcher Modular <noreply@example.com> - 2.5.0-28
+- Home settings, Appearance card: a preview at the top of the card shows the
+  wallpaper, its opacity and blur, the colour layer above it, the icon style
+  and the colour of the text while they are changed; a "Reset appearance"
+  button restores the default wallpaper, the wallpaper opacity at 75 %, the
+  blur at 50 and the overlay at 10 %; a "Light overlay" switch draws a white
+  layer instead of a dark one and switches the text of the widgets to dark.
+  This answers "choosing the default wallpaper does nothing": the wallpaper
+  was applied, but hidden under the dark layer.
+- Clock, weather and application icons: ask each image for as many pixels as
+  the screen shows and smooth the clock face and its hands; the clock and the
+  weather were reported pixelated.
+- Desktop packages: the collected fallback icon theme now lists the names
+  asked through ThemedIcon or a multi-line binding (the magnifier), and the
+  two chevrons drawn by Lomiri Components itself, reported missing in the
+  logs of the maintainer.
+
 * Fri Dec 04 2026 Launcher Modular <noreply@example.com> - 2.5.0-27
 - News feeds: an "Auto refresh" switch, on by default, with a refresh interval
   of 5, 15, 30 or 60 minutes. The interval is greyed out and has no effect when
