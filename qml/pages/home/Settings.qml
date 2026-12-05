@@ -36,6 +36,13 @@ SettingsPage {
         { name: "Google", value: "https://www.google.com/search?q=" }
     ]
 
+    // Text colours of the Appearance card: the card now paints the live
+    // background, so its labels follow it instead of being hard-coded white
+    // (see launchermodular.backgroundTextColor).
+    readonly property color appearanceInk: launchermodular.backgroundTextColor
+    readonly property color appearanceInkDim:
+        Qt.rgba(appearanceInk.r, appearanceInk.g, appearanceInk.b, 0.72)
+
     headerTitle: i18n.tr("Home settings")
 
     backHandler: function() {
@@ -230,109 +237,123 @@ SettingsPage {
         description: i18n.tr("Icon style, wallpaper and overlay.")
 
         SettingsCard {
+            id: appearanceCard
+
+            // What this card changes, it shows: the whole card wears the
+            // background stack (wallpaper at its opacity and blur, colour
+            // layer at its opacity) instead of the flat card colour, so the
+            // effect of a slider stays under the finger even on a phone
+            // screen where the preview row is scrolled out of view.
+            color: "transparent"
+
+            Rectangle {
+                // Re-parented onto the card itself: children declared in a
+                // SettingsCard land in its content column, which would lay
+                // this layer out as if it were a field. Do it on completion:
+                // declared in the same breath as anchors.fill, the anchor
+                // would resolve while the item is still in the column and
+                // fail with « Cannot anchor to an item that isn't a parent
+                // or sibling », which stopped the whole page from loading.
+                z: -1
+                radius: appearanceCard.radius
+                border.width: appearanceCard.border.width
+                border.color: appearanceCard.border.color
+                clip: true
+                Accessible.ignored: true
+                color: "#000000"
+                Component.onCompleted: {
+                    parent = appearanceCard
+                    anchors.fill = appearanceCard
+                }
+
+                Image {
+                    id: cardWallpaper
+                    anchors.fill: parent
+                    source: launchermodular.backgroundImageSource
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    smooth: true
+                    mipmap: true
+                    opacity: launchermodular.settings.backgroundImageOpacity
+                    // Same rule as the page itself: either the sharp image,
+                    // either its blur.
+                    visible: launchermodular.settings.backgroundBlur <= 0
+                             && launchermodular.backgroundImageSource !== ""
+                    sourceSize.width: width * Screen.devicePixelRatio
+                    sourceSize.height: height * Screen.devicePixelRatio
+                }
+
+                FastBlur {
+                    anchors.fill: cardWallpaper
+                    source: cardWallpaper
+                    // The radius of the setting is expressed in pixels of a
+                    // full page; the card is a little narrower, so the ratio
+                    // is applied too, otherwise the card would look blurrier
+                    // than the screens it stands for.
+                    radius: Math.max(0, launchermodular.settings.backgroundBlur
+                                     * cardWallpaper.width / pageSettingsHome.width)
+                    opacity: launchermodular.settings.backgroundImageOpacity
+                    visible: launchermodular.settings.backgroundBlur > 0
+                             && launchermodular.backgroundImageSource !== ""
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    color: launchermodular.backgroundOverlayColor
+                    opacity: launchermodular.settings.backgroundOpacity
+                }
+
+                // The icon the preview shapes mask, declared the way
+                // Pagemanagement.qml does it: LomiriShape takes an existing
+                // item, it does not paint an Image created inline. Hidden
+                // here because the content column would lay it out.
+                Image {
+                    id: previewAppIcon
+                    width: units.gu(5)
+                    height: width
+                    source: "../../../assets/placeholder-app-icon.svg"
+                    asynchronous: true
+                    smooth: true
+                    visible: false
+                }
+            }
+
             Column {
                 width: parent.width
                 spacing: units.gu(1.5)
 
-                // What this card changes, shown while it changes: the wallpaper
-                // with its own opacity and blur, the colour layer above it, the
-                // shape of the icons and the colour of the text. Moving a slider
-                // below therefore has an effect on the screen without leaving
-                // the page (report of the maintainer: choosing a wallpaper looked
-                // like nothing happened).
+                // Two tiles and the application name: the icon style and the
+                // colour of the text, which nothing else on the card shows.
                 Label {
                     text: i18n.tr("Preview")
-                    color: "#FFFFFF"
+                    color: appearanceInk
                     font.pixelSize: units.gu(1.4)
                 }
 
-                Rectangle {
-                    id: appearancePreview
-                    width: parent.width
-                    height: units.gu(13)
-                    radius: units.gu(1)
-                    clip: true
-                    // Decorative: the sliders below carry the accessible names.
-                    Accessible.ignored: true
-                    // A translucent wallpaper must not show the page behind it.
-                    color: "#000000"
+                Row {
+                    spacing: units.gu(1.5)
 
-                    Image {
-                        id: previewWallpaper
-                        anchors.fill: parent
-                        source: launchermodular.backgroundImageSource
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        smooth: true
-                        mipmap: true
-                        opacity: launchermodular.settings.backgroundImageOpacity
-                        // Same rule as the page itself: either the sharp image,
-                        // either its blur.
-                        visible: launchermodular.settings.backgroundBlur <= 0
-                                 && launchermodular.backgroundImageSource !== ""
-                        sourceSize.width: width * Screen.devicePixelRatio
-                        sourceSize.height: height * Screen.devicePixelRatio
-                    }
+                    Repeater {
+                        model: 2
 
-                    FastBlur {
-                        anchors.fill: previewWallpaper
-                        source: previewWallpaper
-                        // The radius of the setting is expressed in pixels of
-                        // the page: the preview is several times smaller, so the
-                        // ratio is applied too, otherwise the preview would look
-                        // far blurrier than the screens it stands for.
-                        radius: Math.max(0, launchermodular.settings.backgroundBlur
-                                         * previewWallpaper.width / pageSettingsHome.width)
-                        opacity: launchermodular.settings.backgroundImageOpacity
-                        visible: launchermodular.settings.backgroundBlur > 0
-                                 && launchermodular.backgroundImageSource !== ""
-                    }
-
-                    Rectangle {
-                        anchors.fill: parent
-                        color: launchermodular.backgroundOverlayColor
-                        opacity: launchermodular.settings.backgroundOpacity
-                    }
-
-                    // The icon the two shapes below will mask, declared the way
-                    // Pagemanagement.qml does it: LomiriShape takes an existing
-                    // item, it does not paint an Image created inline.
-                    Image {
-                        id: previewAppIcon
-                        width: units.gu(5)
-                        height: width
-                        source: "../../../assets/placeholder-app-icon.svg"
-                        asynchronous: true
-                        smooth: true
-                        visible: false
-                    }
-
-                    Row {
-                        anchors.centerIn: parent
-                        spacing: units.gu(1.5)
-
-                        Repeater {
-                            model: 2
-
-                            delegate: LomiriShape {
-                                width: units.gu(5)
-                                height: width
-                                // The two styles offered just below.
-                                radius: launchermodular.settings.iconStyle === "rounded"
-                                        ? "full" : "none"
-                                sourceFillMode: LomiriShape.PreserveAspectCrop
-                                source: previewAppIcon
-                            }
+                        delegate: LomiriShape {
+                            width: units.gu(5)
+                            height: width
+                            // The two styles offered just below.
+                            radius: launchermodular.settings.iconStyle === "rounded"
+                                    ? "full" : "none"
+                            sourceFillMode: LomiriShape.PreserveAspectCrop
+                            source: previewAppIcon
                         }
+                    }
 
-                        Label {
-                            // Not translated: the name of the application, which
-                            // is here to show the colour of the text.
-                            text: "Launcher Modular"
-                            color: launchermodular.settings.textColor
-                            font.pixelSize: units.gu(1.6)
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
+                    Label {
+                        // Not translated: the name of the application, which
+                        // is here to show the colour of the text.
+                        text: "Launcher Modular"
+                        color: launchermodular.settings.textColor
+                        font.pixelSize: units.gu(1.6)
+                        anchors.verticalCenter: parent.verticalCenter
                     }
                 }
 
@@ -341,7 +362,7 @@ SettingsPage {
 
                 Label {
                     text: i18n.tr("Icon style")
-                    color: "#FFFFFF"
+                    color: appearanceInk
                     font.pixelSize: units.gu(1.4)
                 }
 
@@ -370,14 +391,14 @@ SettingsPage {
                 // readable (no free picker).
                 Label {
                     text: i18n.tr("Wallpaper")
-                    color: "#FFFFFF"
+                    color: appearanceInk
                     font.pixelSize: units.gu(1.4)
                 }
 
                 Label {
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    color: "#AEA79F"
+                    color: appearanceInkDim
                     font.pixelSize: units.gu(1.3)
                     text: i18n.tr("Photo, colour or default theme, applied to all screens.")
                 }
@@ -416,7 +437,7 @@ SettingsPage {
 
                 Label {
                     text: i18n.tr("Colour")
-                    color: "#FFFFFF"
+                    color: appearanceInk
                     font.pixelSize: units.gu(1.4)
                 }
 
@@ -470,7 +491,7 @@ SettingsPage {
 
                 Label {
                     text: i18n.tr("Wallpaper opacity")
-                    color: "#FFFFFF"
+                    color: appearanceInk
                     font.pixelSize: units.gu(1.4)
                 }
 
@@ -487,7 +508,7 @@ SettingsPage {
 
                 Label {
                     text: i18n.tr("Wallpaper blur")
-                    color: "#FFFFFF"
+                    color: appearanceInk
                     font.pixelSize: units.gu(1.4)
                 }
 
@@ -507,7 +528,7 @@ SettingsPage {
                           || launchermodular.effectiveBackgroundMode === "color"
                           ? i18n.tr("Background opacity")
                           : i18n.tr("Overlay opacity")
-                    color: "#FFFFFF"
+                    color: appearanceInk
                     font.pixelSize: units.gu(1.4)
                 }
 
@@ -535,14 +556,14 @@ SettingsPage {
 
                         Label {
                             text: i18n.tr("Light overlay")
-                            color: "#FFFFFF"
+                            color: appearanceInk
                             font.pixelSize: units.gu(1.4)
                         }
 
                         Label {
                             width: parent.width
                             wrapMode: Text.WordWrap
-                            color: "#AEA79F"
+                            color: appearanceInkDim
                             font.pixelSize: units.gu(1.3)
                             text: i18n.tr("Draws a light colour layer over the wallpaper instead of a dark one, and switches the text to dark.")
                         }
@@ -589,13 +610,17 @@ SettingsPage {
                         // to read.
                         launchermodular.settings.backgroundOverlayLight = false
                         launchermodular.settings.textColor = "#FFFFFF"
+                        // The user's own click replaced the switch's binding
+                        // by its hand-set value: without this line the switch
+                        // would stay green over a setting that is false.
+                        overlayLightSwitch.checked = false
                     }
                 }
 
                 Label {
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    color: "#AEA79F"
+                    color: appearanceInkDim
                     font.pixelSize: units.gu(1.3)
                     text: i18n.tr("Default wallpaper, wallpaper opacity 75 %, blur 50, overlay 10 %.")
                 }

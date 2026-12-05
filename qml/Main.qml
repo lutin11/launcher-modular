@@ -462,6 +462,20 @@ MainView {
         ? settings.backgroundCustomColor
         : (settings.backgroundOverlayLight ? "#FFFFFF" : settings.backgroundColor)
 
+    // Text colour readable above that layer: dark when the layer, seen at its
+    // own opacity, lifts the background enough, white otherwise. The layer is
+    // translucent, so a light layer at 10 % over a dark wallpaper stays a dark
+    // background and keeps white text; a flat light colour or the light layer
+    // at working opacity flips the text to dark. Use this (or the persisted
+    // settings.textColor, which the Home settings keep in step) for any text
+    // drawn above the background, never a hard-coded white.
+    readonly property color backgroundTextColor: {
+        var layer = backgroundOverlayColor
+        var luminance = (0.299 * layer.r + 0.587 * layer.g + 0.114 * layer.b)
+                        * settings.backgroundOpacity
+        return luminance > 0.28 ? "#111111" : "#FFFFFF"
+    }
+
     // Wallpaper shown behind the pages. The custom path is stored as a
     // filesystem path; Image expects a URL.
     //
