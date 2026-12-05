@@ -100,6 +100,26 @@ install -Dpm0644 launchermodular.svg \
   credentials and lets Qt carry out the exchange, so the guide, the
   recordings and the connection test work through the proxy or in direct
   access, as soon as a username and a password are set in the page settings.
+  The credentials are no longer sent on every request either: the preemptive
+  header made the server answer 401 each time and Qt sometimes gave up
+  without trying the offered scheme, which produced the intermittent
+  "Authentication failed".
+- TVHeadend guide: it always said "No programme found for this period".
+  TVHeadend reads the start of the query as a row offset, not as a time, so
+  it was asked for a row a billion lines in; the time window goes into the
+  filter of the request instead and the guide of the following hours is
+  displayed.
+- TVHeadend recordings: a user without the "Digital Video Recorder" right
+  gets one clear sentence instead of a bare HTTP code.
+- Text made invisible by a corrupted settings file: a colour saved without
+  value is loaded as fully transparent and every text bound to it (the
+  centred messages of the pages, the header) drew nothing; the default white
+  is restored at start-up in that case.
+- Bottom bar: it no longer turns a page when the pointer only crosses it,
+  the movement is tracked only while the button is held.
+- Nextcloud folders: the reload no longer writes to a property from a
+  callback of a destroyed object ("Invalid write to global property
+  loading" in the log).
 - Bottom bar: the icon of the current page is now centred on the bar, the
   neighbours sliding on both sides, instead of the whole row being centred
   (the icon of the last pages sat near the three-dots button); the Music

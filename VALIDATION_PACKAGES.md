@@ -1248,3 +1248,26 @@ dans le RPM : `appearanceInk`, `backgroundTextColor`,
   d'apparence (aperçu, reset, mode clair) l'ont été en `clickable desktop`, le
   rendu des chevrons et de la loupe sur la machine du mainteneur reste à
   confirmer avec ce paquet.
+- **2026-12-05 (fin de soirée)** — **RPM `2.5.0-28` reconstruit avec le
+  correctif complet TVHeadend** (commit `1a2fb01`) : guide EPG via le filtre
+  temporel (`sort=start` + `filter`, TVHeadend lit `start` comme une
+  pagination — d'où « No programme found »), fin de l'en-tête Basic
+  préventif qui rendait l'authentification Digest aléatoire (« Authentication
+  failed » intermittent), message explicite en 403 sur Enregistrements
+  (utilisateur sans droit DVR), garde sur un `textColor` corrompu dans le
+  `.conf` (variante QColor vide → texte totalement invisible : c'était la
+  cause de l'onglet Enregistrements « vierge ») et fin du changement de page
+  au simple survol de la barre du bas. Le correctif NextcloudFolders
+  (`07f8bc9`) est embarqué. Vérifié sur le serveur réel en `clickable
+  desktop` : guide de 12 chaînes affiché, séquence guide → enregistrements
+  sans 401 parasite, message centré « The server refused: this user cannot
+  access recordings. » en blanc. Reconstruit aussi : `.click` arm64.
+  Empreintes actuelles : RPM
+  `c1e74e98767449e19e50c4115b7796d79bcdeece460cd8c9b65318d55b265097`,
+  AppImage `5a0cc82f7572e80b421d641f5081ccc130390cb29dd9809e80b310e4f560f780`,
+  `.click` `cf52fa9b474b1635722f6a3fabcc0781fad90063a115e87a29d37a31cf384241`.
+  Vérifié dans le RPM dépaqueté : `sort=start` et le message 403 dans
+  `TvHeadend.qml`, la garde du texte dans `Main.qml`. Non testé dans le RPM
+  lui-même (pas de session desktop Mageia) : comportement TVHeadend vérifié
+  en `clickable desktop` uniquement.
+
