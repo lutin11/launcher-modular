@@ -468,7 +468,7 @@ Page {
 
                         Rectangle {
                             anchors.fill: parent
-                            color: launchermodular.settings.backgroundColor
+                            color: launchermodular.backgroundOverlayColor
                             opacity: launchermodular.settings.backgroundOpacity
                         }
 

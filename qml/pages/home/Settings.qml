@@ -1,6 +1,8 @@
 import QtQuick 2.12
 import QtQuick.Controls 2.2
 import QtQuick.Layouts 1.12
+import QtQuick.Window 2.10
+import QtGraphicalEffects 1.12
 import Lomiri.Components 1.3
 import Lomiri.Components.ListItems 1.3 as ListItemHeader
 import AppHandler 1.0
@@ -232,6 +234,111 @@ SettingsPage {
                 width: parent.width
                 spacing: units.gu(1.5)
 
+                // What this card changes, shown while it changes: the wallpaper
+                // with its own opacity and blur, the colour layer above it, the
+                // shape of the icons and the colour of the text. Moving a slider
+                // below therefore has an effect on the screen without leaving
+                // the page (report of the maintainer: choosing a wallpaper looked
+                // like nothing happened).
+                Label {
+                    text: i18n.tr("Preview")
+                    color: "#FFFFFF"
+                    font.pixelSize: units.gu(1.4)
+                }
+
+                Rectangle {
+                    id: appearancePreview
+                    width: parent.width
+                    height: units.gu(13)
+                    radius: units.gu(1)
+                    clip: true
+                    // Decorative: the sliders below carry the accessible names.
+                    Accessible.ignored: true
+                    // A translucent wallpaper must not show the page behind it.
+                    color: "#000000"
+
+                    Image {
+                        id: previewWallpaper
+                        anchors.fill: parent
+                        source: launchermodular.backgroundImageSource
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        smooth: true
+                        mipmap: true
+                        opacity: launchermodular.settings.backgroundImageOpacity
+                        // Same rule as the page itself: either the sharp image,
+                        // either its blur.
+                        visible: launchermodular.settings.backgroundBlur <= 0
+                                 && launchermodular.backgroundImageSource !== ""
+                        sourceSize.width: width * Screen.devicePixelRatio
+                        sourceSize.height: height * Screen.devicePixelRatio
+                    }
+
+                    FastBlur {
+                        anchors.fill: previewWallpaper
+                        source: previewWallpaper
+                        // The radius of the setting is expressed in pixels of
+                        // the page: the preview is several times smaller, so the
+                        // ratio is applied too, otherwise the preview would look
+                        // far blurrier than the screens it stands for.
+                        radius: Math.max(0, launchermodular.settings.backgroundBlur
+                                         * previewWallpaper.width / pageSettingsHome.width)
+                        opacity: launchermodular.settings.backgroundImageOpacity
+                        visible: launchermodular.settings.backgroundBlur > 0
+                                 && launchermodular.backgroundImageSource !== ""
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        color: launchermodular.backgroundOverlayColor
+                        opacity: launchermodular.settings.backgroundOpacity
+                    }
+
+                    // The icon the two shapes below will mask, declared the way
+                    // Pagemanagement.qml does it: LomiriShape takes an existing
+                    // item, it does not paint an Image created inline.
+                    Image {
+                        id: previewAppIcon
+                        width: units.gu(5)
+                        height: width
+                        source: "../../../assets/placeholder-app-icon.svg"
+                        asynchronous: true
+                        smooth: true
+                        visible: false
+                    }
+
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: units.gu(1.5)
+
+                        Repeater {
+                            model: 2
+
+                            delegate: LomiriShape {
+                                width: units.gu(5)
+                                height: width
+                                // The two styles offered just below.
+                                radius: launchermodular.settings.iconStyle === "rounded"
+                                        ? "full" : "none"
+                                sourceFillMode: LomiriShape.PreserveAspectCrop
+                                source: previewAppIcon
+                            }
+                        }
+
+                        Label {
+                            // Not translated: the name of the application, which
+                            // is here to show the colour of the text.
+                            text: "Launcher Modular"
+                            color: launchermodular.settings.textColor
+                            font.pixelSize: units.gu(1.6)
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                    }
+                }
+
+                // Spacer (see above: no topPadding on Lomiri Labels).
+                Item { width: parent.width; height: units.gu(0.5) }
+
                 Label {
                     text: i18n.tr("Icon style")
                     color: "#FFFFFF"
@@ -411,6 +518,86 @@ SettingsPage {
                     live: true
                     value: launchermodular.settings.backgroundOpacity * 100
                     onValueChanged: launchermodular.settings.backgroundOpacity = value / 100
+                }
+
+                // Spacer (see above: no topPadding on Lomiri Labels).
+                Item { width: parent.width; height: units.gu(0.5) }
+
+                Row {
+                    id: overlayLightRow
+                    width: parent.width
+                    spacing: units.gu(1.5)
+
+                    Column {
+                        width: overlayLightRow.width - overlayLightSwitch.width
+                               - overlayLightRow.spacing
+                        spacing: units.gu(0.3)
+
+                        Label {
+                            text: i18n.tr("Light overlay")
+                            color: "#FFFFFF"
+                            font.pixelSize: units.gu(1.4)
+                        }
+
+                        Label {
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            color: "#AEA79F"
+                            font.pixelSize: units.gu(1.3)
+                            text: i18n.tr("Draws a light colour layer over the wallpaper instead of a dark one, and switches the text to dark.")
+                        }
+                    }
+
+                    Switch {
+                        id: overlayLightSwitch
+                        anchors.verticalCenter: parent.verticalCenter
+                        activeFocusOnTab: true
+                        Accessible.name: i18n.tr("Light overlay")
+                        Accessible.description: checked
+                                ? i18n.tr("The layer above the wallpaper is white and the text of the pages is dark.")
+                                : i18n.tr("The layer above the wallpaper is dark and the text of the pages is white.")
+                        checked: launchermodular.settings.backgroundOverlayLight
+                        onCheckedChanged: {
+                            launchermodular.settings.backgroundOverlayLight = checked
+                            // A light layer and a white text cannot be read
+                            // together, so the text of the widgets follows the
+                            // mode. Pages which paint their own white text are
+                            // not affected yet (see docs/SETTINGS_UI.md).
+                            launchermodular.settings.textColor = checked
+                                                                 ? "#111111" : "#FFFFFF"
+                        }
+                    }
+                }
+
+                // Spacer (see above: no topPadding on Lomiri Labels).
+                Item { width: parent.width; height: units.gu(0.5) }
+
+                Button {
+                    width: parent.width
+                    text: i18n.tr("Reset appearance")
+                    iconName: "revert"
+                    activeFocusOnTab: true
+                    Accessible.name: i18n.tr("Reset appearance")
+                    Accessible.description: i18n.tr("Restores the default wallpaper, the wallpaper opacity at 75 %, the blur at 50 and the overlay at 10 %.")
+                    onClicked: {
+                        launchermodular.settings.backgroundMode = "default"
+                        launchermodular.settings.backgroundImageOpacity = 0.75
+                        launchermodular.settings.backgroundBlur = 50
+                        launchermodular.settings.backgroundOpacity = 0.1
+                        // The reset is also the way back out of the light mode:
+                        // leaving a light layer with a dark text would be hard
+                        // to read.
+                        launchermodular.settings.backgroundOverlayLight = false
+                        launchermodular.settings.textColor = "#FFFFFF"
+                    }
+                }
+
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    color: "#AEA79F"
+                    font.pixelSize: units.gu(1.3)
+                    text: i18n.tr("Default wallpaper, wallpaper opacity 75 %, blur 50, overlay 10 %.")
                 }
             }
         }

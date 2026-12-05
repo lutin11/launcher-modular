@@ -454,14 +454,27 @@ MainView {
         return launchermodular.settings.backgroundImage === "" ? "system" : "custom"
     }
 
+    // Colour of the layer drawn above the wallpaper. Dark by default; the Home
+    // settings offer a light one. In "color" mode the layer is not an overlay
+    // but the flat colour chosen in the palette.
+    readonly property color backgroundOverlayColor:
+        effectiveBackgroundMode === "color"
+        ? settings.backgroundCustomColor
+        : (settings.backgroundOverlayLight ? "#FFFFFF" : settings.backgroundColor)
+
     // Wallpaper shown behind the pages. The custom path is stored as a
     // filesystem path; Image expects a URL.
+    //
+    // The result is always absolute (Qt.resolvedUrl). A relative string would
+    // be resolved by each Image against its own file, and the pages do not all
+    // sit next to Main.qml: the preview of the Home settings, three directories
+    // deeper, showed a black rectangle instead of the bundled wallpaper.
     readonly property string backgroundImageSource: {
         var mode = launchermodular.effectiveBackgroundMode
         if (mode === "none" || mode === "color")
             return ""
         if (mode === "default")
-            return "../assets/wallpaper.png"
+            return Qt.resolvedUrl("../assets/wallpaper.png")
 
         var image = launchermodular.settings.backgroundImage
         if (mode === "system" || !image || image.length === 0)
@@ -470,9 +483,11 @@ MainView {
             return ""
         if (image.indexOf("file://") === 0)
             return image
-        // The bundled fallback is relative to this file; leave it untouched.
+        // A relative path in the settings was always understood relative to
+        // this file; resolving it keeps that meaning and stays usable deeper
+        // in the page tree.
         if (image.charAt(0) !== "/")
-            return image
+            return Qt.resolvedUrl(image)
         return "file://" + String(image).split("/").map(encodeURIComponent).join("/")
     }
 
@@ -633,6 +648,10 @@ MainView {
         property real backgroundImageOpacity: 1.0
         property real backgroundOpacity: 0.7
         property int backgroundBlur: 0
+        // The colour layer above the wallpaper is dark by default (the app is
+        // designed on dark backgrounds). The Home settings can switch it to
+        // white; the text of the widgets follows, see backgroundOverlayColor.
+        property bool backgroundOverlayLight: false
 
         property string folderImage: Platform.isTouch ? MySettings.getPicturesLocation()
                                               : Platform.picturesLocation()
@@ -975,9 +994,7 @@ MainView {
                 Rectangle {
                     id: listAppBackground
                     anchors.fill: parent
-                    color: launchermodular.effectiveBackgroundMode === "color"
-                           ? launchermodular.settings.backgroundCustomColor
-                           : launchermodular.settings.backgroundColor
+                    color: launchermodular.backgroundOverlayColor
                     opacity: launchermodular.settings.backgroundOpacity
 
                     // This colour layer is the overlay above a wallpaper, or
