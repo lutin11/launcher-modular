@@ -6,6 +6,27 @@
 #include <QNetworkReply>
 #include <QObject>
 
+class QAuthenticator;
+
+// QNetworkAccessManager::authenticationRequired is a protected signal: only
+// a subclass can subscribe to it. The subclass answers Digest challenges
+// with the credentials the request already carries (see applyCredentials).
+class AuthNetworkAccessManager : public QNetworkAccessManager {
+    Q_OBJECT
+public:
+    explicit AuthNetworkAccessManager(QObject *parent = nullptr);
+
+    // QML passes credentials as an "Authorization: Basic" header, which
+    // browsers would rather turn into a Digest exchange. TVHeadend only
+    // accepts HTTP Digest: it answers 401 with a Digest challenge even when
+    // a correct Basic header is present. Qt performs that exchange itself
+    // as soon as a handler of the signal fills the authenticator, so the
+    // Basic header serves as the credential carrier: decode it and hand the
+    // user and the password over. Servers that do accept Basic are never
+    // challenged and unaffected.
+    static void applyCredentials(QNetworkReply *reply, QAuthenticator *authenticator);
+};
+
 class NetworkHelper : public QObject {
     Q_OBJECT
 public:
@@ -30,10 +51,10 @@ private slots:
     void onReplyFinished(QNetworkReply *reply);
 
 private:
-    QNetworkAccessManager *manager;
+    AuthNetworkAccessManager *manager;
     // Separate manager: the finished() handler of the one above is reserved
     // for the RSS checks and consumes the reply body.
-    QNetworkAccessManager *requestManager;
+    AuthNetworkAccessManager *requestManager;
 };
 
 #endif // NETWORKHELPER_H

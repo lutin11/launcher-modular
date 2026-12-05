@@ -1,4 +1,5 @@
 #include "networkhelper.h"
+#include <QAuthenticator>
 #include <QNetworkRequest>
 #include <QNetworkReply>
 #include <QXmlStreamReader>
@@ -16,9 +17,28 @@ const qint64 kMaxResponseBytes = 8 * 1024 * 1024;
 
 NetworkHelper::NetworkHelper(QObject *parent)
     : QObject(parent),
-      manager(new QNetworkAccessManager(this)),
-      requestManager(new QNetworkAccessManager(this)) {
+      manager(new AuthNetworkAccessManager(this)),
+      requestManager(new AuthNetworkAccessManager(this)) {
     connect(manager, &QNetworkAccessManager::finished, this, &NetworkHelper::onReplyFinished);
+}
+
+AuthNetworkAccessManager::AuthNetworkAccessManager(QObject *parent)
+    : QNetworkAccessManager(parent) {
+    connect(this, &QNetworkAccessManager::authenticationRequired,
+            this, &AuthNetworkAccessManager::applyCredentials);
+}
+
+void AuthNetworkAccessManager::applyCredentials(QNetworkReply *reply,
+                                                QAuthenticator *authenticator) {
+    const QByteArray header = reply->request().rawHeader("Authorization");
+    if (!header.startsWith("Basic "))
+        return;
+    const QByteArray credentials = QByteArray::fromBase64(header.mid(6));
+    const int separator = credentials.indexOf(':');
+    if (separator < 0)
+        return;
+    authenticator->setUser(QString::fromUtf8(credentials.left(separator)));
+    authenticator->setPassword(QString::fromUtf8(credentials.mid(separator + 1)));
 }
 
 void NetworkHelper::sendRequest(const QString &tag, const QString &method,

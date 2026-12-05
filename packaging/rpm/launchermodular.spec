@@ -93,6 +93,13 @@ install -Dpm0644 launchermodular.svg \
   asked through ThemedIcon or a multi-line binding (the magnifier), and the
   two chevrons drawn by Lomiri Components itself, reported missing in the
   logs of the maintainer.
+- TVHeadend: the connection now works. The server only accepts HTTP Digest
+  authentication (like its browser interface) while the launcher sent the
+  credentials as a Basic header, which TVHeadend rejects with a 401 even when
+  they are correct; NetworkHelper now answers the Digest challenge with those
+  credentials and lets Qt carry out the exchange, so the guide, the
+  recordings and the connection test work through the proxy or in direct
+  access, as soon as a username and a password are set in the page settings.
 - Bottom bar: the icon of the current page is now centred on the bar, the
   neighbours sliding on both sides, instead of the whole row being centred
   (the icon of the last pages sat near the three-dots button); the Music
