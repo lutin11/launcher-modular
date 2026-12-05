@@ -115,9 +115,21 @@ Item {
         loading = true
         statusText = i18n.tr("Loading the TV guide…")
         statusIsError = false
-        request("GET", "/api/epg/events/grid?start=" + Math.floor(windowStart / 1000)
-                + "&end=" + Math.floor(windowEnd / 1000)
-                + "&limit=" + (maxChannels * 30), "", "", function (status, body) {
+        // TVHeadend reads "start" and "limit" as pagination (row offset and
+        // row count), not as a time window: a start carried in seconds asked
+        // for row 1.8 billion and answered an empty page. The time window
+        // goes in the "filter" list, as JSON: keep the programmes overlapping
+        // the window, which have not stopped before it opens and start
+        // before it closes.
+        var filter = JSON.stringify([
+            { field: "stop", type: "numeric", comparison: "gt",
+              value: Math.floor(windowStart / 1000) },
+            { field: "start", type: "numeric", comparison: "lt",
+              value: Math.floor(windowEnd / 1000) }
+        ])
+        request("GET", "/api/epg/events/grid?limit=" + (maxChannels * 30)
+                + "&sort=start&dir=ASC"
+                + "&filter=" + encodeURIComponent(filter), "", "", function (status, body) {
             loading = false
             if (status !== 200) {
                 statusText = status === 401 ? i18n.tr("Authentication failed")
@@ -194,6 +206,7 @@ Item {
         function finishWithError(status) {
             loading = false
             statusText = status === 401 ? i18n.tr("Authentication failed")
+                                        : status === 403 ? i18n.tr("The server refused: this user cannot access recordings.")
                                         : status === 0 ? i18n.tr("Network error")
                                                        : i18n.tr("Server answered HTTP %1").arg(status)
             statusIsError = true

@@ -866,6 +866,16 @@ MainView {
 
                 launchermodular.settings.fullScreen = false
 
+                // A corrupted settings file can store a colour property as
+                // an empty QColor variant ("@Variant(\0\0\0\x43)" with no
+                // payload in the .conf). It loads as a fully transparent
+                // colour, which makes every text bound to it invisible: the
+                // centred status messages (EmptyStateMessage) and the header
+                // simply rendered nothing. Restore the default instead of
+                // shipping an unreadable launcher.
+                if (launchermodular.settings.textColor.a <= 0)
+                    launchermodular.settings.textColor = "#FFFFFF"
+
                 // A desktop package must not keep the pablet paths of the
                 // click build: they do not exist and the pages stayed empty.
                 if (!Platform.isTouch) {
@@ -1445,6 +1455,12 @@ MainView {
                        startMouseY = mouseY
                     }
                     onPositionChanged: {
+                        // Only while the button is held: a MouseArea also
+                        // reports hover moves, and crossing the bar with the
+                        // mouse wheel (or a pointer on a desktop) flipped a
+                        // page without anyone pressing anything.
+                        if (!pressed)
+                            return
                         var dx = mouseX - startMouseX
                         var dy = startMouseY - mouseY
                         if (dy > units.gu(2) && dy > Math.abs(dx)) {
