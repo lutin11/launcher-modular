@@ -33,7 +33,7 @@ Page {
         leadingActionBar.actions: [
             Action {
                 iconName: "back"
-                text: "Back"
+                text: i18n.tr("Back")
                 onTriggered: {
                     launchermodular.settings.page = launchermodular.getPageArray();
                     pageStack.pop();
@@ -44,7 +44,7 @@ Page {
             actions: [
                 Action {
                     iconName: "add"
-                    text: "add"
+                    text: i18n.tr("Add")
                     onTriggered: {
                         PopupUtils.open(listPageDialog);
                     }
@@ -98,7 +98,16 @@ Page {
                             LomiriShape {
                                 source: Image {
                                     id: customPageImage
-                                    source: "pages/" + fileBaseName.toLowerCase() + "/assets/icon.svg"
+                                    // Personal pages keep their icon beside
+                                    // themselves; when they ship none, the
+                                    // "?" of an unknown page is shown.
+                                    source: launchermodular.pageIcon({
+                                        "icon": MySettings.getHomeLocation()
+                                                + "/.launchermodular/pages/"
+                                                + fileBaseName.toLowerCase()
+                                                + "/assets/icon.svg",
+                                        "name": fileName
+                                    })
                                     sourceSize.width: units.gu(4)
                                     sourceSize.height: units.gu(4)
                                     asynchronous: true
@@ -124,7 +133,7 @@ Page {
                             }
                             // A personal page is code that runs with the
                             // rights of the launcher: confirm before adding.
-                            PopupUtils.open(customPageConfirmDialog, {
+                            PopupUtils.open(customPageConfirmDialog, pageSettings, {
                                 "pageFileName": fileName,
                                 "pageBaseName": fileBaseName
                             })
@@ -208,7 +217,15 @@ Page {
                             LomiriShape {
                                 source: Image {
                                     id: pageImage
-                                    source: "pages/" + fileBaseName.toLowerCase() + "/assets/icon.svg"
+                                    // Same rule as everywhere: the icon of the
+                                    // page directory, or the "?" of a page that
+                                    // has none.
+                                    source: launchermodular.pageIcon({
+                                        "icon": "pages/"
+                                                + fileBaseName.toLowerCase()
+                                                + "/assets/icon.svg",
+                                        "name": fileName
+                                    })
                                     sourceSize.width: units.gu(4)
                                     sourceSize.height: units.gu(4)
                                     asynchronous: true
@@ -249,6 +266,60 @@ Page {
                 text: i18n.tr("Cancel")
                 color: Theme.palette.normal.overlaySecondaryText
                 onClicked: PopupUtils.close(listPageDialogue)
+            }
+        }
+    }
+
+    // Index of the page waiting for the deletion confirmation, -1 when none.
+    // The index is captured when the dialog opens because grid delegates can
+    // be recycled while the dialog is up.
+    property int pendingDeleteIndex: -1
+
+    // Guide format for destructive actions (audit U7): the destructive button
+    // carries the semantic negative colour and comes first, the secondary
+    // "Cancel" stays grey.
+    Component {
+        id: deletePageDialog
+        Dialog {
+            id: deletePageDialogue
+            title: i18n.tr("Delete page")
+            text: pageSettings.pendingDeleteIndex >= 0
+                  && pageSettings.pendingDeleteIndex < launchermodular.pageModel.count
+                  ? i18n.tr("Remove %1 from the launcher?").arg(
+                        i18n.tr(launchermodular.pageModel.get(pageSettings.pendingDeleteIndex)
+                            .name.split(".")[0]))
+                  : i18n.tr("Remove this page from the launcher?")
+
+            Button {
+                text: i18n.tr("Delete")
+                // Lomiri Button.color takes a colour value: the semantic
+                // negative colour of the guide (audit U7).
+                color: Theme.palette.normal.negative
+                onClicked: {
+                    var index = pageSettings.pendingDeleteIndex
+                    pageSettings.pendingDeleteIndex = -1
+                    PopupUtils.close(deletePageDialogue)
+                    if (index < 0 || index >= launchermodular.pageModel.count)
+                        return
+                    // A Home page is required: never delete the last one.
+                    if (launchermodular.pageModel.get(index).name.split(".")[0].toLowerCase() === "home"
+                            && pageSettings.homeCount() <= 1)
+                        return
+                    if (index === pageSettings.selectedIndex)
+                        pageSettings.selectedIndex = -1
+                    else if (index < pageSettings.selectedIndex)
+                        pageSettings.selectedIndex--
+                    launchermodular.pageModel.remove(index)
+                }
+            }
+
+            Button {
+                text: i18n.tr("Cancel")
+                color: Theme.palette.normal.overlaySecondaryText
+                onClicked: {
+                    pageSettings.pendingDeleteIndex = -1
+                    PopupUtils.close(deletePageDialogue)
+                }
             }
         }
     }
@@ -311,11 +382,16 @@ Page {
                     anchors.leftMargin: units.gu(2)
                     anchors.verticalCenter: parent.verticalCenter
                     visible: pageSettings.hasSelectedPage
-                    color: pageSettings.canMoveLeft ? "#ffffff" : "#666666"
+                    // Disabled state is conveyed by opacity alone (audit U6:
+                    // no hard-coded grey on themed icons).
                     opacity: pageSettings.canMoveLeft ? 1 : 0.5
+                    Accessible.name: i18n.tr("Move page left")
 
                     MouseArea {
                         anchors.fill: parent
+                        // Touch target gu(6) (audit U5), negative margins grow
+                        // the MouseArea beyond the icon.
+                        anchors.margins: units.gu(-1)
                         enabled: pageSettings.canMoveLeft
                         onClicked: pageSettings.moveSelectedPage(-1)
                     }
@@ -337,11 +413,15 @@ Page {
                     anchors.rightMargin: units.gu(2)
                     anchors.verticalCenter: parent.verticalCenter
                     visible: pageSettings.hasSelectedPage
-                    color: pageSettings.canMoveRight ? "#ffffff" : "#666666"
+                    // Disabled state is conveyed by opacity alone (audit U6).
                     opacity: pageSettings.canMoveRight ? 1 : 0.5
+                    Accessible.name: i18n.tr("Move page right")
 
                     MouseArea {
                         anchors.fill: parent
+                        // Touch target gu(6) (audit U5), negative margins grow
+                        // the MouseArea beyond the icon.
+                        anchors.margins: units.gu(-1)
                         enabled: pageSettings.canMoveRight
                         onClicked: pageSettings.moveSelectedPage(1)
                     }
@@ -388,7 +468,7 @@ Page {
 
                         Rectangle {
                             anchors.fill: parent
-                            color: launchermodular.settings.backgroundColor
+                            color: launchermodular.backgroundOverlayColor
                             opacity: launchermodular.settings.backgroundOpacity
                         }
 
@@ -450,15 +530,18 @@ Page {
 
                         MouseArea {
                             anchors.fill: parent
-                            onClicked:{
+                            // Enlarge the touch target from gu(4) to gu(6)
+                            // without moving the icon (audit U5): negative
+                            // margins grow the MouseArea beyond the icon.
+                            anchors.margins: units.gu(-1)
+                            onClicked: {
                                 if (name.split(".")[0].toLowerCase() === "home"
                                         && pageSettings.homeCount() <= 1)
                                     return
-                                if (index === pageSettings.selectedIndex)
-                                    pageSettings.selectedIndex = -1
-                                else if (index < pageSettings.selectedIndex)
-                                    pageSettings.selectedIndex--
-                                launchermodular.pageModel.remove(index)
+                                // Deleting a page is destructive: ask first
+                                // (audit U7).
+                                pageSettings.pendingDeleteIndex = index
+                                PopupUtils.open(deletePageDialog)
                             }
                         }
 

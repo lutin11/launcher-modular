@@ -1,4 +1,5 @@
 import QtQuick 2.12
+import QtQuick.Window 2.10
 import Lomiri.Components 1.3
 import QtGraphicalEffects 1.12
 import MySettings 1.0
@@ -90,9 +91,27 @@ Column {
                 width: units.gu(8)*launchermodular.settings.iconSize
                 height: units.gu(8)*launchermodular.settings.iconSize
                 asynchronous: true
-                sourceSize.width: width
-                sourceSize.height: height
-                source: icon
+                // See the icon grid of Home: decode at device resolution, and
+                // filter when the source size does not match the tile.
+                sourceSize.width: width * Screen.devicePixelRatio
+                sourceSize.height: height * Screen.devicePixelRatio
+                smooth: true
+                mipmap: true
+                // A favorite keeps the icon path it had when it was added. An
+                // application which is later moved, uninstalled or updated to
+                // another location leaves that path dangling, and Qt then only
+                // logs "Cannot open" while the tile stays empty: show the
+                // placeholder of the applications without an icon, and name the
+                // file which is gone.
+                property string placeholder: "../../assets/placeholder-app-icon.svg"
+                // A stored placeholder is written relative to another file and
+                // would not resolve from here: the copy next to this one is
+                // used for it, as for the missing files.
+                source: (icon && icon.indexOf("placeholder-app-icon.svg") < 0
+                         && launchermodular.pageIconExists(icon)) ? icon : placeholder
+                onStatusChanged:
+                    if (status === Image.Error)
+                        console.log("FavoriteApps: icon not readable " + icon)
                 visible: if (launchermodular.settings.iconStyle == "none") { true;}else{ false;}
             }
 

@@ -3,7 +3,9 @@
 Document de référence sur la structure de l'application, destiné aux
 développeurs et aux agents de code. Il décrit **ce qui est stable** :
 organisation, modules, contrats et procédures. Les défauts connus et le
-backlog sont dans `KNOWN_ISSUES.md` (même répertoire).
+backlog sont dans `KNOWN_ISSUES.md` (même répertoire). Index de toute la
+documentation et sources de vérité : `docs/README.md` ; validation d'un
+changement d'interface : `docs/UI_VALIDATION.md`.
 
 > Établi par analyse statique de la branche `develop` (version `2.5.0`).
 > Aucune compilation ni exécution (desktop ou appareil) n'a servi à le rédiger.
@@ -55,8 +57,11 @@ qml/Main.qml   (MainView Lomiri) -- nœud central
   - Settings (Qt.labs.settings) : tous les réglages persistés
   - ListModel : pageModel, customIconModel, favoriteAppsModel
   - SwipeView : charge les pages (Qt.createComponent + Loader)
-  - barre basse + panneau de réglages du bord bas (item, pas un Drawer) :
-    Settings, Pagemanagement, Autostart, Help
+  - barre basse (icônes des pages + bouton 3 points ouvrant la modale de
+    gestion des pages `components/PagesModal.qml`) + panneau de réglages du
+    bord bas (item, pas un Drawer) : Pagemanagement, Autostart,
+    Help ; engrenage en haut à droite ouvrant les réglages de la page
+    affichée (masqué si la page n'a pas de Settings.qml)
       |                                   |
       | imports statiques                 | chargement dynamique
       v                                   v
@@ -93,7 +98,7 @@ Principes :
 ├── resources.qrc, fonts/                # polices DSEG7 (horloge)
 ├── qml/
 │   ├── Main.qml                         # point d'entrée, réglages globaux
-│   ├── Settings, Pagemanagement, ImportPage, GlobalImportPage,
+│   ├── Pagemanagement, ImportPage, GlobalImportPage,
 │   │   Autostart, Help, ChangeLogs, Translators (.qml)
 │   ├── pages/                           # pages du SwipeView (+ <nom>/Settings.qml)
 │   ├── widgets/                         # widgets de l'accueil (+ Settings)
@@ -117,7 +122,7 @@ plugins sont indépendants entre eux** et ne communiquent que par QML.
 | `AppHandler` | Inventaire des apps (dossiers XDG `.desktop`, conteneurs Libertine), résolution des icônes de thème, filtres, favoris, désinstallation, lancement `gio`/`gtk-launch` hors Ubuntu Touch | Core, Qml, Quick, DBus | `Main`, `Home`, `home/Settings`, `FavoriteApp` |
 | `MySettings` | Locales utilisateur, fond d'écran via D-Bus AccountsService puis, hors Ubuntu Touch, fond de la session de bureau (KDE/Plasma, Xfce, LXQt, GNOME/Cinnamon/MATE) | Core, Qml, Quick, DBus | `Main`, Musique, Vidéos, Dossiers, Nextcloud, RSS settings, `FavoriteApp`, `Pagemanagement` |
 | `Terminalaccess` | Exécution de commandes (`QProcess`, `sh -c`), helpers fichiers, détection de l'invite `sudo` | Core, Qml, Quick, DBus | `Home`, `MusicPlayer`, `NextcloudFolders` |
-| `NetworkHelper` | Teste une URL et détecte un flux RSS/Atom | Core, Qml, Quick, DBus | `Rss`, `rss/Settings` |
+| `NetworkHelper` | Teste une URL et détecte un flux RSS/Atom ; transporte aussi les requêtes HTTP des pages (CalDAV, TVHeadend, Kodi), les défis Digest étant résolus avec les identifiants du bandeau Basic (`AuthNetworkAccessManager`) | Core, Qml, Quick, DBus | `Rss`, `rss/Settings`, `TvHeadend`, `Kodi`, calendrier et notes Nextcloud |
 | `ContactHelper` | Nom d'un contact depuis son id (backend `galera` codé en dur) | Qml, Quick, DBus, Contacts | `Lastcall`, `Lastmessage` |
 | `LibertineLauncher` | Lance une app Libertine via `lomiri-app-launch` | Core, Qml, Quick, DBus | `Home` |
 | `CalculatorHelper` | Mini-calculatrice (regex puis `QJSEngine`) | Core, Qml, Quick, DBus | `Home`, `widgets/Calculator` |
@@ -139,8 +144,9 @@ pédagogique (`Tutorial`, présenté au premier lancement et relançable depuis
 l'aide) et écran de choix des pages (`PagesSetup.qml`, ouvert par « Get
 started » à la fin de la visite). C'est aussi le principal point de couplage : presque toutes les pages,
 widgets et composants référencent `launchermodular`, `settings` et les
-`ListModel` racine. Le fond des pages a quatre modes : système (AccountsService
-ou session de bureau), fond embarqué, image personnalisée, ou aucune image ;
+`ListModel` racine. Le fond des pages a cinq modes : système (AccountsService
+ou session de bureau), fond embarqué, image personnalisée, couleur unie
+(palette prédéfinie réglée dans les réglages de Home), ou aucune image ;
 le flou et les opacités restent réglables dans les réglages de Home.
 Le mode sans image ne rend pas la fenêtre transparente sur desktop : la fenêtre
 est ARGB, mais le `Page`/`MainView` de Lomiri peint un fond opaque ; le bureau
@@ -390,6 +396,15 @@ l'exécution.
    }
    ```
 
+L'icône n'est pas un prérequis : elle se résout à l'affichage par
+`launchermodular.pageIcon(page)` — l'entrée `icon` si le fichier existe, sinon
+`pages/<nomminuscule>/assets/icon.svg`, sinon `assets/default-page-icon.svg`
+(le « ? » d'une page sans icône), et `Terminalaccess.fileExists` sert à tester
+l'existence (`Qt.file` n'est pas disponible dans ce moteur). Une page
+personnalisée peut donc être ajoutée sans icône ; si son auteur en ajoute une
+plus tard dans `~/.launchermodular/pages/<nom>/assets/icon.svg`, elle est
+utilisée sans que la configuration enregistrée ait à changer.
+
 La page de réglages reçoit `pageIndex` (position), `pageName` et `pageUid`
 (stable) via `pageStack.push()`. Une page tierce doit déclarer ces trois
 propriétés pour les recevoir sans avertissement.
@@ -510,8 +525,10 @@ Liste complète, détails et priorités : `KNOWN_ISSUES.md`.
   locale à côté (limite documentée) ; `Qt.openUrlExternally` validé par
   `qml/helpers/UrlGuard.js` ; évaluation JS `CalculatorHelper` mono-ligne.
 - Robustesse : lancement Libertine synchrone dans le thread GUI ; `Terminalaccess`
-  bloquant et mono-processus ; propriété `rssFeedChanged` non déclarée ;
-  pointeurs bruts `AppInfo` ; sauvegarde uniquement à la destruction.
+  bloquant et mono-processus ; pointeurs bruts `AppInfo` (corrigé sur la branche
+  `ergonomie`, voir §2.5 de `KNOWN_ISSUES.md`) ; sauvegarde uniquement à la
+  destruction. La propriété `rssFeedChanged`, un temps lue sans être déclarée,
+  l'est désormais dans le bloc `Settings` de `Main.qml`.
 - Portabilité : dépendances `clickable.yaml` obsolètes ; modules QML legacy à
   vérifier sur 24.04 ; backend contacts `galera` codé en dur. (Le chemin
   d'import arm64 de `main.cpp` est corrigé : `__ARCH_TRIPLET__`.)

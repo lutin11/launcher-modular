@@ -3,7 +3,7 @@
 
 Name:           launchermodular
 Version:        2.5.0
-Release:        25%{?dist}
+Release:        28%{?dist}
 Summary:        Alternative full-screen launcher for Ubuntu Touch / Lomiri
 
 License:        GPL-3.0-or-later
@@ -72,6 +72,88 @@ install -Dpm0644 launchermodular.svg \
 %{_datadir}/icons/hicolor/scalable/apps/launchermodular.svg
 
 %changelog
+* Sat Dec 05 2026 Launcher Modular <noreply@example.com> - 2.5.0-28
+- Home settings, Appearance card: the whole card wears the background it
+  configures — wallpaper, opacity, blur and colour layer —, so the effect of
+  a slider is visible where the finger is even on a phone screen, and the
+  labels of the card switch between dark and light to stay readable on it; a
+  preview row shows the icon style and the colour of the text; a "Reset
+  appearance" button restores the default wallpaper, the blur at 50 and the
+  overlay at 10 %; a "Light overlay" switch draws a white layer instead of a
+  dark one and switches the text of the widgets to dark. No control is greyed
+  out any more: the flat-colour mode shows a single "Colour opacity" slider
+  (there is no picture left to fade, so one setting is enough) and a caption
+  explains the difference between wallpaper and overlay opacity. This answers
+  "choosing the default wallpaper does nothing": the wallpaper was applied,
+  but hidden under the dark layer.
+- Clock, weather and application icons: ask each image for as many pixels as
+  the screen shows and smooth the clock face and its hands; the clock and the
+  weather were reported pixelated.
+- Desktop packages: the collected fallback icon theme now lists the names
+  asked through ThemedIcon or a multi-line binding (the magnifier), and the
+  two chevrons drawn by Lomiri Components itself, reported missing in the
+  logs of the maintainer.
+- TVHeadend: the connection now works. The server only accepts HTTP Digest
+  authentication (like its browser interface) while the launcher sent the
+  credentials as a Basic header, which TVHeadend rejects with a 401 even when
+  they are correct; NetworkHelper now answers the Digest challenge with those
+  credentials and lets Qt carry out the exchange, so the guide, the
+  recordings and the connection test work through the proxy or in direct
+  access, as soon as a username and a password are set in the page settings.
+  The credentials are no longer sent on every request either: the preemptive
+  header made the server answer 401 each time and Qt sometimes gave up
+  without trying the offered scheme, which produced the intermittent
+  "Authentication failed".
+- TVHeadend guide: it always said "No programme found for this period".
+  TVHeadend reads the start of the query as a row offset, not as a time, so
+  it was asked for a row a billion lines in; the time window goes into the
+  filter of the request instead and the guide of the following hours is
+  displayed.
+- TVHeadend recordings: a user without the "Digital Video Recorder" right
+  gets one clear sentence instead of a bare HTTP code.
+- Text made invisible by a corrupted settings file: a colour saved without
+  value is loaded as fully transparent and every text bound to it (the
+  centred messages of the pages, the header) drew nothing; the default white
+  is restored at start-up in that case.
+- Bottom bar: it no longer turns a page when the pointer only crosses it,
+  the movement is tracked only while the button is held.
+- Nextcloud folders: the reload no longer writes to a property from a
+  callback of a destroyed object ("Invalid write to global property
+  loading" in the log).
+- Bottom bar: the icon of the current page is now centred on the bar, the
+  neighbours sliding on both sides, instead of the whole row being centred
+  (the icon of the last pages sat near the three-dots button); the Music
+  player bar is docked against the bottom bar's orange border instead of
+  floating one bar-height above it (the page area already ends at the bar,
+  the extra margin doubled the reservation — issue 12 of the register).
+
+* Fri Dec 04 2026 Launcher Modular <noreply@example.com> - 2.5.0-27
+- News feeds: an "Auto refresh" switch, on by default, with a refresh interval
+  of 5, 15, 30 or 60 minutes. The interval is greyed out and has no effect when
+  the switch is off: the page then reloads only when the reload button is
+  pressed, and never while the page is hidden. The settings page moves to the
+  shared settings layout, with names, descriptions and keyboard focus on every
+  row.
+- Favourite whose icon file is gone (application moved, updated to another
+  path or uninstalled): show the placeholder of the applications without an
+  icon instead of an empty tile, and name the unreadable file in the log.
+- Search fields: keep the magnifier, and the cross which clears the text, when
+  the icon theme of the session does not provide them; the two glyphs are now
+  bundled in the package.
+- Background picker: say that a colour layer is drawn over the wallpaper and
+  name "Overlay opacity", which is what made the default wallpaper look
+  "not applied". The setting itself is left untouched.
+
+* Thu Dec 03 2026 Launcher Modular <noreply@example.com> - 2.5.0-26
+- Fix the crash reached by going to the last page (swipe or keyboard): the
+  custom icons of Home are AppInfo objects owned by QML, and AppHandler
+  deleted them or kept pointers to them after QML destroyed them. It now
+  tracks the borrowed entries, drops them from its lists on destroyed() and
+  only deletes the objects it created.
+- Page with no icon of its own (typically a personal page without
+  assets/icon.svg): show a default question-mark icon in the bottom bar, the
+  page modal and page management instead of an empty slot.
+
 * Sun Nov 29 2026 Launcher Modular <noreply@example.com> - 2.5.0-25
 - Normalise the page icons (calendar, clock, folders, Home, Kodi, Music,
   Nextcloud, Notes, Pictures, RSS, Tasks, TV guide, TVHeadend and Videos) so

@@ -47,6 +47,15 @@ protected:
     QList<AppInfo*> _appinfos;
     QList<AppInfo*> _hideByFilter;
     QList<AppInfo*> _fav_appinfos;
+    // AppInfo objects pushed from QML (the custom icons of Home) stay owned
+    // by QML: this class only references them. Keeping them apart is what
+    // keeps reload() and permaFilter() from deleting live QML objects, and
+    // the destroyed() hook from keeping dangling pointers after the Repeater
+    // recreates its entries.
+    QSet<AppInfo*> _qmlOwned;
+    void adoptBorrowed(AppInfo *app);
+    void releaseApp(AppInfo *app);
+    void releaseAll(QList<AppInfo*> &list);
     QString _fav;
     bool _filtering;
 private:

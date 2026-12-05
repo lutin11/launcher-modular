@@ -10,7 +10,6 @@ A launcher modular for ubuntu touch
   <img src="assets/samples/TODO_Page.png" width="100" alt="Page note"/>
   <img src="assets/samples/RSS_Page.png" width="100" alt="RSS note"/>
   <img src="assets/samples/Picture_Page.png" width="100" alt="Picture page"/>
-  <img src="assets/samples/Global_Settings.png" width="100" alt="Global settings"/>
   <img src="assets/samples/Add_Icon.png" width="100" alt="Add icon"/>
   <img src="assets/samples/Add_Page.png" width="100" alt="Add page"/>
   <img src="assets/samples/RSS_Setings.png" width="100" alt="RSS setings"/>

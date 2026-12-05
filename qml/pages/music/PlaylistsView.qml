@@ -81,11 +81,13 @@ Item {
                 Text {
                     anchors.fill: parent
                     anchors.leftMargin: units.gu(2)
+                    anchors.rightMargin: units.gu(1)
+                    elide: Text.ElideRight
                     verticalAlignment: Text.AlignVCenter
-                    color: "#aaaaaa" // Light grey color for placeholder
+                    color: launchermodular.entryBarPlaceholderColor
                     text: i18n.tr("New playlist")
                     visible: playlistField.text.length == 0
-                    font.pixelSize: units.gu(1.5)
+                    font.pixelSize: launchermodular.entryBarFontSize
                 }
                 inputMethodHints: Qt.ImhNoPredictiveText
                 // accepted() is emitted by the field itself for Return/Enter,

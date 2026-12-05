@@ -48,7 +48,7 @@ Page {
         leadingActionBar.actions: [
             Action {
                 iconName: "back"
-                text: "Back"
+                text: i18n.tr("Back")
                 onTriggered: {
                     pageStack.pop();
                 }
@@ -190,7 +190,7 @@ Page {
                         anchors.left: parent.left
                         text: i18n.tr("No calendar found")
                         color: "#AEA79F"
-                        font.pointSize: units.gu(1.2)
+                        font.pixelSize: units.gu(1.2)
                     }
 
                     ListView {

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- "Show password" eye, drawn locally instead of an icon-theme name: no
+     eye-like symbolic icon exists in the themes shipped on the target
+     (verified on ubuntu-touch-24.04-1.x), and theme names must not be
+     guessed. White strokes for the dark form field. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <path d="M12 5C6.5 5 2.7 8.6 1 12c1.7 3.4 5.5 7 11 7s9.3-3.6 11-7c-1.7-3.4-5.5-7-11-7z"
+        fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="12" cy="12" r="3.2" fill="none" stroke="#FFFFFF" stroke-width="1.6"/>
+</svg>

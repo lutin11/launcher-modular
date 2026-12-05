@@ -1,4 +1,5 @@
 import QtQuick 2.12
+import QtQuick.Window 2.10
 import QtQuick.Layouts 1.12
 import QtGraphicalEffects 1.12
 import Qt.labs.settings 1.0
@@ -31,7 +32,10 @@ Item {
             LauncherTextField {
                 id:inp
                 placeholderText: i18n.tr("Enter password")
-                echoMode: TextInput.Password
+                rightPadding: units.gu(4)
+                // Eye inside the field, like every other password here.
+                echoMode: sudoPasswordReveal.shown ? TextInput.Normal : TextInput.Password
+                PasswordReveal { id: sudoPasswordReveal }
             }
             Item {
                 height: units.gu(5)
@@ -96,6 +100,27 @@ Item {
         if (kind === "url")
             return i18n.tr("This address uses an unsafe protocol. Only web addresses (http and https) can be opened.")
         return i18n.tr("This internal page cannot be opened. Only pages of this launcher and of the personal pages directory can be linked.")
+    }
+
+    // Shown when a shortcut cannot be started or an app cannot be uninstalled.
+    // A console message alone leaves the user clicking on nothing (audit U8).
+    Component {
+        id: launchFailedDialog
+        Dialog {
+            id: launchFailedDialogue
+            property string failedTitle: i18n.tr("Cannot start")
+            property string failedText: ""
+            title: failedTitle
+            width: parent.width
+            text: failedText
+
+            Button {
+                width: parent.width
+                height: units.gu(4)
+                text: i18n.tr("Close")
+                onClicked: PopupUtils.close(launchFailedDialogue)
+            }
+        }
     }
 
     Connections {
@@ -277,7 +302,7 @@ Item {
 
             Rectangle {
                 id: search
-                height: units.gu(5)
+                height: launchermodular.entryBarHeight
                 width: parent.width
                 color: "transparent"
 
@@ -285,17 +310,24 @@ Item {
                     left: parent.left
                     right: parent.right
                     leftMargin: units.gu(2)
-                    rightMargin: units.gu(2)
+                    // Reserve the corner for the settings gear of the shared
+                    // header (Main.qml), which floats above this page at that
+                    // exact slot on every page.
+                    rightMargin: launchermodular.pagesReady ? units.gu(8) : units.gu(2)
                 }
 
+                // Same surface as every other entry bar (see the entryBar*
+                // properties in Main.qml): a translucent wash of the page
+                // background colour, no outline, one shared radius. The solid
+                // near-black pill it replaces hid the wallpaper of Home.
                 Rectangle {
                     id: searchBackground
                     color: launchermodular.settings.backgroundColor
-                    radius: units.gu(1)
-                    opacity: 0.3
+                    opacity: launchermodular.entryBarWashOpacity
+                    radius: launchermodular.entryBarRadius
                     anchors.fill: parent
                 }
-                Icon {
+                ThemedIcon {
                     id: iconSearch
                     anchors {
                         left: search.left
@@ -305,7 +337,11 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     height: parent.height*0.5
                     width: height
-                    name: {
+                    // ThemedIcon, not Icon: a desktop session whose icon theme
+                    // knows neither name (RPM, AppImage) would leave this slot
+                    // blank, and a search field without its magnifier reads as
+                    // a dead control. assets/ carries both glyphs.
+                    themeName: {
                         if (searchField.text.length > 0) {
                             "edit-clear"
                         } else {
@@ -338,15 +374,19 @@ Item {
                     }
 
                     placeholderText: ""
-                    // Custom placeholder
+                    // Custom placeholder. Elided: a long translation must
+                    // truncate with "…" inside the pill, never overflow over
+                    // its rounded end or over the settings gear.
                     Text {
                         anchors.fill: parent
                         anchors.leftMargin: units.gu(2)
+                        anchors.rightMargin: units.gu(1)
+                        elide: Text.ElideRight
                         verticalAlignment: Text.AlignVCenter
-                        color: "#aaaaaa" // Light grey color for placeholder
+                        color: launchermodular.entryBarPlaceholderColor
                         text: i18n.tr("Search your phone and online sources")
                         visible: searchField.text.length == 0
-                        font.pixelSize: units.gu(1.5)
+                        font.pixelSize: launchermodular.entryBarFontSize
                     }
                     inputMethodHints: Qt.ImhNoPredictiveText
                     onTextChanged: {
@@ -537,6 +577,8 @@ Item {
                             LibertineLauncher.launchLibertineApp(container, action);
                         } else {
                             console.log("Libertine launch skipped: lomiri-app-launch or container missing")
+                            PopupUtils.open(launchFailedDialog,
+                                            {"failedText": i18n.tr("This application runs in a Libertine container. lomiri-app-launch or the container is not available on this system.")})
                         }
                     } else if(action.startsWith("application:///")) {
                         // On Ubuntu Touch the application:/// scheme is handled
@@ -547,6 +589,8 @@ Item {
                             Qt.openUrlExternally(action);
                         } else if (!AppHandler.launchApp(action)) {
                             console.log("Launch failed for " + action);
+                            PopupUtils.open(launchFailedDialog,
+                                            {"failedText": i18n.tr("The application could not be started.")})
                         }
                     } else if(action.startsWith("terminal:///")) {
                         var actionterm = action.replace(/^terminal:\/\/\//, "")
@@ -631,8 +675,12 @@ Item {
                                 // size instead of keeping every source icon at
                                 // its full resolution in memory.
                                 asynchronous: true
-                                sourceSize.width: width
-                                sourceSize.height: height
+                                // Decode at the resolution which is really shown
+                                // (device pixels), not the logical size: on a
+                                // dense screen « width » asks for half of it.
+                                sourceSize.width: width * Screen.devicePixelRatio
+                                sourceSize.height: height * Screen.devicePixelRatio
+                                smooth: true
                                 source: app && app.icon && (app.icon.endsWith(".png") || app.icon.endsWith(".svg"))
                                         ? app.icon
                                         : "../../assets/placeholder-app-icon.svg"
@@ -708,9 +756,15 @@ Item {
                                                             Terminalaccess.run("sudo -S click unregister --user=phablet " + packageName)
                                                         } else {
                                                             console.log("Uninstall refused for invalid package name")
+                                                            PopupUtils.open(launchFailedDialog,
+                                                                            {"failedTitle": i18n.tr("Cannot uninstall"),
+                                                                             "failedText": i18n.tr("The package name of this application is invalid, uninstalling it was refused.")})
                                                         }
                                                     } else {
                                                         console.log("Uninstall skipped: click tool not available")
+                                                        PopupUtils.open(launchFailedDialog,
+                                                                        {"failedTitle": i18n.tr("Cannot uninstall"),
+                                                                         "failedText": i18n.tr("Uninstalling applications is only possible on Ubuntu Touch (the click tool is not available here).")})
                                                     }
 
                                                 } else {

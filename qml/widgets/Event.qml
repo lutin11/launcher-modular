@@ -284,7 +284,7 @@ Item {
                     horizontalAlignment: Text.AlignRight
                     width: units.gu(4)
                     color: launchermodular.settings.textColor
-                    font.pointSize: units.gu(1.2)
+                    font.pixelSize: units.gu(1.2)
                 }
                 Rectangle {
                     height: parent.height
@@ -299,7 +299,7 @@ Item {
                         elide: Text.ElideRight
                         width: event.width - units.gu(4)
                         color: launchermodular.settings.textColor
-                        font.pointSize: units.gu(1.2)
+                        font.pixelSize: units.gu(1.2)
                     }
                     Text {
                         text: (model.allDay ? i18n.tr("All day")
@@ -309,7 +309,7 @@ Item {
                         maximumLineCount: 1
                         width: event.width - units.gu(4)
                         color: "#AEA79F"
-                        font.pointSize: units.gu(1)
+                        font.pixelSize: units.gu(1)
                     }
                 }
             }

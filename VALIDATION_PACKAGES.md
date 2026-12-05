@@ -210,7 +210,8 @@ tableau des sections suivantes reste un **journal de contrôle** : une coche
 ## 1. Pages (12)
 
 Chaque page a sa page de réglages `pages/<nom>/Settings.qml`, atteinte par
-« Gérer les pages » → carte de la page.
+l'engrenage de la page (en haut à droite) ou par « Gérer les pages » → carte de
+la page.
 
 | # | Page | Page de réglages | .click | .deb | AppImage | Points à contrôler |
 |---|---|---|---|---|---|---|
@@ -1221,3 +1222,52 @@ le provider manque).
   vide). En-têtes de concurrence et UID/href vérifiés dans le journal du mock.
   Reste : CRUD par l'interface (clics de dialogue, F8), vrai Nextcloud, audit
   page/widget des paquets.
+- **2026-12-05** — **RPM `2.5.0-28`** construit dans `out/`
+  (`launchermodular-2.5.0-28.mga10.x86_64.rpm`, sha256
+  `628446c8c8460f4d2a640a26a53e092e2a43aa7bb10a48cdaf517cbd41880302`,
+  59,8 Mo) avec la recette du `README.md` : AppImage d'abord
+  (`Launcher_Modular-2.5.0-x86_64.AppImage`, sha256
+  `9b4271edad601829f908f046ab8901edc5537fe05cebb5443672af3b65ffdd3b`), puis
+  `build-rpm.sh` dans `mageia:10`. Contenu vérifié dans le paquet : theme
+  d'icônes de repli `share/icons/hicolor` porté à 53 SVG, dont `find.svg` et
+  les deux `toolkit_chevron-*-1gu` qui manquaient sur le poste du mainteneur ;
+  `%changelog` et `Release: 28` corrects. Le paquet a été reconstruit le 2026-12-05 après la
+deuxième itération « Appearance » (la carte entière porte le fond, texte
+adaptatif) puis après la fusion des réglages d'opacité (plus aucun curseur
+grisé, « Colour opacity » unique en mode couleur unie), après le centrage
+de l'icône courante dans la barre du bas et le player musique collé à la
+bordure, puis après le correctif TVHeadend (`NetworkHelper` répondant aux
+défis Digest — l'authentification Digest est la seule que TVHeadend accepte) ;
+empreintes actuelles : RPM
+`2129814d11d7303c6b2d97d3fb006c9cc6f6b087fa4f20cfdd69d991f2cab4b6`, AppImage
+`61a02ce42c662f070ea69a8cd8a5922df516ce3a2e571ec06fb041e42e295de1`. Vérifié
+dans le RPM : `appearanceInk`, `backgroundTextColor`,
+`Colour opacity`, la marge supprimée de `MusicPlayer.qml` et les symboles
+`AuthNetworkAccessManager` de `libNetworkHelper.so` bien présents. Comportement **non testé ici dans le
+  RPM** (pas de session desktop Mageia) : les trois nouveaux réglages
+  d'apparence (aperçu, reset, mode clair) l'ont été en `clickable desktop`, le
+  rendu des chevrons et de la loupe sur la machine du mainteneur reste à
+  confirmer avec ce paquet.
+- **2026-12-05 (fin de soirée)** — **RPM `2.5.0-28` reconstruit avec le
+  correctif complet TVHeadend** (commit `1a2fb01`) : guide EPG via le filtre
+  temporel (`sort=start` + `filter`, TVHeadend lit `start` comme une
+  pagination — d'où « No programme found »), fin de l'en-tête Basic
+  préventif qui rendait l'authentification Digest aléatoire (« Authentication
+  failed » intermittent), message explicite en 403 sur Enregistrements
+  (utilisateur sans droit DVR), garde sur un `textColor` corrompu dans le
+  `.conf` (variante QColor vide → texte totalement invisible : c'était la
+  cause de l'onglet Enregistrements « vierge ») et fin du changement de page
+  au simple survol de la barre du bas. Le correctif NextcloudFolders
+  (`07f8bc9`) est embarqué. Vérifié sur le serveur réel en `clickable
+  desktop` : guide de 12 chaînes affiché, séquence guide → enregistrements
+  sans 401 parasite, message centré « The server refused: this user cannot
+  access recordings. » en blanc. Reconstruit aussi : `.click` arm64.
+  Empreintes actuelles : RPM
+  `c1e74e98767449e19e50c4115b7796d79bcdeece460cd8c9b65318d55b265097`,
+  AppImage `5a0cc82f7572e80b421d641f5081ccc130390cb29dd9809e80b310e4f560f780`,
+  `.click` `cf52fa9b474b1635722f6a3fabcc0781fad90063a115e87a29d37a31cf384241`.
+  Vérifié dans le RPM dépaqueté : `sort=start` et le message 403 dans
+  `TvHeadend.qml`, la garde du texte dans `Main.qml`. Non testé dans le RPM
+  lui-même (pas de session desktop Mageia) : comportement TVHeadend vérifié
+  en `clickable desktop` uniquement.
+

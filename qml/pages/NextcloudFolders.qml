@@ -5,9 +5,13 @@ import Lomiri.Content 1.3
 import MySettings 1.0
 import Lomiri.DownloadManager 1.2
 import Terminalaccess 1.0
+import "../components"
 
 Item {
     id: nextcloudFolders
+    anchors.fill: parent
+    // Leave room for the shared header (see Main.qml).
+    anchors.topMargin: launchermodular.pageHeaderHeight
 
     // Not used, but for compatibility with the one injected from Main.qml
     property var pageData: ({})
@@ -18,6 +22,18 @@ Item {
     // Stable page identifier (injected by Main.qml): the configuration is
     // stored by uid in settings.pageConfigsJson, so it survives a restart.
     property string pageUid: ""
+
+    // Shared header contract (see Main.qml).
+    readonly property string headerTitle: i18n.tr("Nextcloud files")
+    readonly property var headerActions: [
+        { icon: "reload", name: i18n.tr("Reload"),
+          action: function() {
+              nextcloudFolders.loading = false
+              nextcloudFolders.selectedFiles = []
+              nextcloudFolders.fetchFolder(nextcloudFolders.currentPath)
+          } }
+    ]
+
     property string accountUrl: ""
     property string accountUser: ""
     property string accountPassword: ""
@@ -163,7 +179,11 @@ Item {
 
         xhr.onreadystatechange = function() {
             if (xhr.readyState !== XMLHttpRequest.DONE) return
-            loading = false
+            // Root properties are addressed through the id inside this
+            // callback: an unqualified write can land on the read-only QML
+            // global object ("Invalid write to global property", seen in
+            // the field at this line).
+            nextcloudFolders.loading = false
 
             if (xhr.status === 207) {
                 var entries = parseWebDavEntries(xhr.responseText, path)
@@ -171,13 +191,13 @@ Item {
                 for (var i = 0; i < entries.length; i++) {
                     folderModel.append(entries[i])
                 }
-                currentPath = path
+                nextcloudFolders.currentPath = path
             } else if (xhr.status === 401) {
-                errorMessage = i18n.tr("Authentication failed. Check username/app password.")
+                nextcloudFolders.errorMessage = i18n.tr("Authentication failed. Check username/app password.")
             } else if (xhr.status === 0) {
-                errorMessage = i18n.tr("Network error. Check server URL and connectivity.")
+                nextcloudFolders.errorMessage = i18n.tr("Network error. Check server URL and connectivity.")
             } else {
-                errorMessage = i18n.tr("Error %1 while loading folder.").arg(xhr.status)
+                nextcloudFolders.errorMessage = i18n.tr("Error %1 while loading folder.").arg(xhr.status)
             }
         }
 
@@ -280,15 +300,15 @@ Item {
                 if (Terminalaccess.writeBytes(cachePath, xhr.response)) {
                     var updated = pendingDownloadedFiles.slice()
                     updated.push({ name: file.name, localPath: cachePath })
-                    pendingDownloadedFiles = updated
+                    nextcloudFolders.pendingDownloadedFiles = updated
                 } else {
-                    errorMessage = i18n.tr("Failed to save %1 locally.").arg(file.name)
+                    nextcloudFolders.errorMessage = i18n.tr("Failed to save %1 locally.").arg(file.name)
                 }
             } else {
-                errorMessage = i18n.tr("Failed to download %1 (error %2).").arg(file.name).arg(xhr.status)
+                nextcloudFolders.errorMessage = i18n.tr("Failed to download %1 (error %2).").arg(file.name).arg(xhr.status)
             }
 
-            downloadMessage = i18n.tr("Downloading %1/%2...").arg(index + 2).arg(queue.length)
+            nextcloudFolders.downloadMessage = i18n.tr("Downloading %1/%2...").arg(index + 2).arg(queue.length)
             downloadNextFile(queue, index + 1)
         }
         xhr.send()
@@ -364,7 +384,8 @@ Item {
         Label {
             anchors.left: backIcon.visible ? backIcon.right : parent.left
             anchors.leftMargin: units.gu(1)
-            anchors.right: downloadIcon.visible ? downloadIcon.left : refreshIcon.left
+            anchors.right: downloadIcon.visible ? downloadIcon.left : parent.right
+            anchors.rightMargin: units.gu(1)
             anchors.verticalCenter: parent.verticalCenter
             elide: Text.ElideMiddle
             color: "#FFFFFF"
@@ -374,7 +395,7 @@ Item {
         Icon {
             id: downloadIcon
             visible: selectedFiles.length > 0
-            anchors.right: refreshIcon.left
+            anchors.right: parent.right
             anchors.rightMargin: units.gu(1)
             anchors.verticalCenter: parent.verticalCenter
             height: units.gu(2.5)
@@ -388,43 +409,13 @@ Item {
                 onClicked: downloadSelectedFiles()
             }
         }
-
-        Icon {
-            id: refreshIcon
-            anchors.right: parent.right
-            anchors.rightMargin: units.gu(1)
-            anchors.verticalCenter: parent.verticalCenter
-            height: units.gu(2.5)
-            width: height
-            name: "reload"
-            color: "#FFFFFF"
-
-            MouseArea {
-                anchors.fill: parent
-                anchors.margins: units.gu(-1)
-                onClicked: {
-                    loading = false
-                    selectedFiles = []
-                    fetchFolder(currentPath)
-                }
-            }
-        }
     }
 
-    // Message displayed if not configure
-    Column {
-        anchors.centerIn: parent
-        width: parent.width - units.gu(4)
+    // Message displayed if not configure: centred, in the launcher text
+    // colour (same format as the other pages).
+    EmptyStateMessage {
         visible: !configured()
-        spacing: units.gu(1)
-
-        Label {
-            width: parent.width
-            wrapMode: Text.WordWrap
-            horizontalAlignment: Text.AlignHCenter
-            color: "#AEA79F"
-            text: i18n.tr("Configure your Nextcloud server in this page's settings first.")
-        }
+        text: i18n.tr("Configure your Nextcloud server in this page's settings first.")
     }
 
     // Error message

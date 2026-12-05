@@ -11,8 +11,13 @@ Item {
     anchors {
         rightMargin: units.gu(2)
         leftMargin: units.gu(2)
-        topMargin: units.gu(2)
+        // Shared header: the field sits right below it, at the same height as
+        // the search fields of the other pages.
+        topMargin: launchermodular.pageHeaderHeight
     }
+
+    // Shared header contract (see Main.qml).
+    readonly property string headerTitle: i18n.tr("Tasks")
 
     ListView{
         id:todoList
@@ -20,7 +25,7 @@ Item {
 
         header:Rectangle {
             id: todo
-            height: units.gu(5)
+            height: launchermodular.entryBarHeight
             width: parent.width
             color: "transparent"
 
@@ -29,11 +34,14 @@ Item {
                 right: parent.right
             }
 
+            // Translucent wash of the page background, behind the content (see
+            // the entryBar* properties in Main.qml): opacity on this container
+            // would dim the icon and the text as well.
             Rectangle {
                 id: colortodo
                 color: launchermodular.settings.backgroundColor
-                radius: units.gu(1)
-                opacity: 0.3
+                radius: launchermodular.entryBarRadius
+                opacity: launchermodular.entryBarWashOpacity
                 anchors.fill: parent
             }
             Icon {
@@ -68,6 +76,8 @@ Item {
                 }
                 height: todo.height
                 color: launchermodular.settings.textColor
+                // Same text size as the search fields (Home).
+                font.pixelSize: launchermodular.entryBarFontSize
                 background: Rectangle {
                     height: parent.height
                     color: "transparent"
@@ -77,11 +87,13 @@ Item {
                 Text {
                     anchors.fill: parent
                     anchors.leftMargin: units.gu(2)
+                    anchors.rightMargin: units.gu(1)
+                    elide: Text.ElideRight
                     verticalAlignment: Text.AlignVCenter
-                    color: "#aaaaaa" // Light grey color for placeholder
+                    color: launchermodular.entryBarPlaceholderColor
                     text: i18n.tr("New todo")
                     visible: todoField.text.length == 0
-                    font.pixelSize: units.gu(1.5)
+                    font.pixelSize: launchermodular.entryBarFontSize
                 }
                 inputMethodHints: Qt.ImhNoPredictiveText
                 // accepted() is emitted by the field itself for Return/Enter,
@@ -137,5 +149,13 @@ Item {
                 }
             }
         }
+    }
+
+    // Same format as the centred messages of the other pages: the list is
+    // empty. The "New todo" field of the header is above, centring in the
+    // page puts the sentence below it.
+    EmptyStateMessage {
+        visible: TodoModel.itemModel.count === 0
+        text: i18n.tr("No todo yet. Write one in the field above.")
     }
 }

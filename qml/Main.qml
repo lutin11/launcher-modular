@@ -1,5 +1,6 @@
 import QtQuick 2.12
 import QtQuick.Layouts 1.12
+import QtQuick.Window 2.12
 import QtGraphicalEffects 1.12
 import Qt.labs.settings 1.0
 import Qt.labs.folderlistmodel 2.12
@@ -286,9 +287,166 @@ MainView {
 
     readonly property int pageCount: launchermodular.pageModel.count
 
+    // Height reserved at the top of every page but Home for the shared header
+    // (see pageHeader below). Single source of truth: pages use this property
+    // instead of repeating the value.
+    readonly property real pageHeaderHeight: units.gu(7)
+
+    // Look of the inline entry bars (the search fields and the "new …" fields).
+    // One spec for all of them: a translucent wash of the page background
+    // colour, so the wallpaper set on Home keeps showing through, with one
+    // height, one radius and one font size. Used by Home (search), Todo
+    // ("New todo"), Folders, Music, Videos ("Search …") and the Music
+    // playlists field. The wash is always a Rectangle *behind* the content:
+    // setting the opacity on the bar itself would also dim its icons and text.
+    readonly property real entryBarHeight: units.gu(5)
+    readonly property real entryBarRadius: units.gu(1)
+    readonly property real entryBarSideMargin: units.gu(2)
+    readonly property real entryBarFontSize: units.gu(1.5)
+    readonly property color entryBarPlaceholderColor: "#aaaaaa"
+    readonly property real entryBarWashOpacity: 0.3
+    // Height of the bottom bar of the launcher (bottomBarLayout below). The
+    // page area is anchored above the bar, so pages never dock through it;
+    // the Tutorial and the settings bar use this to stay clear of it.
+    readonly property real bottomBarHeight: units.gu(5)
+
+    // Whether the page being displayed has a Settings.qml; drives the state of
+    // the header gear (active, or dimmed with a message when there is nothing
+    // to configure). Qt.createComponent caches components by URL, so the check
+    // loads each file at most once.
+    property bool contextGearVisible: false
+    // Current top-level page item (the Loader's loaded page). The shared
+    // header reads the optional page contract from it:
+    //   headerTitle   : translated title (fallback: the page file name)
+    //   headerActions : array of { icon, name, action, enabled?, activeColor? }
+    // A page that declares none of them still gets its derived title and the
+    // settings gear, so third-party pages keep working unchanged.
+    readonly property var currentPageItem: {
+        var loader = view ? view.currentItem : null
+        return loader && loader.item ? loader.item : null
+    }
+    readonly property bool currentPageIsHome: {
+        var page = currentPage()
+        return page !== null && page.name === "Home.qml"
+    }
+    readonly property string currentPageTitle: {
+        var item = launchermodular.currentPageItem
+        if (item && typeof item.headerTitle === "string" && item.headerTitle.length > 0)
+            return item.headerTitle
+        var page = currentPage()
+        if (!page)
+            return ""
+        return page.name.replace(/\.qml$/, "")
+    }
+    readonly property var currentPageActions: {
+        var item = launchermodular.currentPageItem
+        if (item && item.headerActions !== undefined && item.headerActions !== null)
+            return item.headerActions
+        return []
+    }
+    // Overlay that currently owns the keyboard (the pages modal). While it is
+    // set, the page-switch arrows of listApp are inert; Escape closes it.
+    property var activeModal: null
+
+    function currentPage() {
+        if (pageModel.count === 0)
+            return null
+        var real = displayToReal(view.currentIndex)
+        if (real < 0 || real >= pageModel.count)
+            return null
+        return pageModel.get(real)
+    }
+
+    // Settings page of a page (contract: <directory><name>/Settings.qml).
+    function pageSettingsUrl(page) {
+        if (!page)
+            return ""
+        return page.directory + page.name.split(".")[0].toLowerCase() + "/Settings.qml"
+    }
+
+    function currentPageSettingsUrl() {
+        return pageSettingsUrl(currentPage())
+    }
+
+    // Settings pages compiled for the context gear, by url. Qt.createComponent
+    // cannot always load synchronously (documents importing the C++ plugins
+    // fall back to asynchronous loading and report Loading), so the component
+    // is kept and the gear refreshed once its status is known.
+    property var pageSettingsComponents: ({})
+
+    // Whether the page at index has a Settings.qml. A missing file reports
+    // Component.Error immediately; a page importing the C++ plugins can be
+    // Loading and is still considered configurable. Used by "Manage pages" to
+    // show the per-row gear only when it would open something.
+    function pageHasSettings(index) {
+        if (index < 0 || index >= pageModel.count)
+            return false
+        var url = pageSettingsUrl(pageModel.get(index))
+        if (url === "")
+            return false
+        var cache = launchermodular.pageSettingsComponents
+        var component = cache[url]
+        if (component === undefined) {
+            component = Qt.createComponent(url)
+            cache[url] = component
+        }
+        return component !== null && component.status !== Component.Error
+    }
+
+    // Open the settings page of the page at index (used by "Manage pages").
+    // The page receives the same parameters as the context gear.
+    function openPageSettings(index) {
+        if (index < 0 || index >= pageModel.count)
+            return
+        var page = pageModel.get(index)
+        var url = pageSettingsUrl(page)
+        if (url === "" || !pageHasSettings(index))
+            return
+        pageStack.push(Qt.resolvedUrl(url),
+                       { pageIndex: index, pageName: page.name, pageUid: page.uid })
+    }
+
+    function refreshContextGear() {
+        var url = currentPageSettingsUrl()
+        if (url === "") {
+            contextGearVisible = false
+            return
+        }
+        var cache = launchermodular.pageSettingsComponents
+        var component = cache[url]
+        if (component === undefined) {
+            component = Qt.createComponent(url)
+            cache[url] = component
+            component.statusChanged.connect(function () {
+                if (component.status === Component.Error)
+                    console.warn("Page settings failed to compile:", url,
+                                 component.errorString())
+                // Re-evaluate the gear of the page this component belongs to.
+                if (url === launchermodular.currentPageSettingsUrl())
+                    launchermodular.refreshContextGear()
+            })
+        }
+        // A still-loading settings page shows the gear: it almost always
+        // ends Ready, and a later Error re-runs this function through
+        // statusChanged and hides it again.
+        contextGearVisible = component.status === Component.Ready
+                || component.status === Component.Loading
+    }
+
+    function openCurrentPageSettings() {
+        var page = currentPage()
+        var url = currentPageSettingsUrl()
+        if (!page || url === "")
+            return
+        pageStack.push(Qt.resolvedUrl(url),
+                       { pageIndex: displayToReal(view.currentIndex),
+                         pageName: page.name, pageUid: page.uid })
+    }
+
     // Background mode: "system" (desktop/AccountsService wallpaper),
     // "default" (wallpaper bundled with the launcher), "custom" (a file
-    // chosen in the picker) or "none" (transparent on desktop). Empty means
+    // chosen in the picker), "color" (a flat colour from the palette, no
+    // image) or "none" (transparent on desktop). Empty means
     // the settings predate the mode: keep the old behaviour, where a custom
     // image was used when present and the system wallpaper otherwise.
     readonly property string effectiveBackgroundMode: {
@@ -297,14 +455,41 @@ MainView {
         return launchermodular.settings.backgroundImage === "" ? "system" : "custom"
     }
 
+    // Colour of the layer drawn above the wallpaper. Dark by default; the Home
+    // settings offer a light one. In "color" mode the layer is not an overlay
+    // but the flat colour chosen in the palette.
+    readonly property color backgroundOverlayColor:
+        effectiveBackgroundMode === "color"
+        ? settings.backgroundCustomColor
+        : (settings.backgroundOverlayLight ? "#FFFFFF" : settings.backgroundColor)
+
+    // Text colour readable above that layer: dark when the layer, seen at its
+    // own opacity, lifts the background enough, white otherwise. The layer is
+    // translucent, so a light layer at 10 % over a dark wallpaper stays a dark
+    // background and keeps white text; a flat light colour or the light layer
+    // at working opacity flips the text to dark. Use this (or the persisted
+    // settings.textColor, which the Home settings keep in step) for any text
+    // drawn above the background, never a hard-coded white.
+    readonly property color backgroundTextColor: {
+        var layer = backgroundOverlayColor
+        var luminance = (0.299 * layer.r + 0.587 * layer.g + 0.114 * layer.b)
+                        * settings.backgroundOpacity
+        return luminance > 0.28 ? "#111111" : "#FFFFFF"
+    }
+
     // Wallpaper shown behind the pages. The custom path is stored as a
     // filesystem path; Image expects a URL.
+    //
+    // The result is always absolute (Qt.resolvedUrl). A relative string would
+    // be resolved by each Image against its own file, and the pages do not all
+    // sit next to Main.qml: the preview of the Home settings, three directories
+    // deeper, showed a black rectangle instead of the bundled wallpaper.
     readonly property string backgroundImageSource: {
         var mode = launchermodular.effectiveBackgroundMode
-        if (mode === "none")
+        if (mode === "none" || mode === "color")
             return ""
         if (mode === "default")
-            return "../assets/wallpaper.png"
+            return Qt.resolvedUrl("../assets/wallpaper.png")
 
         var image = launchermodular.settings.backgroundImage
         if (mode === "system" || !image || image.length === 0)
@@ -313,9 +498,11 @@ MainView {
             return ""
         if (image.indexOf("file://") === 0)
             return image
-        // The bundled fallback is relative to this file; leave it untouched.
+        // A relative path in the settings was always understood relative to
+        // this file; resolving it keeps that meaning and stays usable deeper
+        // in the page tree.
         if (image.charAt(0) !== "/")
-            return image
+            return Qt.resolvedUrl(image)
         return "file://" + String(image).split("/").map(encodeURIComponent).join("/")
     }
 
@@ -339,18 +526,54 @@ MainView {
     }
 
     // Icon of a page. Profiles created before the icon was stored, or entries
-    // added without one, get the icon of the page directory instead of the
-    // generic smiley.
+    // added without one, get the icon of the page directory; a personal page
+    // ships that icon only by convention, and a file can be deleted after the
+    // page was added, so the existence is checked here and everything that
+    // draws a page icon goes through this function: an unknown page shows a
+    // neutral "?" instead of an empty slot.
+    readonly property string defaultPageIcon: "../assets/default-page-icon.svg"
+
+    // Does an icon path point at a real file? The paths stored in the page
+    // model are relative to qml/ (the folder of this file); absolute paths and
+    // file:// URLs, the ones of personal pages, are used as they are. The
+    // check goes through Terminalaccess.fileExists (a plain QFile::exists, no
+    // process): this engine has no Qt.file.
+    function toLocalFile(url) {
+        var text = url.toString()
+        if (text.indexOf("file://") === 0)
+            text = text.substring("file://".length)
+        return decodeURIComponent(text)
+    }
+
+    function pageIconExists(icon) {
+        if (!icon || icon.length === 0)
+            return false
+        var path = (icon.charAt(0) === "/" || icon.indexOf("://") !== -1)
+                ? icon : Qt.resolvedUrl(icon)
+        return Terminalaccess.fileExists(launchermodular.toLocalFile(path))
+    }
+
     function pageIcon(page) {
-        if (page && page.icon && page.icon.length > 0)
+        if (page && launchermodular.pageIconExists(page.icon))
             return page.icon
-        if (page && page.name)
-            return "pages/" + page.name.replace(".qml", "").toLowerCase() + "/assets/icon.svg"
-        return "../assets/happy-full.svg"
+        if (page && page.name) {
+            var own = "pages/" + page.name.replace(".qml", "").toLowerCase()
+                    + "/assets/icon.svg"
+            if (launchermodular.pageIconExists(own))
+                return own
+        }
+        return launchermodular.defaultPageIcon
     }
 
     function realToDisplay(real) {
         return pageCount <= 1 ? 0 : real + 1
+    }
+
+    // Select a real page from the bottom bar (mouse click or keyboard Enter).
+    function gotoRealPage(real) {
+        if (real === displayToReal(view.currentIndex))
+            return
+        view.setCurrentIndex(realToDisplay(real))
     }
 
     // The SwipeView resets its currentIndex when its content model changes
@@ -386,6 +609,7 @@ MainView {
         pageCountChanging = true;
         Qt.callLater(function() {
             clampViewIndex();
+            refreshContextGear();
             pageCountChanging = false;
         });
     }
@@ -431,9 +655,22 @@ MainView {
         // derives it from backgroundImage.
         property string backgroundMode: ''
         property string backgroundImage: ''
+        // Colour used when backgroundMode is "color" (flat colour instead of
+        // a wallpaper). Chosen from a predefined palette in the Home settings.
+        // Initial colour of the palette in the Home settings: the palette
+        // entry point is there (see qml/pages/home/Settings.qml).
+        property color backgroundCustomColor: '#1B2A41'
+        // Transparency of the wallpaper picture itself, distinct from
+        // backgroundOpacity (the colour layer above it). In "color" mode the
+        // picture is gone and backgroundOpacity applies to the flat colour
+        // instead, so this one plays no role there and stays at its default.
         property real backgroundImageOpacity: 1.0
         property real backgroundOpacity: 0.7
         property int backgroundBlur: 0
+        // The colour layer above the wallpaper is dark by default (the app is
+        // designed on dark backgrounds). The Home settings can switch it to
+        // white; the text of the widgets follows, see backgroundOverlayColor.
+        property bool backgroundOverlayLight: false
 
         property string folderImage: Platform.isTouch ? MySettings.getPicturesLocation()
                                               : Platform.picturesLocation()
@@ -492,6 +729,12 @@ MainView {
         property bool widgetVisibleLastmessage: true
         property bool widgetVisibleEvent: true
         property int itemsToLoadPerChannel: 7
+        // News feeds: the page reloads its feeds on a timer while this switch
+        // is on (qml/pages/Rss.qml), and only when the reload button is
+        // pressed when it is off. The interval is configured next to the
+        // switch (qml/pages/rss/Settings.qml).
+        property bool rssAutoRefresh: true
+        property int rssRefreshMinutes: 15
         property var selectedCalendarIds: []
         property var selectedCalendarPageIds: []
 
@@ -512,7 +755,8 @@ MainView {
         // Last events fetched from Nextcloud, so a calendar page can display
         // its previous content while the network refresh runs.
         property string nextcloudCalendarCacheJson: ''
-        // Set when a feed is added in the RSS settings; the RSS page reloads.
+        // Written by the feed settings when a feed is added or removed, read
+        // by the news feeds page, which reloads once and clears it.
         property bool rssFeedChanged: false
         // Per-page configurations, indexed by the stable page uid and stored as
         // JSON because the settings backend does not serialise nested maps.
@@ -540,6 +784,43 @@ MainView {
 
     PageStack {
         id: pageStack
+        // Keyboard navigation for the whole launcher (audit: navigation
+        // 100 % clavier). Key events that no focused child consumes (text
+        // fields keep their arrows for the cursor) bubble up here from the
+        // focus scope of the launcher page (see listApp):
+        //   Left/Right : previous/next page (launcher pages only)
+        //   Up/Down    : open/close the settings bar
+        //   Escape     : close modal, then settings bar, then pushed page
+        Keys.onPressed: {
+            if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
+                // The launcher shows the root page: depth 0 in Lomiri's
+                // PageStack, the pushed pages start at 1.
+                if (launchermodular.activeModal || pageStack.depth > 0)
+                    return
+                if (event.key === Qt.Key_Left)
+                    view.decrementCurrentIndex()
+                else
+                    view.incrementCurrentIndex()
+                event.accepted = true
+            } else if (event.key === Qt.Key_Escape) {
+                if (launchermodular.activeModal) {
+                    launchermodular.activeModal.closeModal()
+                    event.accepted = true
+                } else if (bottomBarSettings.position > 0) {
+                    bottomBarSettings.close()
+                    event.accepted = true
+                } else if (pageStack.depth > 0) {
+                    pageStack.pop()
+                    event.accepted = true
+                }
+            }
+        }
+        // When a pushed page pops back to the launcher, its focus scope is
+        // destroyed with it and the arrows would die: give the focus back to
+        // the launcher page.
+        onDepthChanged: if (depth === 0)
+            Qt.callLater(function () { listApp.forceActiveFocus() })
+
         // The desktop title bar takes its height from the window, so that the
         // pages are never covered by it. On Ubuntu Touch it is invisible.
         anchors.topMargin: desktopTitleBar.visible ? desktopTitleBar.height : 0
@@ -584,6 +865,16 @@ MainView {
             Component.onCompleted: {
 
                 launchermodular.settings.fullScreen = false
+
+                // A corrupted settings file can store a colour property as
+                // an empty QColor variant ("@Variant(\0\0\0\x43)" with no
+                // payload in the .conf). It loads as a fully transparent
+                // colour, which makes every text bound to it invisible: the
+                // centred status messages (EmptyStateMessage) and the header
+                // simply rendered nothing. Restore the default instead of
+                // shipping an unreadable launcher.
+                if (launchermodular.settings.textColor.a <= 0)
+                    launchermodular.settings.textColor = "#FFFFFF"
 
                 // A desktop package must not keep the pablet paths of the
                 // click build: they do not exist and the pages stayed empty.
@@ -732,28 +1023,277 @@ MainView {
                 Rectangle {
                     id: listAppBackground
                     anchors.fill: parent
-                    color: launchermodular.settings.backgroundColor
+                    color: launchermodular.backgroundOverlayColor
                     opacity: launchermodular.settings.backgroundOpacity
 
                     // This colour layer is the overlay above a wallpaper, or
                     // the only application background when no image is
                     // selected. Its opacity therefore stays adjustable in
                     // every mode: it controls readability and how much of the
-                    // desktop shows through.
+                    // desktop shows through. In "color" mode it shows the
+                    // palette colour instead of the overlay colour.
                 }
 
                 Rectangle {
                     id: listApp
                     anchors.fill: parent
                     color: "transparent"
+                    // Holds the focus while nothing else needs it, so the key
+                    // handling of pageStack is reachable from the very first
+                    // key press (unhandled keys bubble up to it). The binding
+                    // lets Qt restore it when the window is (re)activated;
+                    // the explicit request covers the very first start.
+                    focus: true
+                    // Up/Down open and close the settings bar. Handled here,
+                    // on the focused item itself: the Lomiri Page above
+                    // consumes the vertical arrows before they bubble up.
+                    Keys.onUpPressed: {
+                        if (!launchermodular.activeModal && pageStack.depth === 0
+                                && !launchermodular.settings.fullScreen) {
+                            bottomBarSettings.open()
+                            event.accepted = true
+                        }
+                    }
+                    Keys.onDownPressed: {
+                        if (!launchermodular.activeModal
+                                && bottomBarSettings.position > 0) {
+                            bottomBarSettings.close()
+                            event.accepted = true
+                        }
+                    }
+                    Component.onCompleted: Qt.callLater(function () {
+                        listApp.forceActiveFocus()
+                    })
+                    // The pages of the stack are focus scopes that reset
+                    // their child focus when they load; the launcher arrows
+                    // and Tab would then reach nothing. Take the focus back
+                    // whenever the window has no focused item at all (never
+                    // steal it from a field the user is typing in).
+                    onActiveFocusChanged: {
+                        if (!activeFocus) {
+                            Qt.callLater(function () {
+                                var wnd = listApp.Window.window
+                                if (wnd && wnd.activeFocusItem === null
+                                        && !launchermodular.activeModal
+                                        && pageStack.depth === 0)
+                                    listApp.forceActiveFocus()
+                            })
+                        }
+                    }
 
                     /* ******************************** LES PAGES COMMENCE ICI ******************************** */
+                    // Gear of a page without Settings.qml: explains where a
+                    // configuration can be added (see components/NoSettingsDialog).
+                    Component {
+                        id: noPageSettingsDialog
+                        NoSettingsDialog {}
+                    }
+
+                    // Shared header of the launcher pages. A single instance
+                    // guarantees the same title style, the same action order
+                    // and the same gear position on every page. Pages provide
+                    // their title and actions through the optional contract
+                    // (headerTitle / headerActions); otherwise the title is
+                    // derived from the file name and only the gear is shown.
+                    // Home shows the gear alone, at the same place, so its
+                    // search bar keeps the full height.
+                    Item {
+                        id: pageHeader
+                        anchors {
+                            top: parent.top
+                            left: parent.left
+                            right: parent.right
+                        }
+                        // gu(2) top margin + gu(5) gear = gu(7): the content of
+                        // the pages starts exactly below this bar.
+                        height: launchermodular.pageHeaderHeight
+                        z: 3
+
+                        Label {
+                            id: pageHeaderTitle
+                            anchors {
+                                left: parent.left
+                                leftMargin: units.gu(2)
+                                right: pageHeaderActions.left
+                                rightMargin: units.gu(1)
+                                verticalCenter: pageGearButton.verticalCenter
+                            }
+                            visible: !launchermodular.currentPageIsHome
+                            text: launchermodular.currentPageTitle
+                            color: launchermodular.settings.textColor
+                            font.pixelSize: units.gu(2.2)
+                            font.bold: true
+                            elide: Text.ElideRight
+                        }
+
+                        // Page actions, in the order given by the page
+                        // contract, always to the left of the gear.
+                        Row {
+                            id: pageHeaderActions
+                            anchors {
+                                right: pageGearButton.left
+                                rightMargin: units.gu(1)
+                                verticalCenter: pageGearButton.verticalCenter
+                            }
+                            height: pageGearButton.height
+                            spacing: 0
+
+                            Repeater {
+                                model: launchermodular.currentPageActions
+
+                                delegate: Rectangle {
+                                    // gu(5) wide keeps room for the longest
+                                    // titles ("Nextcloud calendar"); the touch
+                                    // target is widened vertically instead (see
+                                    // the MouseArea below).
+                                    width: units.gu(5)
+                                    height: pageHeaderActions.height
+                                    color: "transparent"
+                                    activeFocusOnTab: true
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: modelData.name ? modelData.name : ""
+                                    Accessible.description: modelData.description
+                                                          ? modelData.description : ""
+                                    Keys.onReturnPressed: {
+                                        if (modelData.action)
+                                            modelData.action()
+                                    }
+                                    Keys.onSpacePressed: {
+                                        if (modelData.action)
+                                            modelData.action()
+                                    }
+
+                                    Icon {
+                                        anchors.centerIn: parent
+                                        visible: !modelData.text
+                                        width: units.gu(2.5)
+                                        height: width
+                                        name: modelData.icon ? modelData.icon : ""
+                                        color: modelData.enabled === false
+                                               ? "#80AEA79F"
+                                               : (modelData.activeColor
+                                                  ? modelData.activeColor
+                                                  : launchermodular.settings.textColor)
+                                    }
+
+                                    // Optional glyph fallback for actions whose
+                                    // themed icon is not guaranteed on every
+                                    // target (e.g. the help "?").
+                                    Label {
+                                        anchors.centerIn: parent
+                                        visible: !!modelData.text
+                                        text: modelData.text ? modelData.text : ""
+                                        color: modelData.enabled === false
+                                               ? "#80AEA79F"
+                                               : launchermodular.settings.textColor
+                                        font.pixelSize: units.gu(2.2)
+                                        font.bold: true
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        // The glyph cell is gu(5) tall; reaching
+                                        // the top of the reserved band adds
+                                        // gu(2) to the touch height without
+                                        // stealing clicks from the page below.
+                                        anchors.topMargin: -units.gu(2)
+                                        enabled: modelData.enabled !== false
+                                        onClicked: {
+                                            if (modelData.action)
+                                                modelData.action()
+                                        }
+                                    }
+
+                                    FocusFrame { target: parent; radiusGu: 0.4 }
+                                }
+                            }
+                        }
+
+                        // Settings gear of the current page. Fixed slot on
+                        // every page (and on Home): topMargin gu(2), size
+                        // gu(5), rightMargin gu(2). It is always there, so the
+                        // position never changes; a page without Settings.qml
+                        // dims it and opens a message explaining how to add a
+                        // configuration instead of a settings page.
+                        Rectangle {
+                            id: pageGearButton
+                            anchors {
+                                right: parent.right
+                                rightMargin: units.gu(2)
+                                top: parent.top
+                                topMargin: units.gu(2)
+                            }
+                            width: units.gu(5)
+                            height: units.gu(5)
+                            color: "transparent"
+                            visible: launchermodular.pagesReady
+                            opacity: launchermodular.contextGearVisible ? 1 : 0.4
+                            activeFocusOnTab: visible
+                            Accessible.role: Accessible.Button
+                            Accessible.name: i18n.tr("Page settings")
+                            Accessible.description: launchermodular.contextGearVisible
+                                                    ? i18n.tr("Open the configuration of this page")
+                                                    : i18n.tr("This page has no configuration yet")
+
+                            function openSettings() {
+                                if (launchermodular.contextGearVisible) {
+                                    launchermodular.openCurrentPageSettings()
+                                    return
+                                }
+                                var page = launchermodular.currentPage()
+                                if (!page)
+                                    return
+                                PopupUtils.open(noPageSettingsDialog, pageHeader, {
+                                    "pageDirectory": page.directory,
+                                    "pageFileName": page.name
+                                })
+                            }
+
+                            Icon {
+                                anchors.centerIn: parent
+                                name: "system-settings-symbolic"
+                                color: launchermodular.settings.textColor
+                                width: units.gu(2.5)
+                                height: units.gu(2.5)
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                // Same as the page actions: the touch target
+                                // covers the whole reserved band (gu(7) tall)
+                                // and reaches the window edge, while the icon
+                                // stays at its fixed spot.
+                                anchors.topMargin: -units.gu(2)
+                                anchors.rightMargin: -units.gu(1)
+                                onClicked: pageGearButton.openSettings()
+                            }
+
+                            Keys.onReturnPressed: openSettings()
+                            Keys.onSpacePressed: openSettings()
+
+                            FocusFrame {
+                                target: pageGearButton
+                                radiusGu: 1
+                            }
+
+                            // Initial state of the first displayed page: the
+                            // gear exists once the view is set up, but no
+                            // index change has fired yet.
+                            Component.onCompleted: Qt.callLater(launchermodular.refreshContextGear)
+                        }
+                    }
+
                     SwipeView {
                         id: view
                         // Display order: [clone of the last page, real pages…,
                         // clone of the first page]; starting at 1 shows the
                         // first real page.
                         currentIndex: 1
+                        // Full height: the shared header floats above the
+                        // pages (transparent background), and every page but
+                        // Home reserves its height at the top of its root.
+                        // Home keeps its search bar at the very top and only
+                        // shares the gear slot, so nothing jumps when paging.
                         anchors.fill: parent
                         interactive: !launchermodular.settings.fullScreen
 
@@ -764,6 +1304,7 @@ MainView {
                         // invisible and the swipe can wrap again.
                         onCurrentIndexChanged: {
                             launchermodular.rememberRealIndex()
+                            launchermodular.refreshContextGear()
                             if (launchermodular.pageCount <= 1)
                                 return
                             // Defer the jump: changing currentIndex while the
@@ -884,7 +1425,7 @@ MainView {
             Rectangle {
                 id: bottomBarLayout
                 color: "#111111"
-                height: units.gu(5)
+                height: launchermodular.bottomBarHeight
                 visible: !launchermodular.settings.fullScreen
 
                 anchors {
@@ -899,6 +1440,10 @@ MainView {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     color: "#E95420"
+                    // Drawn above the opaque three-dots button, which would
+                    // otherwise cut the accent line 5gu before the right edge.
+                    // It has no MouseArea: input still goes to the button.
+                    z: 2
                 }
 
                 MouseArea {
@@ -910,6 +1455,12 @@ MainView {
                        startMouseY = mouseY
                     }
                     onPositionChanged: {
+                        // Only while the button is held: a MouseArea also
+                        // reports hover moves, and crossing the bar with the
+                        // mouse wheel (or a pointer on a desktop) flipped a
+                        // page without anyone pressing anything.
+                        if (!pressed)
+                            return
                         var dx = mouseX - startMouseX
                         var dy = startMouseY - mouseY
                         if (dy > units.gu(2) && dy > Math.abs(dx)) {
@@ -936,20 +1487,57 @@ MainView {
                         count: launchermodular.pageCount
                         currentIndex: launchermodular.displayToReal(view.currentIndex)
                         interactive: false //= dont intercept press
+                        padding: 0
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: units.gu(2)
 
+                        // The icon of the current page sits on the axis of
+                        // the bar, the neighbours sliding on both sides: the
+                        // row stays centred as a whole, so the icon of the
+                        // last pages ended at the far right, under the
+                        // three-dots button, away from the thumb. The
+                        // indicator of QtQuick Controls 2 lays its delegates
+                        // out in a Row, one pitch apart (delegate width plus
+                        // spacing, padding zeroed above): shifting the row by
+                        // the pitch of everything before the current index
+                        // brings that delegate onto the centre. The ends of
+                        // the row may still reach under the opaque
+                        // three-dots button (pagesMenuButton), as before;
+                        // only the current icon matters and it is centred.
+                        readonly property real delegateWidth: units.gu(3)
+                        transform: Translate {
+                            x: indicator.width / 2
+                               - indicator.currentIndex * (indicator.delegateWidth + indicator.spacing)
+                               - indicator.delegateWidth / 2
+                            Behavior on x {
+                                NumberAnimation { duration: 150 }
+                            }
+                        }
+
                         delegate: Rectangle {
                             height: units.gu(4)
-                            width: units.gu(3)
+                            width: indicator.delegateWidth
                             color: "transparent"
+                            // Keyboard: Tab reaches the page icons, Enter or
+                            // Space selects the page.
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.PageTab
+                            Accessible.name: (index >= 0 && index < launchermodular.pageModel.count)
+                                             ? launchermodular.pageModel.get(index).name.split(".")[0]
+                                             : ""
+                            Keys.onReturnPressed: launchermodular.gotoRealPage(index)
+                            Keys.onSpacePressed: launchermodular.gotoRealPage(index)
+                            FocusFrame {
+                                target: parent
+                                radiusGu: 0.5
+                            }
                             Icon {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 anchors.verticalCenter: parent.verticalCenter
                                 source: (index >= 0 && index < launchermodular.pageModel.count)
                                         ? launchermodular.pageIcon(launchermodular.pageModel.get(index))
-                                        : "../assets/happy-full.svg"
+                                        : launchermodular.defaultPageIcon
                                 height: units.gu(2)
                                 width: units.gu(2)
                                 color: index === launchermodular.displayToReal(view.currentIndex) ? "#E95420" : "#FFFFFF"
@@ -975,7 +1563,7 @@ MainView {
                                         view.setCurrentIndex(launchermodular.realToDisplay(index));
                                         iconBottomBar.source = (index >= 0 && index < launchermodular.pageModel.count)
                                            ? launchermodular.pageIcon(launchermodular.pageModel.get(index))
-                                           : "../assets/happy-full.svg"
+                                           : launchermodular.defaultPageIcon
                                     }
                                 }
                             }
@@ -1005,6 +1593,7 @@ MainView {
                         width: units.gu(2)
                         height: units.gu(2)
                         name: "up"
+                        visible: Platform.isTouch
                     }
 
                     Text {
@@ -1012,7 +1601,9 @@ MainView {
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.horizontalCenter: parent.horizontalCenter
                         color: "darkgray"
-                        text: i18n.tr("Swipe up to configure the launcher")
+                        text: Platform.isTouch
+                              ? i18n.tr("Swipe up to configure the launcher")
+                              : i18n.tr("Drag up on the bottom bar to configure the launcher")
                     }
 
                     Icon {
@@ -1022,8 +1613,52 @@ MainView {
                         width: units.gu(2)
                         height: units.gu(2)
                         name: "up"
+                        visible: Platform.isTouch
                     }
 
+                }
+
+                // Page management button: three dots opening the pages modal
+                // (reorder, remove, add). The dots are drawn rather than taken
+                // from an icon theme: a "more vertical" symbolic icon is not
+                // guaranteed on every target.
+                Rectangle {
+                    id: pagesMenuButton
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    width: units.gu(5)
+                    // Same opaque surface as the bar: nothing may remain
+                    // visible under the dots, and it sits above the page
+                    // icons in the stacking order.
+                    color: "#111111"
+                    z: 1
+                    // Plain Rectangle: expose it to assistive technologies
+                    // like the button it is (audit U10).
+                    Accessible.role: Accessible.Button
+                    Accessible.name: i18n.tr("Manage pages")
+
+                    Column {
+                        anchors.centerIn: parent
+                        spacing: units.gu(0.2)
+                        Repeater {
+                            model: 3
+                            Rectangle {
+                                // Condensed dots: clearly smaller than the
+                                // gu(2) page icons, so the button reads as a
+                                // menu affordance, not as another page.
+                                width: units.gu(0.6)
+                                height: width
+                                radius: width / 2
+                                color: "#FFFFFF"
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: pagesModal.openModal()
+                    }
                 }
 
                 transform: Translate {
@@ -1067,6 +1702,9 @@ MainView {
                         bottomBarSettings.open()
                     }
                 }
+                // With the bar hidden, a plain click on the strip also opens
+                // it (no swipe needed with a mouse).
+                onClicked: bottomBarSettings.open()
             }
 
             // Settings bar of the bottom edge. A plain item and not a
@@ -1100,9 +1738,11 @@ MainView {
                     NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
                 }
 
+                // Same dark surface as the rest of the launcher (the former
+                // white background made the bar unreadable in the dark theme).
                 Rectangle {
                     anchors.fill: parent
-                    color: "white"
+                    color: "#111111"
                 }
 
                 // Swipe down on an empty part of the bar closes it; the entry
@@ -1128,6 +1768,7 @@ MainView {
                         height: parent.height
                         Layout.fillWidth: true
                         Layout.minimumWidth:units.gu(3)
+                        color: "transparent"
                         id: recAddIcon
                         Icon {
                             id: iconWidget
@@ -1144,7 +1785,8 @@ MainView {
                             horizontalAlignment: Text.AlignHCenter
                             width: parent.width
                             text: i18n.tr("Add custom icon")
-                            font.pointSize: units.gu(1)
+                            color: "#FFFFFF"
+                            font.pixelSize: units.gu(1)
                             wrapMode:Text.WordWrap
                         }
 
@@ -1161,6 +1803,7 @@ MainView {
                         height: parent.height
                         Layout.fillWidth: true
                         Layout.minimumWidth:units.gu(3)
+                        color: "transparent"
                         id: recPage
                         Icon {
                             id: iconPage
@@ -1177,7 +1820,8 @@ MainView {
                             horizontalAlignment: Text.AlignHCenter
                             width: parent.width
                             text: i18n.tr("Manage pages")
-                            font.pointSize: units.gu(1)
+                            color: "#FFFFFF"
+                            font.pixelSize: units.gu(1)
                             wrapMode:Text.WordWrap
                         }
 
@@ -1190,43 +1834,17 @@ MainView {
                         }
                     }
 
-                    Rectangle {
-                        height: parent.height
-                        Layout.fillWidth: true
-                        Layout.minimumWidth:units.gu(3)
-                        id: recSettings
-                        Icon {
-                            id: iconSettings
-                            anchors.horizontalCenter: recSettings.horizontalCenter
-                            anchors.top: recSettings.top
-                            anchors.topMargin: 6
-                            name: "system-settings-symbolic"
-                            height: units.gu(3)
-                            width: units.gu(3)
-                        }
-
-                        Text {
-                            anchors.top: iconSettings.bottom
-                            horizontalAlignment: Text.AlignHCenter
-                            width: parent.width
-                            text: i18n.tr("Configure Launcher")
-                            font.pointSize: units.gu(1)
-                            wrapMode:Text.WordWrap
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            onPressed: {
-                                pageStack.push(Qt.resolvedUrl("Settings.qml"))
-                                bottomBarSettings.close()
-                            }
-                        }
-                    }
+                    // No "Configure Launcher" entry any more: the global
+                    // Settings.qml page was removed. Developer mode moved to
+                    // the Home settings, and the "Dark background" switch was
+                    // dropped (it conflicted with the wallpaper and colour
+                    // background settings).
 
                     Rectangle {
                         height: parent.height
                         Layout.fillWidth: true
                         Layout.minimumWidth:units.gu(3)
+                        color: "transparent"
                         id: recFlashAuto
                         Icon {
                             id: iconAuto
@@ -1243,7 +1861,8 @@ MainView {
                             horizontalAlignment: Text.AlignHCenter
                             width: parent.width
                             text: i18n.tr("Autostart")
-                            font.pointSize: units.gu(1)
+                            color: "#FFFFFF"
+                            font.pixelSize: units.gu(1)
                             wrapMode:Text.WordWrap
                         }
 
@@ -1260,6 +1879,7 @@ MainView {
                         height: parent.height
                         Layout.fillWidth: true
                         Layout.minimumWidth:units.gu(3)
+                        color: "transparent"
                         id: recHelp
                         Icon {
                             id: iconHelp
@@ -1276,7 +1896,8 @@ MainView {
                             horizontalAlignment: Text.AlignHCenter
                             width: parent.width
                             text: i18n.tr("Help")
-                            font.pointSize: units.gu(1)
+                            color: "#FFFFFF"
+                            font.pixelSize: units.gu(1)
                             wrapMode:Text.WordWrap
                         }
 
@@ -1293,6 +1914,7 @@ MainView {
                         height: parent.height
                         Layout.fillWidth: true
                         Layout.minimumWidth:units.gu(3)
+                        color: "transparent"
                         id: recInfo
                         Icon {
                             id: iconAbout
@@ -1309,7 +1931,8 @@ MainView {
                             horizontalAlignment: Text.AlignHCenter
                             width: parent.width
                             text: i18n.tr("About")
-                            font.pointSize: units.gu(1)
+                            color: "#FFFFFF"
+                            font.pixelSize: units.gu(1)
                             wrapMode:Text.WordWrap
                         }
 
@@ -1326,6 +1949,26 @@ MainView {
             }
 
             /* ******************************** FIN DE LA BARRE EN BAS ******************************** */
+
+            // Modal de gestion des pages (bouton 3 points de la barre du bas).
+            // Déclaré après la barre de réglages pour la recouvrir.
+            PagesModal {
+                id: pagesModal
+                // Keyboard: while the modal is open it owns the focus, Escape
+                // closes it, and the global page-switch arrows stay inert.
+                focus: visible
+                Keys.onEscapePressed: {
+                    pagesModal.closeModal()
+                    event.accepted = true
+                }
+                onVisibleChanged: {
+                    launchermodular.activeModal = visible ? pagesModal : null
+                    // Give the focus back to the launcher so the arrows work
+                    // again after the modal closes.
+                    if (!visible)
+                        listApp.forceActiveFocus()
+                }
+            }
 
             Rectangle {
                 id: customIconDialogue
@@ -1364,10 +2007,15 @@ MainView {
                             width: parent.width-units.gu(4)
                             spacing: units.gu(2)
                             anchors.horizontalCenter: parent.horizontalCenter
+                            // Plain translated strings: the OptionSelector
+                            // delegate paints them with the theme's own text
+                            // colours. Wrapping them in <font color=…> froze a
+                            // palette value at creation time and put HTML inside
+                            // translatable strings.
                             property var modelCustom: [
-                              { title: "<font color=\""+Theme.palette.normal.backgroundText+"\">"+i18n.tr("Website")+"</font>", descr: "<font color=\""+Theme.palette.normal.baseText+"\">"+i18n.tr("Open this URL in the web browser")+"</font>", style:"website" },
-                              { title: "<font color=\""+Theme.palette.normal.backgroundText+"\">"+i18n.tr("Terminal command")+"</font>", descr: "<font color=\""+Theme.palette.normal.baseText+"\">"+i18n.tr("Run a command in a terminal")+"</font>", style:"terminal" },
-                              { title: "<font color=\""+Theme.palette.normal.backgroundText+"\">"+i18n.tr("Launch app")+"</font>", descr: "<font color=\""+Theme.palette.normal.baseText+"\">"+i18n.tr("Launch an app")+"</font>", style:"appid" }
+                              { title: i18n.tr("Website"), descr: i18n.tr("Open this URL in the web browser"), style:"website" },
+                              { title: i18n.tr("Terminal command"), descr: i18n.tr("Run a command in a terminal"), style:"terminal" },
+                              { title: i18n.tr("Launch app"), descr: i18n.tr("Launch an app"), style:"appid" }
                             ]
 
                             LomiriShape {
@@ -1403,15 +2051,20 @@ MainView {
                                 }
                             }
 
-                            TextField {
+                            // LauncherTextField, not a bare QtQuick.Controls
+                            // TextField: the Controls style is light and does
+                            // not follow the Lomiri theme, which made the text
+                            // (white in the dark theme) invisible on the light
+                            // field. The component carries its own dark surface,
+                            // readable on a light card as well as a dark one.
+                            LauncherTextField {
                                 id: appTitle
                                 width: parent.width
-                                color: Theme.palette.normal.backgroundText
                                 anchors {
                                     left: parent.left
                                     right: parent.right
                                 }
-                                placeholderText: i18n.tr("The <b>title</b> to be shown in the app list")
+                                placeholderText: i18n.tr("The title to be shown in the app list")
                             }
 
                             ListItem.ItemSelector {
@@ -1425,19 +2078,18 @@ MainView {
                                 }
                             }
 
-                            TextField {
+                            LauncherTextField {
                                 id: appAction
                                 width: parent.width
-                                color: Theme.palette.normal.backgroundText
                                 anchors {
                                     left: parent.left
                                     right: parent.right
                                 }
                                 inputMethodHints: Qt.ImhNoAutoUppercase
                                 placeholderText: {
-                                    if(typeIconCustom.model[typeIconCustom.selectedIndex].style === "website"){i18n.tr("<b>Action</b> example: ")+"https://forums.ubports.com/"}
-                                    else if(typeIconCustom.model[typeIconCustom.selectedIndex].style === "terminal"){i18n.tr("<b>Action</b> example: ")+"sudo reboot"}
-                                    else if(typeIconCustom.model[typeIconCustom.selectedIndex].style === "appid"){i18n.tr("<b>Action</b> example: ")+"dialer-app.desktop"}
+                                    if(typeIconCustom.model[typeIconCustom.selectedIndex].style === "website"){i18n.tr("Action, for example ")+"https://forums.ubports.com/"}
+                                    else if(typeIconCustom.model[typeIconCustom.selectedIndex].style === "terminal"){i18n.tr("Action, for example ")+"sudo reboot"}
+                                    else if(typeIconCustom.model[typeIconCustom.selectedIndex].style === "appid"){i18n.tr("Action, for example ")+"dialer-app.desktop"}
                                     else ""
                                 }
                             }

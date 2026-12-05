@@ -9,10 +9,28 @@ Rectangle {
     id: musicPlayer
     visible: false
     height: currentSongName.length > 0 ? units.gu(16) : units.gu(11)
-    color: "#111111"
+    // No opaque surface any more: the player takes the same translucent wash as
+    // the entry bars, so the wallpaper of Home keeps showing through.
+    color: "transparent"
     anchors.left: parent.left
     anchors.right: parent.right
+    // Docked directly on the bottom of the page area: that area already ends
+    // at the top of the launcher's bottom bar (Main.qml, the background
+    // rectangle is anchored « bottom: bottomBarLayout.top » when the bar is
+    // visible), so no margin is needed to stay clear of it — an extra
+    // bottomMargin of bottomBarHeight doubled the reservation and detached
+    // the player from the orange border (maintainer report). In full screen
+    // the page area reaches the window bottom and the player follows it.
     anchors.bottom: parent.bottom
+
+    // The wash is a Rectangle behind the content: setting the opacity on
+    // musicPlayer itself would also dim its labels and buttons.
+    Rectangle {
+        anchors.fill: parent
+        color: launchermodular.settings.backgroundColor
+        opacity: launchermodular.entryBarWashOpacity
+        radius: launchermodular.entryBarRadius
+    }
 
     property var playlist: []
     property int currentIndex: -1

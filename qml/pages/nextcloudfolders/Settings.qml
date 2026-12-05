@@ -134,7 +134,7 @@ Page {
         leadingActionBar.actions: [
             Action {
                 iconName: "back"
-                text: "Back"
+                text: i18n.tr("Back")
                 onTriggered: {
                     pageSettingsNextcloudFolders.saveConfig()
                     pageStack.pop()
@@ -214,8 +214,11 @@ Page {
                     LauncherTextField {
                         id: appPasswordField
                         width: parent.width
-                        echoMode: TextInput.Password
+                        rightPadding: units.gu(4)
+                        // The eye (inside the field, right) toggles clear text.
+                        echoMode: appPasswordReveal.shown ? TextInput.Normal : TextInput.Password
                         inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
+                        PasswordReveal { id: appPasswordReveal }
                     }
                     Label {
                         width: parent.width

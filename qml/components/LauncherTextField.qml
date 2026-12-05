@@ -22,6 +22,8 @@ QControls.TextField {
     selectionColor: "#E95420"
     selectedTextColor: "#FFFFFF"
     selectByMouse: true
+    // Keyboard navigation: Tab must be able to stop on every form field.
+    activeFocusOnTab: true
     leftPadding: units.gu(1)
     rightPadding: units.gu(1)
     implicitHeight: units.gu(4.5)

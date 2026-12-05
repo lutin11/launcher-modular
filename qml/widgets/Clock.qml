@@ -31,6 +31,12 @@ Item {
                 clockNumeric.updateNow();
             }
             // private:
+            // The dial is a 600 px PNG and the hands are 10 x 300 px strips,
+            // drawn in a circle of about 16 gu: the widget only ever shrinks
+            // them. Qt scales with nearest neighbour unless asked, which cut
+            // the ring into steps and broke the hands into dashes. Linear
+            // filtering with mipmaps is what makes the downscaled art smooth,
+            // and it costs nothing here (the textures are already uploaded).
             Image {
                 id: clockFace
                 width: parent.width
@@ -40,6 +46,8 @@ Item {
                 } else {
                   "clock/assets/black-face"+launchermodular.settings.backgroundAnalogHours+".png"
                 }
+                smooth: true
+                mipmap: true
             }
 
             Image {
@@ -48,6 +56,8 @@ Item {
                 width: parent.width/60
                 height: parent.height/3.448275862
                 source: "clock/assets/hour.png"
+                smooth: true
+                mipmap: true
                 transform: Rotation {
                     id: hourRotation
                     angle: (clock.hours * 30)+((clock.minutes * 6)/12)
@@ -67,6 +77,8 @@ Item {
             Image {
                 id: minuteHand
                 source: "clock/assets/minute.png"
+                smooth: true
+                mipmap: true
                 x: parent.width/2.033898305; y: parent.height/6.451612903
                 width: parent.width/60
                 height: parent.height/2.714932127
