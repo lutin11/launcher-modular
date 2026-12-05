@@ -179,7 +179,11 @@ Item {
 
         xhr.onreadystatechange = function() {
             if (xhr.readyState !== XMLHttpRequest.DONE) return
-            loading = false
+            // Root properties are addressed through the id inside this
+            // callback: an unqualified write can land on the read-only QML
+            // global object ("Invalid write to global property", seen in
+            // the field at this line).
+            nextcloudFolders.loading = false
 
             if (xhr.status === 207) {
                 var entries = parseWebDavEntries(xhr.responseText, path)
@@ -187,13 +191,13 @@ Item {
                 for (var i = 0; i < entries.length; i++) {
                     folderModel.append(entries[i])
                 }
-                currentPath = path
+                nextcloudFolders.currentPath = path
             } else if (xhr.status === 401) {
-                errorMessage = i18n.tr("Authentication failed. Check username/app password.")
+                nextcloudFolders.errorMessage = i18n.tr("Authentication failed. Check username/app password.")
             } else if (xhr.status === 0) {
-                errorMessage = i18n.tr("Network error. Check server URL and connectivity.")
+                nextcloudFolders.errorMessage = i18n.tr("Network error. Check server URL and connectivity.")
             } else {
-                errorMessage = i18n.tr("Error %1 while loading folder.").arg(xhr.status)
+                nextcloudFolders.errorMessage = i18n.tr("Error %1 while loading folder.").arg(xhr.status)
             }
         }
 
@@ -296,15 +300,15 @@ Item {
                 if (Terminalaccess.writeBytes(cachePath, xhr.response)) {
                     var updated = pendingDownloadedFiles.slice()
                     updated.push({ name: file.name, localPath: cachePath })
-                    pendingDownloadedFiles = updated
+                    nextcloudFolders.pendingDownloadedFiles = updated
                 } else {
-                    errorMessage = i18n.tr("Failed to save %1 locally.").arg(file.name)
+                    nextcloudFolders.errorMessage = i18n.tr("Failed to save %1 locally.").arg(file.name)
                 }
             } else {
-                errorMessage = i18n.tr("Failed to download %1 (error %2).").arg(file.name).arg(xhr.status)
+                nextcloudFolders.errorMessage = i18n.tr("Failed to download %1 (error %2).").arg(file.name).arg(xhr.status)
             }
 
-            downloadMessage = i18n.tr("Downloading %1/%2...").arg(index + 2).arg(queue.length)
+            nextcloudFolders.downloadMessage = i18n.tr("Downloading %1/%2...").arg(index + 2).arg(queue.length)
             downloadNextFile(queue, index + 1)
         }
         xhr.send()
