@@ -857,7 +857,7 @@ Item {
                 anchors.top: parent.top
                 anchors.topMargin: units.gu(0.8)
                 text: i18n.tr("All day")
-                color: "#AEA79F"
+                color: calendarPage.inkAlpha(0.65)
                 font.pixelSize: units.gu(1.2)
             }
 
@@ -940,7 +940,7 @@ Item {
                             width: calendarPage.weekGutterWidth - units.gu(0.8)
                             horizontalAlignment: Text.AlignRight
                             text: Qt.formatTime(new Date(2020, 0, 1, index, 0))
-                            color: "#AEA79F"
+                            color: calendarPage.inkAlpha(0.65)
                             font.pixelSize: units.gu(1.1)
                         }
                     }
@@ -1021,7 +1021,7 @@ Item {
                 width: units.gu(10)
                 wrapMode: Text.NoWrap
                 elide: Text.ElideRight
-                color: "#AEA79F"
+                color: calendarPage.inkAlpha(0.65)
                 text: allDay ? i18n.tr("All day")
                              : Qt.formatTime(new Date(start))
                                + " – " + Qt.formatTime(new Date(end))
@@ -1041,7 +1041,7 @@ Item {
                     width: parent.width
                     elide: Text.ElideRight
                     fontSize: "x-small"
-                    color: "#AEA79F"
+                    color: calendarPage.inkAlpha(0.65)
                     visible: text.length > 0
                     text: location
                 }
@@ -1063,7 +1063,7 @@ Item {
         verticalAlignment: Text.AlignVCenter
         visible: calendarPage.viewMode === 0 && dayView.count === 0
         text: i18n.tr("No events for this day")
-        color: "#AEA79F"
+        color: calendarPage.inkAlpha(0.65)
         wrapMode: Text.WordWrap
         z: 1
     }

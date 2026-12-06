@@ -1486,6 +1486,26 @@ MainView {
                     }
 
                     onExited: {indicator.spacing = units.gu(2)}
+                }
+
+                // Window through which the page icons are seen: from the left
+                // edge of the bar to the opaque three-dots button. The row is
+                // no longer recentred on the current page: the icons stay put
+                // and the current icon travels along the row; the row only
+                // starts sliding once that icon reaches the right edge (when
+                // advancing) or the left edge (when going back), where it then
+                // stays pinned. The icon of the current page is therefore
+                // always fully visible, and Home sits on the left edge by
+                // default. (Audit U10 note: the delegates remain keyboard and
+                // screen-reader reachable.)
+                Item {
+                    id: iconsViewport
+                    anchors.left: parent.left
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    anchors.right: pagesMenuButton.left
+                    clip: true
+                    onWidthChanged: indicator.keepCurrentVisible()
 
                     PageIndicator {
                         id: indicator
@@ -1496,28 +1516,31 @@ MainView {
                         currentIndex: launchermodular.displayToReal(view.currentIndex)
                         interactive: false //= dont intercept press
                         padding: 0
-                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: units.gu(2)
 
-                        // The icon of the current page sits on the axis of
-                        // the bar, the neighbours sliding on both sides: the
-                        // row stays centred as a whole, so the icon of the
-                        // last pages ended at the far right, under the
-                        // three-dots button, away from the thumb. The
-                        // indicator of QtQuick Controls 2 lays its delegates
+                        // The indicator of QtQuick Controls 2 lays its delegates
                         // out in a Row, one pitch apart (delegate width plus
-                        // spacing, padding zeroed above): shifting the row by
-                        // the pitch of everything before the current index
-                        // brings that delegate onto the centre. The ends of
-                        // the row may still reach under the opaque
-                        // three-dots button (pagesMenuButton), as before;
-                        // only the current icon matters and it is centred.
+                        // spacing, padding zeroed above). scrollX is the shift of
+                        // that row: it is kept inside the band of values under
+                        // which the current delegate remains fully visible, and
+                        // is otherwise left untouched, which yields exactly the
+                        // travel-then-slide behaviour described above.
                         readonly property real delegateWidth: units.gu(3)
+                        readonly property real pitch: delegateWidth + spacing
+                        property real scrollX: 0
+                        function keepCurrentVisible() {
+                            var min = currentIndex * pitch + delegateWidth - iconsViewport.width
+                            var max = currentIndex * pitch
+                            scrollX = Math.min(Math.max(scrollX, min), max)
+                        }
+                        onCurrentIndexChanged: keepCurrentVisible()
+                        onCountChanged: keepCurrentVisible()
+                        Component.onCompleted: keepCurrentVisible()
+
                         transform: Translate {
-                            x: indicator.width / 2
-                               - indicator.currentIndex * (indicator.delegateWidth + indicator.spacing)
-                               - indicator.delegateWidth / 2
+                            x: -indicator.scrollX
                             Behavior on x {
                                 NumberAnimation { duration: 150 }
                             }

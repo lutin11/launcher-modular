@@ -16,6 +16,15 @@ Item {
     property string pageUid: ""
     property string pageName: ""
 
+    // The grid draws over the launcher background, which may be light: the
+    // former hard-coded white grid lines and labels were nearly invisible
+    // on a white background (maintainer report). Draw with the ink the
+    // widgets use instead, as on the Nextcloud calendar page.
+    readonly property color pageInk: launchermodular.backgroundTextColor
+    function inkAlpha(a) {
+        return Qt.rgba(pageInk.r, pageInk.g, pageInk.b, a)
+    }
+
     // Shared header contract (see Main.qml).
     readonly property string headerTitle: i18n.tr("TVHeadend")
     readonly property var headerActions: [
@@ -381,7 +390,7 @@ Item {
         height: visible ? units.gu(4) : 0
         verticalAlignment: Text.AlignVCenter
         text: tvheadend.statusText
-        color: tvheadend.statusIsError ? "#E95420" : "#AEA79F"
+        color: tvheadend.statusIsError ? "#E95420" : tvheadend.inkAlpha(0.65)
         // The configuration messages are longer than the phone width: let them
         // wrap on two lines instead of being cut after a few words.
         wrapMode: Text.WordWrap
@@ -456,8 +465,8 @@ Item {
                             Item {
                                 width: tvheadend.hourWidth
                                 height: tvheadend.headerHeight
-                                Label { anchors.centerIn: parent; text: tvheadend.timeLabel(index); color: "#AEA79F"; font.pixelSize: units.gu(1.3) }
-                                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: units.dp(1); color: "#33FFFFFF" }
+                                Label { anchors.centerIn: parent; text: tvheadend.timeLabel(index); color: tvheadend.inkAlpha(0.65); font.pixelSize: units.gu(1.3) }
+                                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: units.dp(1); color: tvheadend.inkAlpha(0.28) }
                             }
                         }
                     }
@@ -471,7 +480,7 @@ Item {
                                 width: parent.width
                                 height: tvheadend.rowHeight
                                 property var channelData: modelData
-                                Rectangle { anchors.fill: parent; color: index % 2 === 0 ? "#0DFFFFFF" : "transparent" }
+                                Rectangle { anchors.fill: parent; color: index % 2 === 0 ? tvheadend.inkAlpha(0.05) : "transparent" }
                                 Repeater {
                                     model: channelRow.channelData.programs
                                     Rectangle {
@@ -483,7 +492,7 @@ Item {
                                         color: modelData.dvrState.indexOf("recording") === 0 ? "#7A3030"
                                                : modelData.dvrState.indexOf("scheduled") === 0 ? "#604A20"
                                                : (index % 2 === 0 ? "#394A5A" : "#4A3940")
-                                        border.width: units.dp(1); border.color: "#33FFFFFF"
+                                        border.width: units.dp(1); border.color: tvheadend.inkAlpha(0.28)
                                         Label {
                                             anchors.fill: parent; anchors.margins: units.gu(0.5)
                                             text: modelData.title; color: "#FFFFFF"; elide: Text.ElideRight
