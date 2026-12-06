@@ -680,6 +680,9 @@ MainView {
         // Hide desktop entries whose Icon could not be resolved to a real
         // image file (the app grid would otherwise show generic placeholders).
         property bool showOnlyIconApps: false
+        // Home application grid: false lists every application in one grid,
+        // true groups them by application type (Internet, Office, Graphics…).
+        property bool homeAppsGrouped: false
 
         property string folderMusic: MySettings.getMusicLocation()
         property string folderVideo: MySettings.getVideoLocation()
@@ -1095,8 +1098,8 @@ MainView {
                     // their title and actions through the optional contract
                     // (headerTitle / headerActions); otherwise the title is
                     // derived from the file name and only the gear is shown.
-                    // Home shows the gear alone, at the same place, so its
-                    // search bar keeps the full height.
+                    // Home is the exception: its search bar carries the gear
+                    // at its right end, so the header shows nothing there.
                     Item {
                         id: pageHeader
                         anchors {
@@ -1210,11 +1213,14 @@ MainView {
                         }
 
                         // Settings gear of the current page. Fixed slot on
-                        // every page (and on Home): topMargin gu(2), size
-                        // gu(5), rightMargin gu(2). It is always there, so the
-                        // position never changes; a page without Settings.qml
-                        // dims it and opens a message explaining how to add a
-                        // configuration instead of a settings page.
+                        // every page: topMargin gu(2), size gu(5), rightMargin
+                        // gu(2). It is always there, so the position never
+                        // changes; a page without Settings.qml dims it and
+                        // opens a message explaining how to add a
+                        // configuration instead of a settings page. Home has
+                        // its own gear, docked at the right of its search bar
+                        // (qml/pages/Home.qml), so the header hides this one
+                        // there: one gear per screen, always the same gesture.
                         Rectangle {
                             id: pageGearButton
                             anchors {
@@ -1227,6 +1233,7 @@ MainView {
                             height: units.gu(5)
                             color: "transparent"
                             visible: launchermodular.pagesReady
+                                     && !launchermodular.currentPageIsHome
                             opacity: launchermodular.contextGearVisible ? 1 : 0.4
                             activeFocusOnTab: visible
                             Accessible.role: Accessible.Button
@@ -1292,8 +1299,9 @@ MainView {
                         // Full height: the shared header floats above the
                         // pages (transparent background), and every page but
                         // Home reserves its height at the top of its root.
-                        // Home keeps its search bar at the very top and only
-                        // shares the gear slot, so nothing jumps when paging.
+                        // Home keeps its search bar at the very top and docks
+                        // its settings gear inside that bar, so nothing jumps
+                        // when paging.
                         anchors.fill: parent
                         interactive: !launchermodular.settings.fullScreen
 

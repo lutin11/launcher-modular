@@ -189,6 +189,29 @@ SettingsPage {
                                    !launchermodular.settings.showOnlyIconApps
                     }
                 }
+
+                // Second display mode of the application grid (maintainer
+                // request): one list of every application, or one section per
+                // application type. Empty types are not shown.
+                RowLayout {
+                    width: parent.width
+                    spacing: units.gu(1)
+
+                    Label {
+                        text: i18n.tr("Group applications by type")
+                        color: "#FFFFFF"
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
+                        wrapMode: Text.WordWrap
+                    }
+
+                    Switch {
+                        checked: launchermodular.settings.homeAppsGrouped
+                        Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
+                        onClicked: launchermodular.settings.homeAppsGrouped =
+                                   !launchermodular.settings.homeAppsGrouped
+                    }
+                }
             }
         }
     }

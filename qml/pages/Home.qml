@@ -137,15 +137,82 @@ Item {
     // The app grid can hide entries whose icon could not be resolved to a
     // real file. The inventory contains many such entries on desktop.
     property bool onlyIconApps: launchermodular.settings.showOnlyIconApps
+    // Optional display mode (maintainer request): instead of one grid with
+    // every application, one grid per application type. Declared in the
+    // Settings block of Main.qml and switched in the Home settings.
+    property bool groupedApps: launchermodular.settings.homeAppsGrouped
     // Original indexes into AppHandler.appsinfo, so the grid model stays a
     // simple array of integers rather than QObject pointers.
     property var visibleAppIndexes: []
+    // Grouped view: [{ title, indexes }] in display order, without the
+    // empty types.
+    property var appSections: []
+
+    // The "Categories" key of the .desktop files (semicolon separated,
+    // freedesktop names) mapped to the sections of the grid. One list for
+    // the display order and for the matching: an application joins the
+    // first section whose keyword appears, so the noisy generic keywords
+    // (Utility, System, Settings…) are tested last. Without a known
+    // category — the custom icons of the settings included — the
+    // application falls into "Other".
+    readonly property var appSectionsDef: [
+        { title: i18n.tr("Internet"),
+          keys: ["Network", "WebBrowser", "Email", "News", "Chat",
+                 "InstantMessaging", "FileTransfer", "Feed", "Dialup",
+                 "RemoteAccess", "WebConference", "WebTV"] },
+        { title: i18n.tr("Office"),
+          keys: ["Office", "WordProcessor", "Spreadsheet", "Presentation",
+                 "Database", "Finance", "Calendar", "ContactManagement",
+                 "ProjectManagement", "Publishing", "Agenda", "Dictionary"] },
+        { title: i18n.tr("Graphics"),
+          keys: ["Graphics", "2DGraphics", "3DGraphics", "VectorGraphics",
+                 "RasterGraphics", "Photography", "3DModeling", "Viewer",
+                 "Scan"] },
+        { title: i18n.tr("Sound & Video"),
+          keys: ["AudioVideo", "Audio", "Music", "Video", "Player",
+                 "Recording", "Sequencer", "Midi", "Tuner",
+                 "AudioVideoEditing", "DJ"] },
+        { title: i18n.tr("Development"),
+          keys: ["Development", "IDE", "Debugger", "Compiler",
+                 "VersionControl", "RevisionControl", "GUIDesigner",
+                 "Profiling", "Translation"] },
+        { title: i18n.tr("Science"),
+          keys: ["Science", "Math", "DataVisualization",
+                 "ArtificialIntelligence", "Astronomy", "Biology",
+                 "Chemistry", "Geography", "Geoscience", "Physics",
+                 "Electricity", "Electronics", "Medicine"] },
+        { title: i18n.tr("Education"),
+          keys: ["Education", "Teaching", "Student"] },
+        { title: i18n.tr("Documentation"),
+          keys: ["Documentation", "Help", "Guides", "Manpages"] },
+        { title: i18n.tr("Utilities"),
+          keys: ["Utility", "Utilities", "System", "Settings", "FileTools",
+                 "FileManager", "TextEditor", "Archiving", "Compression",
+                 "TerminalEmulator", "Calculator", "Clock", "Monitor",
+                 "Security", "Accessibility"] },
+        { title: i18n.tr("Other"), keys: [] }
+    ]
 
     function hasUsableIcon(app) {
         if (!app || !app.icon)
             return false
         return app.icon.charAt(0) === "/"
                 && (app.icon.endsWith(".png") || app.icon.endsWith(".svg"))
+    }
+
+    // Index in appSectionsDef of the section an application belongs to.
+    function sectionForApp(app) {
+        if (!app)
+            return home.appSectionsDef.length - 1
+        var cats = ";" + (app.getProp("Categories") || "") + ";"
+        for (var s = 0; s < home.appSectionsDef.length; s++) {
+            var keys = home.appSectionsDef[s].keys
+            for (var k = 0; k < keys.length; k++) {
+                if (cats.indexOf(";" + keys[k] + ";") !== -1)
+                    return s
+            }
+        }
+        return home.appSectionsDef.length - 1
     }
 
     function refreshVisibleApps() {
@@ -156,9 +223,35 @@ Item {
                 indexes.push(appIndex)
         }
         visibleAppIndexes = indexes
+        refreshAppSections(indexes)
+    }
+
+    // Rebuilt with the visible indexes each time the inventory changes: the
+    // search temp-filter removes entries from AppHandler.appsinfo and fires
+    // appinfoChanged, so a type emptied by the search disappears with it.
+    function refreshAppSections(indexes) {
+        if (!groupedApps) {
+            appSections = []
+            return
+        }
+        var buckets = ({})
+        for (var i = 0; i < indexes.length; i++) {
+            var bucket = sectionForApp(AppHandler.appsinfo[indexes[i]])
+            if (!buckets[bucket])
+                buckets[bucket] = []
+            buckets[bucket].push(indexes[i])
+        }
+        var sections = []
+        for (var s = 0; s < appSectionsDef.length; s++) {
+            if (buckets[s] && buckets[s].length > 0)
+                sections.push({ "title": appSectionsDef[s].title,
+                                "indexes": buckets[s] })
+        }
+        appSections = sections
     }
 
     onOnlyIconAppsChanged: refreshVisibleApps()
+    onGroupedAppsChanged: refreshVisibleApps()
 
     Connections {
         target: AppHandler
@@ -310,10 +403,11 @@ Item {
                     left: parent.left
                     right: parent.right
                     leftMargin: units.gu(2)
-                    // Reserve the corner for the settings gear of the shared
-                    // header (Main.qml), which floats above this page at that
-                    // exact slot on every page.
-                    rightMargin: launchermodular.pagesReady ? units.gu(8) : units.gu(2)
+                    // The settings gear used to float in the header corner
+                    // above this row: on scroll it drifted away from the bar
+                    // and hung over the app grid. It is now docked inside the
+                    // bar (homeSettingsGear), so no corner is reserved.
+                    rightMargin: units.gu(2)
                 }
 
                 // Same surface as every other entry bar (see the entryBar*
@@ -411,7 +505,7 @@ Item {
                     id: iconWebSearch
                     visible: false
                     anchors {
-                        right: search.right
+                        right: homeSettingsGear.left
                         rightMargin: units.gu(1)
                         leftMargin: units.gu(1)
                     }
@@ -429,6 +523,39 @@ Item {
                             }
 
                         }
+                    }
+                }
+
+                // Settings gear of the Home page, docked at the right end of
+                // the search bar (maintainer request): it follows the bar
+                // when the page scrolls instead of floating alone in the
+                // header corner. Home always ships a Settings.qml, so the
+                // gear is always active; the header keeps its gear for the
+                // other pages (Main.qml hides it on Home).
+                Item {
+                    id: homeSettingsGear
+                    anchors {
+                        right: parent.right
+                        rightMargin: units.gu(1)
+                        verticalCenter: parent.verticalCenter
+                    }
+                    width: units.gu(3)
+                    height: width
+                    Accessible.role: Accessible.Button
+                    Accessible.name: i18n.tr("Page settings")
+                    Accessible.description: i18n.tr("Open the configuration of this page")
+
+                    Icon {
+                        anchors.fill: parent
+                        name: "system-settings-symbolic"
+                        color: launchermodular.settings.textColor
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        // Touch target around gu(5) inside the gu(5) bar.
+                        anchors.margins: units.gu(-1)
+                        onClicked: launchermodular.openCurrentPageSettings()
                     }
                 }
 
@@ -553,7 +680,8 @@ Item {
 
             Item {
                 id: listColumnApps
-                height: gview.contentHeight
+                height: home.groupedApps ? groupedAppsColumn.height
+                                         : gview.contentHeight
                 width: parent.width
                 anchors {
                     left: parent.left
@@ -640,21 +768,19 @@ Item {
                     }
                 }
 
-                GridView {
-                    id: gview
-                    anchors.fill: parent
+                // Shared cell metrics: the flat grid and the grids of the
+                // grouped view lay the icons out identically.
+                property real iconbasesize: units.gu(10)*launchermodular.settings.iconSize
+                readonly property real cellW: Math.floor(width/Math.floor(width/iconbasesize))
 
-                    cellHeight: iconbasesize+units.gu(5)
-                    property real iconbasesize: units.gu(10)*launchermodular.settings.iconSize
-                    cellWidth: Math.floor(width/Math.floor(width/iconbasesize))
-
-                    focus: true
-                    model: home.visibleAppIndexes
-                    interactive: false
-
-                    delegate: Item {
-                        width: gview.cellWidth
-                        height: gview.iconbasesize
+                // One application cell (icon, shape, dialogs, labels), used
+                // as the delegate of the flat grid and of every section grid
+                // of the grouped view.
+                Component {
+                    id: appCell
+                    Item {
+                        width: listColumnApps.cellW
+                        height: listColumnApps.iconbasesize
                         property int appIndex: modelData
                         property var app: AppHandler.appsinfo[appIndex]
 
@@ -827,8 +953,68 @@ Item {
                             color: launchermodular.settings.textColor
                          }
 
-                    }// delegate
+                    }// appCell
+                }
 
+                // Flat mode: every visible application in one grid.
+                GridView {
+                    id: gview
+                    anchors {
+                        top: parent.top
+                        left: parent.left
+                        right: parent.right
+                    }
+                    height: contentHeight
+                    visible: !home.groupedApps
+
+                    cellHeight: listColumnApps.iconbasesize+units.gu(5)
+                    cellWidth: listColumnApps.cellW
+
+                    focus: true
+                    model: home.visibleAppIndexes
+                    interactive: false
+                    delegate: appCell
+                }
+
+                // Grouped mode: one title and one grid per application type
+                // (maintainer request). The model only carries the non-empty
+                // types, rebuilt with the visible indexes, so a type emptied
+                // by the search disappears together with it.
+                Column {
+                    id: groupedAppsColumn
+                    anchors {
+                        top: parent.top
+                        left: parent.left
+                        right: parent.right
+                    }
+                    visible: home.groupedApps
+                    spacing: units.gu(1.5)
+
+                    Repeater {
+                        model: home.appSections
+
+                        Column {
+                            width: groupedAppsColumn.width
+                            spacing: units.gu(0.5)
+
+                            Label {
+                                text: modelData.title
+                                color: launchermodular.settings.textColor
+                                font.pixelSize: units.gu(1.8)
+                                font.bold: true
+                            }
+
+                            GridView {
+                                width: parent.width
+                                height: contentHeight
+                                cellHeight: listColumnApps.iconbasesize+units.gu(5)
+                                cellWidth: listColumnApps.cellW
+                                model: modelData.indexes
+                                interactive: false
+                                delegate: appCell
+                            }
+                        }
+                    }
                 }
 
                 Repeater {
