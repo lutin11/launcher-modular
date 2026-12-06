@@ -403,10 +403,10 @@ Item {
                     left: parent.left
                     right: parent.right
                     leftMargin: units.gu(2)
-                    // The settings gear used to float in the header corner
-                    // above this row: on scroll it drifted away from the bar
-                    // and hung over the app grid. It is now docked inside the
-                    // bar (homeSettingsGear), so no corner is reserved.
+                    // The settings gear sits at the right end of this row
+                    // (homeSettingsGear), beside the bar rather than in the
+                    // header corner: it follows the bar when the page scrolls.
+                    // No corner is reserved above this row.
                     rightMargin: units.gu(2)
                 }
 
@@ -414,12 +414,20 @@ Item {
                 // properties in Main.qml): a translucent wash of the page
                 // background colour, no outline, one shared radius. The solid
                 // near-black pill it replaces hid the wallpaper of Home.
+                // The pill stops where the gear begins (maintainer request):
+                // the gear is beside the bar, not inside it.
                 Rectangle {
                     id: searchBackground
                     color: launchermodular.settings.backgroundColor
                     opacity: launchermodular.entryBarWashOpacity
                     radius: launchermodular.entryBarRadius
-                    anchors.fill: parent
+                    anchors {
+                        left: parent.left
+                        top: parent.top
+                        bottom: parent.bottom
+                        right: homeSettingsGear.left
+                        rightMargin: units.gu(1)
+                    }
                 }
                 ThemedIcon {
                     id: iconSearch
@@ -526,9 +534,10 @@ Item {
                     }
                 }
 
-                // Settings gear of the Home page, docked at the right end of
-                // the search bar (maintainer request): it follows the bar
-                // when the page scrolls instead of floating alone in the
+                // Settings gear of the Home page, at the right end of the
+                // search bar row but outside the bar itself (maintainer
+                // request): the bar is shortened up to the gear. It still
+                // scrolls with the row instead of floating alone in the
                 // header corner. Home always ships a Settings.qml, so the
                 // gear is always active; the header keeps its gear for the
                 // other pages (Main.qml hides it on Home).
