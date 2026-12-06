@@ -179,23 +179,41 @@ SettingsPage {
                         Accessible.name: model.rss_uri
                     }
 
-                    Button {
-                        color: "#C7162B"
-                        text: i18n.tr("Delete")
-                        iconName: "edit-delete"
-                        Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
-                        Accessible.name: i18n.tr("Delete this feed")
-                        Accessible.description: i18n.tr("%1 will no longer be read.").arg(model.rss_uri)
-                        activeFocusOnTab: true
+                    // Trash icon only, not a full Lomiri Button: the button
+                    // with its "Delete" label ate the whole row width and the
+                    // address disappeared (maintainer report). Same compact
+                    // pattern as the delete of the page management.
+                    Item {
+                        id: feedDelete
 
-                        onClicked: {
-                            // remove() takes the row index, not the database id:
-                            // the former call passed rssList.model.id, which is
-                            // nothing, so nothing was ever deleted.
-                            RssModel.remove(index)
-                            // Tell the page one feed is gone: without the flag it
-                            // keeps showing the articles of the removed feed.
-                            launchermodular.settings.rssFeedChanged = true
+                        Layout.preferredWidth: units.gu(3)
+                        Layout.preferredHeight: units.gu(3)
+                        Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
+
+                        Icon {
+                            anchors.centerIn: parent
+                            width: units.gu(2)
+                            height: units.gu(2)
+                            name: "edit-delete"
+                            color: "#C7162B"
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            // Touch target up to gu(5) without moving the
+                            // icon (audit U5).
+                            anchors.margins: units.gu(-1)
+                            Accessible.name: i18n.tr("Delete this feed")
+                            Accessible.description: i18n.tr("%1 will no longer be read.").arg(model.rss_uri)
+                            onClicked: {
+                                // remove() takes the row index, not the database id:
+                                // the former call passed rssList.model.id, which is
+                                // nothing, so nothing was ever deleted.
+                                RssModel.remove(index)
+                                // Tell the page one feed is gone: without the flag it
+                                // keeps showing the articles of the removed feed.
+                                launchermodular.settings.rssFeedChanged = true
+                            }
                         }
                     }
                 }
