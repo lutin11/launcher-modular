@@ -3,7 +3,7 @@
 
 Name:           launchermodular
 Version:        2.5.0
-Release:        29%{?dist}
+Release:        30%{?dist}
 Summary:        Alternative full-screen launcher for Ubuntu Touch / Lomiri
 
 License:        GPL-3.0-or-later
@@ -72,6 +72,23 @@ install -Dpm0644 launchermodular.svg \
 %{_datadir}/icons/hicolor/scalable/apps/launchermodular.svg
 
 %changelog
+* Sun Dec 06 2026 Launcher Modular <noreply@example.com> - 2.5.0-30
+- Bottom bar: the row of page icons no longer recentres on the current page.
+  Home sits on the left edge by default; when advancing, the selected icon
+  travels to the right while the other icons stay put, and the row only
+  slides once the selected icon reaches the right limit (the three-dots
+  button), where it stays pinned so the icon of the current page is always
+  visible. Mirrored behaviour when going back (pinned to the left edge, and
+  back to Home with the row on the left edge again). The row is clipped to
+  the window between the left edge and the three-dots button.
+- Light theme: the Nextcloud files, TV guide and TVHeadend pages drew their
+  texts, grid lines and outlines in hard white, invisible on a light
+  background; they now follow the widget ink (pageInk/inkAlpha), like the
+  Nextcloud calendar page, whose remaining grey labels (week-view hour
+  gutter, location, empty messages) follow the same ink.
+- Nextcloud files: the list showed only the icon and the name. The PROPFIND
+  now requests getlastmodified and each row shows the last modification date
+  on its right (omitted when the server does not provide the property).
 * Sun Dec 06 2026 Launcher Modular <noreply@example.com> - 2.5.0-29
 - Home: a new setting, "Group applications by type", presents the grid as
   one section per freedesktop category (Internet, Office, Graphics, Sound

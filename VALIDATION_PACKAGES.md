@@ -1294,3 +1294,30 @@ dans le RPM : `appearanceInk`, `backgroundTextColor`,
   `b8cd0d978ae2b7838657fdbea1744a95b3436ccef81248e8223c8e7abbf5dcba`,
   AppImage `70a90183cb530ae4144c82bf1cb1c29227884113e001a406100c8b5f852c172a`,
   `.click` `9ca439dc395b640903881fe418d3d00b050b2f2ee1c7e2b664e4302ca5768f34`.
+- **2026-12-06 (midi)** — **Barre du bas + lisibilité fond clair** — commit
+  `c7ea601` : la barre du bas ne centre plus le rang d'icônes (l'icône de la
+  page courante voyage vers la droite sans que les autres bougent, puis le
+  rang glisse pour la garder épinglée à la limite droite, miroir vers la
+  gauche, Home au bord gauche par défaut ; rang tronqué par la fenêtre
+  formée par le bouton trois-points) ; pages Nextcloud files, TV guide et
+  TVHeadend dessinées à l'encre du thème au lieu du blanc dur (grilles,
+  contours, libellés, flèches) ; derniers libellés gris du calendrier
+  Nextcloud à la même encre ; la liste Nextcloud files affiche désormais la
+  date de dernière modification (`getlastmodified` dans le PROPFIND).
+  **RPM `2.5.0-30`** construit dans `out/` depuis l'AppImage du jour ;
+  `%changelog` et `Release: 30` corrects ; `getlastmodified` et
+  `keepCurrentVisible` vérifiés dans le `Main.qml` et le
+  `NextcloudFolders.qml` embarqués. Reconstruits aussi : AppImage et
+  `.click` arm64.
+  Vérifications : `qmllint` sans erreur ; comportement de la barre validé
+  par simulation de la logique de bornage ; l'app démarre avec ce build en
+  `clickable desktop` sans erreur QML (logs conteneur propres). **Pas de
+  capture fond clair** : la session X du poste de développement est tombée
+  en cours de validation (`XGetImage` en BadMatch, xauth tronqué) ; le
+  rendu clair des trois pages et le glissement de la barre restent à
+  confirmer visuellement. Non testé dans le RPM lui-même (pas de session
+  desktop Mageia) ; tactile et rotation à valider sur l'appareil.
+  Empreintes actuelles : RPM
+  `ec8ec27927c3fbbcc393b77f549ec877c2d0459d428320f2a1b4b2ca8dee81ed`,
+  AppImage `5a0a6b5c2c90e48c35722d3a864fd7527b380fe596878db4edd553764b19e0cb`,
+  `.click` `e766f56b13b7641537a5e40ffba9e28c0368db95dd073b111226e51d56e91999`.
