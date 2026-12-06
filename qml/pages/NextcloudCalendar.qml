@@ -29,6 +29,16 @@ Item {
     property int viewMode: 2       // 0 day, 1 week, 2 month, 3 year
     property date currentDate: new Date()
 
+    // Ink of the page's own chrome (mode buttons, grid lines, day numbers).
+    // The former hard-coded whites were invisible on a light overlay or a
+    // white background (maintainer report); this follows the colour the
+    // widgets already use, so the grid and the unselected mode buttons read
+    // on every appearance.
+    readonly property color pageInk: launchermodular.backgroundTextColor
+    function inkAlpha(a) {
+        return Qt.rgba(pageInk.r, pageInk.g, pageInk.b, a)
+    }
+
     // Account of this page, stored in the page data (pageIndex injected by
     // Main.qml). The global settings are the fallback for pages created
     // before per-page configuration existed.
@@ -625,12 +635,15 @@ Item {
                 width: (modeBar.width - units.gu(1.5)) / 4
                 height: modeBar.height
                 radius: units.gu(0.4)
-                color: calendarPage.viewMode === index ? "#E95420" : "#33ffffff"
+                color: calendarPage.viewMode === index ? "#E95420" : calendarPage.inkAlpha(0.14)
+                border.width: calendarPage.viewMode === index ? 0 : 1
+                border.color: calendarPage.viewMode === index ? "transparent"
+                                                              : calendarPage.inkAlpha(0.4)
 
                 Label {
                     anchors.centerIn: parent
                     text: modelData
-                    color: "#ffffff"
+                    color: calendarPage.viewMode === index ? "#ffffff" : calendarPage.pageInk
                     fontSize: "small"
                 }
                 MouseArea {
@@ -698,8 +711,8 @@ Item {
                     id: monthCell
                     width: monthView.width / 7
                     height: units.gu(6)
-                    color: modelData.inMonth ? "#22ffffff" : "transparent"
-                    border.color: "#33ffffff"
+                    color: modelData.inMonth ? calendarPage.inkAlpha(0.06) : "transparent"
+                    border.color: calendarPage.inkAlpha(0.28)
                     border.width: 1
 
                     // Two event titles at most, in a ListModel: a Repeater fed
@@ -734,7 +747,7 @@ Item {
                         anchors.margins: units.gu(0.3)
                         text: modelData.day.getDate()
                         fontSize: "x-small"
-                        color: modelData.inMonth ? launchermodular.settings.textColor : "#88ffffff"
+                        color: modelData.inMonth ? launchermodular.settings.textColor : calendarPage.inkAlpha(0.45)
                     }
 
                     Column {
@@ -835,7 +848,7 @@ Item {
 
             Rectangle {
                 anchors.fill: parent
-                color: "#10FFFFFF"
+                color: calendarPage.inkAlpha(0.05)
             }
 
             Label {
@@ -903,7 +916,7 @@ Item {
                         color: calendarPage.sameDay(calendarPage.weekDayDate(index), new Date())
                                ? "#12E95420" : "transparent"
                         border.width: 1
-                        border.color: "#18FFFFFF"
+                        border.color: calendarPage.inkAlpha(0.22)
                     }
                 }
 
@@ -919,7 +932,7 @@ Item {
                             x: calendarPage.weekGutterWidth
                             width: parent.width - calendarPage.weekGutterWidth
                             height: 1
-                            color: "#22FFFFFF"
+                            color: calendarPage.inkAlpha(0.15)
                         }
 
                         Label {
@@ -1087,7 +1100,7 @@ Item {
                             width: units.gu(1.4)
                             height: units.gu(1.4)
                             color: calendarPage.eventsForDay(modelData.day).length > 0 ? "#E95420" : "transparent"
-                            border.color: modelData.inMonth ? "#44ffffff" : "transparent"
+                            border.color: modelData.inMonth ? calendarPage.inkAlpha(0.3) : "transparent"
                             border.width: 1
                             MouseArea {
                                 anchors.fill: parent

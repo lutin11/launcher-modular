@@ -30,39 +30,41 @@ Item {
             onMinutesChanged: {
                 clockNumeric.updateNow();
             }
-            // private:
-            // The dial is a 600 px PNG and the hands are 10 x 300 px strips,
-            // drawn in a circle of about 16 gu: the widget only ever shrinks
-            // them. Qt scales with nearest neighbour unless asked, which cut
-            // the ring into steps and broke the hands into dashes. Linear
-            // filtering with mipmaps is what makes the downscaled art smooth,
-            // and it costs nothing here (the textures are already uploaded).
+            // The dial is a 600 px PNG, drawn in a circle of about 16 gu: the
+            // widget only ever shrinks it. Linear filtering with mipmaps is
+            // what makes the downscaled art smooth.
+            //
+            // The colour of the ring follows the ink of the widgets
+            // (backgroundTextColor), not the raw background colour: with a
+            // light overlay or a white background the dark face is the only
+            // one the eye can see, and the former test on "#000000" picked
+            // the white face on every background but the black one.
             Image {
                 id: clockFace
                 width: parent.width
                 height: parent.height
-                source: if(launchermodular.settings.backgroundColor == "#000000") {
-                  "clock/assets/white-face"+launchermodular.settings.backgroundAnalogHours+".png"
-                } else {
-                  "clock/assets/black-face"+launchermodular.settings.backgroundAnalogHours+".png"
-                }
+                source: launchermodular.backgroundTextColor.r > 0.5
+                        ? "clock/assets/white-face" + launchermodular.settings.backgroundAnalogHours + ".png"
+                        : "clock/assets/black-face" + launchermodular.settings.backgroundAnalogHours + ".png"
                 smooth: true
                 mipmap: true
             }
 
-            Image {
+            // The hands are plain colour strips: drawn as rectangles instead
+            // of 10 x 300 px images, they carry no texture to pixelate when
+            // shrunk and rotated, at any screen density.
+            Rectangle {
                 id: hourHand
-                x: parent.width/2.0408; y: parent.height/4.285714286
-                width: parent.width/60
-                height: parent.height/3.448275862
-                source: "clock/assets/hour.png"
-                smooth: true
-                mipmap: true
+                width: Math.max(units.dp(1.5), clock.width / 55)
+                height: clock.height / 3.448275862
+                x: (clock.width - width) / 2
+                y: clock.height / 2 - height
+                color: "#DC3B3B"
                 transform: Rotation {
                     id: hourRotation
                     angle: (clock.hours * 30)+((clock.minutes * 6)/12)
-                    origin.x: clock.width/120
-                    origin.y: clock.height/3.658536585
+                    origin.x: hourHand.width / 2
+                    origin.y: hourHand.height
 
                     Behavior on angle {
                         SpringAnimation {
@@ -74,19 +76,18 @@ Item {
                 }
             }
 
-            Image {
+            Rectangle {
                 id: minuteHand
-                source: "clock/assets/minute.png"
-                smooth: true
-                mipmap: true
-                x: parent.width/2.033898305; y: parent.height/6.451612903
-                width: parent.width/60
-                height: parent.height/2.714932127
+                width: Math.max(units.dp(1.5), clock.width / 55)
+                height: clock.height / 2.714932127
+                x: (clock.width - width) / 2
+                y: clock.height / 2 - height
+                color: "#DC3B3B"
                 transform: Rotation {
                     id: minuteRotation
                     angle: clock.minutes * 6
-                    origin.x: clock.width/120
-                    origin.y: clock.height/2.843601896
+                    origin.x: minuteHand.width / 2
+                    origin.y: minuteHand.height
                     Behavior on angle {
                         SpringAnimation {
                             spring: 2
