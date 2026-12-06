@@ -352,20 +352,62 @@ void AppHandler::resolveThemedIcons()
         resolveThemedIcon(app);
 }
 
+void AppHandler::adoptBorrowed(AppInfo *app)
+{
+    // The object belongs to QML: forget it as soon as it is destroyed so no
+    // list keeps a dangling pointer, and never delete it from here.
+    _qmlOwned.insert(app);
+    connect(app, &QObject::destroyed, this, [this](QObject *obj) {
+        AppInfo *app = static_cast<AppInfo*>(obj);
+        // Nettoyage silencieux : emettre ici executerait les liaisons QML
+        // pendant la destruction en cours de l'AppInfo. Les flux qui
+        // suppriment des entrees (dialogue Remove, rafraichissement)
+        // declenchent eux-memes appinfoChanged juste apres.
+        _qmlOwned.remove(app);
+        _appinfos.removeAll(app);
+        _fav_appinfos.removeAll(app);
+        _hideByFilter.removeAll(app);
+    });
+}
+
+void AppHandler::releaseApp(AppInfo *app)
+{
+    if (_qmlOwned.remove(app))
+        return;   // QML owns it: dropping the reference is all we may do
+    delete app;
+}
+
+void AppHandler::releaseAll(QList<AppInfo*> &list)
+{
+    // Take the entries out before destroying anything: the destroyed() hook
+    // of a borrowed AppInfo removes it from the live lists.
+    const QList<AppInfo*> entries = list;
+    list.clear();
+    for (AppInfo *app : entries)
+        releaseApp(app);
+}
+
 void AppHandler::append_appinfo(QQmlListProperty<AppInfo> *list, AppInfo *appinfo)
 {
     AppHandler *appinfoBoard = qobject_cast<AppHandler*>(list->object);
     if(appinfo) {
       appinfoBoard->_appinfos.append(appinfo);
+      appinfoBoard->adoptBorrowed(appinfo);
       emit appinfoBoard->appinfoChanged();
     }
 }
 AppInfo* AppHandler::at_appinfo(QQmlListProperty<AppInfo> *list, int index) {
     AppHandler *apphandler = qobject_cast<AppHandler*>(list->object);
+    // A borrowed AppInfo destroyed by QML drops out of the list at once, but
+    // a QML binding can still evaluate an index from before that moment.
+    if (index < 0 || index >= apphandler->_appinfos.size())
+        return nullptr;
     return apphandler->_appinfos.at(index);
 }
 AppInfo* AppHandler::at_fav_appinfo(QQmlListProperty<AppInfo> *list, int index) {
     AppHandler *apphandler = qobject_cast<AppHandler*>(list->object);
+    if (index < 0 || index >= apphandler->_fav_appinfos.size())
+        return nullptr;
     return apphandler->_fav_appinfos.at(index);
 }
 int AppHandler::count_appinfo(QQmlListProperty<AppInfo> *list) {
@@ -378,15 +420,17 @@ int AppHandler::count_fav_appinfo(QQmlListProperty<AppInfo> *list) {
 }
 void AppHandler::clear_appinfo(QQmlListProperty<AppInfo> *list) {
     AppHandler *apphandler = qobject_cast<AppHandler*>(list->object);
-    qDeleteAll(apphandler->_appinfos);
-    apphandler->_appinfos.clear();
+    apphandler->releaseAll(apphandler->_appinfos);
     emit apphandler->appinfoChanged();
 }
 void AppHandler::reload() {
-    qDeleteAll(_fav_appinfos);
-    _fav_appinfos.clear();
-    qDeleteAll(_appinfos);
-    _appinfos.clear();
+    releaseAll(_fav_appinfos);
+    releaseAll(_appinfos);
+    // Les entrées masquées par tempFilter pointent vers le même inventaire :
+    // sans ce nettoyage elles resteraient en mémoire (ou reviendraient dans
+    // un inventaire reconstruit).
+    releaseAll(_hideByFilter);
+    _filtering = false;
     loadAppsInfo();
 }
 void AppHandler::reloadFav() {
@@ -419,7 +463,7 @@ void AppHandler::permaFilter(const QString& key, const QString& regexp) {
     AppInfo* appinfo = _appinfos[i];
     auto localQRegularExpression = QRegularExpression(regexp);
     if(appinfo->haveProp(key) && !appinfo->getProp(key).contains(localQRegularExpression)) {
-			delete _appinfos.takeAt(i);
+			releaseApp(_appinfos.takeAt(i));
 		}
 		else
 			i++;

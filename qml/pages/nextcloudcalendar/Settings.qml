@@ -663,10 +663,14 @@ Page {
                                     anchors.rightMargin: units.gu(1)
                                     anchors.verticalCenter: parent.verticalCenter
                                     height: parent.height
-                                    echoMode: TextInput.Password
+                                    rightPadding: units.gu(4)
+                                    // The eye (inside the field, right) toggles
+                                    // clear text; Paste and Clear stay outside.
+                                    echoMode: appPasswordReveal.shown ? TextInput.Normal : TextInput.Password
                                     inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
                                     selectByMouse: true
                                     onTextChanged: pageSettingsCalendar.storeFields()
+                                    PasswordReveal { id: appPasswordReveal }
                                 }
                                 Button {
                                     id: pastePasswordButton

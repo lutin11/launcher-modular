@@ -29,7 +29,7 @@ class XWindowAttributes(ctypes.Structure):
 class XImage(ctypes.Structure):
     _fields_ = [("width", ctypes.c_int), ("height", ctypes.c_int),
                 ("xoffset", ctypes.c_int), ("format", ctypes.c_int),
-                ("data", ctypes.c_char_p), ("byte_order", ctypes.c_int),
+                ("data", ctypes.c_void_p), ("byte_order", ctypes.c_int),
                 ("bitmap_unit", ctypes.c_int), ("bitmap_bit_order", ctypes.c_int),
                 ("bitmap_pad", ctypes.c_int), ("depth", ctypes.c_int),
                 ("bytes_per_line", ctypes.c_int), ("bits_per_pixel", ctypes.c_int),

@@ -210,7 +210,8 @@ tableau des sections suivantes reste un **journal de contrôle** : une coche
 ## 1. Pages (12)
 
 Chaque page a sa page de réglages `pages/<nom>/Settings.qml`, atteinte par
-« Gérer les pages » → carte de la page.
+l'engrenage de la page (en haut à droite) ou par « Gérer les pages » → carte de
+la page.
 
 | # | Page | Page de réglages | .click | .deb | AppImage | Points à contrôler |
 |---|---|---|---|---|---|---|
@@ -1221,3 +1222,117 @@ le provider manque).
   vide). En-têtes de concurrence et UID/href vérifiés dans le journal du mock.
   Reste : CRUD par l'interface (clics de dialogue, F8), vrai Nextcloud, audit
   page/widget des paquets.
+- **2026-12-05** — **RPM `2.5.0-28`** construit dans `out/`
+  (`launchermodular-2.5.0-28.mga10.x86_64.rpm`, sha256
+  `628446c8c8460f4d2a640a26a53e092e2a43aa7bb10a48cdaf517cbd41880302`,
+  59,8 Mo) avec la recette du `README.md` : AppImage d'abord
+  (`Launcher_Modular-2.5.0-x86_64.AppImage`, sha256
+  `9b4271edad601829f908f046ab8901edc5537fe05cebb5443672af3b65ffdd3b`), puis
+  `build-rpm.sh` dans `mageia:10`. Contenu vérifié dans le paquet : theme
+  d'icônes de repli `share/icons/hicolor` porté à 53 SVG, dont `find.svg` et
+  les deux `toolkit_chevron-*-1gu` qui manquaient sur le poste du mainteneur ;
+  `%changelog` et `Release: 28` corrects. Le paquet a été reconstruit le 2026-12-05 après la
+deuxième itération « Appearance » (la carte entière porte le fond, texte
+adaptatif) puis après la fusion des réglages d'opacité (plus aucun curseur
+grisé, « Colour opacity » unique en mode couleur unie), après le centrage
+de l'icône courante dans la barre du bas et le player musique collé à la
+bordure, puis après le correctif TVHeadend (`NetworkHelper` répondant aux
+défis Digest — l'authentification Digest est la seule que TVHeadend accepte) ;
+empreintes actuelles : RPM
+`2129814d11d7303c6b2d97d3fb006c9cc6f6b087fa4f20cfdd69d991f2cab4b6`, AppImage
+`61a02ce42c662f070ea69a8cd8a5922df516ce3a2e571ec06fb041e42e295de1`. Vérifié
+dans le RPM : `appearanceInk`, `backgroundTextColor`,
+`Colour opacity`, la marge supprimée de `MusicPlayer.qml` et les symboles
+`AuthNetworkAccessManager` de `libNetworkHelper.so` bien présents. Comportement **non testé ici dans le
+  RPM** (pas de session desktop Mageia) : les trois nouveaux réglages
+  d'apparence (aperçu, reset, mode clair) l'ont été en `clickable desktop`, le
+  rendu des chevrons et de la loupe sur la machine du mainteneur reste à
+  confirmer avec ce paquet.
+- **2026-12-05 (fin de soirée)** — **RPM `2.5.0-28` reconstruit avec le
+  correctif complet TVHeadend** (commit `1a2fb01`) : guide EPG via le filtre
+  temporel (`sort=start` + `filter`, TVHeadend lit `start` comme une
+  pagination — d'où « No programme found »), fin de l'en-tête Basic
+  préventif qui rendait l'authentification Digest aléatoire (« Authentication
+  failed » intermittent), message explicite en 403 sur Enregistrements
+  (utilisateur sans droit DVR), garde sur un `textColor` corrompu dans le
+  `.conf` (variante QColor vide → texte totalement invisible : c'était la
+  cause de l'onglet Enregistrements « vierge ») et fin du changement de page
+  au simple survol de la barre du bas. Le correctif NextcloudFolders
+  (`07f8bc9`) est embarqué. Vérifié sur le serveur réel en `clickable
+  desktop` : guide de 12 chaînes affiché, séquence guide → enregistrements
+  sans 401 parasite, message centré « The server refused: this user cannot
+  access recordings. » en blanc. Reconstruit aussi : `.click` arm64.
+  Empreintes actuelles : RPM
+  `c1e74e98767449e19e50c4115b7796d79bcdeece460cd8c9b65318d55b265097`,
+  AppImage `5a0cc82f7572e80b421d641f5081ccc130390cb29dd9809e80b310e4f560f780`,
+  `.click` `cf52fa9b474b1635722f6a3fabcc0781fad90063a115e87a29d37a31cf384241`.
+  Vérifié dans le RPM dépaqueté : `sort=start` et le message 403 dans
+  `TvHeadend.qml`, la garde du texte dans `Main.qml`. Non testé dans le RPM
+  lui-même (pas de session desktop Mageia) : comportement TVHeadend vérifié
+  en `clickable desktop` uniquement.
+
+- **2026-12-06** — **Ergonomie UI (liste du 6 déc.)** — commits `23cfc5a`
+  (accueil groupé par type + engrenage dans la barre de recherche), `082a24c`
+  (éditeur Kodi déplacé de la modale vers la page de réglages, style
+  calendrier Nextcloud ; `InstanceEditor.qml` supprimé), `70bb11b` (corbeille
+  compacte en bout de ligne dans les réglages RSS) et `f3f9c08` (thème clair :
+  cadran d'horloge choisi selon l'encre des widgets, aiguilles en rectangles
+  rouges, boutons Jour/Semaine/Mois/Année et grille du calendrier Nextcloud
+  dessinés à l'encre du thème).
+  **RPM `2.5.0-29`** construit dans `out/` depuis l'AppImage du jour ;
+  `%changelog` et `Release: 29` corrects, `pages/kodi/Settings.qml` présent et
+  `pages/kodi/InstanceEditor.qml` absent de l'archive. Reconstruits aussi :
+  AppImage et `.click` arm64. Vérifié en `clickable desktop` (thème sombre et
+  clair, XSendEvent) : vue groupée par sections, engrenage de l'accueil dans
+  la barre, carte « New Kodi configuration » inline (dont le flux `+ Add a
+  configuration`), corbeille RSS compacte, cadran et aiguilles nets sur fond
+  clair, boutons de mode et grille du calendrier visibles sur fond clair. Le
+  `.deb` de `out/` est ancien (2026-12-02) et n'inclut pas ces changements.
+  Non testé dans le RPM lui-même (pas de session desktop Mageia) ; rendu
+  tactile et rotation à valider sur l'appareil.
+  Empreintes actuelles : RPM
+  `b8cd0d978ae2b7838657fdbea1744a95b3436ccef81248e8223c8e7abbf5dcba`,
+  AppImage `70a90183cb530ae4144c82bf1cb1c29227884113e001a406100c8b5f852c172a`,
+  `.click` `9ca439dc395b640903881fe418d3d00b050b2f2ee1c7e2b664e4302ca5768f34`.
+- **2026-12-06 (midi)** — **Barre du bas + lisibilité fond clair** — commit
+  `c7ea601` : la barre du bas ne centre plus le rang d'icônes (l'icône de la
+  page courante voyage vers la droite sans que les autres bougent, puis le
+  rang glisse pour la garder épinglée à la limite droite, miroir vers la
+  gauche, Home au bord gauche par défaut ; rang tronqué par la fenêtre
+  formée par le bouton trois-points) ; pages Nextcloud files, TV guide et
+  TVHeadend dessinées à l'encre du thème au lieu du blanc dur (grilles,
+  contours, libellés, flèches) ; derniers libellés gris du calendrier
+  Nextcloud à la même encre ; la liste Nextcloud files affiche désormais la
+  date de dernière modification (`getlastmodified` dans le PROPFIND).
+  **RPM `2.5.0-30`** construit dans `out/` depuis l'AppImage du jour ;
+  `%changelog` et `Release: 30` corrects ; `getlastmodified` et
+  `keepCurrentVisible` vérifiés dans le `Main.qml` et le
+  `NextcloudFolders.qml` embarqués. Reconstruits aussi : AppImage et
+  `.click` arm64.
+  Vérifications : `qmllint` sans erreur ; comportement de la barre validé
+  par simulation de la logique de bornage ; l'app démarre avec ce build en
+  `clickable desktop` sans erreur QML (logs conteneur propres). **Pas de
+  capture fond clair** : la session X du poste de développement est tombée
+  en cours de validation (`XGetImage` en BadMatch, xauth tronqué) ; le
+  rendu clair des trois pages et le glissement de la barre restent à
+  confirmer visuellement. Non testé dans le RPM lui-même (pas de session
+  desktop Mageia) ; tactile et rotation à valider sur l'appareil.
+  Empreintes actuelles : RPM
+  `ec8ec27927c3fbbcc393b77f549ec877c2d0459d428320f2a1b4b2ca8dee81ed`,
+  AppImage `5a0a6b5c2c90e48c35722d3a864fd7527b380fe596878db4edd553764b19e0cb`,
+  `.click` `e766f56b13b7641537a5e40ffba9e28c0368db95dd073b111226e51d56e91999`.
+- **2026-12-06 (après-midi)** — **Engrenage hors de la barre de recherche**
+  — commit `6b9d09a` : sur Home, la pill de recherche s'arrête désormais à
+  l'engrenage, qui siège à sa droite, hors de la barre (il continue de
+  suivre le défilement de la rangée). Vérifié en `clickable desktop` sur
+  fond clair (capture : la pill finit avant l'icône, placeholder élidé).
+  **RPM `2.5.0-31`** construit dans `out/` depuis l'AppImage du jour ;
+  `%changelog` et `Release: 31` corrects ; l'ancrage
+  `right: homeSettingsGear.left` de la pill est présent dans le
+  `Home.qml` embarqué. Reconstruits aussi : AppImage et `.click` arm64.
+  Non testé dans le RPM lui-même (pas de session desktop Mageia) ; rendu
+  tactile et rotation à valider sur l'appareil.
+  Empreintes actuelles : RPM
+  `da23b6b78d418fa8a7220f35df82e6d90f74c9dedf5c42fb3ac9b8523dfa4ba0`,
+  AppImage `73dc35eae8bcff625ee6b1619dc78e166713bc04a10d3c5899f8952897ff572a`,
+  `.click` `1ddeb347b78e88486a46742f214848ba3b428f6de81720685f7ef37df9d08a0f`.

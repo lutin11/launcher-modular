@@ -13,16 +13,88 @@ import "../helpers/UrlGuard.js" as UrlGuard
 
 Item {
     id: _mainFeed
+    anchors.fill: parent
+    // Leave room for the shared header (see Main.qml).
+    anchors.topMargin: launchermodular.pageHeaderHeight
 
     clip: true
+
+    // Shared header contract (see Main.qml).
+    readonly property string headerTitle: i18n.tr("News feeds")
+    readonly property var headerActions: [
+        { icon: "reload", name: i18n.tr("Reload"),
+          enabled: !_mainFeed.refreshing,
+          activeColor: _mainFeed.refreshing ? "#80AEA79F" : "#E95420",
+          action: function() { _mainFeed.updateFeed() } }
+    ]
 
     property var model: RssModel.itemModel
     property var refreshing: cachedHttpRequestInstance.waitingForResults
     property var currentSearch: null
     property var currentSection: null
     property var channelsList: []
-    property bool isFeeds: false
+
+    // The models used to read a feed are created without a parent, and each of
+    // them keeps a connection to the function that reads it, which refers back
+    // to the model: the pair only dies when the garbage collector breaks the
+    // cycle. When the page is destroyed while a response is on its way — the
+    // SwipeView destroys and recreates its neighbours while a direction key is
+    // held — the model can still be alive with a context that is not, and
+    // QtQuick.XmlListModel then dereferences a null engine and the launcher
+    // crashes (docs/KNOWN_ISSUES.md §2.8). Every model is therefore tracked
+    // here and released by the page, and a response that arrives after the
+    // page is gone finds nothing.
+    property var openModels: []
+
+    function trackModel(model) {
+        _mainFeed.openModels = _mainFeed.openModels.concat([model])
+        return model
+    }
+
+    // Cancel the reply first, then release the model: aborting the request is
+    // what keeps Qt from delivering a response to an object being destroyed.
+    // Being in the list, or not, is what says whether a model was released
+    // already: a handler can call this again while it is still running.
+    function releaseModel(model) {
+        var rest = _mainFeed.openModels.slice()
+        var index = rest.indexOf(model)
+
+        if (index === -1) return
+
+        rest.splice(index, 1)
+        _mainFeed.openModels = rest
+
+        model.source = ""
+        model.xml = ""
+        model.destroy()
+    }
+
+    Component.onDestruction: {
+        var models = _mainFeed.openModels.slice()
+
+        for (var i = 0; i < models.length; ++i)
+            _mainFeed.releaseModel(models[i])
+
+        _mainFeed.openModels = []
+    }
+
+    // Derived state, not an imperative flag: the former assignment scheme left
+    // the empty state visible when updateFeed() was re-entered while a request
+    // was still running (early return set isFeeds to false after the articles
+    // of the first pass had already been appended), and the asynchronous
+    // db.transaction of buildModel() missed the feeds on first display.
+    readonly property bool isFeeds: model ? model.count > 0 : false
     property bool completed: false
+
+    // Refresh policy, set in qml/pages/rss/Settings.qml: the switch decides
+    // between a timed reload and a reload the user asks for, the interval says
+    // how often. Read from appSettings rather than copied, so that changing
+    // either in the settings page is taken into account by a page that is
+    // already alive.
+    readonly property bool autoRefreshEnabled: appSettings.rssAutoRefresh === true
+    readonly property int refreshMinutes:
+        appSettings.rssRefreshMinutes > 0 ? appSettings.rssRefreshMinutes : 15
+    readonly property int refreshIntervalMs: refreshMinutes * 60000
 
     function feedCount() {
         return RssModel.itemModel ? RssModel.itemModel.count : 0
@@ -36,11 +108,19 @@ Item {
         completed = true
         if (feedCount() > 0)
             _mainFeed.updateFeed()
+        // The feeds are read asynchronously: with none counted yet the timer
+        // stays off here and is armed by the sorting timer, once the articles
+        // of the first pass have arrived.
+        scheduleAutoRefresh()
     }
 
     onVisibleChanged: {
-        if (!visible || !completed)
+        if (!visible || !completed) {
+            // Hidden: nothing to fetch in the background.
+            if (!visible)
+                autoRefreshTimer.stop()
             return
+        }
         // A page shown for the first time may have been created before the
         // feeds were stored: read them again, then load them once.
         if (feedCount() === 0)
@@ -55,6 +135,7 @@ Item {
             _mainFeed.updateFeed()
             launchermodular.settings.rssFeedChanged = false
         }
+        scheduleAutoRefresh()
     }
 
     Component {
@@ -102,8 +183,49 @@ Item {
             if (DEBUG_MODE) console.log("Timer Sorting..")
 
             feedList.model.sort()
+            // The articles of this pass have arrived: the next automatic
+            // reload is counted from now.
+            _mainFeed.scheduleAutoRefresh()
         }
     }
+
+    // Timed reload, when the "Auto refresh" switch is on. Only while the page
+    // is shown: a page of the launcher that is not on screen has nothing to
+    // refresh, and the SwipeView may not even keep it alive; a reload that
+    // nobody sees would only cost data and battery. Switching the setting off
+    // stops the timer, and the reload button or the pull remain the only ways
+    // to fetch.
+    //
+    // A single-shot timer driven by scheduleAutoRefresh() rather than a
+    // repeating one with a bound "running": the countdown has to restart on
+    // every fetch, manual included, and start()/restart() on a property that
+    // carries a binding would silently break it.
+    Timer {
+        id: autoRefreshTimer
+
+        interval: _mainFeed.refreshIntervalMs
+        repeat: false
+
+        onTriggered: {
+            _mainFeed.updateFeed()
+            // Counted from here even when updateFeed() declined to fetch (an
+            // offline page, a pass already running): the next attempt is one
+            // interval away, and nothing is retried in a loop.
+            _mainFeed.scheduleAutoRefresh()
+        }
+    }
+
+    // (Re)arms the timed reload, or stops it when the page must not refresh by
+    // itself any more.
+    function scheduleAutoRefresh() {
+        if (autoRefreshEnabled && visible && feedCount() > 0)
+            autoRefreshTimer.restart()
+        else
+            autoRefreshTimer.stop()
+    }
+
+    onAutoRefreshEnabledChanged: scheduleAutoRefresh()
+    onRefreshMinutesChanged: scheduleAutoRefresh()
 
     CachedHttpRequest {
         id: cachedHttpRequestInstance
@@ -114,8 +236,15 @@ Item {
         onlyReturnFreshCache:
             Connectivity.status !== NetworkingStatus.Offline
 
+        // Auto refresh on: the window is the interval itself, so a feed is
+        // fetched at most once per interval however often the page is shown.
+        // Off: 0, and CachedHttpRequest then never finds a response fresh, so
+        // every manual reload really goes to the network — an offline page
+        // still falls back on the stored articles (onlyReturnFreshCache).
+        // The former value, appSettings.feedCacheTimeout, was never declared in
+        // Main.qml and read as NaN (docs/KNOWN_ISSUES.md §2.4).
         cachingTimeMiliSec:
-            appSettings.feedCacheTimeout * 60000
+            _mainFeed.autoRefreshEnabled ? _mainFeed.refreshIntervalMs : 0
 
         recachingFactor: 0.25
         cachedResponseIsEnough: true
@@ -128,25 +257,30 @@ Item {
             feedCount() === 0 ||
             _mainFeed.refreshing ||
             listSortingTimer.running) {
-
-            _mainFeed.isFeeds = false
+            // Nothing to fetch: the empty state follows the feed count
+            // through the isFeeds binding, never an assignment here.
             return
         }
 
         if (Connectivity.status === NetworkingStatus.Offline) {
             if (DEBUG_MODE) console.log("Limited connectivity... not updating.")
 
-            if (feedList.model && feedList.model.length)
+            // Keep the cached articles (FeedsModel is a ListModel: count,
+            // not length).
+            if (feedList.model && feedList.model.count > 0)
                 return
         }
 
         if (DEBUG_MODE) console.log("updating the feeds..")
 
+        // A reload the user asked for re-phases the countdown too: the next
+        // automatic pass is one interval away. An early return above leaves the
+        // countdown as it was, which is what an offline or busy page should do;
+        // autoRefreshTimer arms itself again when it fires.
+        scheduleAutoRefresh()
+
         feedList.model.clear()
         channelsList = []
-
-        _mainFeed.isFeeds =
-            RssModel.itemModel.count > 0
 
         for (let i = 0;
              i < RssModel.itemModel.count;
@@ -344,9 +478,11 @@ Item {
                 }
 
                 const channel =
-                    channelComponent.createObject(
-                        null,
-                        {}
+                    _mainFeed.trackModel(
+                        channelComponent.createObject(
+                            null,
+                            {}
+                        )
                     )
 
                 if (!channel) {
@@ -376,7 +512,7 @@ Item {
                             loadChannelData
                         )
 
-                        channel.destroy()
+                        _mainFeed.releaseModel(channel)
 
                         return
                     }
@@ -418,7 +554,7 @@ Item {
                             loadChannelData
                         )
 
-                        channel.destroy()
+                        _mainFeed.releaseModel(channel)
 
                         return
                     }
@@ -443,7 +579,7 @@ Item {
 
                     loadChannelItems(channelData)
 
-                    channel.destroy()
+                    _mainFeed.releaseModel(channel)
                 }
 
                 channel.statusChanged.connect(
@@ -484,9 +620,11 @@ Item {
             }
 
             const channelItems =
-                channelItemsComponent.createObject(
-                    null,
-                    {}
+                _mainFeed.trackModel(
+                    channelItemsComponent.createObject(
+                        null,
+                        {}
+                    )
                 )
 
             if (!channelItems) {
@@ -523,7 +661,7 @@ Item {
                         parseChannelItems
                     )
 
-                    channelItems.destroy()
+                    _mainFeed.releaseModel(channelItems)
 
                     return
                 }
@@ -543,7 +681,7 @@ Item {
                         parseChannelItems
                     )
 
-                    channelItems.destroy()
+                    _mainFeed.releaseModel(channelItems)
 
                     return
                 }
@@ -583,7 +721,7 @@ Item {
                     parseChannelItems
                 )
 
-                channelItems.destroy()
+                _mainFeed.releaseModel(channelItems)
             }
 
             channelItems.statusChanged.connect(

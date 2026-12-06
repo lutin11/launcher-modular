@@ -1,9 +1,16 @@
 import QtQuick 2.12
 import Lomiri.Components 1.3
 import QtOrganizer 5.0
+import "../components"
 
 Item {
     id: calendar
+    anchors.fill: parent
+    // Leave room for the shared header (see Main.qml).
+    anchors.topMargin: launchermodular.pageHeaderHeight
+
+    // Shared header contract (see Main.qml).
+    readonly property string headerTitle: i18n.tr("Calendar")
 
     property variant datenow: new Date()
 
@@ -140,7 +147,7 @@ Item {
                             var starttime = evt_time.startDateTime;
                             return Qt.formatDateTime(starttime, "d" )
                         }
-                        font.pointSize: units.gu(2.2)
+                        font.pixelSize: units.gu(2.2)
                         font.bold: true
                         color: "#ffffff"
                     }
@@ -193,5 +200,14 @@ Item {
                 }
             }
         }
+    }
+
+    // Same format as the centred messages of the other pages: no calendar
+    // selected, or no event in the period shown.
+    EmptyStateMessage {
+        visible: calendarPageModel.count === 0
+        text: launchermodular.settings.selectedCalendarPageIds.length === 0
+              ? i18n.tr("No calendar selected. Open the settings to choose the calendars to show.")
+              : i18n.tr("No event in the next days.")
     }
 }

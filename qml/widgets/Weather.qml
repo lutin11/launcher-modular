@@ -4,6 +4,7 @@ import Lomiri.Components.ListItems 1.3 as ListItem
 import "../components"
 import Qt.labs.settings 1.0
 import QtQuick.XmlListModel 2.12
+import QtQuick.Window 2.10
 import QtGraphicalEffects 1.12
 
 Item {
@@ -100,8 +101,16 @@ Item {
                             source: "weather/assets/"+icon+".svg"
                             width: units.gu(16)
                             height: units.gu(16)
-                            sourceSize.width: width
-                            sourceSize.height: height
+                            // sourceSize is in device pixels, width in logical
+                            // units: asking for « width » rasterises the SVG at
+                            // half its size on a dense screen, and the result is
+                            // then stretched back. The glyph is only 43 px wide
+                            // in the file, so it also has to be told to scale
+                            // smoothly up to the widget.
+                            sourceSize.width: width * Screen.devicePixelRatio
+                            sourceSize.height: height * Screen.devicePixelRatio
+                            smooth: true
+                            mipmap: true
                             anchors.verticalCenter: parent.verticalCenter
                             anchors.horizontalCenter: parent.horizontalCenter
                     }
@@ -147,8 +156,11 @@ Item {
                             source: "weather/assets/"+icon+".svg"
                             width: units.gu(10)
                             height: units.gu(10)
-                            sourceSize.width: width
-                            sourceSize.height: height
+                            // See iconWeather: rasterise at device resolution.
+                            sourceSize.width: width * Screen.devicePixelRatio
+                            sourceSize.height: height * Screen.devicePixelRatio
+                            smooth: true
+                            mipmap: true
                             anchors.horizontalCenter: parent.horizontalCenter
                     }
 
@@ -338,8 +350,11 @@ Item {
                     source: "weather/assets/"+iconnext+".svg"
                     width: parent.width
                     height: parent.height
-                    sourceSize.width: width
-                    sourceSize.height: height
+                    // See iconWeather: rasterise at device resolution.
+                    sourceSize.width: width * Screen.devicePixelRatio
+                    sourceSize.height: height * Screen.devicePixelRatio
+                    smooth: true
+                    mipmap: true
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.horizontalCenter: parent.horizontalCenter
             }

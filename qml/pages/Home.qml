@@ -1,4 +1,5 @@
 import QtQuick 2.12
+import QtQuick.Window 2.10
 import QtQuick.Layouts 1.12
 import QtGraphicalEffects 1.12
 import Qt.labs.settings 1.0
@@ -31,7 +32,10 @@ Item {
             LauncherTextField {
                 id:inp
                 placeholderText: i18n.tr("Enter password")
-                echoMode: TextInput.Password
+                rightPadding: units.gu(4)
+                // Eye inside the field, like every other password here.
+                echoMode: sudoPasswordReveal.shown ? TextInput.Normal : TextInput.Password
+                PasswordReveal { id: sudoPasswordReveal }
             }
             Item {
                 height: units.gu(5)
@@ -98,6 +102,27 @@ Item {
         return i18n.tr("This internal page cannot be opened. Only pages of this launcher and of the personal pages directory can be linked.")
     }
 
+    // Shown when a shortcut cannot be started or an app cannot be uninstalled.
+    // A console message alone leaves the user clicking on nothing (audit U8).
+    Component {
+        id: launchFailedDialog
+        Dialog {
+            id: launchFailedDialogue
+            property string failedTitle: i18n.tr("Cannot start")
+            property string failedText: ""
+            title: failedTitle
+            width: parent.width
+            text: failedText
+
+            Button {
+                width: parent.width
+                height: units.gu(4)
+                text: i18n.tr("Close")
+                onClicked: PopupUtils.close(launchFailedDialogue)
+            }
+        }
+    }
+
     Connections {
         target: Terminalaccess
         function onNeedSudoPassword() { PopupUtils.open(authenticationDialog) }
@@ -112,15 +137,82 @@ Item {
     // The app grid can hide entries whose icon could not be resolved to a
     // real file. The inventory contains many such entries on desktop.
     property bool onlyIconApps: launchermodular.settings.showOnlyIconApps
+    // Optional display mode (maintainer request): instead of one grid with
+    // every application, one grid per application type. Declared in the
+    // Settings block of Main.qml and switched in the Home settings.
+    property bool groupedApps: launchermodular.settings.homeAppsGrouped
     // Original indexes into AppHandler.appsinfo, so the grid model stays a
     // simple array of integers rather than QObject pointers.
     property var visibleAppIndexes: []
+    // Grouped view: [{ title, indexes }] in display order, without the
+    // empty types.
+    property var appSections: []
+
+    // The "Categories" key of the .desktop files (semicolon separated,
+    // freedesktop names) mapped to the sections of the grid. One list for
+    // the display order and for the matching: an application joins the
+    // first section whose keyword appears, so the noisy generic keywords
+    // (Utility, System, Settings…) are tested last. Without a known
+    // category — the custom icons of the settings included — the
+    // application falls into "Other".
+    readonly property var appSectionsDef: [
+        { title: i18n.tr("Internet"),
+          keys: ["Network", "WebBrowser", "Email", "News", "Chat",
+                 "InstantMessaging", "FileTransfer", "Feed", "Dialup",
+                 "RemoteAccess", "WebConference", "WebTV"] },
+        { title: i18n.tr("Office"),
+          keys: ["Office", "WordProcessor", "Spreadsheet", "Presentation",
+                 "Database", "Finance", "Calendar", "ContactManagement",
+                 "ProjectManagement", "Publishing", "Agenda", "Dictionary"] },
+        { title: i18n.tr("Graphics"),
+          keys: ["Graphics", "2DGraphics", "3DGraphics", "VectorGraphics",
+                 "RasterGraphics", "Photography", "3DModeling", "Viewer",
+                 "Scan"] },
+        { title: i18n.tr("Sound & Video"),
+          keys: ["AudioVideo", "Audio", "Music", "Video", "Player",
+                 "Recording", "Sequencer", "Midi", "Tuner",
+                 "AudioVideoEditing", "DJ"] },
+        { title: i18n.tr("Development"),
+          keys: ["Development", "IDE", "Debugger", "Compiler",
+                 "VersionControl", "RevisionControl", "GUIDesigner",
+                 "Profiling", "Translation"] },
+        { title: i18n.tr("Science"),
+          keys: ["Science", "Math", "DataVisualization",
+                 "ArtificialIntelligence", "Astronomy", "Biology",
+                 "Chemistry", "Geography", "Geoscience", "Physics",
+                 "Electricity", "Electronics", "Medicine"] },
+        { title: i18n.tr("Education"),
+          keys: ["Education", "Teaching", "Student"] },
+        { title: i18n.tr("Documentation"),
+          keys: ["Documentation", "Help", "Guides", "Manpages"] },
+        { title: i18n.tr("Utilities"),
+          keys: ["Utility", "Utilities", "System", "Settings", "FileTools",
+                 "FileManager", "TextEditor", "Archiving", "Compression",
+                 "TerminalEmulator", "Calculator", "Clock", "Monitor",
+                 "Security", "Accessibility"] },
+        { title: i18n.tr("Other"), keys: [] }
+    ]
 
     function hasUsableIcon(app) {
         if (!app || !app.icon)
             return false
         return app.icon.charAt(0) === "/"
                 && (app.icon.endsWith(".png") || app.icon.endsWith(".svg"))
+    }
+
+    // Index in appSectionsDef of the section an application belongs to.
+    function sectionForApp(app) {
+        if (!app)
+            return home.appSectionsDef.length - 1
+        var cats = ";" + (app.getProp("Categories") || "") + ";"
+        for (var s = 0; s < home.appSectionsDef.length; s++) {
+            var keys = home.appSectionsDef[s].keys
+            for (var k = 0; k < keys.length; k++) {
+                if (cats.indexOf(";" + keys[k] + ";") !== -1)
+                    return s
+            }
+        }
+        return home.appSectionsDef.length - 1
     }
 
     function refreshVisibleApps() {
@@ -131,9 +223,35 @@ Item {
                 indexes.push(appIndex)
         }
         visibleAppIndexes = indexes
+        refreshAppSections(indexes)
+    }
+
+    // Rebuilt with the visible indexes each time the inventory changes: the
+    // search temp-filter removes entries from AppHandler.appsinfo and fires
+    // appinfoChanged, so a type emptied by the search disappears with it.
+    function refreshAppSections(indexes) {
+        if (!groupedApps) {
+            appSections = []
+            return
+        }
+        var buckets = ({})
+        for (var i = 0; i < indexes.length; i++) {
+            var bucket = sectionForApp(AppHandler.appsinfo[indexes[i]])
+            if (!buckets[bucket])
+                buckets[bucket] = []
+            buckets[bucket].push(indexes[i])
+        }
+        var sections = []
+        for (var s = 0; s < appSectionsDef.length; s++) {
+            if (buckets[s] && buckets[s].length > 0)
+                sections.push({ "title": appSectionsDef[s].title,
+                                "indexes": buckets[s] })
+        }
+        appSections = sections
     }
 
     onOnlyIconAppsChanged: refreshVisibleApps()
+    onGroupedAppsChanged: refreshVisibleApps()
 
     Connections {
         target: AppHandler
@@ -277,7 +395,7 @@ Item {
 
             Rectangle {
                 id: search
-                height: units.gu(5)
+                height: launchermodular.entryBarHeight
                 width: parent.width
                 color: "transparent"
 
@@ -285,17 +403,33 @@ Item {
                     left: parent.left
                     right: parent.right
                     leftMargin: units.gu(2)
+                    // The settings gear sits at the right end of this row
+                    // (homeSettingsGear), beside the bar rather than in the
+                    // header corner: it follows the bar when the page scrolls.
+                    // No corner is reserved above this row.
                     rightMargin: units.gu(2)
                 }
 
+                // Same surface as every other entry bar (see the entryBar*
+                // properties in Main.qml): a translucent wash of the page
+                // background colour, no outline, one shared radius. The solid
+                // near-black pill it replaces hid the wallpaper of Home.
+                // The pill stops where the gear begins (maintainer request):
+                // the gear is beside the bar, not inside it.
                 Rectangle {
                     id: searchBackground
                     color: launchermodular.settings.backgroundColor
-                    radius: units.gu(1)
-                    opacity: 0.3
-                    anchors.fill: parent
+                    opacity: launchermodular.entryBarWashOpacity
+                    radius: launchermodular.entryBarRadius
+                    anchors {
+                        left: parent.left
+                        top: parent.top
+                        bottom: parent.bottom
+                        right: homeSettingsGear.left
+                        rightMargin: units.gu(1)
+                    }
                 }
-                Icon {
+                ThemedIcon {
                     id: iconSearch
                     anchors {
                         left: search.left
@@ -305,7 +439,11 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     height: parent.height*0.5
                     width: height
-                    name: {
+                    // ThemedIcon, not Icon: a desktop session whose icon theme
+                    // knows neither name (RPM, AppImage) would leave this slot
+                    // blank, and a search field without its magnifier reads as
+                    // a dead control. assets/ carries both glyphs.
+                    themeName: {
                         if (searchField.text.length > 0) {
                             "edit-clear"
                         } else {
@@ -338,15 +476,19 @@ Item {
                     }
 
                     placeholderText: ""
-                    // Custom placeholder
+                    // Custom placeholder. Elided: a long translation must
+                    // truncate with "…" inside the pill, never overflow over
+                    // its rounded end or over the settings gear.
                     Text {
                         anchors.fill: parent
                         anchors.leftMargin: units.gu(2)
+                        anchors.rightMargin: units.gu(1)
+                        elide: Text.ElideRight
                         verticalAlignment: Text.AlignVCenter
-                        color: "#aaaaaa" // Light grey color for placeholder
+                        color: launchermodular.entryBarPlaceholderColor
                         text: i18n.tr("Search your phone and online sources")
                         visible: searchField.text.length == 0
-                        font.pixelSize: units.gu(1.5)
+                        font.pixelSize: launchermodular.entryBarFontSize
                     }
                     inputMethodHints: Qt.ImhNoPredictiveText
                     onTextChanged: {
@@ -371,7 +513,7 @@ Item {
                     id: iconWebSearch
                     visible: false
                     anchors {
-                        right: search.right
+                        right: homeSettingsGear.left
                         rightMargin: units.gu(1)
                         leftMargin: units.gu(1)
                     }
@@ -389,6 +531,40 @@ Item {
                             }
 
                         }
+                    }
+                }
+
+                // Settings gear of the Home page, at the right end of the
+                // search bar row but outside the bar itself (maintainer
+                // request): the bar is shortened up to the gear. It still
+                // scrolls with the row instead of floating alone in the
+                // header corner. Home always ships a Settings.qml, so the
+                // gear is always active; the header keeps its gear for the
+                // other pages (Main.qml hides it on Home).
+                Item {
+                    id: homeSettingsGear
+                    anchors {
+                        right: parent.right
+                        rightMargin: units.gu(1)
+                        verticalCenter: parent.verticalCenter
+                    }
+                    width: units.gu(3)
+                    height: width
+                    Accessible.role: Accessible.Button
+                    Accessible.name: i18n.tr("Page settings")
+                    Accessible.description: i18n.tr("Open the configuration of this page")
+
+                    Icon {
+                        anchors.fill: parent
+                        name: "system-settings-symbolic"
+                        color: launchermodular.settings.textColor
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        // Touch target around gu(5) inside the gu(5) bar.
+                        anchors.margins: units.gu(-1)
+                        onClicked: launchermodular.openCurrentPageSettings()
                     }
                 }
 
@@ -513,7 +689,8 @@ Item {
 
             Item {
                 id: listColumnApps
-                height: gview.contentHeight
+                height: home.groupedApps ? groupedAppsColumn.height
+                                         : gview.contentHeight
                 width: parent.width
                 anchors {
                     left: parent.left
@@ -537,6 +714,8 @@ Item {
                             LibertineLauncher.launchLibertineApp(container, action);
                         } else {
                             console.log("Libertine launch skipped: lomiri-app-launch or container missing")
+                            PopupUtils.open(launchFailedDialog,
+                                            {"failedText": i18n.tr("This application runs in a Libertine container. lomiri-app-launch or the container is not available on this system.")})
                         }
                     } else if(action.startsWith("application:///")) {
                         // On Ubuntu Touch the application:/// scheme is handled
@@ -547,6 +726,8 @@ Item {
                             Qt.openUrlExternally(action);
                         } else if (!AppHandler.launchApp(action)) {
                             console.log("Launch failed for " + action);
+                            PopupUtils.open(launchFailedDialog,
+                                            {"failedText": i18n.tr("The application could not be started.")})
                         }
                     } else if(action.startsWith("terminal:///")) {
                         var actionterm = action.replace(/^terminal:\/\/\//, "")
@@ -596,21 +777,19 @@ Item {
                     }
                 }
 
-                GridView {
-                    id: gview
-                    anchors.fill: parent
+                // Shared cell metrics: the flat grid and the grids of the
+                // grouped view lay the icons out identically.
+                property real iconbasesize: units.gu(10)*launchermodular.settings.iconSize
+                readonly property real cellW: Math.floor(width/Math.floor(width/iconbasesize))
 
-                    cellHeight: iconbasesize+units.gu(5)
-                    property real iconbasesize: units.gu(10)*launchermodular.settings.iconSize
-                    cellWidth: Math.floor(width/Math.floor(width/iconbasesize))
-
-                    focus: true
-                    model: home.visibleAppIndexes
-                    interactive: false
-
-                    delegate: Item {
-                        width: gview.cellWidth
-                        height: gview.iconbasesize
+                // One application cell (icon, shape, dialogs, labels), used
+                // as the delegate of the flat grid and of every section grid
+                // of the grouped view.
+                Component {
+                    id: appCell
+                    Item {
+                        width: listColumnApps.cellW
+                        height: listColumnApps.iconbasesize
                         property int appIndex: modelData
                         property var app: AppHandler.appsinfo[appIndex]
 
@@ -631,8 +810,12 @@ Item {
                                 // size instead of keeping every source icon at
                                 // its full resolution in memory.
                                 asynchronous: true
-                                sourceSize.width: width
-                                sourceSize.height: height
+                                // Decode at the resolution which is really shown
+                                // (device pixels), not the logical size: on a
+                                // dense screen « width » asks for half of it.
+                                sourceSize.width: width * Screen.devicePixelRatio
+                                sourceSize.height: height * Screen.devicePixelRatio
+                                smooth: true
                                 source: app && app.icon && (app.icon.endsWith(".png") || app.icon.endsWith(".svg"))
                                         ? app.icon
                                         : "../../assets/placeholder-app-icon.svg"
@@ -708,9 +891,15 @@ Item {
                                                             Terminalaccess.run("sudo -S click unregister --user=phablet " + packageName)
                                                         } else {
                                                             console.log("Uninstall refused for invalid package name")
+                                                            PopupUtils.open(launchFailedDialog,
+                                                                            {"failedTitle": i18n.tr("Cannot uninstall"),
+                                                                             "failedText": i18n.tr("The package name of this application is invalid, uninstalling it was refused.")})
                                                         }
                                                     } else {
                                                         console.log("Uninstall skipped: click tool not available")
+                                                        PopupUtils.open(launchFailedDialog,
+                                                                        {"failedTitle": i18n.tr("Cannot uninstall"),
+                                                                         "failedText": i18n.tr("Uninstalling applications is only possible on Ubuntu Touch (the click tool is not available here).")})
                                                     }
 
                                                 } else {
@@ -773,8 +962,68 @@ Item {
                             color: launchermodular.settings.textColor
                          }
 
-                    }// delegate
+                    }// appCell
+                }
 
+                // Flat mode: every visible application in one grid.
+                GridView {
+                    id: gview
+                    anchors {
+                        top: parent.top
+                        left: parent.left
+                        right: parent.right
+                    }
+                    height: contentHeight
+                    visible: !home.groupedApps
+
+                    cellHeight: listColumnApps.iconbasesize+units.gu(5)
+                    cellWidth: listColumnApps.cellW
+
+                    focus: true
+                    model: home.visibleAppIndexes
+                    interactive: false
+                    delegate: appCell
+                }
+
+                // Grouped mode: one title and one grid per application type
+                // (maintainer request). The model only carries the non-empty
+                // types, rebuilt with the visible indexes, so a type emptied
+                // by the search disappears together with it.
+                Column {
+                    id: groupedAppsColumn
+                    anchors {
+                        top: parent.top
+                        left: parent.left
+                        right: parent.right
+                    }
+                    visible: home.groupedApps
+                    spacing: units.gu(1.5)
+
+                    Repeater {
+                        model: home.appSections
+
+                        Column {
+                            width: groupedAppsColumn.width
+                            spacing: units.gu(0.5)
+
+                            Label {
+                                text: modelData.title
+                                color: launchermodular.settings.textColor
+                                font.pixelSize: units.gu(1.8)
+                                font.bold: true
+                            }
+
+                            GridView {
+                                width: parent.width
+                                height: contentHeight
+                                cellHeight: listColumnApps.iconbasesize+units.gu(5)
+                                cellWidth: listColumnApps.cellW
+                                model: modelData.indexes
+                                interactive: false
+                                delegate: appCell
+                            }
+                        }
+                    }
                 }
 
                 Repeater {

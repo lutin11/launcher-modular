@@ -39,11 +39,37 @@ ALIASES = {
                        "image-x-generic"),
 }
 
+# Icons asked for outside the QML of the launcher, so invisible to the scan:
+# Lomiri Components draws part of its own chrome with Icon { name: … } taken
+# from the toolkit context of the theme (the chevrons of LinePicker and of the
+# expandable rows, reported missing by the RPM maintainer). Suru ships them, so
+# collecting them puts them back under every other icon of the component.
+EXTRA_NAMES = ["toolkit_chevron-ltr_1gu", "toolkit_chevron-rtl_1gu"]
+
+# A freedesktop icon name: lower case, digits, and . - _ only. Filtering on it
+# keeps the quoted strings which are colours ("#E95420") or translated texts
+# ("Next image") out of the « not found » list, so that list stays a signal.
+ICON_NAME = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
+
+
+def _braced(text, open_index):
+    """Text between the braces opened at open_index (pointing at '{')."""
+    depth = 0
+    for index in range(open_index, len(text)):
+        if text[index] == "{":
+            depth += 1
+        elif text[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[open_index + 1:index]
+    return text[open_index + 1:]
+
 
 def icon_names(qml_dir):
-    """Icon names referenced by the QML: Icon { name: ... } and iconName: ..."""
+    """Icon names referenced by the QML: Icon { name: … }, ThemedIcon
+    { themeName: … } and iconName: … ."""
     names = set()
-    block = re.compile(r"\bIcon\s*\{")
+    block = re.compile(r"\b(?:Themed)?Icon\s*\{")
     literal = re.compile(r'"([^"\\]+)"')
     for root, _dirs, files in os.walk(qml_dir):
         for name in files:
@@ -57,17 +83,15 @@ def icon_names(qml_dir):
                 names.add(match.group(1))
 
             for match in block.finditer(source):
-                start = match.end()
-                depth = 1
-                index = start
-                while index < len(source) and depth:
-                    if source[index] == "{":
-                        depth += 1
-                    elif source[index] == "}":
-                        depth -= 1
-                    index += 1
-                body = source[start:index - 1]
-                for prop in re.finditer(r"\bname:\s*([^\n]+)", body):
+                body = _braced(source, match.end() - 1)
+                # A binding block (name: { … return "find" }) spans several
+                # lines: the literals of its body are icon names too, which the
+                # single-line reading below cannot see.
+                for prop in re.finditer(r'\b(?:name|themeName):\s*{', body):
+                    names.update(literal.findall(
+                        _braced(body, prop.end() - 1)))
+                for prop in re.finditer(r"\b(?:name|themeName):\s*([^\n{]+)",
+                                        body):
                     value = prop.group(1)
                     # Comparisons in a ternary hold strings that are not icon
                     # names ("horizontal" ? "go-next" : "go-down").
@@ -75,7 +99,7 @@ def icon_names(qml_dir):
                     # Ternary expressions hold several literals: keep them all,
                     # the ones that do not exist are simply not collected.
                     names.update(literal.findall(value))
-    return sorted(names)
+    return sorted(n for n in names | set(EXTRA_NAMES) if ICON_NAME.match(n))
 
 
 def _score(path):

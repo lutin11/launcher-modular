@@ -1,4 +1,5 @@
 #include "networkhelper.h"
+#include <QAuthenticator>
 #include <QNetworkRequest>
 #include <QNetworkReply>
 #include <QXmlStreamReader>
@@ -12,13 +13,44 @@ namespace {
 // malicious or compromised server must not be able to exhaust the launcher's
 // memory with an endless body.
 const qint64 kMaxResponseBytes = 8 * 1024 * 1024;
+
+// Per-request slot for the credentials of a request (see sendRequest). The
+// value is the "Authorization: Basic …" header text, kept away from the
+// wire: sending it preemptively makes servers that only accept a stronger
+// scheme (TVHeadend: Digest) answer 401 to every request, and Qt then mixes
+// the manual header with its own authentication cache and gives up on some
+// requests without ever trying the offered scheme. With nothing on the wire
+// before the challenge, Qt answers it reliably.
+const QNetworkRequest::Attribute kCredentialsAttribute =
+        static_cast<QNetworkRequest::Attribute>(QNetworkRequest::User + 1);
 }
 
 NetworkHelper::NetworkHelper(QObject *parent)
     : QObject(parent),
-      manager(new QNetworkAccessManager(this)),
-      requestManager(new QNetworkAccessManager(this)) {
+      manager(new AuthNetworkAccessManager(this)),
+      requestManager(new AuthNetworkAccessManager(this)) {
     connect(manager, &QNetworkAccessManager::finished, this, &NetworkHelper::onReplyFinished);
+}
+
+AuthNetworkAccessManager::AuthNetworkAccessManager(QObject *parent)
+    : QNetworkAccessManager(parent) {
+    connect(this, &QNetworkAccessManager::authenticationRequired,
+            this, &AuthNetworkAccessManager::applyCredentials);
+}
+
+void AuthNetworkAccessManager::applyCredentials(QNetworkReply *reply,
+                                                QAuthenticator *authenticator) {
+    QByteArray header = reply->request().attribute(kCredentialsAttribute).toByteArray();
+    if (header.isEmpty())
+        header = reply->request().rawHeader("Authorization");
+    if (!header.startsWith("Basic "))
+        return;
+    const QByteArray credentials = QByteArray::fromBase64(header.mid(6));
+    const int separator = credentials.indexOf(':');
+    if (separator < 0)
+        return;
+    authenticator->setUser(QString::fromUtf8(credentials.left(separator)));
+    authenticator->setPassword(QString::fromUtf8(credentials.mid(separator + 1)));
 }
 
 void NetworkHelper::sendRequest(const QString &tag, const QString &method,
@@ -38,8 +70,17 @@ void NetworkHelper::sendRequest(const QString &tag, const QString &method,
     for (const QString &line : lines) {
         const int colon = line.indexOf(QLatin1Char(':'));
         if (colon > 0) {
-            request.setRawHeader(line.left(colon).trimmed().toUtf8(),
-                                 line.mid(colon + 1).trimmed().toUtf8());
+            const QByteArray name = line.left(colon).trimmed().toUtf8();
+            const QByteArray value = line.mid(colon + 1).trimmed().toUtf8();
+            if (name.compare("authorization", Qt::CaseInsensitive) == 0
+                && value.startsWith("Basic ")) {
+                // Keep the credentials for applyCredentials instead of
+                // sending them: the server answers the anonymous request
+                // with its challenge and Qt replies with that scheme.
+                request.setAttribute(kCredentialsAttribute, value);
+                continue;
+            }
+            request.setRawHeader(name, value);
         }
     }
 

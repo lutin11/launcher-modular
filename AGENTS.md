@@ -163,6 +163,13 @@ the user's agreement.
 
 ## Documentation and versions
 
+- The documentation index is `docs/README.md`: it lists every `.md` file, its
+  status and the single source of truth for each topic. When a duplicate or a
+  contradiction shows up, report it and fix it at the source instead of
+  copying the text into another file.
+- Before delivering any UI change (QML, assets, styles), read and tick
+  `docs/UI_VALIDATION.md`; the final report recopies that checklist with
+  ✓/✗/N/A and states what could only be checked on a device.
 - For information that may have changed, consult the current official
   documentation of UBports/Lomiri, Qt, or the tool concerned.
 - Favor sources matching the versions identified in the project (Qt 5,

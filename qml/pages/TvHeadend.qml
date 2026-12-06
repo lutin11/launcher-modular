@@ -3,15 +3,34 @@ import QtQuick.Layouts 1.12
 import Lomiri.Components 1.3
 import Lomiri.Components.Popups 1.3
 import NetworkHelper 1.0
+import "../components"
 
 // TVHeadend 4.3 guide and recordings, accessed through its HTTP API.
 Item {
     id: tvheadend
     anchors.fill: parent
+    // Leave room for the shared header (see Main.qml).
+    anchors.topMargin: launchermodular.pageHeaderHeight
 
     property int pageIndex: -1
     property string pageUid: ""
     property string pageName: ""
+
+    // The grid draws over the launcher background, which may be light: the
+    // former hard-coded white grid lines and labels were nearly invisible
+    // on a white background (maintainer report). Draw with the ink the
+    // widgets use instead, as on the Nextcloud calendar page.
+    readonly property color pageInk: launchermodular.backgroundTextColor
+    function inkAlpha(a) {
+        return Qt.rgba(pageInk.r, pageInk.g, pageInk.b, a)
+    }
+
+    // Shared header contract (see Main.qml).
+    readonly property string headerTitle: i18n.tr("TVHeadend")
+    readonly property var headerActions: [
+        { icon: "reload", name: i18n.tr("Reload"), activeColor: "#E95420",
+          action: function() { tvheadend.load() } }
+    ]
 
     property string serverUrl: ""
     property int hours: 6
@@ -20,6 +39,10 @@ Item {
     property bool loading: false
     property string statusText: ""
     property bool statusIsError: false
+    // Whether the current tab shows no data: the message then moves to the
+    // centre of the page (emptyState below) instead of the status line.
+    readonly property bool emptyStateVisible: !loading && (viewMode === 0 ? channels.length === 0
+                                                                          : recordings.length === 0)
     property var channels: []
     property var recordings: []
     property var callbacks: ({})
@@ -35,8 +58,8 @@ Item {
     readonly property real headerHeight: units.gu(4)
     readonly property real timeWidth: Math.max(width - channelColumnWidth, hours * hourWidth)
 
-    // Opaque page background: the pushed page otherwise shows Home through.
-    Rectangle { anchors.fill: parent; color: "#111111" }
+    // No opaque background: the Home background (wallpaper, colour, veil,
+    // blur) shows through every page.
 
     function pageConfig() {
         if (pageUid.length > 0) {
@@ -50,12 +73,6 @@ Item {
                 return data
         }
         return ({})
-    }
-
-    function openSettings() {
-        pageStack.push(Qt.resolvedUrl("tvheadend/Settings.qml"),
-                       { pageIndex: tvheadend.pageIndex, pageName: "TvHeadend.qml",
-                         pageUid: tvheadend.pageUid })
     }
 
     function authHeaders() {
@@ -107,9 +124,21 @@ Item {
         loading = true
         statusText = i18n.tr("Loading the TV guide…")
         statusIsError = false
-        request("GET", "/api/epg/events/grid?start=" + Math.floor(windowStart / 1000)
-                + "&end=" + Math.floor(windowEnd / 1000)
-                + "&limit=" + (maxChannels * 30), "", "", function (status, body) {
+        // TVHeadend reads "start" and "limit" as pagination (row offset and
+        // row count), not as a time window: a start carried in seconds asked
+        // for row 1.8 billion and answered an empty page. The time window
+        // goes in the "filter" list, as JSON: keep the programmes overlapping
+        // the window, which have not stopped before it opens and start
+        // before it closes.
+        var filter = JSON.stringify([
+            { field: "stop", type: "numeric", comparison: "gt",
+              value: Math.floor(windowStart / 1000) },
+            { field: "start", type: "numeric", comparison: "lt",
+              value: Math.floor(windowEnd / 1000) }
+        ])
+        request("GET", "/api/epg/events/grid?limit=" + (maxChannels * 30)
+                + "&sort=start&dir=ASC"
+                + "&filter=" + encodeURIComponent(filter), "", "", function (status, body) {
             loading = false
             if (status !== 200) {
                 statusText = status === 401 ? i18n.tr("Authentication failed")
@@ -186,6 +215,7 @@ Item {
         function finishWithError(status) {
             loading = false
             statusText = status === 401 ? i18n.tr("Authentication failed")
+                                        : status === 403 ? i18n.tr("The server refused: this user cannot access recordings.")
                                         : status === 0 ? i18n.tr("Network error")
                                                        : i18n.tr("Server answered HTTP %1").arg(status)
             statusIsError = true
@@ -335,38 +365,9 @@ Item {
         return Qt.formatTime(new Date(windowStart + hour * 3600000), "HH:mm")
     }
 
-    Item {
-        id: header
-        anchors { top: parent.top; left: parent.left; right: parent.right }
-        height: units.gu(6)
-        z: 3
-        Rectangle { anchors.fill: parent; color: "#111111" }
-        Label {
-            anchors { left: parent.left; leftMargin: units.gu(2); verticalCenter: parent.verticalCenter }
-            text: i18n.tr("TVHeadend")
-            color: launchermodular.settings.textColor
-            font.pixelSize: units.gu(2.2)
-            font.bold: true
-        }
-        Row {
-            anchors { right: parent.right; rightMargin: units.gu(1); verticalCenter: parent.verticalCenter }
-            height: parent.height
-            Rectangle {
-                width: units.gu(5); height: parent.height; color: "transparent"
-                Icon { anchors.centerIn: parent; width: units.gu(2.5); height: width; name: "reload"; color: "#E95420" }
-                MouseArea { anchors.fill: parent; onClicked: tvheadend.load() }
-            }
-            Rectangle {
-                width: units.gu(5); height: parent.height; color: "transparent"
-                Icon { anchors.centerIn: parent; width: units.gu(2.5); height: width; name: "system-settings-symbolic"; color: launchermodular.settings.textColor }
-                MouseArea { anchors.fill: parent; onClicked: tvheadend.openSettings() }
-            }
-        }
-    }
-
     Row {
         id: tabs
-        anchors { top: header.bottom; left: parent.left; right: parent.right; leftMargin: units.gu(2); rightMargin: units.gu(2) }
+        anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: units.gu(2); rightMargin: units.gu(2) }
         height: units.gu(4)
         spacing: units.gu(1)
         Button {
@@ -389,9 +390,27 @@ Item {
         height: visible ? units.gu(4) : 0
         verticalAlignment: Text.AlignVCenter
         text: tvheadend.statusText
-        color: tvheadend.statusIsError ? "#E95420" : "#AEA79F"
+        color: tvheadend.statusIsError ? "#E95420" : tvheadend.inkAlpha(0.65)
+        // The configuration messages are longer than the phone width: let them
+        // wrap on two lines instead of being cut after a few words.
+        wrapMode: Text.WordWrap
+        maximumLineCount: 2
         elide: Text.ElideRight
-        visible: text.length > 0
+        // When the current tab has nothing to show, the message is displayed
+        // centred in the page instead (see emptyState below); showing it both
+        // at the top and in the middle would read as a duplicate.
+        visible: text.length > 0 && !tvheadend.emptyStateVisible
+    }
+
+    // Same format as the centred messages of the other pages (TvGuide, Notes,
+    // Rss): one sentence in the launcher text colour, centred in the page.
+    EmptyStateMessage {
+        id: emptyState
+        visible: tvheadend.emptyStateVisible
+        text: tvheadend.statusText.length > 0 ? tvheadend.statusText
+                                              : (tvheadend.viewMode === 0
+                                                 ? i18n.tr("No programme found for this period.")
+                                                 : i18n.tr("No recording found."))
     }
 
     Flickable {
@@ -446,8 +465,8 @@ Item {
                             Item {
                                 width: tvheadend.hourWidth
                                 height: tvheadend.headerHeight
-                                Label { anchors.centerIn: parent; text: tvheadend.timeLabel(index); color: "#AEA79F"; font.pixelSize: units.gu(1.3) }
-                                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: units.dp(1); color: "#33FFFFFF" }
+                                Label { anchors.centerIn: parent; text: tvheadend.timeLabel(index); color: tvheadend.inkAlpha(0.65); font.pixelSize: units.gu(1.3) }
+                                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: units.dp(1); color: tvheadend.inkAlpha(0.28) }
                             }
                         }
                     }
@@ -461,7 +480,7 @@ Item {
                                 width: parent.width
                                 height: tvheadend.rowHeight
                                 property var channelData: modelData
-                                Rectangle { anchors.fill: parent; color: index % 2 === 0 ? "#0DFFFFFF" : "transparent" }
+                                Rectangle { anchors.fill: parent; color: index % 2 === 0 ? tvheadend.inkAlpha(0.05) : "transparent" }
                                 Repeater {
                                     model: channelRow.channelData.programs
                                     Rectangle {
@@ -473,7 +492,7 @@ Item {
                                         color: modelData.dvrState.indexOf("recording") === 0 ? "#7A3030"
                                                : modelData.dvrState.indexOf("scheduled") === 0 ? "#604A20"
                                                : (index % 2 === 0 ? "#394A5A" : "#4A3940")
-                                        border.width: units.dp(1); border.color: "#33FFFFFF"
+                                        border.width: units.dp(1); border.color: tvheadend.inkAlpha(0.28)
                                         Label {
                                             anchors.fill: parent; anchors.margins: units.gu(0.5)
                                             text: modelData.title; color: "#FFFFFF"; elide: Text.ElideRight

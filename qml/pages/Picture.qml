@@ -9,6 +9,12 @@ import Platform 1.0
 
 Item {
     id: picture
+    anchors.fill: parent
+    // Leave room for the shared header (see Main.qml).
+    anchors.topMargin: launchermodular.pageHeaderHeight
+
+    // Shared header contract (see Main.qml).
+    readonly property string headerTitle: i18n.tr("Pictures")
 
     property string selectedImageFilePath: ""
     property int selectedImageIndex: -1
@@ -60,17 +66,21 @@ Item {
         }
     }
 
+    // Themed navigation icons instead of the private back.svg/next.svg: the
+    // Lomiri style renders go-previous/go-next as chevrons in the in-app icon
+    // style. White keeps them readable over arbitrary photos.
     Icon {
         id: previousImageChevron
         anchors.left: parent.left
         anchors.leftMargin: units.gu(2)
         anchors.verticalCenter: parent.verticalCenter
-        source: "../../assets/back.svg"
+        name: "go-previous"
         height: units.gu(4)
         width: units.gu(4)
         color: "#FFFFFF"
         antialiasing: true
         visible: selectedImageFilePath !== "" && selectedImageIndex > 0
+        Accessible.name: i18n.tr("Previous image")
         z: 1
 
         MouseArea {
@@ -85,12 +95,13 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: units.gu(2)
         anchors.verticalCenter: parent.verticalCenter
-        source: "../../assets/next.svg"
+        name: "go-next"
         height: units.gu(4)
         width: units.gu(4)
         color: "#FFFFFF"
         antialiasing: true
         visible: selectedImageFilePath !== "" && selectedImageIndex < folderModel.count - 1
+        Accessible.name: i18n.tr("Next image")
         z: 1
 
         MouseArea {
@@ -106,7 +117,7 @@ Item {
         width: parent.width - units.gu(4)
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
-        color: "#FFFFFF"
+        color: launchermodular.settings.textColor
         visible: selectedImageFilePath === "" && folderModel.status === FolderListModel.Ready
                  && folderModel.count === 0
         text: i18n.tr("No images found in %1").arg(launchermodular.settings.folderImage)
@@ -151,6 +162,28 @@ Item {
                 height: units.gu(20)
                 anchors.horizontalCenter: parent.horizontalCenter
 
+                // Neutral tile for a file that cannot be decoded. An image can
+                // carry a supported extension and still not be an image: an
+                // HTML error page or a truncated download saved as .png. Without
+                // this the cell stayed blank and the only trace was a Qt message
+                // in the log.
+                Rectangle {
+                    anchors.fill: parent
+                    visible: imgIcons.status === Image.Error
+                    radius: units.gu(1)
+                    color: "#1A1A1A"
+
+                    Label {
+                        anchors.centerIn: parent
+                        width: parent.width - units.gu(2)
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        font.pixelSize: units.gu(1.2)
+                        color: "#AEA79F"
+                        text: i18n.tr("Picture unavailable")
+                    }
+                }
+
                 Image {
                     id: imgIcons
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -167,6 +200,12 @@ Item {
                     smooth: !gview.moving
                     asynchronous: true
                     cache: true
+
+                    // One diagnostic line per undecodable file: Qt also logs
+                    // the failure, but without naming the file.
+                    onStatusChanged:
+                        if (status === Image.Error)
+                            console.log("Picture: undecodable file " + filePath)
                 }
 
                 LomiriShape {
@@ -180,6 +219,9 @@ Item {
                 MouseArea {
                     anchors.fill: parent
                     onClicked: {
+                        // An undecodable file would only open an empty viewer.
+                        if (imgIcons.status === Image.Error)
+                            return
                         if (launchermodular.settings.openImageExternally) {
                             Qt.openUrlExternally("photo://" + filePath)
                         } else {

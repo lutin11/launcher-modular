@@ -8,6 +8,12 @@ import QtSystemInfo 5.0 // for screen saver
 
 Item {
     id: clock
+    anchors.fill: parent
+    // Leave room for the shared header (see Main.qml).
+    anchors.topMargin: launchermodular.pageHeaderHeight
+
+    // Shared header contract (see Main.qml).
+    readonly property string headerTitle: i18n.tr("Clock")
 
     property real targetFontSize: launchermodular.settings.clockFontSize
     property int pixelDensityFactor: Screen.pixelDensity.toFixed(2) / 5.51
@@ -66,9 +72,12 @@ Item {
         }
     }
 
+    // No opaque background: like every page, the launcher background chosen for
+    // Home (wallpaper, colour, veil, blur) shows behind the clock. It used to
+    // be solid black, which left a black panel under the shared header.
     Rectangle {
         anchors.fill: parent
-        color: "black"
+        color: "transparent"
 
         Text {
             id: digitalClock

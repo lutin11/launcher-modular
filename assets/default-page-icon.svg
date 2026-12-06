@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Icon shown for a page which ships no icon of its own (a personal page
+     without assets/icon.svg). One flat colour, like the page icons: the
+     bottom bar and the page header recolour it (Icon.color, ColorOverlay),
+     and QtSvg supports neither <text> nor gradients here, so the question
+     mark is drawn as a path. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <circle cx="48" cy="48" r="37" fill="none" stroke="#808080" stroke-width="6"/>
+  <path d="M39 40 A9 9 0 1 1 57 40 C57 47 48 46 48 53" fill="none"
+        stroke="#808080" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="48" cy="65" r="3.5" fill="#808080"/>
+</svg>

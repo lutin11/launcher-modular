@@ -5,12 +5,25 @@ import Lomiri.Content 1.3
 import MySettings 1.0
 import Lomiri.DownloadManager 1.2
 import Terminalaccess 1.0
+import "../components"
 
 Item {
     id: nextcloudFolders
+    anchors.fill: parent
+    // Leave room for the shared header (see Main.qml).
+    anchors.topMargin: launchermodular.pageHeaderHeight
 
     // Not used, but for compatibility with the one injected from Main.qml
     property var pageData: ({})
+
+    // The page draws over the launcher background, which may be light: the
+    // former hard-coded whites disappeared on a white background (maintainer
+    // report). Draw with the ink the widgets use instead, as on the Nextcloud
+    // calendar page.
+    readonly property color pageInk: launchermodular.backgroundTextColor
+    function inkAlpha(a) {
+        return Qt.rgba(pageInk.r, pageInk.g, pageInk.b, a)
+    }
 
     // Each Nextcloud page has its own account, stored in the page data. The
     // global settings remain the fallback for pages created before this.
@@ -18,6 +31,18 @@ Item {
     // Stable page identifier (injected by Main.qml): the configuration is
     // stored by uid in settings.pageConfigsJson, so it survives a restart.
     property string pageUid: ""
+
+    // Shared header contract (see Main.qml).
+    readonly property string headerTitle: i18n.tr("Nextcloud files")
+    readonly property var headerActions: [
+        { icon: "reload", name: i18n.tr("Reload"),
+          action: function() {
+              nextcloudFolders.loading = false
+              nextcloudFolders.selectedFiles = []
+              nextcloudFolders.fetchFolder(nextcloudFolders.currentPath)
+          } }
+    ]
+
     property string accountUrl: ""
     property string accountUser: ""
     property string accountPassword: ""
@@ -142,7 +167,11 @@ Item {
             var name = decodeXmlEntities(normalizedHref.split("/").pop())
             if (name.length === 0) continue
             var hrefPath = stripDavPrefix(href)
-            entries.push({ name: name, path: hrefPath, isFolder: isCollection })
+            // Last modification date, shown on the row (epoch 0 when the
+            // server omits the property).
+            var dateMatch = block.match(/<[^:>]*:?getlastmodified[^>]*>([^<]*)<\/[^:>]*:?getlastmodified>/i)
+            var mtime = dateMatch ? new Date(dateMatch[1]).getTime() : 0
+            entries.push({ name: name, path: hrefPath, isFolder: isCollection, mtime: mtime })
         }
         // Folder first, then ordered files
         entries.sort(function(a, b) {
@@ -163,7 +192,11 @@ Item {
 
         xhr.onreadystatechange = function() {
             if (xhr.readyState !== XMLHttpRequest.DONE) return
-            loading = false
+            // Root properties are addressed through the id inside this
+            // callback: an unqualified write can land on the read-only QML
+            // global object ("Invalid write to global property", seen in
+            // the field at this line).
+            nextcloudFolders.loading = false
 
             if (xhr.status === 207) {
                 var entries = parseWebDavEntries(xhr.responseText, path)
@@ -171,19 +204,19 @@ Item {
                 for (var i = 0; i < entries.length; i++) {
                     folderModel.append(entries[i])
                 }
-                currentPath = path
+                nextcloudFolders.currentPath = path
             } else if (xhr.status === 401) {
-                errorMessage = i18n.tr("Authentication failed. Check username/app password.")
+                nextcloudFolders.errorMessage = i18n.tr("Authentication failed. Check username/app password.")
             } else if (xhr.status === 0) {
-                errorMessage = i18n.tr("Network error. Check server URL and connectivity.")
+                nextcloudFolders.errorMessage = i18n.tr("Network error. Check server URL and connectivity.")
             } else {
-                errorMessage = i18n.tr("Error %1 while loading folder.").arg(xhr.status)
+                nextcloudFolders.errorMessage = i18n.tr("Error %1 while loading folder.").arg(xhr.status)
             }
         }
 
         var body = '<?xml version="1.0" encoding="utf-8" ?>' +
                    '<d:propfind xmlns:d="DAV:">' +
-                   '<d:prop><d:resourcetype/><d:displayname/></d:prop>' +
+                   '<d:prop><d:resourcetype/><d:displayname/><d:getlastmodified/></d:prop>' +
                    '</d:propfind>'
         xhr.send(body)
     }
@@ -280,15 +313,15 @@ Item {
                 if (Terminalaccess.writeBytes(cachePath, xhr.response)) {
                     var updated = pendingDownloadedFiles.slice()
                     updated.push({ name: file.name, localPath: cachePath })
-                    pendingDownloadedFiles = updated
+                    nextcloudFolders.pendingDownloadedFiles = updated
                 } else {
-                    errorMessage = i18n.tr("Failed to save %1 locally.").arg(file.name)
+                    nextcloudFolders.errorMessage = i18n.tr("Failed to save %1 locally.").arg(file.name)
                 }
             } else {
-                errorMessage = i18n.tr("Failed to download %1 (error %2).").arg(file.name).arg(xhr.status)
+                nextcloudFolders.errorMessage = i18n.tr("Failed to download %1 (error %2).").arg(file.name).arg(xhr.status)
             }
 
-            downloadMessage = i18n.tr("Downloading %1/%2...").arg(index + 2).arg(queue.length)
+            nextcloudFolders.downloadMessage = i18n.tr("Downloading %1/%2...").arg(index + 2).arg(queue.length)
             downloadNextFile(queue, index + 1)
         }
         xhr.send()
@@ -352,7 +385,7 @@ Item {
             height: units.gu(2.5)
             width: height
             name: "go-previous" //"back"
-            color: "#FFFFFF"
+            color: nextcloudFolders.pageInk
 
             MouseArea {
                 anchors.fill: parent
@@ -364,17 +397,18 @@ Item {
         Label {
             anchors.left: backIcon.visible ? backIcon.right : parent.left
             anchors.leftMargin: units.gu(1)
-            anchors.right: downloadIcon.visible ? downloadIcon.left : refreshIcon.left
+            anchors.right: downloadIcon.visible ? downloadIcon.left : parent.right
+            anchors.rightMargin: units.gu(1)
             anchors.verticalCenter: parent.verticalCenter
             elide: Text.ElideMiddle
-            color: "#FFFFFF"
+            color: nextcloudFolders.pageInk
             text: currentPath === "/" || currentPath === "" ? i18n.tr("Nextcloud") : currentPath
         }
 
         Icon {
             id: downloadIcon
             visible: selectedFiles.length > 0
-            anchors.right: refreshIcon.left
+            anchors.right: parent.right
             anchors.rightMargin: units.gu(1)
             anchors.verticalCenter: parent.verticalCenter
             height: units.gu(2.5)
@@ -388,43 +422,13 @@ Item {
                 onClicked: downloadSelectedFiles()
             }
         }
-
-        Icon {
-            id: refreshIcon
-            anchors.right: parent.right
-            anchors.rightMargin: units.gu(1)
-            anchors.verticalCenter: parent.verticalCenter
-            height: units.gu(2.5)
-            width: height
-            name: "reload"
-            color: "#FFFFFF"
-
-            MouseArea {
-                anchors.fill: parent
-                anchors.margins: units.gu(-1)
-                onClicked: {
-                    loading = false
-                    selectedFiles = []
-                    fetchFolder(currentPath)
-                }
-            }
-        }
     }
 
-    // Message displayed if not configure
-    Column {
-        anchors.centerIn: parent
-        width: parent.width - units.gu(4)
+    // Message displayed if not configure: centred, in the launcher text
+    // colour (same format as the other pages).
+    EmptyStateMessage {
         visible: !configured()
-        spacing: units.gu(1)
-
-        Label {
-            width: parent.width
-            wrapMode: Text.WordWrap
-            horizontalAlignment: Text.AlignHCenter
-            color: "#AEA79F"
-            text: i18n.tr("Configure your Nextcloud server in this page's settings first.")
-        }
+        text: i18n.tr("Configure your Nextcloud server in this page's settings first.")
     }
 
     // Error message
@@ -445,7 +449,7 @@ Item {
         anchors.top: header.bottom
         anchors.topMargin: units.gu(1)
         anchors.horizontalCenter: parent.horizontalCenter
-        color: "#AEA79F"
+        color: nextcloudFolders.inkAlpha(0.65)
         visible: downloadMessage.length > 0
         text: downloadMessage
 
@@ -480,9 +484,23 @@ Item {
             // The launcher background shows through, as on the other pages.
             color: !model.isFolder && isFileSelected(model.path) ? "#33E95420" : "transparent"
 
+            // Last modification date (WebDAV getlastmodified), right aligned.
+            Label {
+                id: rowDate
+                anchors.right: parent.right
+                anchors.rightMargin: units.gu(1)
+                anchors.verticalCenter: parent.verticalCenter
+                color: nextcloudFolders.inkAlpha(0.65)
+                fontSize: "small"
+                text: model.mtime > 0
+                      ? Qt.formatDateTime(new Date(model.mtime), "dd/MM/yyyy HH:mm") : ""
+            }
+
             Row {
                 anchors.left: parent.left
                 anchors.leftMargin: units.gu(1)
+                anchors.right: rowDate.left
+                anchors.rightMargin: units.gu(1)
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: units.gu(1)
 
@@ -492,7 +510,7 @@ Item {
                     radius: units.gu(0.5)
                     visible: !model.isFolder
                     color: !model.isFolder && isFileSelected(model.path) ? "#E95420" : "transparent"
-                    border.color: "#FFFFFF"
+                    border.color: nextcloudFolders.pageInk
                     border.width: 1
                     anchors.verticalCenter: parent.verticalCenter
 
@@ -509,13 +527,15 @@ Item {
                     height: units.gu(3)
                     width: height
                     name: model.isFolder ? "folder-symbolic" : "text-x-generic-symbolic"
-                    color: "#FFFFFF"
+                    color: nextcloudFolders.pageInk
                     anchors.verticalCenter: parent.verticalCenter
                 }
 
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
-                    color: "#FFFFFF"
+                    width: parent.width - x
+                    elide: Text.ElideRight
+                    color: nextcloudFolders.pageInk
                     text: model.name
                 }
             }
@@ -535,7 +555,7 @@ Item {
         Label {
             anchors.centerIn: parent
             visible: folderModel && folderModel.count === 0 && !loading && errorMessage.length === 0 && configured()
-            color: "#AEA79F"
+            color: nextcloudFolders.inkAlpha(0.65)
             text: i18n.tr("This folder is empty")
         }
     }

@@ -11,9 +11,33 @@ import "../components"
 Item {
     id: calendarPage
     anchors.fill: parent
+    // Leave room for the shared header (see Main.qml).
+    anchors.topMargin: launchermodular.pageHeaderHeight
+
+    // Shared header contract (see Main.qml).
+    readonly property string headerTitle: i18n.tr("Nextcloud calendar")
+    readonly property var headerActions: [
+        { icon: "add", name: i18n.tr("New event"),
+          action: function() { calendarPage.openNewEvent() } },
+        { icon: "reload", name: i18n.tr("Reload"),
+          action: function() {
+              calendarPage.refreshDayModel()
+              NextcloudCalendarModel.refresh(60, 180)
+          } }
+    ]
 
     property int viewMode: 2       // 0 day, 1 week, 2 month, 3 year
     property date currentDate: new Date()
+
+    // Ink of the page's own chrome (mode buttons, grid lines, day numbers).
+    // The former hard-coded whites were invisible on a light overlay or a
+    // white background (maintainer report); this follows the colour the
+    // widgets already use, so the grid and the unselected mode buttons read
+    // on every appearance.
+    readonly property color pageInk: launchermodular.backgroundTextColor
+    function inkAlpha(a) {
+        return Qt.rgba(pageInk.r, pageInk.g, pageInk.b, a)
+    }
 
     // Account of this page, stored in the page data (pageIndex injected by
     // Main.qml). The global settings are the fallback for pages created
@@ -593,22 +617,9 @@ Item {
                 onClicked: calendarPage.goToToday()
             }
         }
-        Rectangle {
-            width: units.gu(5)
-            height: units.gu(4)
-            color: "transparent"
-            Icon {
-                anchors.centerIn: parent
-                name: "add"
-                color: launchermodular.settings.textColor
-                width: units.gu(2)
-                height: units.gu(2)
-            }
-            MouseArea {
-                anchors.fill: parent
-                onClicked: calendarPage.openNewEvent(calendarPage.currentDate)
-            }
-        }
+        // The "new event" action lives in the shared header (headerActions):
+        // it used to be repeated here, which made two plus signs on the same
+        // screen.
     }
 
     Row {
@@ -624,12 +635,15 @@ Item {
                 width: (modeBar.width - units.gu(1.5)) / 4
                 height: modeBar.height
                 radius: units.gu(0.4)
-                color: calendarPage.viewMode === index ? "#E95420" : "#33ffffff"
+                color: calendarPage.viewMode === index ? "#E95420" : calendarPage.inkAlpha(0.14)
+                border.width: calendarPage.viewMode === index ? 0 : 1
+                border.color: calendarPage.viewMode === index ? "transparent"
+                                                              : calendarPage.inkAlpha(0.4)
 
                 Label {
                     anchors.centerIn: parent
                     text: modelData
-                    color: "#ffffff"
+                    color: calendarPage.viewMode === index ? "#ffffff" : calendarPage.pageInk
                     fontSize: "small"
                 }
                 MouseArea {
@@ -644,7 +658,13 @@ Item {
         id: statusLabel
         anchors.top: modeBar.bottom
         width: parent.width
-        height: units.gu(2.5)
+        // gu(2.5) was shorter than the line the message needs: the text was
+        // painted over the grid anchored below this label.
+        height: Math.max(units.gu(2.5), implicitHeight)
+        // The message is longer than the phone width: without wrapping it was
+        // cut on both sides of the centred label.
+        wrapMode: Text.WordWrap
+        verticalAlignment: Text.AlignVCenter
         horizontalAlignment: Text.AlignHCenter
         color: "#ED3146"
         text: {
@@ -691,8 +711,8 @@ Item {
                     id: monthCell
                     width: monthView.width / 7
                     height: units.gu(6)
-                    color: modelData.inMonth ? "#22ffffff" : "transparent"
-                    border.color: "#33ffffff"
+                    color: modelData.inMonth ? calendarPage.inkAlpha(0.06) : "transparent"
+                    border.color: calendarPage.inkAlpha(0.28)
                     border.width: 1
 
                     // Two event titles at most, in a ListModel: a Repeater fed
@@ -727,7 +747,7 @@ Item {
                         anchors.margins: units.gu(0.3)
                         text: modelData.day.getDate()
                         fontSize: "x-small"
-                        color: modelData.inMonth ? launchermodular.settings.textColor : "#88ffffff"
+                        color: modelData.inMonth ? launchermodular.settings.textColor : calendarPage.inkAlpha(0.45)
                     }
 
                     Column {
@@ -828,7 +848,7 @@ Item {
 
             Rectangle {
                 anchors.fill: parent
-                color: "#10FFFFFF"
+                color: calendarPage.inkAlpha(0.05)
             }
 
             Label {
@@ -837,7 +857,7 @@ Item {
                 anchors.top: parent.top
                 anchors.topMargin: units.gu(0.8)
                 text: i18n.tr("All day")
-                color: "#AEA79F"
+                color: calendarPage.inkAlpha(0.65)
                 font.pixelSize: units.gu(1.2)
             }
 
@@ -896,7 +916,7 @@ Item {
                         color: calendarPage.sameDay(calendarPage.weekDayDate(index), new Date())
                                ? "#12E95420" : "transparent"
                         border.width: 1
-                        border.color: "#18FFFFFF"
+                        border.color: calendarPage.inkAlpha(0.22)
                     }
                 }
 
@@ -912,7 +932,7 @@ Item {
                             x: calendarPage.weekGutterWidth
                             width: parent.width - calendarPage.weekGutterWidth
                             height: 1
-                            color: "#22FFFFFF"
+                            color: calendarPage.inkAlpha(0.15)
                         }
 
                         Label {
@@ -920,7 +940,7 @@ Item {
                             width: calendarPage.weekGutterWidth - units.gu(0.8)
                             horizontalAlignment: Text.AlignRight
                             text: Qt.formatTime(new Date(2020, 0, 1, index, 0))
-                            color: "#AEA79F"
+                            color: calendarPage.inkAlpha(0.65)
                             font.pixelSize: units.gu(1.1)
                         }
                     }
@@ -1001,7 +1021,7 @@ Item {
                 width: units.gu(10)
                 wrapMode: Text.NoWrap
                 elide: Text.ElideRight
-                color: "#AEA79F"
+                color: calendarPage.inkAlpha(0.65)
                 text: allDay ? i18n.tr("All day")
                              : Qt.formatTime(new Date(start))
                                + " – " + Qt.formatTime(new Date(end))
@@ -1021,7 +1041,7 @@ Item {
                     width: parent.width
                     elide: Text.ElideRight
                     fontSize: "x-small"
-                    color: "#AEA79F"
+                    color: calendarPage.inkAlpha(0.65)
                     visible: text.length > 0
                     text: location
                 }
@@ -1043,7 +1063,7 @@ Item {
         verticalAlignment: Text.AlignVCenter
         visible: calendarPage.viewMode === 0 && dayView.count === 0
         text: i18n.tr("No events for this day")
-        color: "#AEA79F"
+        color: calendarPage.inkAlpha(0.65)
         wrapMode: Text.WordWrap
         z: 1
     }
@@ -1080,7 +1100,7 @@ Item {
                             width: units.gu(1.4)
                             height: units.gu(1.4)
                             color: calendarPage.eventsForDay(modelData.day).length > 0 ? "#E95420" : "transparent"
-                            border.color: modelData.inMonth ? "#44ffffff" : "transparent"
+                            border.color: modelData.inMonth ? calendarPage.inkAlpha(0.3) : "transparent"
                             border.width: 1
                             MouseArea {
                                 anchors.fill: parent

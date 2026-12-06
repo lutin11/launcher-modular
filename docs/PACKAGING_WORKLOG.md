@@ -1,9 +1,10 @@
-# Note de travail — versions desktop (ne pas committer)
+# Note de travail — versions desktop (journal archivé)
 
-Note de reprise d'une session à l'autre. État **au 24/11/2026**. Le contenu est
-volatil : il décrit ce qui est fait, vérifié, et ce qui reste. La source de
-vérité des choix techniques reste `docs/PACKAGING_DESKTOP.md` ; la structure
-stable est dans `docs/ARCHITECTURE.md`.
+Journal de session **figé au 24/11/2026** : il décrit ce qui était fait,
+vérifié et ce qui restait à cette date. Il n'est plus mis à jour. La source de
+vérité des choix techniques est `docs/PACKAGING_DESKTOP.md` ; la structure
+stable est dans `docs/ARCHITECTURE.md` ; l'état de validation des pages et
+widgets est dans `VALIDATION_PACKAGES.md`. Voir l'index `docs/README.md`.
 
 ## 1. Objectif
 

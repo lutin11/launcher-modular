@@ -12,6 +12,12 @@ import "../components"
 
 Item {
     id: lomiriFolders
+    anchors.fill: parent
+    // Leave room for the shared header (see Main.qml).
+    anchors.topMargin: launchermodular.pageHeaderHeight
+
+    // Shared header contract (see Main.qml).
+    readonly property string headerTitle: i18n.tr("Files")
 
     property string lomiriRootFolder: MySettings.getHomeLocation()
     property var folderNameFilters: ["*"]
@@ -562,10 +568,18 @@ Item {
     Rectangle {
         id: searchBar
 
-        height: units.gu(5)
-        width: parent.width
+        height: launchermodular.entryBarHeight
 
         color: "transparent"
+
+        // Same shape and disposition as the "New todo" field: side margins and
+        // one shared radius (see the entryBar* properties in Main.qml).
+        anchors {
+            left: parent.left
+            right: parent.right
+            leftMargin: launchermodular.entryBarSideMargin
+            rightMargin: launchermodular.entryBarSideMargin
+        }
 
         Rectangle {
             id: searchFileBackground
@@ -573,9 +587,9 @@ Item {
             color:
                 launchermodular.settings.backgroundColor
 
-            radius: units.gu(1)
+            radius: launchermodular.entryBarRadius
 
-            opacity: 0.3
+            opacity: launchermodular.entryBarWashOpacity
 
             anchors.fill: parent
         }
@@ -591,15 +605,11 @@ Item {
             anchors {
                 left: searchBar.left
 
-                rightMargin:
-                    units.gu(
-                        launchermodular.settings.folderFontSize
-                    )
+                // Fixed margin, like the other entry bars: the font-size
+                // setting must not drive a position.
+                rightMargin: units.gu(1)
 
-                leftMargin:
-                    units.gu(
-                        launchermodular.settings.folderFontSize
-                    )
+                leftMargin: units.gu(1)
 
                 verticalCenter:
                     parent.verticalCenter
@@ -655,11 +665,15 @@ Item {
                 anchors.leftMargin:
                     units.gu(2)
 
+                anchors.rightMargin: units.gu(1)
+
+                elide: Text.ElideRight
+
                 verticalAlignment:
                     Text.AlignVCenter
 
                 color:
-                    "#aaaaaa"
+                    launchermodular.entryBarPlaceholderColor
 
                 text:
                     i18n.tr("Search a file")
@@ -667,6 +681,8 @@ Item {
                 visible:
                     searchField.text.length === 0
 
+                // The font size stays the user's setting on this page
+                // (folderFontSize); only the shape and colours are shared.
                 font.pixelSize:
                     units.gu(
                         launchermodular.settings.folderFontSize
@@ -690,21 +706,20 @@ Item {
 
                     searchDebounce.stop()
 
-                    searchResults.clear()
+                    searchTerm = ""
 
-                    if (lomiriFileModel.folder ===
-                        "file://" + lomiriRootFolder) {
-
-                        lomiriFileModel.folder = ""
-                    }
-
-                    lomiriFileModel.folder =
-                        lomiriRootFolder
+                    // Back to the initial state: the view is fed only by
+                    // searchResults, and reassigning the same folder to the
+                    // FolderListModel emits nothing (same value), so waiting
+                    // for a status change here would leave the page empty.
+                    // Refill the visible model from the folder currently
+                    // loaded, exactly like the search icon below.
+                    initSearchModel()
                 }
             }
         }
 
-        Icon {
+        ThemedIcon {
             id: iconSearch
 
             anchors {
@@ -727,7 +742,9 @@ Item {
             width:
                 height
 
-            name: {
+            // See Home.qml: the glyph of the theme may be missing on a desktop,
+            // assets/ carries a copy of both names used here.
+            themeName: {
                 if (searchField.text.length > 0)
                     return "edit-clear"
 
@@ -876,5 +893,13 @@ Item {
                 }
             }
         }
+    }
+
+    // Same format as the centred messages of the other pages: the file list
+    // is empty (empty folder, or a search without result).
+    EmptyStateMessage {
+        visible: searchResults.count === 0
+        text: searchTerm.length > 0 ? i18n.tr("No file matching the search.")
+                                    : i18n.tr("No file to display.")
     }
 }

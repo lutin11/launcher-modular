@@ -1,265 +1,319 @@
 import QtQuick 2.12
-import QtQuick.Controls 2.2
-import Qt.labs.settings 1.0
+import QtQuick.Layouts 1.12
 import Lomiri.Components 1.3
 import Lomiri.Components.ListItems 1.3 as ListItemHeader
 import MySettings 1.0
 import NetworkHelper 1.0
 import "../../components"
 
+// Settings of the news feeds page. The frame, the sections and the cards come
+// from the shared components (docs/SETTINGS_UI.md); the page used to draw its
+// own dark rectangle and an HTML coloured header.
+SettingsPage {
+    id: rssSettings
 
-Page {
-    id: pageSettingsRss
     // Injected by Pagemanagement: the settings entry of a page knows which
     // page it configures (pageIndex is kept for compatibility, pageUid is the
     // stable identifier used by the per-page configuration).
     property int pageIndex: -1
     property string pageName: ""
     property string pageUid: ""
-    anchors.fill: parent
 
     property string rssPageName: i18n.tr("rss") // do not remove, use pour Po files
 
+    headerTitle: i18n.tr("News feeds settings")
+
+    // Values offered next to the "Auto refresh" switch. 15 minutes is the
+    // default declared in the Settings block of Main.qml; a stored value that
+    // is not proposed (an older release, an edited profile) falls back on it.
+    readonly property var refreshOptions: [
+        { value: 5, label: i18n.tr("5 minutes") },
+        { value: 15, label: i18n.tr("15 minutes") },
+        { value: 30, label: i18n.tr("30 minutes") },
+        { value: 60, label: i18n.tr("1 hour") }
+    ]
+    property int refreshOptionIndex: 1
+
     Component.onCompleted: {
         RssModel.dbInit()
+
+        var stored = launchermodular.settings.rssRefreshMinutes
+        var index = refreshOptions.findIndex(function(option) {
+            return option.value === stored
+        })
+        refreshOptionIndex = index === -1 ? 1 : index
     }
 
-    header: PageHeader {
-        id: headerSettings
-        title: i18n.tr("Settings Page");
-        width: parent.width
-        leadingActionBar.actions: [
-            Action {
-                iconName: "back"
-                text: i18n.tr("Back")
-                onTriggered: {
-                    pageStack.pop();
+    SettingsSection {
+        title: i18n.tr("Feeds")
+        description: i18n.tr("Addresses read by the news feeds page. "
+                             + "Type an address and press Enter to add it.")
+
+        SettingsCard {
+            RowLayout {
+                width: parent.width
+                spacing: units.gu(1)
+
+                Icon {
+                    source: "assets/icon.svg"
+                    width: units.gu(3)
+                    height: units.gu(3)
+                    Layout.alignment: Qt.AlignVCenter
+                    // Decoration: the section title says what this is for.
+                    Accessible.ignored: true
+                }
+
+                LauncherTextField {
+                    id: rssField
+
+                    Layout.fillWidth: true
+                    inputMethodHints: Qt.ImhNoPredictiveText
+                    placeholderText: i18n.tr("ex: https://omgubuntu.co.uk/feed")
+                    Accessible.name: i18n.tr("Feed address")
+                    Accessible.description: i18n.tr("Type the address of an RSS "
+                                                    + "feed and press Enter to add it.")
+                    maximumLength: 100
+
+                    property string urlToSave: ""
+
+                    function isValidUrl(url) {
+                        // Light sanity check only; QUrl and the reachability
+                        // test in NetworkHelper do the real validation. The
+                        // former pattern refused ports, query strings and
+                        // uppercase letters, i.e. many valid feeds.
+                        var pattern = /^https?:\/\/[^\s\/]+\.[^\s]+$/i;
+                        return pattern.test(url);
+                    }
+
+                    // The field itself reports the Return/Enter key through
+                    // accepted(); the attached Keys handler is bypassed as
+                    // soon as the field consumes the key event.
+                    onAccepted: {
+                        var url = rssField.text.trim()
+
+                        if (!rssField.isValidUrl(url)) {
+                            errorLine.text = i18n.tr("Invalid URL format")
+                            return
+                        }
+
+                        errorLine.text = ""
+                        rssField.urlToSave = url
+                        NetworkHelper.checkUrlReachable(url)
+                    }
                 }
             }
-        ]
-    }
 
-    Rectangle {
-        id:mainRssSettings
-        anchors.fill: parent
-        color: "#111111"
-        anchors.topMargin: units.gu(6)
-        height: units.gu(60)
+            Label {
+                id: errorLine
 
-        ListItemHeader.Header {
-            id: rssSettingsHeader
-            width: parent.width
-            text: "<font color=\"#ffffff\">"
-                  + i18n.tr("Settings for 'RSS' page")
-                  + "</font>"
+                width: parent.width
+                visible: text.length > 0
+                color: "#FF8F7A"
+                font.pixelSize: units.gu(1.4)
+                wrapMode: Text.WordWrap
+                // The message is a name, not only a colour: read by a screen
+                // reader, and readable without seeing the red.
+                Accessible.name: text
+                Accessible.role: Accessible.StaticText
+            }
+
+            Connections {
+                target: NetworkHelper
+
+                function onUrlCheckCompleted(reachable, isRssFeed) {
+                    if (reachable && isRssFeed) {
+                        if (DEBUG_MODE)
+                            console.log("URL " + rssField.urlToSave + " is a valid RSS feed")
+
+                        RssModel.save(rssField.urlToSave)
+                        rssField.text = ""
+                        errorLine.text = ""
+                        launchermodular.settings.rssFeedChanged = true
+                    } else if (reachable) {
+                        if (DEBUG_MODE)
+                            console.log("URL is reachable but not a valid RSS feed")
+
+                        errorLine.text = i18n.tr("That address is reachable but is not an RSS feed")
+                    } else {
+                        if (DEBUG_MODE)
+                            console.log("URL not reachable")
+
+                        errorLine.text = i18n.tr("That address is not reachable")
+                    }
+                }
+            }
         }
 
-        Flickable {
-            id: flickableRssSettings
-            anchors {
-                top: rssSettingsHeader.bottom
-                left: parent.left
-                right: parent.right
-                bottom: parent.bottom
+        SettingsCard {
+            Label {
+                visible: RssModel.itemModel.count === 0
+                width: parent.width
+                text: i18n.tr("No feed added yet.")
+                color: "#AEA79F"
+                font.pixelSize: units.gu(1.4)
+                wrapMode: Text.WordWrap
             }
-            //contentHeight: rssList.height
-            flickableDirection: Flickable.VerticalFlick
-            clip: true
 
             ListView {
                 id: rssList
-                anchors.fill: parent
+
+                width: parent.width
+                // The card has to size itself: the list is not scrollable, it
+                // grows with the feeds, and the page scrolls as a whole.
+                height: Math.max(contentHeight, units.gu(2))
                 model: RssModel.itemModel
                 interactive: false
+                spacing: units.gu(0.5)
 
-                header:Rectangle {
-                    id: headerRss
-                    height: units.gu(6)
-                    width: parent.width
-                    color: "transparent"
+                delegate: RowLayout {
+                    width: rssList.width
+                    height: units.gu(4.5)
+                    spacing: units.gu(1)
 
-                    Icon {
-                        id: iconRss
-                        anchors {
-                            left: headerRss.left
-                            rightMargin: units.gu(1)
-                            leftMargin: units.gu(1)
-                            verticalCenter: parent.verticalCenter
+                    Label {
+                        text: model.rss_uri
+                        color: "#FFFFFF"
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
+                        elide: Text.ElideMiddle
+                        Accessible.name: model.rss_uri
+                    }
+
+                    // Trash icon only, not a full Lomiri Button: the button
+                    // with its "Delete" label ate the whole row width and the
+                    // address disappeared (maintainer report). Same compact
+                    // pattern as the delete of the page management.
+                    Item {
+                        id: feedDelete
+
+                        Layout.preferredWidth: units.gu(3)
+                        Layout.preferredHeight: units.gu(3)
+                        Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
+
+                        Icon {
+                            anchors.centerIn: parent
+                            width: units.gu(2)
+                            height: units.gu(2)
+                            name: "edit-delete"
+                            color: "#C7162B"
                         }
-                        height: parent.height*0.5
-                        width: height
-                        source: "assets/icon.svg"
 
                         MouseArea {
                             anchors.fill: parent
-                            onClicked:{
-                                if(rssField.text.length > 0){
-                                    rssField.text = ""
-                                    rssField.focus = false
-                                }
-                            }
-                        }
-                    }
-
-                    LauncherTextField {
-                        id: rssField
-                        anchors {
-                            left: iconRss.right
-                            leftMargin: units.gu(1)
-                            right: headerRss.right
-                            rightMargin: units.gu(1)
-                            verticalCenter: parent.verticalCenter
-                        }
-                        height: parent.height*0.5
-                        inputMethodHints: Qt.ImhNoPredictiveText
-                        placeholderText: ""
-                        // to have a placeholder color that is different that from theme
-                        Text {
-                            anchors.fill: parent
-                            anchors.leftMargin: units.gu(1)
-                            anchors.rightMargin: units.gu(0.5)
-                            verticalAlignment: Text.AlignVCenter
-                            elide: Text.ElideRight
-                            color: "#aaaaaa"
-                            text: i18n.tr("ex: https://omgubuntu.co.uk/feed")
-                            visible: rssField.text.length === 0
-                        }
-
-                        property string urlToSave: ""
-
-                        function isValidUrl(url) {
-                            // Light sanity check only; QUrl and the reachability
-                            // test in NetworkHelper do the real validation. The
-                            // former pattern refused ports, query strings and
-                            // uppercase letters, i.e. many valid feeds.
-                            var pattern = /^https?:\/\/[^\s\/]+\.[^\s]+$/i;
-                            return pattern.test(url);
-                        }
-
-                        // The field itself reports the Return/Enter key through
-                        // accepted(); the attached Keys handler is bypassed as
-                        // soon as the field consumes the key event.
-                        onAccepted: {
-                            var url = rssField.text.trim()
-                            if (!rssField.isValidUrl(url)) {
-                                errorLine.visible = true
-                                invalidTextError.text = i18n.tr("Invalid URL format")
-                                return
-                            }
-                            rssField.urlToSave = url;  // Store text in temporary property
-                            NetworkHelper.checkUrlReachable(url)
-                        }
-                        maximumLength: 100
-                    }
-
-                    Connections {
-                        target: NetworkHelper
-                        function onUrlCheckCompleted(reachable, isRssFeed) {
-                            if (reachable && isRssFeed) {
-                                if (DEBUG_MODE) console.log("URL " + rssField.urlToSave + " is a valid RSS feed");
-                                RssModel.save(rssField.urlToSave);
-                                rssField.text = ""
-                                errorLine.visible = false
+                            // Touch target up to gu(5) without moving the
+                            // icon (audit U5).
+                            anchors.margins: units.gu(-1)
+                            Accessible.name: i18n.tr("Delete this feed")
+                            Accessible.description: i18n.tr("%1 will no longer be read.").arg(model.rss_uri)
+                            onClicked: {
+                                // remove() takes the row index, not the database id:
+                                // the former call passed rssList.model.id, which is
+                                // nothing, so nothing was ever deleted.
+                                RssModel.remove(index)
+                                // Tell the page one feed is gone: without the flag it
+                                // keeps showing the articles of the removed feed.
                                 launchermodular.settings.rssFeedChanged = true
-                            } else if (reachable) {
-                                if (DEBUG_MODE) console.log("URL is reachable but not a valid RSS feed");
-                                errorLine.visible = true
-                                invalidTextError.text = "URL is reachable but not a valid RSS feed"
-                            } else {
-                                if (DEBUG_MODE) console.log("URL not reachable");
-                                errorLine.visible = true
-                                invalidTextError.text = "URL not reachable"
                             }
-                        }
-                    }
-                }
-
-                delegate: Item {
-                    width: parent.width
-                    height: units.gu(6)
-                    anchors {
-                        rightMargin: units.gu(2)
-                        leftMargin: units.gu(2)
-                    }
-
-                    Column {
-                        id: aRssLine
-                        width: parent.width
-
-                        spacing: 0
-
-                        Row {
-                            id: rssRowUri
-                            width: parent.width
-
-                            Rectangle {
-                                id: rssUri
-                                width: rssRowUri.width - units.gu(4)
-                                height: units.gu(4)
-                                color: "#333333"
-
-                                Text {
-                                    text: model.rss_uri
-                                    color: "#ffffff"
-                                    anchors.verticalCenter:parent.verticalCenter
-                                    anchors.leftMargin: units.gu(1)
-                                }
-                            }
-
-                            Button {
-                                id: deleteRssButton
-                                width: units.gu(4)
-                                height: units.gu(4)
-                                anchors.left: rssUri.right
-                                anchors.top: parent.top
-                                color: "#ED3146"
-                                text: i18n.tr("Delete")
-
-                                Icon {
-                                    id: deleteRss
-                                    name: "edit-delete"
-                                    width: units.gu(2)
-                                    height: units.gu(2)
-                                    color: "#E95420"
-                                }
-
-                                onClicked: {
-                                    RssModel.remove(rssList.model.id)
-                                }
-                            }
-                        }
-
-                        Rectangle {
-                            id: endLine
-                            width: aRssLine.width
-                            height: 1
-                            color: "#111111"
-                            anchors.horizontalCenter: parent.horizontalCenter
                         }
                     }
                 }
             }
-        } //flickable
-    } //rectangle settings
-    Item {
-        id: errorLine
-        width: parent.width
-        height: units.gu(2) // Set a height to make it visible
-        visible : false
-        z: 10
-        Rectangle {
-            id: urlError
-            width: parent.width
-            height: units.gu(2) // Adjust height if necessary
-            color: "red"
-            anchors.horizontalCenter: parent.horizontalCenter // Center it horizontally
-            anchors.bottom: parent.bottom // Anchor to the bottom of the parent
+        }
+    }
 
-            Text {
-                id: invalidTextError
-                text: i18n.tr("Invalid url")
-                color: "#ffffff"
-                anchors.centerIn: parent // Center text within the rectangle
+    SettingsSection {
+        title: i18n.tr("Refresh")
+        description: i18n.tr("How the page gets new articles.")
+
+        SettingsCard {
+            RowLayout {
+                // gu(4.5) is the touch height; the two lines of text decide
+                // when they are longer than the switch.
+                width: parent.width
+                height: Math.max(units.gu(4.5), autoRefreshText.height)
+                spacing: units.gu(1)
+
+                Column {
+                    id: autoRefreshText
+
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
+                    spacing: 0
+
+                    Label {
+                        width: parent.width
+                        text: i18n.tr("Auto refresh")
+                        color: "#FFFFFF"
+                        wrapMode: Text.WordWrap
+                    }
+
+                    // The state is written, not only switched: the sentence says
+                    // what will happen, in the list of controls as well as on
+                    // the screen.
+                    Label {
+                        width: parent.width
+                        text: autoRefreshSwitch.checked
+                            ? i18n.tr("New articles are loaded on a timer.")
+                            : i18n.tr("Articles are loaded only when you reload the page.")
+                        color: "#AEA79F"
+                        font.pixelSize: units.gu(1.4)
+                        wrapMode: Text.WordWrap
+                    }
+                }
+
+                Switch {
+                    id: autoRefreshSwitch
+
+                    checked: launchermodular.settings.rssAutoRefresh
+                    Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
+                    Accessible.name: i18n.tr("Auto refresh")
+                    Accessible.description: i18n.tr("Loads new articles every so often. "
+                                                    + "When off, only the reload button of the "
+                                                    + "news feeds page fetches anything.")
+                    activeFocusOnTab: true
+
+                    onClicked: launchermodular.settings.rssAutoRefresh = checked
+                }
+            }
+
+            Column {
+                width: parent.width
+                spacing: units.gu(0.5)
+                // Dimmed and disabled, never hidden: the setting stays
+                // discoverable, and the reason is given next to it.
+                opacity: autoRefreshSwitch.checked ? 1.0 : 0.4
+
+                Label {
+                    width: parent.width
+                    text: i18n.tr("Every")
+                    color: autoRefreshSwitch.checked ? "#FFFFFF" : "#AEA79F"
+                    wrapMode: Text.WordWrap
+                }
+
+                ListItemHeader.ItemSelector {
+                    id: intervalSelector
+
+                    width: parent.width
+                    enabled: autoRefreshSwitch.checked
+                    model: rssSettings.refreshOptions
+                    selectedIndex: rssSettings.refreshOptionIndex
+                    Accessible.name: i18n.tr("Refresh interval")
+                    Accessible.description: intervalSelector.enabled
+                        ? i18n.tr("How often the news feeds page loads new articles.")
+                        : i18n.tr("Available when Auto refresh is on.")
+                    activeFocusOnTab: intervalSelector.enabled
+
+                    delegate: OptionSelectorDelegate {
+                        property var item: model.modelData ? model.modelData : model
+                        text: item.label
+                    }
+
+                    onSelectedIndexChanged: {
+                        rssSettings.refreshOptionIndex = selectedIndex
+                        launchermodular.settings.rssRefreshMinutes =
+                            rssSettings.refreshOptions[selectedIndex].value
+                    }
+                }
             }
         }
     }

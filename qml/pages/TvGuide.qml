@@ -13,10 +13,28 @@ import "../helpers/UrlGuard.js" as UrlGuard
 Item {
     id: tvGuide
     anchors.fill: parent
+    // Leave room for the shared header (see Main.qml).
+    anchors.topMargin: launchermodular.pageHeaderHeight
 
     property int pageIndex: -1
     property string pageUid: ""
     property string pageName: ""
+
+    // The grid draws over the launcher background, which may be light: the
+    // former hard-coded white grid lines and labels were nearly invisible
+    // on a white background (maintainer report). Draw with the ink the
+    // widgets use instead, as on the Nextcloud calendar page.
+    readonly property color pageInk: launchermodular.backgroundTextColor
+    function inkAlpha(a) {
+        return Qt.rgba(pageInk.r, pageInk.g, pageInk.b, a)
+    }
+
+    // Shared header contract (see Main.qml).
+    readonly property string headerTitle: i18n.tr("TV guide")
+    readonly property var headerActions: [
+        { icon: "reload", name: i18n.tr("Reload"), activeColor: "#E95420",
+          action: function() { tvGuide.load() } }
+    ]
 
     property string country: ""
     property string m3uUrl: ""
@@ -49,9 +67,8 @@ Item {
     readonly property real headerHeight: units.gu(4)
     readonly property real timeWidth: Math.max(width - channelColumnWidth, hours * hourWidth)
 
-    // The pushed page covers the launcher; without this opaque layer the
-    // Home page would remain visible behind the grid.
-    Rectangle { anchors.fill: parent; color: "#111111" }
+    // No opaque background: the Home background (wallpaper, colour, veil,
+    // blur) shows through every page.
 
     function pageConfig() {
         if (pageUid.length > 0) {
@@ -65,12 +82,6 @@ Item {
                 return data
         }
         return ({})
-    }
-
-    function openSettings() {
-        pageStack.push(Qt.resolvedUrl("tvguide/Settings.qml"),
-                       { pageIndex: tvGuide.pageIndex, pageName: "TvGuide.qml",
-                         pageUid: tvGuide.pageUid })
     }
 
     function localeCountry() {
@@ -526,38 +537,9 @@ Item {
     }
 
     Item {
-        id: header
-        anchors { top: parent.top; left: parent.left; right: parent.right }
-        height: units.gu(6)
-        z: 3
-        Rectangle { anchors.fill: parent; color: "#111111" }
-        Label {
-            anchors { left: parent.left; leftMargin: units.gu(2); verticalCenter: parent.verticalCenter }
-            text: i18n.tr("TV guide")
-            color: launchermodular.settings.textColor
-            font.pixelSize: units.gu(2.2)
-            font.bold: true
-        }
-        Row {
-            anchors { right: parent.right; rightMargin: units.gu(1); verticalCenter: parent.verticalCenter }
-            height: parent.height
-            Rectangle {
-                width: units.gu(5); height: parent.height; color: "transparent"
-                Icon { anchors.centerIn: parent; width: units.gu(2.5); height: width; name: "reload"; color: "#E95420" }
-                MouseArea { anchors.fill: parent; onClicked: tvGuide.load() }
-            }
-            Rectangle {
-                width: units.gu(5); height: parent.height; color: "transparent"
-                Icon { anchors.centerIn: parent; width: units.gu(2.5); height: width; name: "system-settings-symbolic"; color: launchermodular.settings.textColor }
-                MouseArea { anchors.fill: parent; onClicked: tvGuide.openSettings() }
-            }
-        }
-    }
-
-    Item {
         id: timeBar
         anchors {
-            top: header.bottom
+            top: parent.top
             left: parent.left
             right: parent.right
             leftMargin: units.gu(1)
@@ -573,14 +555,24 @@ Item {
             Rectangle {
                 width: units.gu(5)
                 height: parent.height
-                radius: units.gu(0.5)
-                color: "#1A1A1A"
+                radius: launchermodular.entryBarRadius
+                color: "transparent"
+
+                // Same translucent wash as the entry bars (see the entryBar*
+                // properties in Main.qml), kept behind the glyph.
+                Rectangle {
+                    anchors.fill: parent
+                    color: launchermodular.settings.backgroundColor
+                    opacity: launchermodular.entryBarWashOpacity
+                    radius: launchermodular.entryBarRadius
+                }
+
                 Icon {
                     anchors.centerIn: parent
                     width: units.gu(2.2)
                     height: width
                     name: "go-previous"
-                    color: "#FFFFFF"
+                    color: tvGuide.pageInk
                 }
                 MouseArea { anchors.fill: parent; onClicked: tvGuide.shiftWindow(-1) }
             }
@@ -591,7 +583,7 @@ Item {
                 verticalAlignment: Text.AlignVCenter
                 horizontalAlignment: Text.AlignHCenter
                 text: tvGuide.windowLabel()
-                color: "#FFFFFF"
+                color: tvGuide.pageInk
                 elide: Text.ElideRight
                 font.pixelSize: units.gu(1.4)
             }
@@ -599,14 +591,23 @@ Item {
             Rectangle {
                 width: units.gu(5)
                 height: parent.height
-                radius: units.gu(0.5)
-                color: "#1A1A1A"
+                radius: launchermodular.entryBarRadius
+                color: "transparent"
+
+                // Same translucent wash as the entry bars, kept behind the glyph.
+                Rectangle {
+                    anchors.fill: parent
+                    color: launchermodular.settings.backgroundColor
+                    opacity: launchermodular.entryBarWashOpacity
+                    radius: launchermodular.entryBarRadius
+                }
+
                 Icon {
                     anchors.centerIn: parent
                     width: units.gu(2.2)
                     height: width
                     name: "go-next"
-                    color: "#FFFFFF"
+                    color: tvGuide.pageInk
                 }
                 MouseArea { anchors.fill: parent; onClicked: tvGuide.shiftWindow(1) }
             }
@@ -614,8 +615,17 @@ Item {
             Rectangle {
                 width: units.gu(5)
                 height: parent.height
-                radius: units.gu(0.5)
-                color: "#1A1A1A"
+                radius: launchermodular.entryBarRadius
+                color: "transparent"
+
+                // Same translucent wash as the entry bars, kept behind the label.
+                Rectangle {
+                    anchors.fill: parent
+                    color: launchermodular.settings.backgroundColor
+                    opacity: launchermodular.entryBarWashOpacity
+                    radius: launchermodular.entryBarRadius
+                }
+
                 Label {
                     anchors.centerIn: parent
                     text: i18n.tr("Now")
@@ -634,9 +644,18 @@ Item {
         height: visible ? units.gu(4) : 0
         verticalAlignment: Text.AlignVCenter
         text: tvGuide.statusText
-        color: tvGuide.statusIsError ? "#E95420" : "#AEA79F"
+        color: tvGuide.statusIsError ? "#E95420" : tvGuide.inkAlpha(0.65)
+        // Same as the other pages: wrap the (long) configuration messages
+        // instead of cutting them.
+        wrapMode: Text.WordWrap
+        maximumLineCount: 2
         elide: Text.ElideRight
-        visible: text.length > 0
+        // When there is nothing to show (no channel, or no programme for
+        // this period), the same information is already displayed centred in
+        // the page (the Labels below): showing both reads as a duplicate. The
+        // status line only complements a guide that has programmes (channel
+        // count) or reports an error while data is displayed.
+        visible: text.length > 0 && !(!tvGuide.loading && !tvGuide.hasPrograms)
     }
 
     Flickable {
@@ -701,10 +720,10 @@ Item {
                                 Label {
                                     anchors.centerIn: parent
                                     text: tvGuide.timeLabel(index)
-                                    color: "#AEA79F"
+                                    color: tvGuide.inkAlpha(0.65)
                                     font.pixelSize: units.gu(1.3)
                                 }
-                                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: units.dp(1); color: "#33FFFFFF" }
+                                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: units.dp(1); color: tvGuide.inkAlpha(0.28) }
                             }
                         }
                     }
@@ -721,7 +740,7 @@ Item {
                                 property var channelData: modelData
                                 Rectangle {
                                     anchors.fill: parent
-                                    color: index % 2 === 0 ? "#0DFFFFFF" : "transparent"
+                                    color: index % 2 === 0 ? tvGuide.inkAlpha(0.05) : "transparent"
                                 }
                                 Repeater {
                                     model: channelRow.channelData.programs
@@ -733,7 +752,7 @@ Item {
                                         radius: units.gu(0.5)
                                         color: index % 2 === 0 ? "#394A5A" : "#4A3940"
                                         border.width: units.dp(1)
-                                        border.color: "#33FFFFFF"
+                                        border.color: tvGuide.inkAlpha(0.28)
 
                                         Label {
                                             anchors.fill: parent
@@ -783,6 +802,6 @@ Item {
         wrapMode: Text.WordWrap
         visible: !tvGuide.loading && tvGuide.channels.length > 0 && !tvGuide.hasPrograms
         text: i18n.tr("No programme for this period. Use the arrows to move to another time window.")
-        color: "#AEA79F"
+        color: tvGuide.inkAlpha(0.65)
     }
 }
