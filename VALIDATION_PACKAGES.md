@@ -1321,3 +1321,18 @@ dans le RPM : `appearanceInk`, `backgroundTextColor`,
   `ec8ec27927c3fbbcc393b77f549ec877c2d0459d428320f2a1b4b2ca8dee81ed`,
   AppImage `5a0a6b5c2c90e48c35722d3a864fd7527b380fe596878db4edd553764b19e0cb`,
   `.click` `e766f56b13b7641537a5e40ffba9e28c0368db95dd073b111226e51d56e91999`.
+- **2026-12-06 (après-midi)** — **Engrenage hors de la barre de recherche**
+  — commit `6b9d09a` : sur Home, la pill de recherche s'arrête désormais à
+  l'engrenage, qui siège à sa droite, hors de la barre (il continue de
+  suivre le défilement de la rangée). Vérifié en `clickable desktop` sur
+  fond clair (capture : la pill finit avant l'icône, placeholder élidé).
+  **RPM `2.5.0-31`** construit dans `out/` depuis l'AppImage du jour ;
+  `%changelog` et `Release: 31` corrects ; l'ancrage
+  `right: homeSettingsGear.left` de la pill est présent dans le
+  `Home.qml` embarqué. Reconstruits aussi : AppImage et `.click` arm64.
+  Non testé dans le RPM lui-même (pas de session desktop Mageia) ; rendu
+  tactile et rotation à valider sur l'appareil.
+  Empreintes actuelles : RPM
+  `da23b6b78d418fa8a7220f35df82e6d90f74c9dedf5c42fb3ac9b8523dfa4ba0`,
+  AppImage `73dc35eae8bcff625ee6b1619dc78e166713bc04a10d3c5899f8952897ff572a`,
+  `.click` `1ddeb347b78e88486a46742f214848ba3b428f6de81720685f7ef37df9d08a0f`.

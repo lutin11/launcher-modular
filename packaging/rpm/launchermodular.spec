@@ -3,7 +3,7 @@
 
 Name:           launchermodular
 Version:        2.5.0
-Release:        30%{?dist}
+Release:        31%{?dist}
 Summary:        Alternative full-screen launcher for Ubuntu Touch / Lomiri
 
 License:        GPL-3.0-or-later
@@ -72,6 +72,11 @@ install -Dpm0644 launchermodular.svg \
 %{_datadir}/icons/hicolor/scalable/apps/launchermodular.svg
 
 %changelog
+* Sun Dec 06 2026 Launcher Modular <noreply@example.com> - 2.5.0-31
+- Home: the settings gear is no longer part of the search bar; the pill of
+  the search bar now ends at the gear, which sits at the right end of the
+  row, outside the bar. It still scrolls with the row, and the field and
+  the web-search icon adapt to the shortened bar.
 * Sun Dec 06 2026 Launcher Modular <noreply@example.com> - 2.5.0-30
 - Bottom bar: the row of page icons no longer recentres on the current page.
   Home sits on the left edge by default; when advancing, the selected icon
