@@ -1271,3 +1271,26 @@ dans le RPM : `appearanceInk`, `backgroundTextColor`,
   lui-même (pas de session desktop Mageia) : comportement TVHeadend vérifié
   en `clickable desktop` uniquement.
 
+- **2026-12-06** — **Ergonomie UI (liste du 6 déc.)** — commits `23cfc5a`
+  (accueil groupé par type + engrenage dans la barre de recherche), `082a24c`
+  (éditeur Kodi déplacé de la modale vers la page de réglages, style
+  calendrier Nextcloud ; `InstanceEditor.qml` supprimé), `70bb11b` (corbeille
+  compacte en bout de ligne dans les réglages RSS) et `f3f9c08` (thème clair :
+  cadran d'horloge choisi selon l'encre des widgets, aiguilles en rectangles
+  rouges, boutons Jour/Semaine/Mois/Année et grille du calendrier Nextcloud
+  dessinés à l'encre du thème).
+  **RPM `2.5.0-29`** construit dans `out/` depuis l'AppImage du jour ;
+  `%changelog` et `Release: 29` corrects, `pages/kodi/Settings.qml` présent et
+  `pages/kodi/InstanceEditor.qml` absent de l'archive. Reconstruits aussi :
+  AppImage et `.click` arm64. Vérifié en `clickable desktop` (thème sombre et
+  clair, XSendEvent) : vue groupée par sections, engrenage de l'accueil dans
+  la barre, carte « New Kodi configuration » inline (dont le flux `+ Add a
+  configuration`), corbeille RSS compacte, cadran et aiguilles nets sur fond
+  clair, boutons de mode et grille du calendrier visibles sur fond clair. Le
+  `.deb` de `out/` est ancien (2026-12-02) et n'inclut pas ces changements.
+  Non testé dans le RPM lui-même (pas de session desktop Mageia) ; rendu
+  tactile et rotation à valider sur l'appareil.
+  Empreintes actuelles : RPM
+  `b8cd0d978ae2b7838657fdbea1744a95b3436ccef81248e8223c8e7abbf5dcba`,
+  AppImage `70a90183cb530ae4144c82bf1cb1c29227884113e001a406100c8b5f852c172a`,
+  `.click` `9ca439dc395b640903881fe418d3d00b050b2f2ee1c7e2b664e4302ca5768f34`.

@@ -3,7 +3,7 @@
 
 Name:           launchermodular
 Version:        2.5.0
-Release:        28%{?dist}
+Release:        29%{?dist}
 Summary:        Alternative full-screen launcher for Ubuntu Touch / Lomiri
 
 License:        GPL-3.0-or-later
@@ -72,6 +72,28 @@ install -Dpm0644 launchermodular.svg \
 %{_datadir}/icons/hicolor/scalable/apps/launchermodular.svg
 
 %changelog
+* Sun Dec 06 2026 Launcher Modular <noreply@example.com> - 2.5.0-29
+- Home: a new setting, "Group applications by type", presents the grid as
+  one section per freedesktop category (Internet, Office, Graphics, Sound
+  and Video, Development, Science, Education, Documentation, Utilities,
+  Other), empty categories being hidden; the sections are built from the
+  Categories key of the desktop entries, with no change on the C++ side.
+- Home: the settings gear is docked at the right end of the search bar and
+  scrolls with it; the header gear is hidden on Home, so there is never a
+  second gear on the screen.
+- Kodi: the "New kodi configuration" modal is gone; its fields now live on
+  the page settings, in the look of the Nextcloud calendar settings (one
+  inline card per connection). The page opens that card directly through
+  its "+ Add a configuration" button or the edit action of an instance.
+- Feed (RSS) settings: the delete button at the end of a feed URL is now a
+  compact trash icon with an enlarged touch area, which no longer steals
+  the room the URL needs.
+- Light theme (white background or light overlay): the clock draws its
+  dial according to the ink of the widgets instead of a raw black check,
+  so the ring is visible again, and its hands are plain red rectangles
+  instead of downscaled PNGs, so they no longer pixelate; the unselected
+  Day/Week/Month/Year buttons and the grid of the Nextcloud calendar are
+  drawn with the theme ink instead of white and are visible again.
 * Sat Dec 05 2026 Launcher Modular <noreply@example.com> - 2.5.0-28
 - Home settings, Appearance card: the whole card wears the background it
   configures — wallpaper, opacity, blur and colour layer —, so the effect of
