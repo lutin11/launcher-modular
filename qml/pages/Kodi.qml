@@ -96,50 +96,9 @@ Item {
         return KodiConfig.byId(instances, activeId)
     }
 
-    // Payload of the editor dialog: update in place or append, then persist.
-    function saveInstance(payload) {
-        var list = instances.slice()
-        var found = false
-        for (var i = 0; i < list.length; i++) {
-            if (list[i].id === payload.id) {
-                // Without a usable encryption key the password cannot be
-                // stored: keep the one already saved for this instance.
-                var password = payload.password
-                if (password.length > 0 && !SecureStore.keyReady()) {
-                    password = list[i].password || ""
-                    statusText = i18n.tr("Secrets cannot be encrypted on this device. The password was not saved.")
-                    statusIsError = true
-                }
-                list[i] = {
-                    "id": list[i].id,
-                    "name": payload.name,
-                    "host": payload.host,
-                    "port": payload.port,
-                    "https": payload.https,
-                    "user": payload.user,
-                    "password": password
-                }
-                found = true
-                break
-            }
-        }
-        if (!found) {
-            list.push({
-                "id": KodiConfig.newId(),
-                "name": payload.name,
-                "host": payload.host,
-                "port": payload.port,
-                "https": payload.https,
-                "user": payload.user,
-                "password": SecureStore.keyReady() ? payload.password : ""
-            })
-        }
-        instances = list
-        if (activeId.length === 0)
-            activeId = list[list.length - 1].id
-        persistInstances()
-    }
-
+    // The configurations are edited on the page settings (the editor moved
+    // out of the modal): see pages/kodi/Settings.qml. The page still deletes
+    // a configuration from its list.
     function deleteInstance(id) {
         var list = []
         for (var i = 0; i < instances.length; i++) {
@@ -207,16 +166,20 @@ Item {
         }
     }
 
-    Component {
-        id: instanceEditorComponent
-        InstanceEditor { }
+    // The configuration editor is no longer a modal: its content lives on
+    // this page's settings (pages/kodi/Settings.qml), in the look of the
+    // calendar settings. The page hands over what to open: a new
+    // configuration, or the one with this id.
+    function openSettingsForEdit(instanceId) {
+        pageStack.push(Qt.resolvedUrl("kodi/Settings.qml"),
+                       { pageIndex: kodi.pageIndex, pageName: kodi.pageName,
+                         pageUid: kodi.pageUid, requestEditId: instanceId })
     }
 
-    function openEditor(instanceOrNull) {
-        PopupUtils.open(instanceEditorComponent, kodi, {
-            "instance": instanceOrNull,
-            "onSave": kodi.saveInstance
-        })
+    function openSettingsForAdd() {
+        pageStack.push(Qt.resolvedUrl("kodi/Settings.qml"),
+                       { pageIndex: kodi.pageIndex, pageName: kodi.pageName,
+                         pageUid: kodi.pageUid, requestAdd: true })
     }
 
     function request(method, params, callback) {
@@ -429,7 +392,7 @@ Item {
                     activeId: kodi.activeId
                     unnamedLabel: i18n.tr("Kodi")
                     onActivated: kodi.openInstance(instanceId)
-                    onEditRequested: kodi.openEditor(KodiConfig.byId(kodi.instances, instanceId))
+                    onEditRequested: kodi.openSettingsForEdit(instanceId)
                     onRemoveRequested: {
                         kodi.pendingDeleteId = instanceId
                         PopupUtils.open(deleteInstanceDialog)
@@ -456,7 +419,7 @@ Item {
             }
             text: i18n.tr("+ Add a configuration")
             color: "#E95420"
-            onClicked: kodi.openEditor(null)
+            onClicked: kodi.openSettingsForAdd()
         }
     }
 
