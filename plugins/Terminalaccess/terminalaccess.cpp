@@ -249,7 +249,13 @@ bool Terminalaccess::isCommandAllowed(const QString &cmdline) {
     if (unsafeChars.match(cmd).hasMatch())
         return false;
 
+#if QT_VERSION >= QT_VERSION_CHECK(5, 14, 0)
+    // Qt::SplitBehavior since Qt 5.14; QString::SkipEmptyParts is deprecated
+    // there but remains the only spelling available on the 20.04 target.
+    const QStringList tokens = cmd.simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+#else
     const QStringList tokens = cmd.simplified().split(QLatin1Char(' '), QString::SkipEmptyParts);
+#endif
     if (tokens.isEmpty())
         return false;
 
