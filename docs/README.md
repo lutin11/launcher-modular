@@ -23,7 +23,7 @@ dans un second fichier.
 | `docs/QT6.md` | Préparation Qt 6 : ce qui est prêt, blocages, procédure | Note de préparation, datée | Toucher C++/CMake/API Qt |
 | `docs/PACKAGING_DESKTOP.md` | Étude du packaging desktop : faisabilité, dépendances réelles, AppImage, détection de capacités | Référence technique, datée | Modifier `packaging/desktop/` |
 | `docs/PACKAGING_WORKLOG.md` | Journal de session **figé au 24/11/2026** | Archive | Comprendre l'historique, jamais comme référence |
-| `VALIDATION_PACKAGES.md` | Journal de validation des pages/widgets par cible (`.click`, `.deb`, AppImage), constats et backlog | Journal daté (2026-11-27/29), section « 0bis » consolidée | Savoir ce qui a été testé, et ce qui reste |
+| `.opencode/plan/ergonomie.md` | Journal de travail de la branche `ergonomie` : audit UX du 30/11 et constats vérifiés point par point (souche de `docs/UX_ROADMAP.md`) | Journal de travail, daté | Reprendre un point d'ergonomie ou un constat desktop |
 
 ## 2. Sources de vérité
 
@@ -37,7 +37,7 @@ dans un second fichier.
 | Règles de travail | `AGENTS.md` | Prime sur les autres docs pour les procédures |
 | Sécurité | État : `SECU.md` — À faire : `KNOWN_ISSUES.md` §1 — Règles : `AGENTS.md` §Application security | Ne pas mélanger les trois rôles |
 | UI des réglages | Conventions : `SETTINGS_UI.md` — Validation visuelle : `UI_VALIDATION.md` | Deux fichiers, deux usages |
-| Pages et widgets | `ARCHITECTURE.md` §6.2/6.3 ; tableau de contrôle : `VALIDATION_PACKAGES.md` | |
+| Pages et widgets | `ARCHITECTURE.md` §6.2/6.3 | |
 | Debug desktop | `DEBUG_README.md` + `tools/debug/` | |
 
 ## 3. Doublons supprimés
@@ -49,15 +49,13 @@ dans un second fichier.
 | « Global settings » dans l'ordre de migration de `SETTINGS_UI.md` | Retiré, et note ajoutée sur la suppression de la page |
 | `PACKAGING_WORKLOG.md` intitulé « ne pas committer » alors que le fichier est suivi | Retitré « journal archivé », figé au 24/11/2026 |
 | `.rpm` « écarté » dans `PACKAGING_DESKTOP.md` §1 alors qu'un RPM est livré | Renvoi ajouté : le RPM est un emballage de l'AppImage, pas une build native |
+| `VALIDATION_PACKAGES.md` (journal de tests par cible, 1300 lignes, chemins personnels) | Supprimé le 2026-12-07 : journal de livraisons daté, sans valeur de référence ; l'historique reste dans Git |
 
 ## 4. Chevauchements assumés (ne pas fusionner)
 
 - `SECU.md` et `KNOWN_ISSUES.md` §1 : le premier est l'état daté avec preuve,
   le second le backlog actionnable. Un correctif ne se recopie pas dans le
   backlog : on y met un renvoi.
-- `VALIDATION_PACKAGES.md` et `KNOWN_ISSUES.md` : le premier est un journal de
-  contrôle par cible, le second le backlog transversal. Un constat qui devient
-  une action va dans le backlog, avec un renvoi au journal.
 - `PACKAGING_DESKTOP.md` et `PACKAGING_WORKLOG.md` : étude vs journal. Le
   journal ne doit plus être enrichi ; toute nouvelle information va dans
   l'étude.

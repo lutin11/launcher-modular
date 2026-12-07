@@ -296,7 +296,7 @@ Contrat de page (documenté ci-dessus) : `property string headerTitle` et
 activeColor? }`).
 
 Ce qui a été vérifié **sur desktop** (`clickable desktop`, framework
-`ubuntu-touch-24.04-1.x`, captures dans `/home/david/tmp/opencode/`) :
+`ubuntu-touch-24.04-1.x`, captures hors dépôt) :
 
 - titre + actions + roue sur Home, Tasks, Notes (`+ ↻ ? ⚙`), Calendar, Clock,
   Music, RSS, Files, TvGuide, TvHeadend, Kodi, Nextcloud calendar, Nextcloud
@@ -550,7 +550,7 @@ liste.
 ### Triage des rapports RPM du mainteneur (dec. 2026)
 
 - **Segfault avec « `FavoriteApp.qml:87` … Cannot open:
-  file:///home/david/.local/share/idea/bin/idea.svg »** : **non reproduit ici**.
+  file:///home/<user>/.local/share/idea/bin/idea.svg »** : **non reproduit ici**.
   Deux favoris dont les fichiers d'icone n'existent pas (`idea.svg` et un chemin
   invente) ne donnent que des avertissements `QQuickImage`, sans core, sur
   plusieurs demarrages. L'icone introuvable n'est donc pas la cause : la
@@ -647,7 +647,7 @@ ouverts, cinq lignes de log ont ete signalees.
     l'application n'est en cause (les trois `assets/samples/*.png` qui portent un
     ICC ne sont references par aucun QML) ; la ligne vient d'une image
     exterieure, icones du systeme ou fond du bureau. Sans effet ;
-  * `QQuickImage: Cannot open: file:///home/david/.local/share/idea/bin/idea.svg`
+  * `QQuickImage: Cannot open: file:///home/<user>/.local/share/idea/bin/idea.svg`
     : favori pointant un fichier supprime. La tuile affiche le repli depuis
     `47f8d74` et le log nomme le fichier manquant, ce qui est le comportement
     voulu. Ce favori fictif reste dans le profil du conteneur de test.
@@ -687,7 +687,7 @@ tactile, rotation et densité réelle restent à valider sur l'appareil.
 
 Outil de test : la molette (`xact.py wheel`) atteint la `Flickable` et les
 curseurs mais pas les `Button`/`Switch` ; XTEST après téléportation du pointeur
-les atteint (`/home/david/tmp/opencode/xclick2.py`). Un clic « à l'aveugle »
+les atteint (variante personnelle du script, hors dépôt). Un clic « à l'aveugle »
 sans téléportation ne fait rien et ne doit plus être interprété comme une
 régression.
 

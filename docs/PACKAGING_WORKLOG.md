@@ -3,8 +3,7 @@
 Journal de session **figé au 24/11/2026** : il décrit ce qui était fait,
 vérifié et ce qui restait à cette date. Il n'est plus mis à jour. La source de
 vérité des choix techniques est `docs/PACKAGING_DESKTOP.md` ; la structure
-stable est dans `docs/ARCHITECTURE.md` ; l'état de validation des pages et
-widgets est dans `VALIDATION_PACKAGES.md`. Voir l'index `docs/README.md`.
+stable est dans `docs/ARCHITECTURE.md`. Voir l'index `docs/README.md`.
 
 ## 1. Objectif
 
@@ -45,8 +44,7 @@ démarrage hors pile Lomiri.
   ce fichier. À ne pas ajouter : `.clickable/docker.io/`,
   `launcher-modular.iml`.
 - **Fait le 24/11** : `qml/helpers/Capabilities.js` supprimé (aucune référence
-  vérifiée par `grep -rn` ; sauvegarde
-  `/home/david/tmp/opencode/Capabilities.js.bak`) ; churn `po/` restauré par
+  vérifiée par `grep -rn` ; sauvegarde hors dépôt) ; churn `po/` restauré par
   `git restore po/` (67 fichiers, `POT-Creation-Date` + références de lignes
   uniquement).
 
@@ -149,8 +147,7 @@ Voir `docs/PACKAGING_DESKTOP.md` §3.1 pour le détail. Récapitulatif :
   `AppRun.wrapped` (notre AppRun personnalisé passé par `--custom-apprun`,
   qui exporte `QML2_IMPORT_PATH=$APPDIR/usr/lib/<triplet>/launchermodular`)
   → `/usr/bin/launchermodular` ;
-- AppDir complète : **197 Mo**, sauvegardée dans
-  `/home/david/tmp/opencode/appimage-out/AppDir` ;
+- AppDir complète : **197 Mo**, sauvegardée hors dépôt ;
 - **appimagetool refuse un `.desktop` sans `Categories=`** — corrigé dans
   `cmake/SetDesktopIcon.cmake` (ajoute `Categories=Utility;` quand absent,
   mode desktop uniquement, le `.desktop.in` n'est pas touché).
@@ -190,7 +187,7 @@ Décisions et préparation :
   `ldd --version` sur les machines cibles » reste posée (§12.1 de l'étude) ;
   le PPA n'imposant que Noble/Resolute, c'est la seule base constructible ici.
   À annoncer : « nécessite glibc ≥ 2.39 » jusqu'à mesure.
-- Outils téléchargés dans `/home/david/tmp/opencode/appimage-tools/`
+- Outils téléchargés dans un répertoire d'outils hors dépôt
   (autorisés par l'utilisateur le 24/11) :
   `linuxdeploy-x86_64.AppImage` (continuous, 19,8 Mo),
   `linuxdeploy-plugin-qt-x86_64.AppImage` (continuous, 12,7 Mo),
@@ -207,7 +204,7 @@ Décisions et préparation :
   `QML2_IMPORT_PATH=$APPDIR/usr/lib/<triplet>/launchermodular`.
   `findDataDirectory()` gère déjà `$APPDIR/usr/share/launchermodular`.
 - **AppImage produite (run 4, 24/11)** : `Launcher_Modular-2.5.0-x86_64.AppImage`
-  (70 Mo) dans `/home/david/tmp/opencode/appimage-out/`, avec plateformes
+  (70 Mo) dans un répertoire de sortie hors dépôt, avec plateformes
   `xcb` + `offscreen` + `minimal` + `vnc` ; exécution headless de l'AppImage
   extraite : **binaire démarré, polices chargées, `Main.qml` résolu et chargé**
   (avertissement `ChangeLogs.qml`, repli alarm manager, inventaire `.desktop`
@@ -224,7 +221,7 @@ Décisions et préparation :
   segfault final (139) survient après la résolution de tous les imports, dans
   un contexte purement environnemental (activation Telepathy, PulseAudio,
   AccountsService absents) — limite connue du conteneur, pas un défaut de
-  packaging. Artefacts finaux dans `/home/david/tmp/opencode/appimage-out/` :
+  packaging. Artefacts finaux hors dépôt :
   `Launcher_Modular-2.5.0-x86_64.AppImage` (70 Mo),
   `launchermodular-2.5.0-Linux.deb` (14 Mo, `Categories=Utility;` inclus),
   `AppDir/` (avec l'AppRun corrigé), logs `at.log`, `ld.log`, `run.log`.
@@ -233,7 +230,7 @@ Décisions et préparation :
   (l'appel passe par `sh /src/…` : le bit exécutable n'est pas nécessaire,
   et `chmod` sur l'hôte est refusé par le harnais). Les scripts locaux
   `appimage1.sh` / `appimage4.sh` / `appimage5.sh`
-  (`/home/david/tmp/opencode/`) restent l'historique de la mise au point.
+  (hors dépôt) restent l'historique de la mise au point.
   `/tmp/AppDir/...`, c'est-à-dire par la **macro compilée**
   (`-DCMAKE_INSTALL_PREFIX=/tmp/AppDir/usr` au build 1) et non par `$APPDIR` —
   le runtime AppImage ne pose `$APPDIR` qu'au montage FUSE, pas en mode extrait.
@@ -242,15 +239,14 @@ Décisions et préparation :
   exporte `APPDIR="${APPDIR:-$HERE}"` (le montage FUSE garde sa valeur).
   Test de confirmation en cours avec l'AppDir construite ailleurs
   (`/tmp/work`) pour que la macro compilée ne puisse pas tricher.
-- Script de build : `/home/david/tmp/opencode/appimage1.sh` — build
+- Script de build personnel (hors dépôt, étape intermédiaire) — build
   `-DDESKTOP_INSTALL=ON -DCMAKE_INSTALL_PREFIX=/tmp/AppDir/usr`, dépose
   `.desktop` + svg + `AppRun` à la racine de l'AppDir, lance
   `linuxdeploy --plugin=qt --custom-apprun` puis sauvegarde AppDir et log dans
-  `/home/david/tmp/opencode/appimage-out/` (monté `/out`, rw) pour itérer sans
+  un répertoire de sortie hors dépôt (monté `/out`, rw) pour itérer sans
   tout recompiler.
-- Lancement du 24/11 : job shell `sh_20b67b996001aymJaAb6eGKK4q`
-  (conteneur `--rm`, `/src` en lecture seule). Sortie :
-  `/home/david/.local/share/opencode/shell/c1ef85a8b8f31eb3a89b27e5a3a3568c8fe70da3/sh_20b67b996001aymJaAb6eGKK4q.out`.
+- Lancement du 24/11 : job shell (conteneur `--rm`, `/src` en lecture seule),
+  sortie conservée localement.
   **Résultat à consigner ici** dès réception : modules QML déployés par
   plugin-qt (scanne-t-il `usr/share/launchermodular/qml` ?), taille AppDir,
   présence `usr/qml` + `qt.conf`, puis éventuellement copie manuelle des
@@ -313,12 +309,12 @@ Décisions et préparation :
     'sh /src/packaging/desktop/build-deb.sh'` ;
   - AppImage : idem + `-v <outils>:/tools:ro` (les trois `.AppImage` —
     linuxdeploy, linuxdeploy-plugin-qt, appimagetool-954 — sont dans
-    `/home/david/tmp/opencode/appimage-tools/`) + éventuellement
+    dans le répertoire d'outils hors dépôt) + éventuellement
     `-e INCLUDE_TEST_PLATFORMS=1`. Dans `desktop.yml` le job AppImage
     télécharge lui-même les outils (version épinglée).
   Les scripts détectent maintenant un lancement hors conteneur (message
   d'erreur explicite) et `chown` les artefacts de `/out` à l'utilisateur du
-  dépôt (vérifié : deb 14 Mo rendu `david:david`). `out/` ajouté au
+  dépôt (vérifié : deb 14 Mo rendu à l'utilisateur appelant). `out/` ajouté au
   `.gitignore`.
 - **Traductions hors préfixe (corrigé le 24/11)** : `po/CMakeLists.txt`
   installait les `.mo` avec `DESTINATION /share/locale/...` (chemin
@@ -358,8 +354,8 @@ Décisions et préparation :
 - `git status` après chaque session : aucun `po/*.po` ne doit être modifié.
 - **Permission du harnais (constaté le 24/11)** : les commandes contenant `rm`,
   `chmod` sur fichiers téléchargés, ou des boucles `for` avec `curl -O` sont
-  refusées ; `git restore` + `mv` (déplacement vers
-  `/home/david/tmp/opencode`) passent, `curl -sfL -o <chemin explicite>` passe.
+  refusées ; `git restore` + `mv` (déplacement vers un répertoire de travail
+  hors dépôt) passent, `curl -sfL -o <chemin explicite>` passe.
   Pour rendre un AppImage exécutable : `cp` + `chmod` **dans le conteneur**.
 - `docker run` sans `-v` du script appelé par chemin absolut échoue
   (`cannot open /tmp/…sh`) : monter le script (`-v …/appimage1.sh:/appimage1.sh:ro`).

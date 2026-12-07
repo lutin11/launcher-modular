@@ -153,6 +153,14 @@ est ARGB, mais le `Page`/`MainView` de Lomiri peint un fond opaque ; le bureau
 ne peut pas apparaître sans remplacer ce style. Le voile de couleur reste
 affiché et son opacité règle son mélange, ce qui préserve la lisibilité.
 
+La barre basse place les icônes des pages dans un viewport découpé entre le
+bord gauche de la barre et le bouton de menu (`iconsViewport`) : l'icône de la
+page affichée se déplace à chaque changement de page sans que les autres
+bougent, bute contre le bord droit (puis gauche) de la fenêtre, et la rangée
+glisse alors sous elle pour la maintenir plaquée (`keepCurrentVisible()`, qui
+borne `scrollX` entre `cur*pitch` et `cur*pitch + largeur icône − largeur
+viewport`).
+
 ### 6.2 Pages (`qml/pages/`)
 
 Convention (identique pour pages embarquées et personnalisées) :

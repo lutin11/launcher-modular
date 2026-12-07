@@ -736,7 +736,7 @@ pour le `.click`.
     PulseAudio / AccountsService (limite du conteneur). Artefacts :
     `Launcher_Modular-2.5.0-x86_64.AppImage` (70 Mo) et
     `launchermodular-2.5.0-Linux.deb` (14 Mo) dans
-    `/home/david/tmp/opencode/appimage-out/`.
+    un répertoire de sortie hors dépôt.
 - **Limite de méthode** : rien de ce qui touche `Lomiri.Components` thématisé
   (`Button`, `Icon`, `PageHeader`) ne s'exécute dans ce conteneur (sortie 139) ;
   les rendus ne peuvent donc être validés qu'en session Lomiri.
@@ -769,7 +769,7 @@ pour le `.click`.
     `offscreen`/`minimal`/`vnc`, test de démarrage réussi (l'app charge ses
     QML depuis `squashfs-root/usr/share/launchermodular`, aucun module
     manquant) ; artifacts `.AppImage` + `appimage-run.log` dans
-    `/home/david/tmp/opencode/ci-test4/out/`. Les deux jobs de
+    un répertoire de test hors dépôt. Les deux jobs de
     `desktop.yml` reposent donc sur des commandes exécutées avec succès
     hors GitHub ; le premier déclenchement GitHub réel reste à surveiller.
 

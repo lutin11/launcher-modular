@@ -9,7 +9,7 @@ Ce document analyse les besoins demandés, identifie les points bloquants et
 ordonne le travail. Il ne remplace pas `docs/LIGHT_DARK_WORK.md` (thème
 clair/sombre), qu'il croise aux points signalés.
 
-## 0bis. État d'avancement vérifié le 2026-12-04
+## 0bis. État d'avancement vérifié le 2026-12-04 (lignes C et G mises à jour le 2026-12-07)
 
 Relevé dans le code de la branche (commit `47f8d74`), pas de mémoire : chaque
 ligne dit où regarder. « Validé desktop » ne veut pas dire validé sur appareil.
@@ -18,11 +18,11 @@ ligne dit où regarder. « Validé desktop » ne veut pas dire validé sur appar
 |---|---|---|
 | **A** Deux environnements de test | **Non fait** (briques seulement) | `tools/debug/qsettings_variant.py`, `set-pages.py`, `seed-customicon.py` préparent un profil seedé ; aucune image Docker seedée ni vide construite |
 | **B** Page Vidéos « rien ne remonte » | **Non résolu** | réponse du mainteneur reçue (§ 4.1) : la page affiche bien « No video to display » ; `qml/pages/Videos.qml` ne trace toujours que deux lignes en `DEBUG_MODE` (l. 110, 126), le dossier exploré n'est pas affiché |
-| **C** Barre de lecture Musique | **Non traité** | `qml/pages/music/MusicPlayer.qml` l. 21 : `anchors.bottomMargin: launchermodular.bottomBarHeight` sans condition `fullScreen` (le correctif d'une ligne du § C n'est pas appliqué) |
+| **C** Barre de lecture Musique | **Fait** (05/12) | `qml/pages/music/MusicPlayer.qml` l. 25 : `anchors.bottom: parent.bottom`, la double réservation `bottomMargin` a été retirée (voir § C) |
 | **D** Motif « message + Add … » | **Partiel** | message centré généralisé : `components/EmptyStateMessage.qml` utilisé par 8 pages (Videos, Music, Folders, Todo, Kodi, TvHeadend, Calendar, NextcloudFolders) ; **le bouton d'action n'a pas été ajouté** et `qml/pages/Kodi.qml` l. 449-458 garde `+ Add a configuration` avec la couleur `#E95420` codée en dur |
 | **E** Grille TV étirée | **Non traité** | `qml/pages/TvGuide.qml` l. 59 : `timeWidth = Math.max(largeur utile, hours * hourWidth)` inchangé |
 | **F** Horloge Home pixellisée | **Non traitée** | `qml/widgets/Clock.qml` inchangé (dernier commit `5840169`, antérieur au lot) : pas de `mipmap`, cadran toujours en PNG |
-| **G** Catégories d'applications | **Non fait** | aucun regroupement par catégorie dans `qml/pages/Home.qml` ni dans `plugins/` (aucune occurrence de « categ ») ; le mapping vient d'être décidé (§ 4.4) |
+| **G** Catégories d'applications | **Fait** (06/12) | `qml/pages/Home.qml` : mapping `appSectionsDef` (le « Développement » est une catégorie propre) et sections groupées `appSections`, activé par réglage (commit `23cfc5a`) ; pas de `helpers/AppCategories.js` séparé — le mapping vit dans la page |
 | **H** Widget notifications | **Bloqué** | aucun widget dans `qml/widgets/` ; l'API historique Lomiri n'est pas vérifiée, spike `qdbus` sur l'appareil requis |
 | **I** Avertissements IDEA | **Traité** (tri + corrections) | commits `dc273d8`, `e2e7727`, `01643f0`, `c978b51`, `80f0b82` ; le reste du tri est dans `docs/KNOWN_ISSUES.md` |
 
@@ -32,7 +32,13 @@ crash `AppInfo` à la dernière page, icône par défaut des pages sans icône,
 arrêt des requêtes RSS avant destruction des modèles, réglage « Auto refresh »
 de la page News feeds (`80f0b82`), icône neutre d'un favori dont le fichier
 d'icône a disparu (`47f8d74`) et diagnostic du « fond d'écran par défaut non
-appliqué » (`docs/SETTINGS_UI.md`).
+appliqué » (`docs/SETTINGS_UI.md`). S'y ajoute le lot d'ergonomie des 5-6
+décembre (validé desktop) : éditeur Kodi déplacé dans la page de réglages
+(`082a24c`), suppression RSS uniquement par icône corbeille (`70bb11b`),
+thème clair Clock / Nextcloud agenda-dossiers / guide TV (`f3f9c08`,
+`c7ea601`), date de modification dans Nextcloud fichiers (`c7ea601`), barre du
+bas « l'icône voyage puis s'accroche » (`c7ea601`) et engrenage Home hors de la
+barre de recherche (`6b9d09a`).
 
 Aucun de ces points n'a été validé sur un téléphone : ni tactile, ni densité
 réelle, ni thème d'icônes Lomiri du device (cf. les rapports de loupe absente

@@ -1,12 +1,15 @@
 # Travail sombre / clair — état des lieux et plan page par page
 
-Statut : **plan de travail** (aucune migration faite). Document créé à la
-demande du mainteneur : corriger l'illisible sans basculer l'application en
-clair, mais préparer le travail pour que les deux thèmes fonctionnent en
-gardant chaque champ visible.
+Statut : **plan de travail partiellement réalisé** — les pages du lot
+« fond clair » (Clock, NextcloudCalendar, NextcloudFolders, TvGuide,
+TvHeadend) ont migré vers le motif `pageInk`/`inkAlpha` (06/12, branche
+`ergonomie`) ; le reste reste à planifier. Document créé à la demande du
+mainteneur : corriger l'illisible sans basculer l'application en clair, mais
+préparer le travail pour que les deux thèmes fonctionnent en gardant chaque
+champ visible.
 
-Dernière mise à jour : branche `ergonomie`, après le lot « barres d'entrée
-harmonisées » (champs de recherche, barre de lecture Musique, boutons TV).
+Dernière mise à jour : 2026-12-07, après les correctifs de thème clair
+(journal RPM 29-31).
 
 ## 1. Pourquoi l'application est épinglée en sombre
 
@@ -37,6 +40,7 @@ jeton unique à rebaptiser plus tard :
 | Barre de lecture Musique et boutons TV guide : fond `#111111`/`#1A1A1A` opaque → lavis `settings.backgroundColor` 0.3 | `qml/pages/music/MusicPlayer.qml`, `qml/pages/TvGuide.qml` | Même remarque que ci-dessus |
 | Messages d'état vides / non configurés : composant unique `qml/components/EmptyStateMessage.qml` (centré, `settings.textColor`), utilisé par TvHeadend, Kodi, Folders, Music, Videos, Todo, Calendar, NextcloudFolders | voir les pages | Déjà prêt pour le clair si `settings.textColor` suit le thème |
 | Champs mot de passe : composant `qml/components/PasswordReveal.qml` (« œil », SVG local `qml/assets/eye*.svg`) sur les 5 champs + clé API météo non concernée | Home (sudo), Kodi, Nextcloud dossiers/agenda, TVHeadend | Les SVG sont blancs : prévoir une variante ou une teinture (`layer.effect`/couleur) pour le clair |
+| Motif « encre de page » : `property color pageInk: launchermodular.backgroundTextColor` + helper local `inkAlpha(a)` ; libellés gris `#AEA79F` → `inkAlpha(0.65)`, traits de grille → `inkAlpha(0.28)`, teinte de ligne → `inkAlpha(0.05)` | `NextcloudCalendar.qml`, `NextcloudFolders.qml`, `TvGuide.qml`, `TvHeadend.qml`, libellés de `Calendar.qml`, horloge de `Clock.qml` | **Fait le 06/12** : ces pages suivent l'encre du thème ; reste à valider sur appareil en thème clair réel |
 
 ## 3. Inventaire chiffré de la dette couleur
 
@@ -93,13 +97,13 @@ Priorités : P1 = illisible ou quasi en clair ; P2 = incohérences visibles
 | `Picture.qml` | Tuile « Picture unavailable » `#1A1A1A`/`#AEA79F` en dur ; viewer (flèches, compteur) blancs | P2 |
 | `Rss.qml` | `settings.textColor` majoritaire (déjà jeton) ; vérifier les fonds d'articles | P3 |
 | `Notes.qml` | Textes de la zone d'édition ; bannière de sync `#E0111111` | P2 |
-| `Calendar.qml` | Délégué : `#FFFFFF`, `#ffffff`, `#AEA79F` en dur | P2 |
-| `Clock.qml` | Couleur pilotée par réglage utilisateur (`clockFontColor`) ; vérifier la lisibilité par défaut | P3 |
-| `TvGuide.qml` | Barre horaire et boutons (déjà lavis) ; **cellules de programmes peintes en dur** (`#33FFFFFF` etc.) ; `programDialog` (`#E95420`, `#AEA79F`) | P2 |
-| `TvHeadend.qml` | Onglets (`#E95420`/`#1A1A1A` en dur), lignes du guide, étiquettes | P2 |
+| `Calendar.qml` | Délégué : `#FFFFFF`, `#ffffff` en dur (gris `#AEA79F` → `inkAlpha(0.65)` **fait le 06/12**) | P2 |
+| `Clock.qml` | **Fait le 06/12** : horloge peinte via l'encre du thème ; couleur pilotée par réglage utilisateur (`clockFontColor`) conservée | ✔ |
+| `TvGuide.qml` | **Fait le 06/12** : grille, traits et teintes de lignes via `pageInk`/`inkAlpha` ; reste `programDialog` (`#E95420`, `#AEA79F`) | P2 (dialogue) |
+| `TvHeadend.qml` | **Fait le 06/12** : lignes du guide et étiquettes via `pageInk`/`inkAlpha` ; onglets `#E95420` (ok deux thèmes) | ✔ |
 | `Kodi.qml` + `kodi/*` | Lignes d'instances (`#26E95420`…), **`InstanceEditor.qml` : labels `#FFFFFF` en dur (l. 181, 193, 214, 237, 244) sur surface `Dialog` du thème** → le seul endroit de Kodi qui passera mal en clair | P2 |
-| `NextcloudFolders.qml` | Lignes de fichiers, messages d'erreur `#E95420` (ok), lavis | P2 |
-| `NextcloudCalendar.qml` | `statusLabel` rouge `#ED3146` quel que soit le cas → utiliser `statusIsError ? negative : jeton` ; grille, dialogues | P2 |
+| `NextcloudFolders.qml` | **Fait le 06/12** : lignes de fichiers et date de modification via `pageInk`/`inkAlpha` ; messages d'erreur `#E95420` (ok) | ✔ |
+| `NextcloudCalendar.qml` | **Fait le 06/12** : grille et libellés via `pageInk`/`inkAlpha` ; `statusLabel` via `statusIsError ? negative : jeton` | ✔ |
 | `ImportPage.qml`, `Pagemanagement.qml`, `Help.qml`, pages de réglages (`*/Settings.qml`) | Labels `#FFFFFF`/`#AEA79F` en dur ; imports ambigus `QtQuick.Controls 2.2` + `Lomiri.Components 1.3` (risque de style clair) | P1 (imports), P2 |
 
 ### 4.3 Widgets (barre Home)

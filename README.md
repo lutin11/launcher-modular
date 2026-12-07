@@ -3,26 +3,25 @@
 A launcher modular for ubuntu touch
 
 <p float="left">
-  <img src="/assets/samples/Home_Page.png" width="100" alt="Main page"/>
-  <img src="/assets/samples/Home_Page_Toolbar.png" width="100" alt="Main page toolbar"/> 
-  <img src="/assets/samples/Calendar_Page.png" width="100" alt="Calendar page"/>
-  <img src="/assets/samples/Music_Page.png" width="100" alt="Calendar page"/>
   <img src="assets/samples/TODO_Page.png" width="100" alt="Page note"/>
-  <img src="assets/samples/RSS_Page.png" width="100" alt="RSS note"/>
-  <img src="assets/samples/Picture_Page.png" width="100" alt="Picture page"/>
+  <img src="assets/samples/RSS_Page.png" width="100" alt="RSS page"/>
   <img src="assets/samples/Add_Icon.png" width="100" alt="Add icon"/>
   <img src="assets/samples/Add_Page.png" width="100" alt="Add page"/>
-  <img src="assets/samples/RSS_Setings.png" width="100" alt="RSS setings"/>
+  <img src="assets/samples/RSS_Setings.png" width="100" alt="RSS settings"/>
 </p>
+
+Screenshots of the home, calendar, music and picture pages will be added back
+once regenerated from a demo profile (the previous ones showed personal data).
 
 This application is a fork from https://github.com/ruditimmermans/launcher-modular
 
-Contributions are welcomes, you may help translation using Weblate on https://hosted.weblate.org/projects/ubports/launcher-modular/
+Contributions are welcome, you may help translation using Weblate on https://hosted.weblate.org/projects/ubports/launcher-modular/
 ### The “Launcher Modular” lets you quickly view information such as:
 - time
 - weather forecast
 - latest calls
 - latest messages
+- alarms
 - upcoming events
 
 ### It gives quick access to your favorite:
@@ -31,18 +30,22 @@ Contributions are welcomes, you may help translation using Weblate on https://ho
 
 ### By clicking on a contact's icon, you can call them or send them a message.
 
-### It give you access to all your applications from Ubports, Libertine, Waydroid
+### It gives you access to all your applications from Ubuntu Touch, Libertine, Waydroid
 
 ### You have the option of adding “Pages” as:
 - Agenda
+- Clock
 - Todo list
+- Notes
 - Photos
 - RSS feeds
 - Music
 - Videos
-- Nextcloud
+- Kodi (Kore protocol)
+- Nextcloud (calendar and files)
+- TVHeadend (live TV guide)
 
-### You can create your own pages,  see https://github.com/lutin11/launcher-modular#creating-a-custom-page
+### You can also create your own pages, see https://github.com/lutin11/launcher-modular#creating-a-custom-page
 
 ### The main search bar
 
@@ -50,7 +53,7 @@ Contributions are welcomes, you may help translation using Weblate on https://ho
   - search your contacts, 
   - search applications 
   - redirect search on the web <img src="qml/pages/home/assets/websearch.svg" width="12" alt="web search"/>
-  - performe computation (2+2 ⇒ 4)
+  - performs computation (2+2 ⇒ 4)
 
 ## How to build
 
@@ -68,15 +71,15 @@ Once clickable is installed you are ready to go.
 
 font used: https://www.keshikan.net/fonts-e.html
 
-### Fom 2.4.0 the branch develop and master have default framework is 24.04
-Regarding the version you want to buid on apply one of the following commands:
+### From 2.4.0 the branches develop and master have default framework 24.04
+Regarding the version you want to build on, apply one of the following commands:
 ```
 CLICKABLE_FRAMEWORK=ubuntu-touch-24.04-1.x clickable
 CLICKABLE_FRAMEWORK=ubuntu-touch-20.04 clickable
 CLICKABLE_FRAMEWORK=ubuntu-sdk-16.04 clickable
 ```
 
-if you switch from framwork you may need to execute the following command:
+if you switch framework you may need to execute the following command:
 `docker system prune -a --volumes`
 
 If you are facing errors such as:

@@ -158,7 +158,7 @@ jamais coché par défaut.
    requis.
 5. **Tests de clic réels** sur chaque élément interactif nouveau ou déplacé
    (bouton, pastille, lien, geste), avec vérification de l'effet à l'écran.
-6. Les captures sont conservées (`/home/david/tmp/opencode/`) et les
+6. Les captures sont conservées hors dépôt et les
    fichiers temporaires de debug (console.log, `cursor.shape`, etc.) sont
    retirés du diff final.
 7. Cocher cette checklist **dans le rapport** livré à l'utilisateur, avec

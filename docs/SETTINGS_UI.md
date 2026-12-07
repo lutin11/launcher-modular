@@ -79,6 +79,11 @@ The picker contract is either `settingName` (global settings) or
 moved to the Home settings "Advanced" section and the "Dark background" switch
 was removed. Only per-page and per-widget settings remain.)
 
+(2026-12-05: the Kodi connection editor is no longer a modal dialog — it
+lives inline in `qml/pages/kodi/Settings.qml`, following the Nextcloud
+Calendar settings pattern. Overlay settings pages keep their dark `#111111`
+surface by design.)
+
 Apply the same section/card structure; do not rewrite behavior or settings
 keys while migrating.
 
@@ -162,8 +167,7 @@ layer, see below), the card answers the user on the spot:
 
 The "No wallpaper" background mode does not make the application window
 transparent: the Lomiri `Page`/`MainView` paints an opaque background. The
-opacity slider changes the colour overlay, not the desktop visibility. See
-`VALIDATION_PACKAGES.md`, section "État consolidé".
+opacity slider changes the colour overlay, not the desktop visibility.
 
 The opposite report — “the default wallpaper is not applied after choosing it” —
 is **not** a failure of the mode. Verified on desktop (2026-12-04, profile
