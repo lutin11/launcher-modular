@@ -79,10 +79,13 @@ The picker contract is either `settingName` (global settings) or
 moved to the Home settings "Advanced" section and the "Dark background" switch
 was removed. Only per-page and per-widget settings remain.)
 
-(2026-12-05: the Kodi connection editor is no longer a modal dialog — it
+(2026-12-07: the Kodi connection editor is no longer a modal dialog — it
 lives inline in `qml/pages/kodi/Settings.qml`, following the Nextcloud
-Calendar settings pattern. Overlay settings pages keep their dark `#111111`
-surface by design.)
+Calendar settings pattern. The shared frame `qml/components/SettingsPage.qml`
+no longer paints a flat `#111111`: it stacks the same backdrop as the launcher
+pages (wallpaper, blur, colour veil over black), and `SettingsSection` titles
+follow `launchermodular.backgroundTextColor`. Rows inside cards stay
+self-supporting (`#1A1A1A`, white text).)
 
 Apply the same section/card structure; do not rewrite behavior or settings
 keys while migrating.

@@ -82,7 +82,7 @@ Priorités : P1 = illisible ou quasi en clair ; P2 = incohérences visibles
 | `qml/components/LauncherTextField.qml` / `LauncherTextArea.qml` | Surface `#E61A1A1A` et bordures en dur → jetons ; conserver une surface **autoportée** (lisible quel que soit le fond) | P1 |
 | `qml/components/PasswordReveal.qml` + `qml/assets/eye*.svg` | Teindre le glyph selon le thème (deux paires de SVG ou colorisation) | P2 |
 | `qml/components/EmptyStateMessage.qml` | Déjà jetonnisé (`settings.textColor`) — vérifier le contraste en clair | P3 |
-| `qml/components/PagesModal.qml`, `NoSettingsDialog.qml`, `SettingsPage.qml`, `SettingsCard.qml`, `SettingsSection.qml`, `SettingsPathField.qml`, `Tutorial.qml` | Surfaces `#1A1A1A`, bordures et textes blancs en dur → jetons | P1 |
+| `qml/components/PagesModal.qml`, `NoSettingsDialog.qml`, `SettingsPage.qml`, `SettingsCard.qml`, `SettingsSection.qml`, `SettingsPathField.qml`, `Tutorial.qml` | Surfaces `#1A1A1A`, bordures et textes blancs en dur → jetons. **Partiellement fait le 07/12** : `SettingsPage` ne peint plus `#111111` mais le fond des pages (image + flou + voile) et `SettingsSection` suit `backgroundTextColor` ; le reste (cartes, modales, champs) reste à faire | P1 (reste) |
 | `qml/components/Feed.qml`, `FeedItem.qml`, `RssChannel*.qml`, `FocusFrame.qml` | Textes/fonds en dur | P3 |
 
 ### 4.2 Pages

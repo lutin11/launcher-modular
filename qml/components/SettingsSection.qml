@@ -17,7 +17,9 @@ Column {
         anchors.horizontalCenter: parent.horizontalCenter
         text: section.title
         visible: text.length > 0
-        color: "#FFFFFF"
+        // Follows the page ink (the backdrop is the launcher background,
+        // light or dark), as on Home.
+        color: launchermodular.backgroundTextColor
         font.pixelSize: units.gu(2.2)
         font.bold: true
         wrapMode: Text.WordWrap
@@ -28,7 +30,10 @@ Column {
         anchors.horizontalCenter: parent.horizontalCenter
         text: section.description
         visible: text.length > 0
-        color: "#AEA79F"
+        color: {
+            var ink = launchermodular.backgroundTextColor
+            Qt.rgba(ink.r, ink.g, ink.b, 0.65)
+        }
         font.pixelSize: units.gu(1.4)
         wrapMode: Text.WordWrap
     }

@@ -1,9 +1,11 @@
 import QtQuick 2.12
+import QtGraphicalEffects 1.12
 import Lomiri.Components 1.3
 
-// Common frame for the page settings: dark background, scrollable content,
-// section spacing and a back action. A page can override backHandler when it
-// has to persist its fields before leaving.
+// Common frame for the page settings: same background as the launcher pages
+// (wallpaper, blur and colour veil), scrollable content, section spacing and
+// a back action. A page can override backHandler when it has to persist its
+// fields before leaving.
 Page {
     id: settingsPage
 
@@ -27,10 +29,46 @@ Page {
         ]
     }
 
+    // Static backdrop, identical to the one behind Home (Main.qml): either
+    // the sharp wallpaper, either its blur, then the colour veil. The cards
+    // above it stay self-supporting (#1A1A1A), so readability does not
+    // depend on the picture behind.
     Rectangle {
+        id: settingsBackdrop
         anchors.fill: parent
-        color: "#111111"
         anchors.topMargin: units.gu(6)
+        // Same base as Home: the black of the MainView under the picture.
+        color: "#000000"
+
+        Image {
+            id: backdropWallpaper
+            anchors.fill: parent
+            source: launchermodular.backgroundImageSource
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            smooth: true
+            mipmap: true
+            opacity: launchermodular.settings.backgroundImageOpacity
+            visible: launchermodular.settings.backgroundBlur <= 0
+                     && launchermodular.backgroundImageSource !== ""
+            sourceSize.width: width >= height ? width : 0
+            sourceSize.height: height > width ? height : 0
+        }
+
+        FastBlur {
+            anchors.fill: backdropWallpaper
+            source: backdropWallpaper
+            radius: launchermodular.settings.backgroundBlur
+            opacity: launchermodular.settings.backgroundImageOpacity
+            visible: launchermodular.settings.backgroundBlur > 0
+                     && launchermodular.backgroundImageSource !== ""
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            color: launchermodular.backgroundOverlayColor
+            opacity: launchermodular.settings.backgroundOpacity
+        }
 
         Flickable {
             id: settingsFlickable
