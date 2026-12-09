@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: launchermodular.lut11\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-29 20:48+0000\n"
-"PO-Revision-Date: 2026-12-04 16:59+0000\n"
+"PO-Revision-Date: 2026-12-12 17:15+0000\n"
 "Last-Translator: Serhii H <serhii@horichenko.com>\n"
 "Language-Team: Ukrainian <https://hosted.weblate.org/projects/ubports/"
 "launcher-modular/uk/>\n"
@@ -18,7 +18,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
 "n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
-"X-Generator: Weblate 2026.12.1.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 #: qml/Autostart.qml:15
 msgid "Autostart Modular Launcher"
@@ -2102,9 +2102,8 @@ msgid "Folder containing the pictures"
 msgstr ""
 
 #: qml/pages/picture/Settings.qml:60
-#, fuzzy
 msgid "Sorting"
-msgstr "Налаштування"
+msgstr "Сортування"
 
 #: qml/pages/picture/Settings.qml:61
 msgid "Order of the pictures in the gallery."
