@@ -136,10 +136,13 @@ Page {
                               name: calendars[calendarIndex].name || "" })
                 expanded = true
             }
-            if (!expanded && account.href)
+            if (!expanded)
+                // Same rule as the page's expandAccounts: an account without
+                // a chosen calendar is configured as-is, empty href included,
+                // so the model can list its calendars and pick the first one.
                 result.push({ url: account.url, user: account.user,
                               password: account.password,
-                              href: account.href, name: account.name || "" })
+                              href: account.href || "", name: account.name || "" })
         }
         return result
     }
@@ -272,11 +275,17 @@ Page {
         statusText = i18n.tr("Loading the calendars…")
         statusIsError = false
         NextcloudCalendarModel.listCalendarsOf(accounts[selectedAccount], function (list) {
+            // An empty answer is only "no calendar" when the server actually
+            // answered: a timeout or a refused connection leaves lastError set
+            // by the model, and must not be reported as an empty account.
+            if (list.length === 0 && NextcloudCalendarModel.lastError.length > 0) {
+                pageSettingsCalendar.statusText = NextcloudCalendarModel.lastError
+                pageSettingsCalendar.statusIsError = true
+                return
+            }
             pageSettingsCalendar.statusText = list.length > 0
                     ? i18n.tr("%1 calendar(s) found").arg(list.length)
                     : i18n.tr("No calendar found")
-            // A server error is displayed from lastError; an empty account is
-            // not an error.
             pageSettingsCalendar.statusIsError = false
         })
     }

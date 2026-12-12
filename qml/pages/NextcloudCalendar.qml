@@ -1,9 +1,10 @@
 import QtQuick 2.12
+import QtQuick.Window 2.10
 import Lomiri.Components 1.3
-import QtQuick.Controls 2.2 as QControls
 import Lomiri.Components.Popups 1.3
 import Lomiri.Components.Themes 1.3
 import "nextcloudcalendar"
+import "nextcloudcalendar/Duration.js" as Duration
 import "../components"
 
 // Calendar of the Nextcloud account: day, week, month and year views, with
@@ -67,11 +68,17 @@ Item {
     property string eventSummary: ""
     property string eventLocation: ""
     property string eventDescription: ""
+    // The duration button pressed: "allDay", "custom" or a preset in
+    // minutes (Duration.js). "custom" alone shows the date and time
+    // fields; every other choice computes the end from the start.
+    property var eventDurationChoice: Duration.DEFAULT_MINUTES
+    // True while editing an event the server stores as a whole day: the
+    // day is kept on save even in "custom" (see saveEvent).
+    property bool eventKeepAllDay: false
     property string eventStartDate: ""
     property string eventStartTime: ""
     property string eventEndDate: ""
     property string eventEndTime: ""
-    property bool eventAllDay: false
     // Month shown by the date picker, the selected day and the field it
     // belongs to.
     property string datePickerTarget: ""
@@ -139,10 +146,15 @@ Item {
                               name: calendars[calendarIndex].name || "" })
                 expanded = true
             }
-            if (!expanded && account.href) {
+            if (!expanded) {
+                // No calendar chosen yet: keep the account as-is, with an
+                // empty href when it has none. The model lists the calendars
+                // of such an account (PROPFIND) and uses the first one;
+                // dropping it here left a configured account that never
+                // synced, the page only reading "configure the account".
                 result.push({ url: account.url, user: account.user,
                               password: account.password,
-                              href: account.href, name: account.name || "" })
+                              href: account.href || "", name: account.name || "" })
             }
         }
         return result
@@ -401,17 +413,22 @@ Item {
     function openNewEvent(day) {
         var start = startOfDay(day || currentDate)
         start.setHours(9, 0, 0, 0)
-        var end = new Date(start.getTime() + 3600000)
+        // The duration starts on the default slot, so that the required field
+        // always holds a value, and the fields show what it computes: a new
+        // event starts on the day being looked at, at 09:00.
+        var choice = Duration.initialChoice(false)
+        var computed = Duration.applyChoice(choice, start)
         editingIndex = -1
         eventError = ""
         eventSummary = ""
         eventLocation = ""
         eventDescription = ""
-        eventStartDate = formatDateInput(start)
-        eventStartTime = formatTimeInput(start)
-        eventEndDate = formatDateInput(end)
-        eventEndTime = formatTimeInput(end)
-        eventAllDay = false
+        eventDurationChoice = choice
+        eventKeepAllDay = false
+        eventStartDate = formatDateInput(computed.start)
+        eventStartTime = formatTimeInput(computed.start)
+        eventEndDate = formatDateInput(computed.end)
+        eventEndTime = formatTimeInput(computed.end)
         eventDialogObject = PopupUtils.open(eventDialog)
     }
 
@@ -423,36 +440,43 @@ Item {
         eventSummary = event.summary
         eventLocation = event.location
         eventDescription = event.description
-        var start = new Date(event.start)
-        var end = new Date(event.end)
-        eventStartDate = formatDateInput(start)
-        eventStartTime = formatTimeInput(start)
-        eventEndDate = formatDateInput(end)
-        eventEndTime = formatTimeInput(end)
-        eventAllDay = event.allDay
+        // An all-day event stores an exclusive end (the next midnight): the
+        // dialog shows the real last day instead, at its last minute.
+        var shown = Duration.displayTimes(new Date(event.start),
+                                          new Date(event.end), event.allDay)
+        eventKeepAllDay = event.allDay
+        eventStartDate = formatDateInput(shown.start)
+        eventStartTime = formatTimeInput(shown.start)
+        eventEndDate = formatDateInput(shown.end)
+        eventEndTime = formatTimeInput(shown.end)
+        // The rule of the duration buttons: an edited event always shows
+        // its exact dates and times ("custom").
+        eventDurationChoice = Duration.initialChoice(true)
         eventError = ""
         eventDialogObject = PopupUtils.open(eventDialog)
     }
 
+    // The fields hold "yyyy-MM-dd" and "HH:mm" typed or picked. The
+    // parts are combined with the local Date constructor: parsing the
+    // joined "yyyy-MM-ddTHH:mm:ss" string is ambiguous — the same text
+    // reads as UTC in some engines and local time in others.
     function parseDateTime(dateText, timeText) {
-        var parsed = new Date(dateText + "T" + (eventAllDay ? "00:00" : timeText) + ":00")
+        var day = String(dateText).match(/^(\d{4})-(\d{2})-(\d{2})$/)
+        var time = String(timeText).match(/^(\d{1,2}):(\d{2})$/)
+        if (!day || !time)
+            return null
+        var hours = parseInt(time[1], 10), minutes = parseInt(time[2], 10)
+        if (hours > 23 || minutes > 59)
+            return null
+        var parsed = new Date(parseInt(day[1], 10), parseInt(day[2], 10) - 1,
+                              parseInt(day[3], 10), hours, minutes)
         return isNaN(parsed.getTime()) ? null : parsed
     }
 
-    // The end cannot be before the start. Called after a date is picked, after
-    // a time is edited and when "All day" is switched.
+    // The end cannot be before the start. Called after a date is picked
+    // and after a time is edited, in the "custom" mode where the fields
+    // are the source of truth.
     function ensureEndAfterStart() {
-        if (eventAllDay) {
-            if (eventStartDate.length === 0)
-                return
-            var startDay = new Date(eventStartDate + "T12:00:00")
-            if (isNaN(startDay.getTime()))
-                return
-            if (eventEndDate.length === 0 || eventEndDate <= eventStartDate)
-                eventEndDate = formatDateInput(addDays(startOfDay(startDay), 1))
-            eventEndTime = "00:00"
-            return
-        }
         var start = parseDateTime(eventStartDate, eventStartTime)
         var end = parseDateTime(eventEndDate, eventEndTime)
         if (!start || !end)
@@ -464,22 +488,24 @@ Item {
         }
     }
 
-    function applyAllDay() {
-        if (eventAllDay) {
+    // One button of the Duration row pressed: remember the choice and
+    // recompute the fields from it. "custom" keeps the fields as they
+    // are, which is what makes a round trip through the buttons lossless
+    // for the last computed values.
+    function setDurationChoice(choice) {
+        eventDurationChoice = choice
+        if (choice === "custom") {
             ensureEndAfterStart()
             return
         }
-        // Switching back to timed events: keep at least one hour.
-        var start = parseDateTime(eventStartDate, eventStartTime)
-        if (!start)
+        var computed = Duration.applyChoice(choice,
+                                            parseDateTime(eventStartDate, eventStartTime))
+        if (!computed)
             return
-        if (eventEndDate === "") {
-            var end = new Date(start.getTime() + 3600000)
-            eventEndDate = formatDateInput(end)
-            eventEndTime = formatTimeInput(end)
-        } else {
-            ensureEndAfterStart()
-        }
+        eventStartDate = formatDateInput(computed.start)
+        eventStartTime = formatTimeInput(computed.start)
+        eventEndDate = formatDateInput(computed.end)
+        eventEndTime = formatTimeInput(computed.end)
     }
 
     function openDatePicker(target) {
@@ -512,21 +538,55 @@ Item {
     }
 
     function saveEvent() {
-        // Last line of defence: the fields may still hold an end before the
-        // start if they were not left before pressing Save.
-        ensureEndAfterStart()
+        // Required fields, in the order the asterisks show them: a
+        // title, then a duration choice (one of the buttons).
+        if (eventSummary.trim().length === 0) {
+            eventError = i18n.tr("The title is required")
+            return
+        }
+        if (!Duration.isChoice(eventDurationChoice)) {
+            eventError = i18n.tr("Choose a duration")
+            return
+        }
         var start = parseDateTime(eventStartDate, eventStartTime)
-        var end = parseDateTime(eventEndDate, eventEndTime)
-        if (!start || !end) {
+        if (!start) {
             eventError = i18n.tr("Invalid date or time")
             return
         }
+        var end = null
+        var allDay = false
+        if (eventDurationChoice === "custom") {
+            // The fields are the source of truth. Last line of defence: they
+            // may still hold an end before the start if they were not left
+            // before pressing Save.
+            ensureEndAfterStart()
+            start = parseDateTime(eventStartDate, eventStartTime)
+            end = parseDateTime(eventEndDate, eventEndTime)
+            if (!start || !end) {
+                eventError = i18n.tr("Invalid date or time")
+                return
+            }
+            // A whole day edited in "custom" stays a whole day: its times are
+            // the way a day is displayed, not a duration the user chose.
+            // Without this, correcting the title of a birthday would turn it
+            // into a 24-hour appointment for every other client.
+            allDay = Duration.keepsAllDay(eventKeepAllDay, eventStartTime, eventEndTime)
+            if (allDay)
+                end = Duration.exclusiveEnd(end)
+        } else {
+            // The whole day and the presets: Duration computes both, exactly
+            // as the buttons do and as the tests check it.
+            var computed = Duration.applyChoice(eventDurationChoice, start)
+            if (!computed) {
+                eventError = i18n.tr("Choose a duration")
+                return
+            }
+            start = computed.start
+            end = computed.end
+            allDay = computed.allDay
+        }
         if (end.getTime() <= start.getTime()) {
             eventError = i18n.tr("The end must be after the start")
-            return
-        }
-        if (eventSummary.trim().length === 0) {
-            eventError = i18n.tr("The title is required")
             return
         }
         eventError = ""
@@ -536,7 +596,7 @@ Item {
             description: eventDescription,
             start: start,
             end: end,
-            allDay: eventAllDay
+            allDay: allDay
         }
         var done = function (success, code) {
             if (!success) {
@@ -1123,14 +1183,22 @@ Item {
         Dialog {
             id: eventDialogItem
             title: calendarPage.editingIndex >= 0 ? i18n.tr("Edit event") : i18n.tr("New event")
-            // A press outside the dialog dismisses it, like Cancel.
-            __closeOnDismissAreaPress: true
+            // A press outside the dialog must NOT dismiss it: dismissing
+            // threw away a title typed at length. Only Cancel, Delete or
+            // a successful Save close it.
+            __closeOnDismissAreaPress: false
 
             // The dialog holds many fields: without a bounded, scrollable
-            // area, the last rows (All day) are cut on a phone screen.
+            // area, the last rows are cut on a phone screen. The height
+            // follows the rows: the quick durations show fewer of them
+            // than "custom", and the dialog should not leave a void. What
+            // does not fit the window minus the dialog chrome (title, error,
+            // buttons) stays scrollable — a fixed cap left the end row of
+            // "custom" below the edge, the silent no-answer again.
             Flickable {
                 width: parent.width
-                height: units.gu(36)
+                height: Math.min(fieldsColumn.height + units.gu(1),
+                                 units.gu(Math.max(24, Screen.height / units.gu(1) - 30)))
                 contentHeight: fieldsColumn.height
                 clip: true
 
@@ -1139,6 +1207,14 @@ Item {
                     width: parent.width
                     spacing: units.gu(0.6)
 
+                    // Required fields carry an asterisk, outside the
+                    // translated string; saveEvent checks them.
+                    Label {
+                        width: parent.width
+                        text: i18n.tr("Title") + " *"
+                        color: Theme.palette.normal.backgroundText
+                        font.pixelSize: units.gu(1.4)
+                    }
                     LauncherTextField {
                         id: summaryField
                         width: parent.width
@@ -1161,80 +1237,126 @@ Item {
                         text: calendarPage.eventDescription
                         onTextChanged: calendarPage.eventDescription = text
                     }
-                    Row {
-                        width: parent.width
-                        spacing: units.gu(0.5)
-                        // The date is shown in the user's locale and picked in
-                        // a calendar: typing an ISO date was both unreadable
-                        // and error-prone.
-                        Button {
-                            width: units.gu(12)
-                            text: calendarPage.displayDate(calendarPage.eventStartDate)
-                            onClicked: calendarPage.openDatePicker("start")
-                        }
-                        LauncherTextField {
-                            width: units.gu(7)
-                            placeholderText: i18n.tr("Time")
-                            text: calendarPage.eventStartTime
-                            enabled: !calendarPage.eventAllDay
-                            onTextChanged: calendarPage.eventStartTime = text
-                            onAccepted: calendarPage.ensureEndAfterStart()
-                            onActiveFocusChanged: {
-                                if (!activeFocus)
-                                    calendarPage.ensureEndAfterStart()
-                            }
-                        }
-                    }
-                    Row {
-                        width: parent.width
-                        spacing: units.gu(0.5)
-                        Button {
-                            width: units.gu(12)
-                            text: calendarPage.displayDate(calendarPage.eventEndDate)
-                            onClicked: calendarPage.openDatePicker("end")
-                        }
-                        LauncherTextField {
-                            width: units.gu(7)
-                            placeholderText: i18n.tr("Time")
-                            text: calendarPage.eventEndTime
-                            enabled: !calendarPage.eventAllDay
-                            onTextChanged: calendarPage.eventEndTime = text
-                            onAccepted: calendarPage.ensureEndAfterStart()
-                            onActiveFocusChanged: {
-                                if (!activeFocus)
-                                    calendarPage.ensureEndAfterStart()
-                            }
-                        }
-                    }
-                    // Visible again: it was the row cut by the dialog height.
-                    Row {
-                        width: parent.width
-                        height: units.gu(4)
-                        spacing: units.gu(1)
-                        Label {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: i18n.tr("All day")
-                            // The dialog has the light Lomiri surface: the
-                            // launcher text colour would be white on white.
-                            color: Theme.palette.normal.backgroundText
-                        }
-                        QControls.Switch {
-                            anchors.verticalCenter: parent.verticalCenter
-                            checked: calendarPage.eventAllDay
-                            onClicked: {
-                                calendarPage.eventAllDay = checked
-                                calendarPage.applyAllDay()
-                            }
-                        }
-                    }
                     Label {
-                        id: dialogError
                         width: parent.width
-                        wrapMode: Text.WordWrap
-                        color: "#ED3146"
-                        text: calendarPage.eventError
+                        text: i18n.tr("Duration") + " *"
+                        color: Theme.palette.normal.backgroundText
+                        font.pixelSize: units.gu(1.4)
+                    }
+                    // The duration quick-pick: one button for a full day,
+                    // one per preset, one to reveal the exact dates and
+                    // times (the mode forced when editing). Same style as
+                    // the day/week/month/year buttons of the page.
+                    Flow {
+                        width: parent.width
+                        spacing: units.gu(0.4)
+                        Repeater {
+                            model: ["allDay"].concat(Duration.PRESET_MINUTES, ["custom"])
+                            delegate: Rectangle {
+                                id: durationButton
+                                property var choice: modelData
+                                width: durationLabel.implicitWidth + units.gu(2)
+                                // gu(4): the touch target of the mode buttons
+                                // of the page; gu(2) keeps the pill round.
+                                height: units.gu(4)
+                                radius: units.gu(2)
+                                color: calendarPage.eventDurationChoice === choice
+                                       ? "#E95420" : calendarPage.inkAlpha(0.14)
+                                border.width: calendarPage.eventDurationChoice === choice
+                                              ? 0 : 1
+                                border.color: calendarPage.inkAlpha(0.4)
+                                activeFocusOnTab: true
+                                Accessible.role: Accessible.Button
+                                Accessible.name: durationLabel.text
+                                Keys.onReturnPressed: calendarPage.setDurationChoice(choice)
+                                Keys.onSpacePressed: calendarPage.setDurationChoice(choice)
+
+                                Label {
+                                    id: durationLabel
+                                    anchors.centerIn: parent
+                                    text: choice === "allDay" ? i18n.tr("All day")
+                                        : choice === "custom" ? i18n.tr("Custom")
+                                        : choice + " " + i18n.tr("min")
+                                    color: calendarPage.eventDurationChoice === choice
+                                           ? "#ffffff" : Theme.palette.normal.backgroundText
+                                    font.pixelSize: units.gu(1.4)
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: calendarPage.setDurationChoice(choice)
+                                }
+
+                                FocusFrame {
+                                    target: durationButton
+                                    radiusGu: 2
+                                }
+                            }
+                        }
+                    }
+                    // The exact dates and times, visible only in the
+                    // "custom" mode. The date is shown in the user's
+                    // locale and picked in a calendar: typing an ISO date
+                    // was both unreadable and error-prone.
+                    Column {
+                        width: parent.width
+                        spacing: parent.spacing
+                        visible: calendarPage.eventDurationChoice === "custom"
+
+                        Row {
+                            width: parent.width
+                            spacing: units.gu(0.5)
+                            Button {
+                                width: units.gu(12)
+                                text: calendarPage.displayDate(calendarPage.eventStartDate)
+                                onClicked: calendarPage.openDatePicker("start")
+                            }
+                            LauncherTextField {
+                                width: units.gu(7)
+                                placeholderText: i18n.tr("Time")
+                                text: calendarPage.eventStartTime
+                                onTextChanged: calendarPage.eventStartTime = text
+                                onAccepted: calendarPage.ensureEndAfterStart()
+                                onActiveFocusChanged: {
+                                    if (!activeFocus)
+                                        calendarPage.ensureEndAfterStart()
+                                }
+                            }
+                        }
+                        Row {
+                            width: parent.width
+                            spacing: units.gu(0.5)
+                            Button {
+                                width: units.gu(12)
+                                text: calendarPage.displayDate(calendarPage.eventEndDate)
+                                onClicked: calendarPage.openDatePicker("end")
+                            }
+                            LauncherTextField {
+                                width: units.gu(7)
+                                placeholderText: i18n.tr("Time")
+                                text: calendarPage.eventEndTime
+                                onTextChanged: calendarPage.eventEndTime = text
+                                onAccepted: calendarPage.ensureEndAfterStart()
+                                onActiveFocusChanged: {
+                                    if (!activeFocus)
+                                        calendarPage.ensureEndAfterStart()
+                                }
+                            }
+                        }
                     }
                 }
+            }
+            // The reason a save was refused, outside the scrollable area: it
+            // is the only answer to a press on Save, and the last row of a
+            // Flickable the user did not scroll was out of sight (the dialog
+            // looked like it did nothing).
+            Label {
+                id: dialogError
+                width: parent.width
+                wrapMode: Text.WordWrap
+                color: "#ED3146"
+                visible: text.length > 0
+                text: calendarPage.eventError
             }
             Row {
                 spacing: units.gu(1)

@@ -122,7 +122,7 @@ plugins sont indépendants entre eux** et ne communiquent que par QML.
 | `AppHandler` | Inventaire des apps (dossiers XDG `.desktop`, conteneurs Libertine), résolution des icônes de thème, filtres, favoris, désinstallation, lancement `gio`/`gtk-launch` hors Ubuntu Touch | Core, Qml, Quick, DBus | `Main`, `Home`, `home/Settings`, `FavoriteApp` |
 | `MySettings` | Locales utilisateur, fond d'écran via D-Bus AccountsService puis, hors Ubuntu Touch, fond de la session de bureau (KDE/Plasma, Xfce, LXQt, GNOME/Cinnamon/MATE) | Core, Qml, Quick, DBus | `Main`, Musique, Vidéos, Dossiers, Nextcloud, RSS settings, `FavoriteApp`, `Pagemanagement` |
 | `Terminalaccess` | Exécution de commandes (`QProcess`, `sh -c`), helpers fichiers, détection de l'invite `sudo` | Core, Qml, Quick, DBus | `Home`, `MusicPlayer`, `NextcloudFolders` |
-| `NetworkHelper` | Teste une URL et détecte un flux RSS/Atom ; transporte aussi les requêtes HTTP des pages (CalDAV, TVHeadend, Kodi), les défis Digest étant résolus avec les identifiants du bandeau Basic (`AuthNetworkAccessManager`) | Core, Qml, Quick, DBus | `Rss`, `rss/Settings`, `TvHeadend`, `Kodi`, calendrier et notes Nextcloud |
+| `NetworkHelper` | Teste une URL et détecte un flux RSS/Atom ; transporte aussi les requêtes HTTP des pages (CalDAV, TVHeadend, Kodi), les défis Digest étant résolus avec les identifiants du bandeau Basic (`AuthNetworkAccessManager`) ; toute requête est abandonnée au bout de 30 s et remontée en statut 0 (une connexion gelée ne laisse pas un écran bloqué sur « chargement ») | Core, Qml, Quick, DBus | `Rss`, `rss/Settings`, `TvHeadend`, `Kodi`, calendrier et notes Nextcloud |
 | `ContactHelper` | Nom d'un contact depuis son id (backend `galera` codé en dur) | Qml, Quick, DBus, Contacts | `Lastcall`, `Lastmessage` |
 | `LibertineLauncher` | Lance une app Libertine via `lomiri-app-launch` | Core, Qml, Quick, DBus | `Home` |
 | `CalculatorHelper` | Mini-calculatrice (regex puis `QJSEngine`) | Core, Qml, Quick, DBus | `Home`, `widgets/Calculator` |
@@ -161,6 +161,17 @@ glisse alors sous elle pour la maintenir plaquée (`keepCurrentVisible()`, qui
 borne `scrollX` entre `cur*pitch` et `cur*pitch + largeur icône − largeur
 viewport`).
 
+L'en-tête partagé des pages lit le contrat optionnel `headerTitle` /
+`headerActions` de la page affichée (`currentPageActions`). Le delegate de ce
+`Repeater` ne lit **pas** `modelData` pour déclencher une action : le passage
+par le modèle convertit les objets en `QVariantMap`, où un membre fonction
+(`action`) devient `undefined` — la clé survit, la fonction non. Il relit donc
+chaque entrée dans `launchermodular.currentPageActions[index]` (une lecture de
+propriété `var` rend les valeurs JavaScript inchangées). C'est la cause du
+« rien ne se passe » signalé sur le `+` du calendrier : le bouton s'affichait,
+son `MouseArea` répondait, l'appel ne partait jamais — et le même défaut
+frappait toutes les `headerActions` de toutes les pages.
+
 ### 6.2 Pages (`qml/pages/`)
 
 Convention (identique pour pages embarquées et personnalisées) :
@@ -186,7 +197,7 @@ pages/
 | `Folders` | Fichiers/dossiers, Content Hub |
 | `Notes` + `notes/` | Notes locales (LocalStorage), barre supérieure (rafraîchir, nouvelle note, réglages, aide), éditeur Markdown avec aperçu, rafraîchissement Nextcloud, suppression locale et distante, aide Markdown groupée (tableaux inclus) |
 | `NextcloudFolders` | Client WebDAV maison (`XMLHttpRequest` PROPFIND, auth Basic) |
-| `NextcloudCalendar` | CalDAV (`NextcloudCalendarModel`), vues jour/semaine/mois/année, cache local des événements pour l'affichage immédiat |
+| `NextcloudCalendar` | CalDAV (`NextcloudCalendarModel`), vues jour/semaine/mois/année, cache local des événements pour l'affichage immédiat ; dialogue d'événement à durée à créneaux (`nextcloudcalendar/Duration.js`) |
 | `TvGuide` + `tvguide/` | Grille EPG depuis un fichier XMLTV (XML, gzip ou zip) et une playlist IPTV M3U, avec sélection des chaînes à suivre, navigation par fenêtre temporelle et fiche programme en lightbox |
 | `Kodi` + `kodi/` | Télécommande JSON-RPC Kodi (navigation, lecture, volume) et grille PVR (`PVR.GetChannels`/`GetBroadcasts`) pour changer de chaîne et enregistrer |
 | `TvHeadend` + `tvheadend/` | Grille EPG TVHeadend 4.3, onglet enregistrements programmés/terminés, suppression et programmation via l'API DVR |
@@ -222,6 +233,15 @@ pages/
   celles dont un module manque ne sont pas proposées.
   `qml/helpers/` : `CachedHttpRequest` (worker + cache U1db),
   `PageRequirements.js` (table page embarquée → modules extérieurs requis).
+- Bibliothèques JavaScript pures (`.pragma library`, aucune dépendance QML),
+  notamment `pages/nextcloudcalendar/CalDav.js` (corps de requêtes, lecture et
+  écriture de l'iCalendar, dont les événements journée entière à fin
+  exclusive),
+  `pages/nextcloudcalendar/Duration.js` (créneaux de durée du dialogue
+  d'événement : `PRESET_MINUTES`, `DEFAULT_MINUTES`, `applyChoice`,
+  `displayTimes`), `pages/notes/markdown.js`, `qml/helpers/PageRequirements.js`.
+  L'état reste dans la page, le calcul dans la bibliothèque : les deux
+  premières sont testées hors QML par node (`tools/tests/`, voir §10).
 
 ### 6.4 Capacités : que faire d'une dépendance absente
 
@@ -364,7 +384,12 @@ Les `ListModel` racine sont sauvegardés dans `Component.onDestruction` de
 - Commandes Clickable : voir `AGENTS.md` (section Clickable).
 - CI (`.github/workflows/main.yml`) : matrice `arch × framework`,
   `clickable build --libs --app`, artefacts `.click`.
-  **Aucun test automatisé n'existe ; la CI ne fait que compiler.**
+- Tests : `node tools/tests/run.mjs` exécute les tests des bibliothèques
+  JavaScript pures (`tools/tests/*.test.mjs`, node sur l'hôte, zéro
+  dépendance, l'application n'est pas lancée). La CI ne les lance pas.
+- **Aucun test automatisé de l'application n'existe ; la CI ne fait que
+  compiler.** Un test vert ne prouve ni le comportement QML, ni la présence
+  des modules importés à l'exécution.
 - **Versions desktop (`.deb`, AppImage) : non réalisées.** Clickable ne produit
   que du `.click` ; l'installation est pensée pour ce format
   (`CMAKE_INSTALL_PREFIX` et `DATA_DIR` valant `/`). L'étude de faisabilité —
@@ -522,6 +547,21 @@ Pas de dépendance C++ vers un autre plugin.
   empiler de commandes concurrentes ni ajouter d'appels bloquants.
 - Versions dupliquées à modifier ensemble : `manifest.json.in`, `appVersion`
   (`Main.qml`), `ChangeLogs.qml`.
+- CalDAV, journée entière : un événement `VALUE=DATE` a une **fin exclusive**
+  (`DTEND` au lendemain, sinon le serveur supprime le jour). La page affiche le
+  dernier jour inclusif ; la conversion dans les deux sens appartient à
+  `Duration.displayTimes` et `Duration.exclusiveEnd`, la lecture serveur à
+  `CalDav.parseCalendarData` (une valeur de `DTSTART` à 8 chiffres = journée
+  entière, avec ou sans le paramètre `VALUE`). En édition forcée en
+  « personnalisé », enregistrer sans toucher aux heures **conserve** la journée
+  (`Duration.keepsAllDay`) : corriger un titre ne doit pas transformer un
+  anniversaire en rendez-vous de 24 h pour les autres clients.
+- En-tête partagé : le delegate de `headerActions` déclenche l'action lue dans
+  `currentPageActions[index]`, jamais dans `modelData` — la conversion du
+  modèle en `QVariantMap` réduit les fonctions à `undefined` (§6.1).
+- Boutons de durée du dialogue d'événement : le créneau par défaut d'une
+  création et la règle « en édition, toujours personnalisé » vivent dans
+  `Duration.js` (`DEFAULT_MINUTES`, `initialChoice`), pas dans la page.
 
 ## 13. Points sensibles (résumé)
 

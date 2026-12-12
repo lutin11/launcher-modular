@@ -156,6 +156,15 @@ QtObject {
         return url
     }
 
+    // A request that got no HTTP answer (timeout, dropped connection) comes
+    // back with status 0: "HTTP 0" would be meaningless to the user, name the
+    // cause instead. NetworkHelper aborts such a request after its timeout.
+    function networkError(status, httpMessage) {
+        return status === 0
+                ? i18n.tr("The server did not answer (timeout or connection error)")
+                : httpMessage
+    }
+
     function request(account, method, path, body, extraHeaders, callback) {
         requestCounter++
         var tag = method + ":" + requestCounter
@@ -206,7 +215,8 @@ QtObject {
                 "Depth: 1\nContent-Type: application/xml; charset=utf-8",
                 function (status, text) {
                     if (status !== 207 && status !== 200) {
-                        lastError = i18n.tr("Cannot list the calendars (HTTP %1)").arg(status)
+                        lastError = networkError(status,
+                                i18n.tr("Cannot list the calendars (HTTP %1)").arg(status))
                         next()
                         return
                     }
@@ -239,7 +249,8 @@ QtObject {
                             parsed[eventIndex].account = index
                         collected = collected.concat(parsed)
                     } else if (lastError.length === 0) {
-                        lastError = i18n.tr("Cannot read the calendar (HTTP %1)").arg(status)
+                        lastError = networkError(status,
+                                i18n.tr("Cannot read the calendar (HTTP %1)").arg(status))
                     }
                     done()
                 })
@@ -287,7 +298,8 @@ QtObject {
                 "Depth: 1\nContent-Type: application/xml; charset=utf-8",
                 function (status, text) {
                     if (status !== 207 && status !== 200) {
-                        lastError = i18n.tr("Cannot list the calendars (HTTP %1)").arg(status)
+                        lastError = networkError(status,
+                                i18n.tr("Cannot list the calendars (HTTP %1)").arg(status))
                         callback([])
                         return
                     }

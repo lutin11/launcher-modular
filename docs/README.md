@@ -24,6 +24,7 @@ dans un second fichier.
 | `docs/PACKAGING_DESKTOP.md` | Étude du packaging desktop : faisabilité, dépendances réelles, AppImage, détection de capacités | Référence technique, datée | Modifier `packaging/desktop/` |
 | `docs/PACKAGING_WORKLOG.md` | Journal de session **figé au 24/11/2026** | Archive | Comprendre l'historique, jamais comme référence |
 | `.opencode/plan/ergonomie.md` | Journal de travail de la branche `ergonomie` : audit UX du 30/11 et constats vérifiés point par point (souche de `docs/UX_ROADMAP.md`) | Journal de travail, daté | Reprendre un point d'ergonomie ou un constat desktop |
+| `docs/work/<fonctionnalité>/` | Dossier de chantier : spécifications, design, tâches cochées, avancement (un sous-répertoire par fonctionnalité en cours) | Journal de travail, daté | Reprendre ou livrer la fonctionnalité concernée |
 
 ## 2. Sources de vérité
 

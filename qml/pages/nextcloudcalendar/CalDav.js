@@ -40,6 +40,28 @@ function parseDate(value) {
     return new Date(year, month, day, hours, minutes, seconds)
 }
 
+// A DTSTART whose value holds only a date is an all-day event, whether or
+// not the server wrote the VALUE=DATE parameter (both forms are valid in
+// RFC 5545). Eight digits, no time part.
+function isAllDayValue(value) {
+    return /^\d{8}$/.test(String(value))
+}
+
+// The length of a DURATION property: milliseconds, or -1 when the value
+// cannot be read. RFC 5545 forms PnYnMnWnDTnHnMnS (negative allowed); the
+// vague years and months are refused rather than guessed, they have no
+// fixed length.
+function parseDurationMillis(value) {
+    var match = String(value).match(
+            /^(-?)P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/)
+    if (!match || match[0] === "P" || match[0] === "-P" || match[2] || match[3])
+        return -1
+    var millis = (parseInt(match[4] || 0) * 7 * 86400 + parseInt(match[5] || 0) * 86400
+            + parseInt(match[6] || 0) * 3600 + parseInt(match[7] || 0) * 60
+            + parseInt(match[8] || 0)) * 1000
+    return match[1] === "-" ? -millis : millis
+}
+
 function unescapeText(value) {
     return value.replace(/\\n/gi, "\n")
                 .replace(/\\,/g, ",")
@@ -88,20 +110,23 @@ function parseCalendarData(ics) {
             current = []
         } else if (line === "END:VEVENT") {
             if (current) {
-                var start = parseDate(propertyValue(current, "DTSTART"))
+                var startValue = propertyValue(current, "DTSTART")
+                var start = parseDate(startValue)
                 var end = parseDate(propertyValue(current, "DTEND"))
-                var duration = propertyValue(current, "DURATION")
+                var allDay = isAllDayValue(startValue)
                 if (start && !end) {
-                    // One-hour default, as RFC 5545 recommends when no end and
-                    // no duration are given.
-                    end = new Date(start.getTime() + 3600000)
-                }
-                var dtstartLine = ""
-                for (var j = 0; j < current.length; j++) {
-                    if (current[j].indexOf("DTSTART") === 0) {
-                        dtstartLine = current[j]
-                        break
-                    }
+                    // Defaults when neither end nor duration is given: the
+                    // length RFC 5545 suggests — the whole next day for a
+                    // date value (its end stays exclusive), one hour for a
+                    // timed one. A readable DURATION wins over the default.
+                    var duration = parseDurationMillis(propertyValue(current, "DURATION"))
+                    if (duration > 0)
+                        end = new Date(start.getTime() + duration)
+                    else if (allDay)
+                        end = new Date(start.getFullYear(), start.getMonth(),
+                                       start.getDate() + 1)
+                    else
+                        end = new Date(start.getTime() + 3600000)
                 }
                 if (start) {
                     events.push({
@@ -111,7 +136,7 @@ function parseCalendarData(ics) {
                         location: unescapeText(propertyValue(current, "LOCATION")),
                         start: start,
                         end: end,
-                        allDay: dtstartLine.indexOf("VALUE=DATE") >= 0 || dtstartLine.indexOf("T") < 0
+                        allDay: allDay
                     })
                 }
                 current = null
@@ -137,8 +162,15 @@ function buildEventIcs(event) {
         "DTSTAMP:" + now
     ]
     if (event.allDay) {
+        // The end of a VALUE=DATE event is exclusive (RFC 5545): never send
+        // a date that ends the day it starts, the server would drop the
+        // whole day. The smallest acceptable end is the next date.
+        var exclusiveEnd = new Date(event.start.getFullYear(), event.start.getMonth(),
+                                    event.start.getDate() + 1)
+        var endDate = (event.end && event.end.getTime() >= exclusiveEnd.getTime())
+                ? event.end : exclusiveEnd
         lines.push("DTSTART;VALUE=DATE:" + formatDate(event.start))
-        lines.push("DTEND;VALUE=DATE:" + formatDate(event.end))
+        lines.push("DTEND;VALUE=DATE:" + formatDate(endDate))
     } else {
         lines.push("DTSTART:" + formatUtc(event.start))
         lines.push("DTEND:" + formatUtc(event.end))

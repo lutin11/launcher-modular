@@ -139,10 +139,13 @@ Item {
                               name: calendars[calendarIndex].name || "" })
                 expanded = true
             }
-            if (!expanded && account.href) {
+            if (!expanded) {
+                // Same rule as the calendar page: without a chosen calendar
+                // the account stays as-is, the model lists its calendars and
+                // uses the first one.
                 result.push({ url: account.url, user: account.user,
                               password: account.password,
-                              href: account.href, name: account.name || "" })
+                              href: account.href || "", name: account.name || "" })
             }
         }
         return result

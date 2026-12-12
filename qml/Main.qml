@@ -1145,6 +1145,17 @@ MainView {
                                 model: launchermodular.currentPageActions
 
                                 delegate: Rectangle {
+                                    // The Repeater copies its model items into
+                                    // QVariantMaps: a member that is a FUNCTION
+                                    // (the contract's "action") becomes
+                                    // undefined there, the key surviving — the
+                                    // header buttons silently did nothing.
+                                    // Read the fields from the page's own array
+                                    // instead (a var property read returns the
+                                    // JavaScript values unchanged), everywhere
+                                    // this delegate needs them.
+                                    property var actionData: launchermodular.currentPageActions[index]
+
                                     // gu(5) wide keeps room for the longest
                                     // titles ("Nextcloud calendar"); the touch
                                     // target is widened vertically instead (see
@@ -1154,28 +1165,28 @@ MainView {
                                     color: "transparent"
                                     activeFocusOnTab: true
                                     Accessible.role: Accessible.Button
-                                    Accessible.name: modelData.name ? modelData.name : ""
-                                    Accessible.description: modelData.description
-                                                          ? modelData.description : ""
+                                    Accessible.name: actionData && actionData.name ? actionData.name : ""
+                                    Accessible.description: actionData && actionData.description
+                                                          ? actionData.description : ""
                                     Keys.onReturnPressed: {
-                                        if (modelData.action)
-                                            modelData.action()
+                                        if (actionData.action)
+                                            actionData.action()
                                     }
                                     Keys.onSpacePressed: {
-                                        if (modelData.action)
-                                            modelData.action()
+                                        if (actionData.action)
+                                            actionData.action()
                                     }
 
                                     Icon {
                                         anchors.centerIn: parent
-                                        visible: !modelData.text
+                                        visible: !actionData.text
                                         width: units.gu(2.5)
                                         height: width
-                                        name: modelData.icon ? modelData.icon : ""
-                                        color: modelData.enabled === false
+                                        name: actionData.icon ? actionData.icon : ""
+                                        color: actionData.enabled === false
                                                ? "#80AEA79F"
-                                               : (modelData.activeColor
-                                                  ? modelData.activeColor
+                                               : (actionData.activeColor
+                                                  ? actionData.activeColor
                                                   : launchermodular.settings.textColor)
                                     }
 
@@ -1184,9 +1195,9 @@ MainView {
                                     // target (e.g. the help "?").
                                     Label {
                                         anchors.centerIn: parent
-                                        visible: !!modelData.text
-                                        text: modelData.text ? modelData.text : ""
-                                        color: modelData.enabled === false
+                                        visible: !!actionData.text
+                                        text: actionData.text ? actionData.text : ""
+                                        color: actionData.enabled === false
                                                ? "#80AEA79F"
                                                : launchermodular.settings.textColor
                                         font.pixelSize: units.gu(2.2)
@@ -1200,10 +1211,10 @@ MainView {
                                         // gu(2) to the touch height without
                                         // stealing clicks from the page below.
                                         anchors.topMargin: -units.gu(2)
-                                        enabled: modelData.enabled !== false
+                                        enabled: actionData.enabled !== false
                                         onClicked: {
-                                            if (modelData.action)
-                                                modelData.action()
+                                            if (actionData.action)
+                                                actionData.action()
                                         }
                                     }
 

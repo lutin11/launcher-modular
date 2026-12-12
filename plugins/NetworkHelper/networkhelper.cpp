@@ -5,6 +5,7 @@
 #include <QXmlStreamReader>
 #include <QUrl>
 #include <QDebug>
+#include <QTimer>
 #include <QUrl>
 #include <QObject>
 
@@ -13,6 +14,14 @@ namespace {
 // malicious or compromised server must not be able to exhaust the launcher's
 // memory with an endless body.
 const qint64 kMaxResponseBytes = 8 * 1024 * 1024;
+
+// A stalled or half-open connection (sleeping client, dropped NAT state)
+// would otherwise keep a reply pending forever: QML "loading" states only
+// end when requestFinished arrives, and a finished-less reply emits nothing.
+// Aborting still runs the finished handler, which reports the request like a
+// network error (status 0), so every caller surfaces an error instead of an
+// endless spinner.
+const int kRequestTimeoutMs = 30 * 1000;
 
 // Per-request slot for the credentials of a request (see sendRequest). The
 // value is the "Authorization: Basic …" header text, kept away from the
@@ -85,6 +94,13 @@ void NetworkHelper::sendRequest(const QString &tag, const QString &method,
     }
 
     QNetworkReply *reply = requestManager->sendCustomRequest(request, method.toUtf8(), body.toUtf8());
+    QTimer *deadline = new QTimer(reply);
+    deadline->setSingleShot(true);
+    connect(deadline, &QTimer::timeout, reply, [reply]() {
+        reply->setProperty("timedOut", true);
+        reply->abort();
+    });
+    deadline->start(kRequestTimeoutMs);
     connect(reply, &QNetworkReply::downloadProgress, reply, [reply](qint64 received, qint64 total) {
         Q_UNUSED(total);
         if (received > kMaxResponseBytes)
@@ -96,7 +112,9 @@ void NetworkHelper::sendRequest(const QString &tag, const QString &method,
                                     : reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const QString content = canceled ? QString() : QString::fromUtf8(reply->readAll());
         if (canceled)
-            qWarning() << "NetworkHelper: response for" << tag << "exceeded the size limit";
+            qWarning() << "NetworkHelper: request" << tag
+                       << (reply->property("timedOut").toBool() ? "timed out"
+                                                                : "exceeded the size limit");
         reply->deleteLater();
         emit requestFinished(tag, status, content);
     });

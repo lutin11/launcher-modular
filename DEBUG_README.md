@@ -174,6 +174,45 @@ Ils sont comptés à part, en `SKIP`. Dernier état mesuré sur l'arbre complet,
 (`pages/rss/RssModel.qml`, `pages/nextcloudcalendar/NextcloudCalendarModel.qml`,
 `pages/NextcloudCalendar.qml`, `pages/nextcloudcalendar/Settings.qml`), 0 échec.
 
+### 6.1ter Tester le JavaScript de l'app — `tools/tests/run.mjs`
+
+Les bibliothèques `.pragma library` (`pages/nextcloudcalendar/CalDav.js`,
+`pages/nextcloudcalendar/Duration.js`) sont du JavaScript pur : QML les charge à
+l'exécution, mais elles n'en dépendent pas. Leurs fonctions s'évaluent donc avec
+node sur l'hôte, sans conteneur et sans application :
+
+```sh
+node tools/tests/run.mjs            # tous les tests
+node tools/tests/run.mjs duration   # seulement les fichiers dont le nom contient « duration »
+```
+
+Le harnais (`tools/tests/harnais.mjs`) lit le fichier, retire la ligne
+`.pragma library` que node ne connaît pas, et rend les noms que le test demande
+(`loadLibrary(chemin, [noms])`). Aucune dépendance, rien à installer. Un test
+écrit dans un `*.test.mjs` est un membre de l'objet exporté par défaut ; il
+échoue en levant (les assertions viennent de `node:assert`).
+
+Ce champ ne couvre **que** ces fonctions pures : le QML, la présence des modules
+importés et le réseau s'éprouvent sur desktop puis sur l'appareil.
+
+### 6.1quater Tester le calendrier Nextcloud — `tools/debug/caldav-mock.py`
+
+```sh
+python3 tools/debug/caldav-mock.py 8080 0.0.0.0 > /tmp/mock.log 2>&1 &
+```
+
+Le serveur de test répond au strict nécessaire (PROPFIND / REPORT / PUT /
+DELETE, journal de chaque requête sur stdout) et sert deux événements datés au
+démarrage : un timé du jour et une journée entière du lendemain. Les réglages
+desktop (`nextcloudUrl`, `nextcloudUser`, `nextcloudPassword`, §6.1) doivent
+pointer sur **`http://172.17.0.1:8080`** : depuis le conteneur, le loopback de
+l'hôte n'est pas joignable, d'où le `0.0.0.0`. Le mock accepte n'importe quel
+identifiant Basic (outil de développement, pas un dépôt de secrets) mais exige
+le défi `WWW-Authenticate` qu'il envoie lui-même, sans quoi `NetworkHelper` ne
+fournit jamais ses identifiants. Les PUT sont mémorisés puis resservis : créer,
+recharger et vérifier le corps de la requête dans le journal se suffit à soi,
+sans se fier à une capture.
+
 ### 6.2 Préparer un état de départ — `set-pages.py`, `seed-customicon.py`
 
 ```sh
@@ -241,6 +280,19 @@ propriétés illisibles viennent de là, pas de l'outil.
   de la page Musique : message de **libpulse** (backend `Audio` de QtMultimedia),
   pas une erreur de l'app — `clickable desktop` ne définit pas `XDG_RUNTIME_DIR`
   et le son n'y fonctionne pas. Sur appareil, la session le définit.
+- **Les boutons d'un dialogue de confirmation Lomiri (valider une suppression)
+  ne reçoivent pas les clics synthétiques**, comme les delegates d'`ItemSelector`
+  ci-dessus : le dialogue s'ouvre, ses boutons ne réagissent ni à `sclick` ni à
+  Tab/Entrée. Ce chemin (DELETE) reste à valider au tactile.
+- **Le clavier synthétique perd le focus** au bout de quelques champs ou clics
+  dans le conteneur : une frappe qui ne paraît nulle part n'est pas une preuve
+  d'un champ mort. Vérifier l'effet du côté du serveur (journal du mock), pas de
+  la capture.
+- **Une capture peut être périmée d'un écran complet** sous Xwayland
+  (`XGetImage` renvoie un contenu antérieur, notamment après un changement d'état
+  déclenché par clic). Avant de conclure à « rien n'a changé », forcer un repaint
+  (`xact.py resize` aller-retour de 1 px) puis re-capturer ; le journal du
+  serveur ou celui de l'app tranche.
 
 ## 8. Exemple complet (vérification de la barre du bas, correctif `bottomBarSettings`)
 
