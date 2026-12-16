@@ -244,7 +244,7 @@ SettingsPage {
 
     Connections {
         target: NetworkHelper
-        function onRequestFinished(tag, status, body) {
+        onRequestFinished: {
             if (pageSettings.requestCallbacks[tag]) {
                 var callback = pageSettings.requestCallbacks[tag]
                 delete pageSettings.requestCallbacks[tag]

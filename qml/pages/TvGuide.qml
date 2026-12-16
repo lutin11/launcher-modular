@@ -493,7 +493,7 @@ Item {
 
     Connections {
         target: NetworkHelper
-        function onRequestFinished(tag, status, body) {
+        onRequestFinished: {
             if (callbacks[tag]) {
                 var callback = callbacks[tag]
                 delete callbacks[tag]
@@ -504,7 +504,7 @@ Item {
 
     Connections {
         target: XmltvHelper
-        function onDownloadFinished(tag, status, url, message) {
+        onDownloadFinished: {
             if (xmltvCallbacks[tag]) {
                 var callback = xmltvCallbacks[tag]
                 delete xmltvCallbacks[tag]
@@ -515,7 +515,7 @@ Item {
 
     Connections {
         target: launchermodular
-        function onPageConfigRevisionChanged() {
+        onPageConfigRevisionChanged: {
             if (tvGuide.pageUid.length > 0)
                 tvGuide.load()
         }

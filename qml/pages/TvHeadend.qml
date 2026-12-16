@@ -315,7 +315,7 @@ Item {
 
     Connections {
         target: NetworkHelper
-        function onRequestFinished(tag, status, body) {
+        onRequestFinished: {
             if (callbacks[tag]) {
                 var callback = callbacks[tag]
                 delete callbacks[tag]

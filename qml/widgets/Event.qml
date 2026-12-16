@@ -203,7 +203,7 @@ Item {
 
     Connections {
         target: NextcloudCalendarModel
-        function onUpdated() { Qt.callLater(rebuildWidgetEventModel) }
+        onUpdated: { Qt.callLater(rebuildWidgetEventModel) }
     }
 
     function updateModel() {
@@ -217,7 +217,7 @@ Item {
 
     Connections {
         target: launchermodular.settings
-        function onLimiteItemWidgetEventChanged() {
+        onLimiteItemWidgetEventChanged: {
              if (DEBUG_MODE) console.log("Change detected")
              widgetEvent.updateModelFunction();
         }

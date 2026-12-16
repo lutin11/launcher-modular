@@ -125,8 +125,8 @@ Item {
 
     Connections {
         target: Terminalaccess
-        function onNeedSudoPassword() { PopupUtils.open(authenticationDialog) }
-        function onFinished() {
+        onNeedSudoPassword: { PopupUtils.open(authenticationDialog) }
+        onFinished: {
             PopupUtils.close(authenticationDialog);
             refreshafteruninstall.restart()
         }
@@ -255,7 +255,7 @@ Item {
 
     Connections {
         target: AppHandler
-        function onAppinfoChanged() { home.refreshVisibleApps() }
+        onAppinfoChanged: { home.refreshVisibleApps() }
     }
 
     // Elements the guided tour (qml/components/Tutorial.qml) points at. A page

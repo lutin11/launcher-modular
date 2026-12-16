@@ -223,7 +223,7 @@ Item {
 
     Connections {
         target: Qt.application
-        function onStateChanged() {
+        onStateChanged: {
             if (Qt.application.state === Qt.ApplicationActive && searchIndexing) {
                 if (DEBUG_MODE) {
                     console.log("### APP RESUMED WHILE INDEXING, WAITING TO SEE IF IT RECOVERS ON ITS OWN")

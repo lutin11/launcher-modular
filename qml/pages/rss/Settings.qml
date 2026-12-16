@@ -120,7 +120,7 @@ SettingsPage {
             Connections {
                 target: NetworkHelper
 
-                function onUrlCheckCompleted(reachable, isRssFeed) {
+                onUrlCheckCompleted: {
                     if (reachable && isRssFeed) {
                         if (DEBUG_MODE)
                             console.log("URL " + rssField.urlToSave + " is a valid RSS feed")

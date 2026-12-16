@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick 2.12
+import Lomiri.Components 1.3
 import NetworkHelper 1.0
 import "CalDav.js" as CalDav
 
@@ -37,9 +38,13 @@ QtObject {
 
     signal updated()
 
+    // Les gestionnaires sont écrits en style "onSignaux:" et non
+    // "function onSignaux()" : la syntaxe inline n'existe qu'a partir de
+    // Qt 5.15 et se connecte silencieusement sans effet sous Qt 5.12
+    // (ubuntu-touch-20.04).
     property var network: Connections {
         target: NetworkHelper
-        function onRequestFinished(tag, status, body) {
+        onRequestFinished: {
             var callback = model.callbacks[tag]
             if (callback) {
                 delete model.callbacks[tag]

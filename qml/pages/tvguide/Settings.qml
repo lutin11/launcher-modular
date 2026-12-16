@@ -203,7 +203,7 @@ SettingsPage {
 
     Connections {
         target: XmltvHelper
-        function onDownloadFinished(tag, status, url, message) {
+        onDownloadFinished: {
             if (channelCallbacks[tag]) {
                 var callback = channelCallbacks[tag]
                 delete channelCallbacks[tag]

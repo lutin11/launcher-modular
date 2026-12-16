@@ -43,6 +43,14 @@ Qt 5.15 reste la cible de référence : le port Qt 6 de Lomiri est en cours. Le
 code est préparé pour Qt 6 (CMake `-DUSE_QT6=ON`, C++17, APIs C++ compatibles)
 et les blocages restants sont listés dans `docs/QT6.md`.
 
+**Contrainte de syntaxe QML (20.04 = Qt 5.12)** : les gestionnaires de signaux
+dans `Connections` s'écrivent obligatoirement en style `onSignale: { ... }`.
+La syntaxe inline `function onSignale() { ... }` n'existe qu'à partir de
+Qt 5.15 : sous Qt 5.12 elle est compilée comme une simple méthode et ne
+connecte rien, silencieusement (symptôme : les callbacks réseau ne reviennent
+jamais, par exemple le calendrier Nextcloud qui ne se synchronise pas en
+20.04 alors que tout fonctionne en 24.04).
+
 ## 3. Architecture d'exécution
 
 ```

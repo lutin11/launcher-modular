@@ -116,13 +116,13 @@ Item {
         // Watch for changes to the parameters
         Connections {
             target: launchermodular.settings
-            function onNumberOfMessageWidgetChanged() {
+            onNumberOfMessageWidgetChanged: {
                 widgetLastMessage.updateFilteredModelFunction();
             }
-            function onWidgetMessageSummaryChanged() {
+            onWidgetMessageSummaryChanged: {
                 widgetLastMessage.updateFilteredModelFunction();
             }
-            function onWidgetMessageFilterOnReceivedMessagesChanged() {
+            onWidgetMessageFilterOnReceivedMessagesChanged: {
                 widgetLastMessage.updateFilteredModelFunction();
             }
         }

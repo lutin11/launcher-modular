@@ -46,7 +46,7 @@ QtObject {
     // QtObject has no default property: the connection is held by a property.
     property var network: Connections {
         target: NetworkHelper
-        function onRequestFinished(tag, status, body) {
+        onRequestFinished: {
             var callback = nextcloudNotes.callbacks[tag]
             if (callback) {
                 delete nextcloudNotes.callbacks[tag]

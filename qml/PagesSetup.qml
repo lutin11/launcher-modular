@@ -135,7 +135,7 @@ SettingsPage {
     // not.
     Connections {
         target: pageStack
-        function onDepthChanged() {
+        onDepthChanged: {
             if (pageSetup.mode === "configure")
                 pageSetup.refreshConfigStatus()
         }

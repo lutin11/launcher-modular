@@ -33,12 +33,12 @@ Column {
     
     Connections {
         target: CalculatorHelper
-        function onResultReady(result) {
+        onResultReady: {
             if (DEBUG_MODE) console.log("Signal received with result: " + result);
             if (result) {
                 calculResult.text = result;
             }
         }
-        function onNoResult() { calculResult.text = ""; }
+        onNoResult: { calculResult.text = ""; }
     }
 }

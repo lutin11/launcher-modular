@@ -107,7 +107,7 @@ SettingsPage {
 
     Connections {
         target: NetworkHelper
-        function onRequestFinished(tag, status, body) {
+        onRequestFinished: {
             if (testCallbacks[tag]) {
                 var callback = testCallbacks[tag]
                 delete testCallbacks[tag]

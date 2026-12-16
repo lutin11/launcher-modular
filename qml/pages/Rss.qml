@@ -423,7 +423,7 @@ Item {
     Connections {
         target: cachedHttpRequestInstance
 
-        function onResponseDataUpdated(response, data) {
+        onResponseDataUpdated: {
             try {
                 if (!response) {
                     if (DEBUG_MODE) {

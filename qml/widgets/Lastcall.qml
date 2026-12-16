@@ -100,7 +100,7 @@ Item {
         // Watch for changes to the numberOfCallWidget parameter
         Connections {
             target: launchermodular.settings
-            function onNumberOfCallWidgetChanged() {
+            onNumberOfCallWidgetChanged: {
                 widgetLastCall.updateFilteredModelFunction();
             }
         }

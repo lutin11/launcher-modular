@@ -226,11 +226,11 @@ Item {
 
     Connections {
         target: NextcloudCalendarModel
-        function onUpdated() {
+        onUpdated: {
             calendarPage.refreshDayModel()
             calendarPage.rebuildWeekModels()
         }
-        function onCacheJsonChanged() {
+        onCacheJsonChanged: {
             launchermodular.settings.nextcloudCalendarCacheJson = NextcloudCalendarModel.cacheJson
         }
     }
@@ -789,7 +789,7 @@ Item {
                     Component.onCompleted: loadCellEvents()
                     Connections {
                         target: NextcloudCalendarModel
-                        function onUpdated() { monthCell.loadCellEvents() }
+                        onUpdated: { monthCell.loadCellEvents() }
                     }
 
                     Rectangle {
