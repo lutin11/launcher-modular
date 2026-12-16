@@ -348,7 +348,15 @@ Rectangle {
                         // Settings gear of this row, left of the bin: opens the
                         // page configuration, or nothing when the page has no
                         // Settings.qml.
-                        readonly property string pageUid: launchermodular.pageModel.get(index).uid
+                        // ListModel.get() returns undefined for an index which
+                        // no longer exists, and a row can still be alive for
+                        // one binding evaluation while the list changes
+                        // (removal, reorder): read the uid defensively instead
+                        // of logging "TypeError: Value is undefined".
+                        readonly property string pageUid: {
+                            var page = launchermodular.pageModel.get(index)
+                            return (page && page.uid) ? page.uid : ""
+                        }
 
                         Image {
                             source: pagesModal.iconUrl(launchermodular.pageIcon(launchermodular.pageModel.get(index)))

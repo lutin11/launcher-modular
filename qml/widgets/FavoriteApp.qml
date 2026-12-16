@@ -154,7 +154,9 @@ Column {
                 width: parent.width
                 font.pixelSize: units.gu(1.5)
                 wrapMode: Text.Wrap
-                text: name
+                // A favorite saved without a name must not log "Unable to
+                // assign [undefined] to QString": show no label instead.
+                text: (name !== undefined && name !== null) ? name : ""
                 color: launchermodular.settings.textColor
             }
         }

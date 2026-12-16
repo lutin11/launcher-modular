@@ -49,10 +49,13 @@ Item {
     property int requestCounter: 0
     property real windowStart: 0
     property real windowEnd: 0
+    // Horloge de la page : rafraîchie chaque minute, elle place le trait
+    // "maintenant" et met en évidence les programmes en cours.
+    property real nowTime: 0
     property var selectedProgram: null
     property var selectedChannel: null
 
-    readonly property real channelColumnWidth: units.gu(13)
+    readonly property real channelColumnWidth: units.gu(9)
     readonly property real hourWidth: units.gu(9)
     readonly property real rowHeight: units.gu(6)
     readonly property real headerHeight: units.gu(4)
@@ -148,7 +151,68 @@ Item {
                 return
             }
             parseGuide(body)
+            // Icônes de chaînes en second plan : la grille est déjà affichée,
+            // l'échec de cette requête laisse simplement le texte.
+            loadChannelIcons()
         })
+    }
+
+    // channel/grid renvoie l'icône de chaque chaîne sous forme de référence
+    // au cache d'images du serveur (imagecache/<n>) ; /imagecache/<n> sert
+    // l'image. Sans accréditation sur un serveur protégé, l'image échoue et
+    // la colonne masque l'icône (aucun mot de passe dans les URL).
+    function loadChannelIcons() {
+        request("GET", "/api/channel/grid?limit=1000&fields=uuid,icon", "", "",
+                function (status, body) {
+            if (status === 200)
+                applyChannelIcons(body)
+        })
+    }
+
+    function channelIconUrl(value) {
+        var candidates = Array.isArray(value) ? value : [value]
+        for (var index = 0; index < candidates.length; index++) {
+            var text = String(candidates[index] === undefined
+                              || candidates[index] === null ? "" : candidates[index])
+            if (text.length === 0)
+                continue
+            if (/^https?:\/\//i.test(text))
+                return text
+            var match = text.match(/imagecache\/(\d+)/i)
+            var id = match ? match[1] : (/^\d+$/.test(text) ? text : "")
+            if (id.length > 0)
+                return serverUrl + "/imagecache/" + id
+        }
+        return ""
+    }
+
+    function applyChannelIcons(body) {
+        var root
+        try { root = JSON.parse(body) } catch (error) { root = null }
+        var entries = root ? (root.entries || root) : []
+        if (!entries || typeof entries.length === "undefined")
+            return
+        var icons = ({})
+        for (var index = 0; index < entries.length; index++) {
+            var entry = entries[index]
+            if (!entry || entry.uuid === undefined)
+                continue
+            var url = channelIconUrl(entry.icon)
+            if (url.length > 0)
+                icons[String(entry.uuid)] = url
+        }
+        var updated = channels.slice()
+        var changed = false
+        for (var channelIndex = 0; channelIndex < updated.length; channelIndex++) {
+            var icon = icons[String(updated[channelIndex].id)] || ""
+            if (icon.length > 0 && icon !== updated[channelIndex].icon) {
+                updated[channelIndex].icon = icon
+                changed = true
+            }
+        }
+        // Les tableaux QML ne notifient pas la mutation in place : on réaffecte.
+        if (changed)
+            channels = updated
     }
 
     function parseGuide(body) {
@@ -181,10 +245,19 @@ Item {
                     name: entry.channelName || entry.channelname || i18n.tr("Channel"),
                     programs: []
                 }
+            // TVHeadend sert les logos par son imagecache (/imagecache/<id>) :
+            // l'identifiant "image" des événements EPG est souvent le logo de
+            // la chaîne ; channel/grid aura priorité si l'icône de chaîne
+            // existe (applyChannelIcons).
+            if (!byChannel[key].icon)
+                byChannel[key].icon = channelIconUrl(entry.image)
             byChannel[key].programs.push({
                 eventId: entry.eventId || entry.eventid || 0,
                 title: entry.title || entry.summary || i18n.tr("Untitled"),
-                description: entry.description || entry.subtitle || "",
+                // TVHeadend (src/api/api_epg.c) : subtitle, summary (texte
+                // court) et description (texte long) ; tous les diffuseurs ne
+                // renseignent pas description, d'où les replis.
+                description: entry.description || entry.summary || entry.subtitle || "",
                 start: start,
                 stop: stop,
                 dvrState: entry.dvrState || entry.dvrstate || "",
@@ -193,7 +266,17 @@ Item {
         }
         var list = []
         for (var key in byChannel) {
-            byChannel[key].programs.sort(function (a, b) { return a.start - b.start })
+            var programs = byChannel[key].programs
+            programs.sort(function (a, b) { return a.start - b.start })
+            // Les événements TVHeadend peuvent se chevaucher (débordements
+            // d'antenne, doublons d'un même créneau) : borner chaque émission
+            // au début de la suivante pour que les barres ne se superposent
+            // jamais.
+            for (var programIndex = 0; programIndex + 1 < programs.length; programIndex++) {
+                if (programs[programIndex + 1].start > programs[programIndex].start
+                        && programs[programIndex + 1].start < programs[programIndex].stop)
+                    programs[programIndex].stop = programs[programIndex + 1].start
+            }
             list.push(byChannel[key])
         }
         list.sort(function (a, b) {
@@ -342,6 +425,7 @@ Item {
             }
             Button {
                 text: i18n.tr("Record")
+                color: "#E95420"
                 visible: tvheadend.selectedProgram && tvheadend.selectedProgram.eventId > 0
                 onClicked: {
                     PopupUtils.close(programDialogItem)
@@ -363,6 +447,22 @@ Item {
     }
     function timeLabel(hour) {
         return Qt.formatTime(new Date(windowStart + hour * 3600000), "HH:mm")
+    }
+
+    // Les URL d'icônes viennent du serveur (et des réglages) : ne jamais
+    // laisser un schéma local atteindre un Image.
+    function iconUrl(url) {
+        var text = String(url || "")
+        return /^https?:\/\//i.test(text) ? text : ""
+    }
+
+    Timer {
+        id: nowTimer
+        interval: 60000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: tvheadend.nowTime = Date.now()
     }
 
     Row {
@@ -436,8 +536,18 @@ Item {
                     Item {
                         width: parent.width
                         height: tvheadend.rowHeight
+                        // Icône de la chaîne quand le serveur la fournit.
+                        Image {
+                            id: tvhChannelIcon
+                            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                            width: visible ? units.gu(2.5) : 0
+                            height: units.gu(2.5)
+                            fillMode: Image.PreserveAspectFit
+                            source: tvheadend.iconUrl(modelData.icon)
+                            visible: status === Image.Ready
+                        }
                         Label {
-                            anchors { left: parent.left; right: parent.right; margins: units.gu(0.5); verticalCenter: parent.verticalCenter }
+                            anchors { left: tvhChannelIcon.right; right: parent.right; leftMargin: units.gu(0.5); rightMargin: units.gu(0.5); verticalCenter: parent.verticalCenter }
                             text: (modelData.number ? modelData.number + " " : "") + modelData.name
                             color: launchermodular.settings.textColor
                             elide: Text.ElideRight
@@ -484,25 +594,65 @@ Item {
                                 Repeater {
                                     model: channelRow.channelData.programs
                                     Rectangle {
+                                        id: tvhProgramBar
+                                        // Programme en cours : surbrillance
+                                        // façon maquette — fond orange clair
+                                        // translucide, bordure orange, barre
+                                        // légèrement rehaussée (horloge nowTime).
+                                        readonly property bool live: modelData.start <= tvheadend.nowTime
+                                                && tvheadend.nowTime < modelData.stop
                                         x: tvheadend.programX(modelData.start)
-                                        y: units.gu(0.6)
-                                        width: tvheadend.programWidth(modelData.start, modelData.stop)
-                                        height: parent.height - units.gu(1.2)
+                                        y: live ? units.gu(0.2) : units.gu(0.6)
+                                        // start avant la fenêtre : x est borné à 0,
+                                        // la largeur doit partir de windowStart, sinon
+                                        // la barre déborde sur la suivante.
+                                        width: tvheadend.programWidth(Math.max(modelData.start, windowStart), modelData.stop)
+                                        height: parent.height - (live ? units.gu(0.4) : units.gu(1.2))
+                                        z: live ? 1 : 0
                                         radius: units.gu(0.5)
                                         color: modelData.dvrState.indexOf("recording") === 0 ? "#7A3030"
                                                : modelData.dvrState.indexOf("scheduled") === 0 ? "#604A20"
+                                               : live ? Qt.rgba(0.914, 0.329, 0.125, 0.35)
                                                : (index % 2 === 0 ? "#394A5A" : "#4A3940")
-                                        border.width: units.dp(1); border.color: tvheadend.inkAlpha(0.28)
+                                        border.width: live ? units.dp(2) : units.dp(1)
+                                        border.color: live ? "#E95420" : tvheadend.inkAlpha(0.28)
                                         Label {
                                             anchors.fill: parent; anchors.margins: units.gu(0.5)
                                             text: modelData.title; color: "#FFFFFF"; elide: Text.ElideRight
                                             maximumLineCount: 2; wrapMode: Text.WordWrap; font.pixelSize: units.gu(1.3)
+                                        }
+                                        // Petit rond rouge : l'émission est
+                                        // enregistrée (en cours ou programmée).
+                                        Rectangle {
+                                            visible: modelData.dvrState.indexOf("recording") === 0
+                                                    || modelData.dvrState.indexOf("scheduled") === 0
+                                            anchors { top: parent.top; right: parent.right; margins: units.gu(0.3) }
+                                            width: units.gu(0.8)
+                                            height: width
+                                            radius: width / 2
+                                            color: "#E40000"
+                                            border.width: units.dp(1)
+                                            border.color: "#FFFFFF"
                                         }
                                         MouseArea { anchors.fill: parent; onClicked: tvheadend.openProgram(channelRow.channelData, modelData) }
                                     }
                                 }
                             }
                         }
+                    }
+
+                    // Trait vertical de l'heure courante, déplacé par
+                    // l'horloge nowTime ; visible seulement dans la fenêtre.
+                    Rectangle {
+                        readonly property real nowX: (tvheadend.nowTime - windowStart)
+                                / (windowEnd - windowStart) * tvheadend.timeWidth
+                        visible: nowX >= 0 && nowX <= tvheadend.timeWidth
+                        x: nowX
+                        y: tvheadend.headerHeight
+                        width: units.dp(2)
+                        height: parent.height - tvheadend.headerHeight
+                        color: "#E95420"
+                        z: 1
                     }
                 }
             }

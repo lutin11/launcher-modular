@@ -925,7 +925,9 @@ MainView {
                 for (var f=0; f<favoriteApps_l; f++){
                     var itemApps = launchermodular.settings.favoriteApps[f];
                     if (DEBUG_MODE) console.log("Insert Favorite Apps with : ", JSON.stringify(itemApps));
-                    launchermodular.favoriteAppsModel.insert(f,{"name": itemApps.name, "icon": itemApps.icon, "action": itemApps.action, "container" : itemApps.container})
+                    // A favorite saved without a name must not reach the model
+                    // as undefined (FavoriteApp would log an assignment error).
+                    launchermodular.favoriteAppsModel.insert(f,{"name": (itemApps.name !== undefined && itemApps.name !== null) ? itemApps.name : "", "icon": itemApps.icon, "action": itemApps.action, "container" : itemApps.container})
                 }
 
                 // An empty list (corrupted save, interrupted first run) must

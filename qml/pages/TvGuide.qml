@@ -56,12 +56,21 @@ Item {
     property bool selectionConfigured: false
     property var xmltvCallbacks: ({})
     property int xmltvRequestCounter: 0
+    // The XmlListModel cannot parse national feeds (hundreds of megabytes):
+    // the models read the copy filtered to the current window (XmltvHelper
+    // slim()). slimTag is the last request asked for; a later answer to an
+    // older tag is ignored. slimFailed falls back to the unfiltered file.
+    property string slimTag: ""
+    property bool slimFailed: false
     property bool xmltvDownloading: false
     property string xmltvDownloadingUrl: ""
     property var selectedChannel: null
     property var selectedProgram: null
+    // Horloge de la page : rafraîchie chaque minute par nowTimer, elle place
+    // le trait "maintenant" et met en évidence les programmes en cours.
+    property real nowTime: 0
 
-    readonly property real channelColumnWidth: units.gu(13)
+    readonly property real channelColumnWidth: units.gu(9)
     readonly property real hourWidth: units.gu(9)
     readonly property real rowHeight: units.gu(6)
     readonly property real headerHeight: units.gu(4)
@@ -135,12 +144,14 @@ Item {
             return
         windowStart += direction * hours * 3600000
         windowEnd = windowStart + hours * 3600000
-        rebuild()
+        // The filtered file only holds the previous window: ask for the new
+        // one (which reloads the models and rebuilds through statusChanged).
+        requestWindow()
     }
 
     function goToNow() {
         resetWindow()
-        rebuild()
+        requestWindow()
     }
 
     function sameDay(first, second) {
@@ -174,13 +185,25 @@ Item {
     // models read the resulting local XML. A cached file is shown immediately;
     // it is refreshed in the background when it is older than six hours.
     function loadXmltv() {
-        var cached = XmltvHelper.cachedUrl(xmltvUrl)
-        var hasCache = XmltvHelper.hasCache(xmltvUrl, 0)
-        if (hasCache)
-            setXmltvSource(cached)
+        if (XmltvHelper.hasCache(xmltvUrl, 0))
+            requestWindow()
 
         if (!XmltvHelper.hasCache(xmltvUrl, 6 * 3600))
             downloadXmltv()
+    }
+
+    // Feeds a XmlListModel-friendly file for the current time window: the
+    // filtered copy built by XmltvHelper (small), or the unfiltered cache
+    // when filtering failed (see onSlimFinished).
+    function requestWindow() {
+        if (slimFailed || !XmltvHelper.hasCache(xmltvUrl, 0)) {
+            if (XmltvHelper.hasCache(xmltvUrl, 0))
+                setXmltvSource(XmltvHelper.cachedUrl(xmltvUrl))
+            return
+        }
+        xmltvRequestCounter++
+        slimTag = "xmltv-slim-" + xmltvRequestCounter
+        XmltvHelper.slim(slimTag, xmltvUrl, windowStart, windowEnd)
     }
 
     function downloadXmltv() {
@@ -209,7 +232,7 @@ Item {
                 }
                 return
             }
-            setXmltvSource(url)
+            requestWindow()
         }
         XmltvHelper.download(tag, sourceUrl)
     }
@@ -241,6 +264,7 @@ Item {
                 var idMatch = line.match(/tvg-id="([^"]*)"/i)
                 var nameMatch = line.match(/tvg-name="([^"]*)"/i)
                 var groupMatch = line.match(/group-title="([^"]*)"/i)
+                var logoMatch = line.match(/tvg-logo="([^"]*)"/i)
                 var comma = line.lastIndexOf(",")
                 pending = {
                     id: idMatch ? idMatch[1] : "",
@@ -248,6 +272,7 @@ Item {
                           ? nameMatch[1]
                           : (comma >= 0 ? line.substring(comma + 1).trim() : ""),
                     group: groupMatch ? groupMatch[1] : "",
+                    logo: logoMatch ? logoMatch[1] : "",
                     stream: ""
                 }
             } else if (line.length > 0 && line.charAt(0) !== "#" && pending) {
@@ -255,7 +280,10 @@ Item {
                 list.push(pending)
                 pending = null
             }
-            if (!selectionConfigured && list.length >= maxChannels)
+            // La liste complète est nécessaire pour retrouver les chaînes que
+            // le guide XMLTV couvre (rebuild() les place en tête) ; la borne
+            // ne protège que des playlists pathologiques.
+            if (!selectionConfigured && list.length >= 1500)
                 break
         }
         m3uChannels = list
@@ -273,19 +301,33 @@ Item {
         return isNaN(valueDate.getTime()) ? 0 : valueDate.getTime()
     }
 
+    // Rapproche les identifiants de chaînes des deux sources : iptv-org écrit
+    // « TF1.fr@SD », XMLTV écrit « TF1.fr ». Sans cette normalisation aucun
+    // programme ne rejoint sa chaîne et la grille reste vide.
+    function channelKey(id) {
+        var text = String(id || "")
+        var at = text.indexOf("@")
+        if (at >= 0)
+            text = text.substring(0, at)
+        return text.toLowerCase()
+    }
+
     function rebuild() {
         if (xmltvUrl.length === 0)
             return
         var names = ({})
+        var icons = ({})
         for (var channelIndex = 0; channelIndex < channelModel.count; channelIndex++) {
             var channel = channelModel.get(channelIndex)
-            names[channel.id] = channel.name
+            names[channelKey(channel.id)] = channel.name
+            if (channel.icon && channel.icon.length > 0)
+                icons[channelKey(channel.id)] = channel.icon
         }
         var streams = ({})
         for (var streamIndex = 0; streamIndex < m3uChannels.length; streamIndex++) {
             var streamEntry = m3uChannels[streamIndex]
             if (streamEntry.id)
-                streams[streamEntry.id] = streamEntry.stream
+                streams[channelKey(streamEntry.id)] = streamEntry.stream
         }
         var programsByChannel = ({})
         for (var programIndex = 0; programIndex < epgModel.count; programIndex++) {
@@ -294,7 +336,7 @@ Item {
             var stop = xmltvTime(program.stop)
             if (!start || !stop || stop <= start || stop < windowStart || start > windowEnd)
                 continue
-            var key = program.channel
+            var key = channelKey(program.channel)
             if (!programsByChannel[key])
                 programsByChannel[key] = []
             programsByChannel[key].push({
@@ -316,31 +358,48 @@ Item {
                 seen[selectedId] = true
                 result.push({
                     id: selectedId,
-                    name: names[selectedId] || selectedId,
+                    name: names[channelKey(selectedId)] || selectedId,
                     number: result.length + 1,
-                    stream: streams[selectedId] || "",
-                    programs: (programsByChannel[selectedId] || []).slice()
+                    stream: streams[channelKey(selectedId)] || "",
+                    icon: icons[channelKey(selectedId)] || "",
+                    programs: (programsByChannel[channelKey(selectedId)] || []).slice()
                 })
             }
         } else if (m3uChannels.length > 0) {
+            // Les chaînes couvertes par le guide sont placées en tête : la
+            // grille est limitée à maxChannels et une playlist IPTV contient
+            // souvent beaucoup plus de flux que le guide n'en connaît (sinon
+            // la grille affiche des lignes vides).
+            var withGuide = []
+            var withoutGuide = []
             for (var m3uIndex = 0; m3uIndex < m3uChannels.length; m3uIndex++) {
                 var entry = m3uChannels[m3uIndex]
                 var id = entry.id
-                result.push({
+                var row = {
                     id: id,
-                    name: entry.name || names[id] || i18n.tr("Channel"),
+                    name: entry.name || names[channelKey(id)] || i18n.tr("Channel"),
                     number: m3uIndex + 1,
                     stream: entry.stream,
-                    programs: (programsByChannel[id] || []).slice()
-                })
+                    // Logo M3U (tvg-logo) ; à défaut l'icône XMLTV de la chaîne.
+                    icon: entry.logo || icons[channelKey(id)] || "",
+                    programs: (programsByChannel[channelKey(id)] || []).slice()
+                }
+                if (row.programs.length > 0)
+                    withGuide.push(row)
+                else
+                    withoutGuide.push(row)
             }
+            result = withGuide.concat(withoutGuide)
         } else {
+            // Clés déjà normalisées (channelKey) dans names/icons, donc le
+            // rapprochement avec programsByChannel se fait sans re-normaliser.
             for (var id in names) {
                 result.push({
                     id: id,
                     name: names[id] || id,
                     number: result.length + 1,
                     stream: "",
+                    icon: icons[id] || "",
                     programs: (programsByChannel[id] || []).slice()
                 })
             }
@@ -351,6 +410,12 @@ Item {
         var visibleProgramCount = 0
         for (var visibleIndex = 0; visibleIndex < channels.length; visibleIndex++)
             visibleProgramCount += channels[visibleIndex].programs.length
+        if (DEBUG_MODE)
+            console.log("TvGuide: channelModel=" + channelModel.count
+                        + " epgModel=" + epgModel.count
+                        + " m3u=" + m3uChannels.length
+                        + " lignes=" + channels.length
+                        + " programmes affiches=" + visibleProgramCount)
         hasPrograms = visibleProgramCount > 0
         loading = false
         if (channels.length === 0) {
@@ -393,6 +458,7 @@ Item {
         query: "/tv/channel"
         XmlRole { name: "id"; query: "string(@id)" }
         XmlRole { name: "name"; query: "string(display-name)" }
+        XmlRole { name: "icon"; query: "string(icon/@src)" }
         onStatusChanged: {
             if (status === XmlListModel.Ready)
                 tvGuide.rebuild()
@@ -511,6 +577,25 @@ Item {
                 callback(status, url, message)
             }
         }
+        onSlimFinished: {
+            if (tag !== tvGuide.slimTag)
+                return
+            if (message.length > 0 || url.length === 0) {
+                // The filtered file could not be built: fall back to the
+                // unfiltered cache (slower to parse, but correct).
+                tvGuide.slimFailed = true
+                if (XmltvHelper.hasCache(tvGuide.xmltvUrl, 0))
+                    tvGuide.setXmltvSource(XmltvHelper.cachedUrl(tvGuide.xmltvUrl))
+                else {
+                    tvGuide.loading = false
+                    tvGuide.statusText = i18n.tr("Cannot read the XMLTV guide.")
+                    tvGuide.statusIsError = true
+                }
+                return
+            }
+            tvGuide.slimFailed = false
+            tvGuide.setXmltvSource(url)
+        }
     }
 
     Connections {
@@ -534,6 +619,22 @@ Item {
 
     function timeLabel(hour) {
         return Qt.formatTime(new Date(windowStart + hour * 3600000), "HH:mm")
+    }
+
+    // Icon URLs come from the XMLTV file and the M3U playlist: both remote
+    // and untrusted. Never let a file: or other local scheme reach Image.
+    function iconUrl(url) {
+        var text = String(url || "")
+        return /^https?:\/\//i.test(text) ? text : ""
+    }
+
+    Timer {
+        id: nowTimer
+        interval: 60000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: tvGuide.nowTime = Date.now()
     }
 
     Item {
@@ -686,8 +787,21 @@ Item {
                     Item {
                         width: parent.width
                         height: tvGuide.rowHeight
+                        // Icône de la chaîne quand elle existe (logo M3U
+                        // tvg-logo ou icône XMLTV, voir rebuild()).
+                        Image {
+                            id: guideChannelIcon
+                            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                            width: visible ? units.gu(2.5) : 0
+                            height: units.gu(2.5)
+                            fillMode: Image.PreserveAspectFit
+                            source: tvGuide.iconUrl(modelData.icon)
+                            // Une icône distante peut être absente ou ne pas
+                            // charger : on laisse alors toute la place au nom.
+                            visible: status === Image.Ready
+                        }
                         Label {
-                            anchors { left: parent.left; right: parent.right; margins: units.gu(0.5); verticalCenter: parent.verticalCenter }
+                            anchors { left: guideChannelIcon.right; right: parent.right; leftMargin: units.gu(0.5); rightMargin: units.gu(0.5); verticalCenter: parent.verticalCenter }
                             text: (modelData.number ? modelData.number + " " : "") + modelData.name
                             color: launchermodular.settings.textColor
                             elide: Text.ElideRight
@@ -745,14 +859,27 @@ Item {
                                 Repeater {
                                     model: channelRow.channelData.programs
                                     Rectangle {
+                                        id: guideProgramBar
+                                        // Programme en cours : surbrillance
+                                        // façon maquette — fond orange clair
+                                        // translucide, bordure orange, barre
+                                        // légèrement rehaussée (horloge nowTime).
+                                        readonly property bool live: modelData.start <= tvGuide.nowTime
+                                                && tvGuide.nowTime < modelData.stop
                                         x: tvGuide.programX(modelData.start)
-                                        y: units.gu(0.6)
-                                        width: tvGuide.programWidth(modelData.start, modelData.stop)
-                                        height: parent.height - units.gu(1.2)
+                                        y: live ? units.gu(0.2) : units.gu(0.6)
+                                        // start avant la fenêtre : x est borné à 0,
+                                        // la largeur doit partir de windowStart, sinon
+                                        // la barre déborde sur la suivante.
+                                        width: tvGuide.programWidth(Math.max(modelData.start, windowStart), modelData.stop)
+                                        height: parent.height - (live ? units.gu(0.4) : units.gu(1.2))
+                                        z: live ? 1 : 0
                                         radius: units.gu(0.5)
-                                        color: index % 2 === 0 ? "#394A5A" : "#4A3940"
-                                        border.width: units.dp(1)
-                                        border.color: tvGuide.inkAlpha(0.28)
+                                        color: live ? Qt.rgba(0.914, 0.329, 0.125, 0.35)
+                                                    : (index % 2 === 0 ? "#394A5A" : "#4A3940")
+                                        border.width: live ? units.dp(2) : units.dp(1)
+                                        border.color: live ? "#E95420"
+                                                           : tvGuide.inkAlpha(0.28)
 
                                         Label {
                                             anchors.fill: parent
@@ -772,6 +899,20 @@ Item {
                                 }
                             }
                         }
+                    }
+
+                    // Trait vertical de l'heure courante, déplacé par
+                    // l'horloge nowTime ; visible seulement dans la fenêtre.
+                    Rectangle {
+                        readonly property real nowX: (tvGuide.nowTime - windowStart)
+                                / (windowEnd - windowStart) * tvGuide.timeWidth
+                        visible: nowX >= 0 && nowX <= tvGuide.timeWidth
+                        x: nowX
+                        y: tvGuide.headerHeight
+                        width: units.dp(2)
+                        height: parent.height - tvGuide.headerHeight
+                        color: "#E95420"
+                        z: 1
                     }
                 }
             }

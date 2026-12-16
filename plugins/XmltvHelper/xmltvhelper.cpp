@@ -6,14 +6,18 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QFutureWatcher>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QPair>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QUrl>
 #include <QXmlStreamReader>
+#include <QXmlStreamWriter>
 #include <QDebug>
+#include <QtConcurrentRun>
 
 #include <cstring>
 #include <zlib.h>
@@ -204,6 +208,165 @@ QByteArray decompressXml(const QByteArray &data, QString *error)
     return QByteArray();
 }
 
+// Some feeds (e.g. XML TV Fr) start with <!DOCTYPE tv SYSTEM "xmltv.dtd">:
+// XmlListModel (QPatternist) then tries to fetch that DTD, fails (it is not
+// served), and the whole document cannot be read. QXmlStreamReader does not
+// load external DTDs, but writing one back out would poison the filtered
+// file too. XMLTV bodies only use the predefined entities (&amp; &lt; &gt;),
+// which need no DTD: drop the declaration. Markup being case-sensitive,
+// "<!DOCTYPE" is always spelled exactly like this in valid XML.
+QByteArray stripExternalDoctype(const QByteArray &xml)
+{
+    const int limit = qMin(xml.size(), 4096);
+    const int start = xml.indexOf("<!DOCTYPE", 0);
+    if (start < 0 || start >= limit)
+        return xml;
+    const int end = xml.indexOf('>', start);
+    if (end < 0 || end >= limit)
+        return xml;
+    return xml.left(start) + xml.mid(end + 1);
+}
+
+// XMLTV timestamps: "YYYYMMDDHHMMSS" with an optional " +HHMM" offset.
+// Returns epoch milliseconds, or 0 when the value cannot be read.
+qint64 parseXmltvTimeMs(const QString &value)
+{
+    QString digits;
+    int index = 0;
+    while (index < value.size() && value.at(index).isDigit()) {
+        digits.append(value.at(index));
+        index++;
+    }
+    if (digits.size() < 12)
+        return 0;
+    if (digits.size() > 14)
+        digits.truncate(14);
+    if (digits.size() < 14)
+        digits += QStringLiteral("00").left(14 - digits.size());
+
+    bool ok = false;
+    const QDate date(digits.mid(0, 4).toInt(&ok), digits.mid(4, 2).toInt(),
+                     digits.mid(6, 2).toInt());
+    const QTime time(digits.mid(8, 2).toInt(), digits.mid(10, 2).toInt(),
+                     digits.mid(12, 2).toInt());
+    if (!ok || !date.isValid() || !time.isValid())
+        return 0;
+    qint64 ms = QDateTime(date, time, Qt::UTC).toMSecsSinceEpoch();
+
+    // Optional " +HHMM" or " -HHMM": local time = UTC + offset, so the
+    // epoch is the wall-clock time minus the offset.
+    while (index < value.size() && value.at(index) == QLatin1Char(' '))
+        index++;
+    if (index < value.size()
+            && (value.at(index) == QLatin1Char('+') || value.at(index) == QLatin1Char('-'))) {
+        const int sign = value.at(index) == QLatin1Char('+') ? 1 : -1;
+        const QString offset = value.mid(index + 1);
+        bool offsetOk = false;
+        const int offsetHours = offset.mid(0, 2).toInt(&offsetOk);
+        if (offsetOk) {
+            const int offsetMinutes = offset.mid(2, 2).toInt(&offsetOk);
+            const int minutes = offsetHours * 60 + (offsetOk ? offsetMinutes : 0);
+            ms -= qint64(sign) * minutes * 60000;
+        }
+    }
+    return ms;
+}
+
+// Copies the element the reader is currently on (its StartElement token) into
+// the writer, including all its children, without building a DOM.
+void copyElement(QXmlStreamReader &reader, QXmlStreamWriter &writer)
+{
+    int depth = 1;
+    writer.writeCurrentToken(reader);
+    while (!reader.atEnd() && depth > 0) {
+        const QXmlStreamReader::TokenType token = reader.readNext();
+        if (token == QXmlStreamReader::StartElement)
+            depth++;
+        else if (token == QXmlStreamReader::EndElement)
+            depth--;
+        if (token == QXmlStreamReader::Invalid)
+            return;
+        writer.writeCurrentToken(reader);
+    }
+}
+
+// Streaming filter: keeps the root element and every <channel>, but only the
+// <programme> elements overlapping [startMs, endMs]. Returns { true, url }
+// or { false, message }. Runs in a worker thread (QtConcurrent).
+QPair<bool, QString> filterXmlWindow(const QString &inPath, const QString &outPath,
+                                     qint64 startMs, qint64 endMs)
+{
+    QFile input(inPath);
+    if (!input.open(QIODevice::ReadOnly))
+        return qMakePair(false, QStringLiteral("Cannot open the cached guide"));
+    QSaveFile output(outPath);
+    if (!output.open(QIODevice::WriteOnly))
+        return qMakePair(false, QStringLiteral("Cannot write the filtered guide"));
+
+    QXmlStreamReader reader(&input);
+    // QXmlStreamReader does not fetch external DTDs; the DTD token (old
+    // caches still carry one, see stripExternalDoctype) is simply not copied
+    // to the output, which keeps the filtered file readable by XmlListModel.
+    bool rootOpen = false;
+    bool rootEnded = false;
+
+    {
+        // Scoped: QXmlStreamWriter only guarantees its buffer is flushed in
+        // its destructor, so it must be gone before commit().
+        QXmlStreamWriter writer(&output);
+        while (!reader.atEnd() && !rootEnded) {
+            const QXmlStreamReader::TokenType token = reader.readNext();
+            if (token == QXmlStreamReader::StartDocument) {
+                writer.writeStartDocument();
+                continue;
+            }
+            if (token == QXmlStreamReader::Invalid)
+                return qMakePair(false, QStringLiteral("Invalid XMLTV file: ")
+                                            + reader.errorString());
+            if (token != QXmlStreamReader::StartElement) {
+                // Closing tags and text inside the tree (root close included).
+                if (rootOpen) {
+                    writer.writeCurrentToken(reader);
+                    if (token == QXmlStreamReader::EndElement)
+                        rootEnded = true;
+                }
+                continue;
+            }
+            if (!rootOpen) {
+                writer.writeStartElement(reader.name().toString());
+                const QXmlStreamAttributes attributes = reader.attributes();
+                for (const QXmlStreamAttribute &attribute : attributes)
+                    writer.writeAttribute(attribute.name().toString(),
+                                          attribute.value().toString());
+                rootOpen = true;
+                continue;
+            }
+            if (reader.name() == QLatin1String("programme")) {
+                const QXmlStreamAttributes attributes = reader.attributes();
+                const qint64 start = parseXmltvTimeMs(attributes.value(QLatin1String("start")).toString());
+                const qint64 stop = parseXmltvTimeMs(attributes.value(QLatin1String("stop")).toString());
+                if (start > 0 && stop > start && stop > startMs && start < endMs)
+                    copyElement(reader, writer);
+                else
+                    reader.skipCurrentElement();
+            } else {
+                // <channel> and anything else at the root level is kept: the
+                // channel list is small and the models read it from this file.
+                copyElement(reader, writer);
+            }
+        }
+    }
+
+    if (reader.hasError())
+        return qMakePair(false, QStringLiteral("Invalid XMLTV file: ")
+                                    + reader.errorString());
+    if (!rootOpen || !rootEnded)
+        return qMakePair(false, QStringLiteral("The cached guide XML is truncated"));
+    if (!output.commit())
+        return qMakePair(false, QStringLiteral("Cannot write the filtered guide"));
+    return qMakePair(true, QUrl::fromLocalFile(outPath).toString());
+}
+
 } // namespace
 
 XmltvHelper::XmltvHelper(QObject *parent)
@@ -339,7 +502,7 @@ void XmltvHelper::download(const QString &tag, const QString &sourceUrl)
         }
 
         QString error;
-        const QByteArray xml = decompressXml(data, &error);
+        const QByteArray xml = stripExternalDoctype(decompressXml(data, &error));
         if (!error.isEmpty() || xml.isEmpty()) {
             reply->deleteLater();
             emit downloadFinished(tag, status, QString(),
@@ -362,4 +525,48 @@ void XmltvHelper::download(const QString &tag, const QString &sourceUrl)
         reply->deleteLater();
         emit downloadFinished(tag, status, cachedUrl(sourceUrl), QString());
     });
+}
+
+void XmltvHelper::slim(const QString &tag, const QString &sourceUrl,
+                       qint64 startMs, qint64 endMs)
+{
+    const QString fullPath = cachePath(sourceUrl);
+    if (sourceUrl.trimmed().isEmpty() || startMs >= endMs
+            || !QFileInfo(fullPath).exists()) {
+        emit slimFinished(tag, 0, QString(),
+                          QStringLiteral("No cached XMLTV guide"));
+        return;
+    }
+
+    // The filtered file is keyed by source and window; window starts are
+    // rounded to the hour, so shifting through a day reuses or replaces a
+    // handful of small files.
+    const QString slimPath = cachePath(sourceUrl + QLatin1Char('|')
+                                       + QString::number(startMs) + QLatin1Char('|')
+                                       + QString::number(endMs));
+    const QFileInfo fullInfo(fullPath);
+    const QFileInfo slimInfo(slimPath);
+    if (slimInfo.exists() && slimInfo.size() > 0
+            && slimInfo.lastModified() >= fullInfo.lastModified()) {
+        emit slimFinished(tag, 200, QUrl::fromLocalFile(slimPath).toString(),
+                          QString());
+        return;
+    }
+
+    // Streaming over a national feed still takes a second or two on a
+    // phone: run it off the GUI thread and answer through slimFinished.
+    QFutureWatcher<QPair<bool, QString> > *watcher
+            = new QFutureWatcher<QPair<bool, QString> >(this);
+    connect(watcher, &QFutureWatcher<QPair<bool, QString> >::finished, this,
+            [this, watcher, tag, slimPath]() {
+        const QPair<bool, QString> result = watcher->result();
+        watcher->deleteLater();
+        if (result.first)
+            emit slimFinished(tag, 200, QUrl::fromLocalFile(slimPath).toString(),
+                              QString());
+        else
+            emit slimFinished(tag, 0, QString(), result.second);
+    });
+    watcher->setFuture(QtConcurrent::run(filterXmlWindow, fullPath, slimPath,
+                                         startMs, endMs));
 }

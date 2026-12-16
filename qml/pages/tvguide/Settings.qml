@@ -201,6 +201,10 @@ SettingsPage {
         }
     }
 
+    // The handler keeps the "onDownloadFinished:" form on purpose: the
+    // "function onDownloadFinished()" syntax only exists from Qt 5.15 and
+    // silently connects nothing under Qt 5.12 (20.04). Qt 5.15 therefore logs
+    // a deprecation warning, which is accepted (see docs/ARCHITECTURE.md §2).
     Connections {
         target: XmltvHelper
         onDownloadFinished: {
