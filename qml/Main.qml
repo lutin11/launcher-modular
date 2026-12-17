@@ -2062,12 +2062,15 @@ MainView {
                               { title: i18n.tr("Launch app"), descr: i18n.tr("Launch an app"), style:"appid" }
                             ]
 
+                            Image {
+                                id: imageSource
+                                visible: false
+                                source: launchermodular.iconCustomUrl
+                            }
+
                             LomiriShape {
                                 id: webAppIcon
-                                source: Image {
-                                    id: imageSource
-                                    source: launchermodular.iconCustomUrl
-                                }
+                                source: imageSource
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 width: units.gu(15)
                                 height: width

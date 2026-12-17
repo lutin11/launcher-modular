@@ -239,9 +239,11 @@ desktop prouve le comportement) :
 
 1. **Faux positifs — ne pas toucher au code** :
    - « Duplicate label » dans `LomiriShape { source: Image { source: … } }`
-     (`Main.qml:2069`, `PagesSetup.qml:364/465`, ancienne ligne 1917 citée
-     plus bas) : deux propriétés `source` dans des objets distincts ;
-     correct en QML (vérifié `qmllint`) ;
+     (`PagesSetup.qml:364/465`, ancienne ligne 1917 citée plus bas) : deux
+     propriétés `source` dans des objets distincts ; correct en QML (vérifié
+     `qmllint`). Dans `Main.qml`, l'`Image` est désormais déclarée à part
+     (invisible) et passée à `LomiriShape.source`, comme dans
+     `FavoriteApp.qml`, ce qui supprime l'erreur IDEA sans changer le rendu ;
    - `tests/xmltvhelper/fixtures/*.xml` « URI is not registered » : DOCTYPE
      externe volontaire des extraits réels ; l'application et les tests le
      retirent avant analyse. Le DTD factice `fixtures/xmltv.dtd` sert à la
