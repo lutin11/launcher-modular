@@ -5,9 +5,14 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
+#include <QHostAddress>
 #include <QSignalSpy>
 #include <QStandardPaths>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTemporaryDir>
+#include <QTimer>
 #include <QUrl>
 #include <QXmlStreamReader>
 
@@ -56,6 +61,82 @@ QString scan(const QString &path, int *channels, QList<Program> *programs)
 
 const qint64 HOUR = 3600000LL;
 
+// Minimal loopback HTTP server for the icon tests: serves PNG bytes (no real
+// image decoding happens in the helper, only signature detection), consumes
+// the optional status sequence, and records concurrent requests to check
+// that icons are fetched one at a time.
+class IconTestServer : public QObject
+{
+public:
+    IconTestServer()
+    {
+        connect(&m_server, &QTcpServer::newConnection, this, [this]() {
+            while (m_server.hasPendingConnections()) {
+                QTcpSocket *socket = m_server.nextPendingConnection();
+                connect(socket, &QTcpSocket::readyRead, socket, [this, socket]() {
+                    QByteArray &buffer = m_buffers[socket];
+                    buffer += socket->readAll();
+                    if (!buffer.contains("\r\n\r\n"))
+                        return;
+                    handleRequest(socket, buffer);
+                    buffer.clear();
+                });
+                connect(socket, &QTcpSocket::disconnected, socket, [this, socket]() {
+                    m_buffers.remove(socket);
+                    socket->deleteLater();
+                });
+            }
+        });
+    }
+
+    bool listen() { return m_server.listen(QHostAddress::LocalHost, 0); }
+
+    QString url(const QString &path) const
+    {
+        return QStringLiteral("http://127.0.0.1:%1%2")
+                .arg(m_server.serverPort()).arg(path);
+    }
+
+    QList<int> statuses;
+    int delayMs = 0;
+    int requests = 0;
+    int active = 0;
+    int maxActive = 0;
+
+private:
+    static QByteArray pngBody()
+    {
+        QByteArray body("\x89PNG\r\n\x1a\n", 8);
+        body += "icon-test-data";
+        return body;
+    }
+
+    void handleRequest(QTcpSocket *socket, const QByteArray &buffer)
+    {
+        const QByteArray path = buffer.left(buffer.indexOf('\r')).split(' ').value(1);
+        Q_UNUSED(path);
+        requests++;
+        active++;
+        maxActive = qMax(maxActive, active);
+        const int status = statuses.isEmpty() ? 200 : statuses.takeFirst();
+
+        QTimer::singleShot(delayMs, socket, [this, socket, status]() {
+            const QByteArray body = status == 200 ? pngBody() : QByteArray();
+            QByteArray response = "HTTP/1.1 " + QByteArray::number(status) + " X\r\n";
+            response += "Content-Type: image/png\r\n";
+            response += "Content-Length: " + QByteArray::number(body.size()) + "\r\n";
+            response += "Connection: close\r\n\r\n";
+            response += body;
+            socket->write(response);
+            socket->disconnectFromHost();
+            active--;
+        });
+    }
+
+    QTcpServer m_server;
+    QHash<QTcpSocket *, QByteArray> m_buffers;
+};
+
 } // namespace
 
 class TstXmltvHelper : public QObject
@@ -69,6 +150,9 @@ private slots:
     void slimProducesFilteredFile();
     void slimReusesCachedFileSynchronously();
     void slimRejectsBadRequests();
+    void iconRequestSerializesAndCaches();
+    void iconRequestRetriesRateLimit();
+    void iconRequestRejectsNonHttp();
 
 private:
     // Copies the fixture into the cache slot of sourceUrl, as download()
@@ -238,6 +322,77 @@ void TstXmltvHelper::slimRejectsBadRequests()
     helper.slim(QStringLiteral("window"), url, 5000, 5000);
     QCOMPARE(spy.count(), 1);
     QCOMPARE(spy.takeFirst().at(1).toInt(), 0);
+}
+
+void TstXmltvHelper::iconRequestSerializesAndCaches()
+{
+    IconTestServer server;
+    QVERIFY(server.listen());
+    server.delayMs = 100;
+
+    XmltvHelper helper;
+    QSignalSpy spy(&helper, &XmltvHelper::iconReady);
+    const QString urlA = server.url(QStringLiteral("/a.png"));
+    const QString urlB = server.url(QStringLiteral("/b.png"));
+
+    QCOMPARE(helper.requestIcon(urlA), QString());
+    QCOMPARE(helper.requestIcon(urlB), QString());
+    QCOMPARE(helper.requestIcon(urlA), QString()); // already queued
+    QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 2, 15000);
+
+    // Two distinct icons, requested sequentially (the delay keeps the first
+    // response in flight; a concurrent request would raise maxActive to 2).
+    QCOMPARE(server.requests, 2);
+    QCOMPARE(server.maxActive, 1);
+
+    QHash<QString, QString> localUrls;
+    for (const QList<QVariant> &arguments : spy) {
+        QCOMPARE(arguments.size(), 2);
+        localUrls.insert(arguments.at(0).toString(), arguments.at(1).toString());
+    }
+    QVERIFY(localUrls.contains(urlA));
+    QVERIFY(localUrls.contains(urlB));
+    for (const QString &url : {urlA, urlB}) {
+        const QString local = localUrls.value(url);
+        QVERIFY(local.startsWith(QStringLiteral("file://")));
+        QFile file(QUrl(local).toLocalFile());
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QVERIFY(file.readAll().startsWith("\x89PNG\r\n\x1a\n"));
+        // Cached for the next rebuild: returned synchronously, no new request.
+        QCOMPARE(helper.requestIcon(url), local);
+    }
+    QCOMPARE(server.requests, 2);
+}
+
+void TstXmltvHelper::iconRequestRetriesRateLimit()
+{
+    IconTestServer server;
+    QVERIFY(server.listen());
+    server.statuses << 429 << 200;
+
+    XmltvHelper helper;
+    QSignalSpy spy(&helper, &XmltvHelper::iconReady);
+    const QString url = server.url(QStringLiteral("/retry.png"));
+    QCOMPARE(helper.requestIcon(url), QString());
+    QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 15000);
+
+    QCOMPARE(server.requests, 2);
+    const QList<QVariant> arguments = spy.takeFirst();
+    QCOMPARE(arguments.at(0).toString(), url);
+    const QString local = arguments.at(1).toString();
+    QVERIFY(local.startsWith(QStringLiteral("file://")));
+    QVERIFY(QFileInfo(QUrl(local).toLocalFile()).size() > 8);
+}
+
+void TstXmltvHelper::iconRequestRejectsNonHttp()
+{
+    XmltvHelper helper;
+    QSignalSpy spy(&helper, &XmltvHelper::iconReady);
+    QCOMPARE(helper.requestIcon(QStringLiteral("file:///etc/passwd")), QString());
+    QCOMPARE(helper.requestIcon(QStringLiteral("ftp://example.invalid/icon.png")), QString());
+    QCOMPARE(helper.requestIcon(QString()), QString());
+    QTest::qWait(100);
+    QCOMPARE(spy.count(), 0);
 }
 
 QTEST_GUILESS_MAIN(TstXmltvHelper)

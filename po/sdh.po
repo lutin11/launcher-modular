@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: launchermodular.lut11\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 23:38+0000\n"
+"POT-Creation-Date: 2026-12-17 00:16+0000\n"
 "PO-Revision-Date: 2025-11-23 09:37+0000\n"
 "Last-Translator: Anonymous <noreply@weblate.org>\n"
 "Language-Team: Kurdish (Southern) <https://hosted.weblate.org/projects/"
@@ -409,8 +409,8 @@ msgstr ""
 
 #: qml/Help.qml:147 qml/components/NoSettingsDialog.qml:37
 #: qml/components/PagesModal.qml:308 qml/pages/Home.qml:91
-#: qml/pages/Home.qml:120 qml/pages/Notes.qml:471 qml/pages/TvGuide.qml:554
-#: qml/pages/TvHeadend.qml:435 qml/pages/kodi/Settings.qml:648
+#: qml/pages/Home.qml:120 qml/pages/Notes.qml:471 qml/pages/TvGuide.qml:571
+#: qml/pages/TvHeadend.qml:437 qml/pages/kodi/Settings.qml:648
 #: qml/pages/kodi/TvGrid.qml:232 qml/pages/nextcloudcalendar/Settings.qml:744
 msgid "Close"
 msgstr ""
@@ -1130,14 +1130,14 @@ msgstr ""
 msgid "Add a Kodi configuration first."
 msgstr ""
 
-#: qml/pages/Kodi.qml:217 qml/pages/Kodi.qml:245 qml/pages/TvHeadend.qml:147
-#: qml/pages/TvHeadend.qml:300 qml/pages/kodi/Settings.qml:228
+#: qml/pages/Kodi.qml:217 qml/pages/Kodi.qml:245 qml/pages/TvHeadend.qml:149
+#: qml/pages/TvHeadend.qml:302 qml/pages/kodi/Settings.qml:228
 #: qml/pages/tvheadend/Settings.qml:94
 msgid "Authentication failed"
 msgstr ""
 
-#: qml/pages/Kodi.qml:218 qml/pages/Kodi.qml:246 qml/pages/TvGuide.qml:246
-#: qml/pages/TvHeadend.qml:148 qml/pages/TvHeadend.qml:302
+#: qml/pages/Kodi.qml:218 qml/pages/Kodi.qml:246 qml/pages/TvGuide.qml:253
+#: qml/pages/TvHeadend.qml:150 qml/pages/TvHeadend.qml:304
 #: qml/pages/kodi/Settings.qml:230 qml/pages/tvheadend/Settings.qml:96
 msgid "Network error"
 msgstr ""
@@ -1516,8 +1516,8 @@ msgstr ""
 msgid "code block"
 msgstr ""
 
-#: qml/pages/Notes.qml:294 qml/pages/Notes.qml:321 qml/pages/TvGuide.qml:343
-#: qml/pages/TvHeadend.qml:256 qml/pages/TvHeadend.qml:346
+#: qml/pages/Notes.qml:294 qml/pages/Notes.qml:321 qml/pages/TvGuide.qml:350
+#: qml/pages/TvHeadend.qml:258 qml/pages/TvHeadend.qml:348
 #: qml/pages/kodi/TvGrid.qml:120
 msgid "Untitled"
 msgstr ""
@@ -1574,144 +1574,144 @@ msgstr ""
 msgid "No todo yet. Write one in the field above."
 msgstr ""
 
-#: qml/pages/TvGuide.qml:118 qml/pages/TvHeadend.qml:128
+#: qml/pages/TvGuide.qml:124 qml/pages/TvHeadend.qml:130
 msgid "Loading the TV guide…"
 msgstr ""
 
-#: qml/pages/TvGuide.qml:123
+#: qml/pages/TvGuide.qml:129
 msgid "Configure an XMLTV guide URL in this page's settings."
 msgstr ""
 
-#: qml/pages/TvGuide.qml:228
+#: qml/pages/TvGuide.qml:235
 msgid "Cannot download the XMLTV guide: %1"
 msgstr ""
 
-#: qml/pages/TvGuide.qml:229
+#: qml/pages/TvGuide.qml:236
 msgid "Cannot download the XMLTV guide (HTTP %1)."
 msgstr ""
 
-#: qml/pages/TvGuide.qml:247
+#: qml/pages/TvGuide.qml:254
 msgid "Cannot load the IPTV playlist (HTTP %1)"
 msgstr ""
 
-#: qml/pages/TvGuide.qml:380 qml/pages/TvHeadend.qml:245
+#: qml/pages/TvGuide.qml:387 qml/pages/TvHeadend.qml:247
 #: qml/pages/kodi/TvGrid.qml:132
 msgid "Channel"
 msgstr ""
 
-#: qml/pages/TvGuide.qml:423
+#: qml/pages/TvGuide.qml:440
 msgid ""
 "No channel selected. Open the settings to choose the channels to follow."
 msgstr ""
 
-#: qml/pages/TvGuide.qml:424 qml/pages/kodi/TvGrid.qml:140
+#: qml/pages/TvGuide.qml:441 qml/pages/kodi/TvGrid.qml:140
 msgid "No channel found."
 msgstr ""
 
-#: qml/pages/TvGuide.qml:427
+#: qml/pages/TvGuide.qml:444
 msgid "No programme for this period."
 msgstr ""
 
-#: qml/pages/TvGuide.qml:430 qml/pages/TvHeadend.qml:289
+#: qml/pages/TvGuide.qml:447 qml/pages/TvHeadend.qml:291
 #: qml/pages/kodi/TvGrid.qml:141
 msgid "%1 channel(s)"
 msgstr ""
 
-#: qml/pages/TvGuide.qml:449 qml/pages/TvGuide.qml:591
+#: qml/pages/TvGuide.qml:466 qml/pages/TvGuide.qml:615
 msgid "Cannot read the XMLTV guide."
 msgstr ""
 
-#: qml/pages/TvGuide.qml:501
+#: qml/pages/TvGuide.qml:518
 msgid "Programme"
 msgstr ""
 
-#: qml/pages/TvGuide.qml:535 qml/pages/TvHeadend.qml:416
+#: qml/pages/TvGuide.qml:552 qml/pages/TvHeadend.qml:418
 #: qml/pages/kodi/TvGrid.qml:211
 msgid "No description"
 msgstr ""
 
-#: qml/pages/TvGuide.qml:544 qml/pages/TvHeadend.qml:419
+#: qml/pages/TvGuide.qml:561 qml/pages/TvHeadend.qml:421
 #: qml/pages/kodi/TvGrid.qml:215
 msgid "Watch"
 msgstr ""
 
-#: qml/pages/TvGuide.qml:732
+#: qml/pages/TvGuide.qml:749
 msgid "Now"
 msgstr ""
 
-#: qml/pages/TvGuide.qml:935
+#: qml/pages/TvGuide.qml:957
 msgid ""
 "No channel to display. Open the settings to choose the channels to follow "
 "and configure the XMLTV source."
 msgstr ""
 
-#: qml/pages/TvGuide.qml:945
+#: qml/pages/TvGuide.qml:967
 msgid ""
 "No programme for this period. Use the arrows to move to another time window."
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:110
+#: qml/pages/TvHeadend.qml:112
 msgid "Configure the TVHeadend server in this page's settings."
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:149 qml/pages/TvHeadend.qml:303
+#: qml/pages/TvHeadend.qml:151 qml/pages/TvHeadend.qml:305
 #: qml/pages/kodi/Settings.qml:234 qml/pages/tvheadend/Settings.qml:98
 msgid "Server answered HTTP %1"
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:223
+#: qml/pages/TvHeadend.qml:225
 msgid "The server returned an unexpected response."
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:288 qml/pages/TvHeadend.qml:512
+#: qml/pages/TvHeadend.qml:290 qml/pages/TvHeadend.qml:514
 msgid "No programme found for this period."
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:295
+#: qml/pages/TvHeadend.qml:297
 msgid "Loading recordings…"
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:301
+#: qml/pages/TvHeadend.qml:303
 msgid "The server refused: this user cannot access recordings."
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:322 qml/pages/TvHeadend.qml:513
+#: qml/pages/TvHeadend.qml:324 qml/pages/TvHeadend.qml:515
 msgid "No recording found."
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:323
+#: qml/pages/TvHeadend.qml:325
 msgid "%1 recording(s)"
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:358
+#: qml/pages/TvHeadend.qml:360
 msgid "This programme cannot be recorded: missing event id."
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:366
+#: qml/pages/TvHeadend.qml:368
 msgid "Recording scheduled: %1"
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:367
+#: qml/pages/TvHeadend.qml:369
 msgid "Cannot schedule the recording (HTTP %1)."
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:379
+#: qml/pages/TvHeadend.qml:381
 msgid "Recording deleted"
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:380
+#: qml/pages/TvHeadend.qml:382
 msgid "Cannot delete the recording (HTTP %1)."
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:427 qml/pages/kodi/TvGrid.qml:224
+#: qml/pages/TvHeadend.qml:429 qml/pages/kodi/TvGrid.qml:224
 msgid "Record"
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:475
+#: qml/pages/TvHeadend.qml:477
 msgid "Guide"
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:481
+#: qml/pages/TvHeadend.qml:483
 msgid "Recordings"
 msgstr ""
 

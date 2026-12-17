@@ -12,6 +12,7 @@
 #include <QNetworkRequest>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <QTimer>
 #include <QUrl>
 #include <QXmlStreamReader>
 #include <QDebug>
@@ -20,6 +21,64 @@
 namespace {
 
 constexpr qint64 kMaxDownloadBytes = 128 * 1024 * 1024;
+constexpr int kMaxIconBytes = 4 * 1024 * 1024;
+constexpr int kMaxIconRetries = 2;
+const char *const kUserAgent = "launchermodular";
+
+bool isHttpUrl(const QString &url)
+{
+    const QUrl parsed(url);
+    return parsed.isValid() && (parsed.scheme() == QStringLiteral("http")
+                                || parsed.scheme() == QStringLiteral("https"));
+}
+
+// Extension from the image signature (never trust the URL or MIME alone).
+QString imageSuffix(const QByteArray &data, const QString &contentType)
+{
+    if (data.startsWith("\x89PNG\r\n\x1a\n"))
+        return QStringLiteral("png");
+    if (data.startsWith("\xff\xd8\xff"))
+        return QStringLiteral("jpg");
+    if (data.startsWith("GIF87a") || data.startsWith("GIF89a"))
+        return QStringLiteral("gif");
+    if (data.size() > 12 && data.startsWith("RIFF")
+            && data.mid(8, 4) == QByteArray("WEBP"))
+        return QStringLiteral("webp");
+    if (data.size() > 2 && data.startsWith("BM"))
+        return QStringLiteral("bmp");
+    if (data.size() > 4 && data.startsWith("\x00\x00\x01\x00"))
+        return QStringLiteral("ico");
+    if (data.left(1024).trimmed().toLower().contains("<svg"))
+        return QStringLiteral("svg");
+
+    const QString type = contentType.split(QLatin1Char(';')).first().trimmed().toLower();
+    if (type == QLatin1String("image/png"))
+        return QStringLiteral("png");
+    if (type == QLatin1String("image/jpeg"))
+        return QStringLiteral("jpg");
+    if (type == QLatin1String("image/gif"))
+        return QStringLiteral("gif");
+    if (type == QLatin1String("image/webp"))
+        return QStringLiteral("webp");
+    if (type == QLatin1String("image/svg+xml"))
+        return QStringLiteral("svg");
+    if (type == QLatin1String("image/bmp"))
+        return QStringLiteral("bmp");
+    if (type == QLatin1String("image/x-icon")
+            || type == QLatin1String("image/vnd.microsoft.icon"))
+        return QStringLiteral("ico");
+    return QString();
+}
+
+const QStringList &iconSuffixes()
+{
+    static const QStringList suffixes = {
+        QStringLiteral("png"), QStringLiteral("jpg"), QStringLiteral("gif"),
+        QStringLiteral("webp"), QStringLiteral("bmp"), QStringLiteral("ico"),
+        QStringLiteral("svg")
+    };
+    return suffixes;
+}
 
 } // namespace
 
@@ -29,15 +88,28 @@ XmltvHelper::XmltvHelper(QObject *parent)
 {
 }
 
-QString XmltvHelper::cachePath(const QString &sourceUrl) const
+QString XmltvHelper::cacheDir() const
 {
     QString base = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
     if (base.isEmpty())
         base = QDir::homePath() + QStringLiteral("/.cache/launchermodular.lut11");
-    const QByteArray hash = QCryptographicHash::hash(sourceUrl.toUtf8(),
+    return base;
+}
+
+QString XmltvHelper::cachePath(const QString &key) const
+{
+    const QByteArray hash = QCryptographicHash::hash(key.toUtf8(),
                                                      QCryptographicHash::Sha1);
-    return base + QStringLiteral("/xmltv/")
+    return cacheDir() + QStringLiteral("/xmltv/")
             + QString::fromLatin1(hash.toHex()) + QStringLiteral(".xml");
+}
+
+QString XmltvHelper::iconCacheBase(const QString &remoteUrl) const
+{
+    const QByteArray hash = QCryptographicHash::hash(remoteUrl.toUtf8(),
+                                                     QCryptographicHash::Sha1);
+    return cacheDir() + QStringLiteral("/xmltv-icons/")
+            + QString::fromLatin1(hash.toHex());
 }
 
 QString XmltvHelper::cachedUrl(const QString &sourceUrl) const
@@ -111,18 +183,17 @@ QVariantList XmltvHelper::channels(const QString &sourceUrl) const
 
 void XmltvHelper::download(const QString &tag, const QString &sourceUrl)
 {
-    const QUrl url(sourceUrl);
-    if (!url.isValid() || (url.scheme() != QStringLiteral("http")
-                           && url.scheme() != QStringLiteral("https"))) {
+    if (!isHttpUrl(sourceUrl)) {
         emit downloadFinished(tag, 0, QString(),
                               QStringLiteral("Invalid XMLTV URL"));
         return;
     }
 
-    QNetworkRequest request(url);
+    QNetworkRequest request{QUrl(sourceUrl)};
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
-    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("launchermodular"));
+    request.setHeader(QNetworkRequest::UserAgentHeader,
+                      QString::fromLatin1(kUserAgent));
 
     QNetworkReply *reply = m_manager->get(request);
     connect(reply, &QNetworkReply::finished, this,
@@ -224,4 +295,112 @@ void XmltvHelper::slim(const QString &tag, const QString &sourceUrl,
     });
     watcher->setFuture(QtConcurrent::run(XmltvCore::filterXmlWindow, fullPath, slimPath,
                                          startMs, endMs));
+}
+
+QString XmltvHelper::cachedIconUrl(const QString &remoteUrl) const
+{
+    const QString base = iconCacheBase(remoteUrl);
+    const QStringList &suffixes = iconSuffixes();
+    for (const QString &suffix : suffixes) {
+        const QString path = base + QLatin1Char('.') + suffix;
+        const QFileInfo info(path);
+        if (info.exists() && info.isFile() && info.size() > 0)
+            return QUrl::fromLocalFile(path).toString();
+    }
+    return QString();
+}
+
+QString XmltvHelper::requestIcon(const QString &remoteUrl)
+{
+    if (!isHttpUrl(remoteUrl))
+        return QString();
+    const QString local = cachedIconUrl(remoteUrl);
+    if (!local.isEmpty())
+        return local;
+    if (m_iconPending.contains(remoteUrl) || m_iconFailed.contains(remoteUrl))
+        return QString();
+
+    m_iconPending.insert(remoteUrl);
+    m_iconQueue.enqueue(remoteUrl);
+    startNextIcon();
+    return QString();
+}
+
+void XmltvHelper::startNextIcon()
+{
+    if (m_iconFetching || m_iconQueue.isEmpty())
+        return;
+    m_iconFetching = true;
+    sendIconRequest(m_iconQueue.dequeue(), 0);
+}
+
+void XmltvHelper::sendIconRequest(const QString &remoteUrl, int attempt)
+{
+    QNetworkRequest request{QUrl(remoteUrl)};
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::NoLessSafeRedirectPolicy);
+    request.setHeader(QNetworkRequest::UserAgentHeader,
+                      QString::fromLatin1(kUserAgent));
+    QNetworkReply *reply = m_manager->get(request);
+    connect(reply, &QNetworkReply::finished, this,
+            [this, reply, remoteUrl, attempt]() {
+        finishIconRequest(reply, remoteUrl, attempt);
+    });
+}
+
+void XmltvHelper::failIconRequest(const QString &remoteUrl)
+{
+    m_iconPending.remove(remoteUrl);
+    m_iconFailed.insert(remoteUrl);
+    m_iconFetching = false;
+    startNextIcon();
+}
+
+void XmltvHelper::finishIconRequest(QNetworkReply *reply,
+                                    const QString &remoteUrl, int attempt)
+{
+    const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    const QByteArray data = reply->readAll();
+    const QString contentType = reply->header(QNetworkRequest::ContentTypeHeader).toString();
+    const bool httpOk = reply->error() == QNetworkReply::NoError
+            && status >= 200 && status < 300;
+
+    if (!httpOk || data.isEmpty() || data.size() > kMaxIconBytes) {
+        reply->deleteLater();
+        // Bursts from Wikimedia are answered with 429: back off and retry a
+        // little later rather than losing the channel icon for the session.
+        const bool retryable = status == 429 || status >= 500;
+        if (retryable && attempt < kMaxIconRetries) {
+            QTimer::singleShot(1000 * (attempt + 1), this,
+                               [this, remoteUrl, attempt]() {
+                sendIconRequest(remoteUrl, attempt + 1);
+            });
+            return;
+        }
+        failIconRequest(remoteUrl);
+        return;
+    }
+
+    const QString suffix = imageSuffix(data, contentType);
+    if (suffix.isEmpty()) {
+        reply->deleteLater();
+        failIconRequest(remoteUrl);
+        return;
+    }
+
+    const QString path = iconCacheBase(remoteUrl) + QLatin1Char('.') + suffix;
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size()
+            || !file.commit()) {
+        reply->deleteLater();
+        failIconRequest(remoteUrl);
+        return;
+    }
+
+    reply->deleteLater();
+    m_iconPending.remove(remoteUrl);
+    m_iconFetching = false;
+    emit iconReady(remoteUrl, QUrl::fromLocalFile(path).toString());
+    startNextIcon();
 }

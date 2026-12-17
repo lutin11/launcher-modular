@@ -49,6 +49,10 @@ Item {
     property real windowStart: 0
     property real windowEnd: 0
     property var channels: []
+    // Local cached file URL per remote icon URL, filled by XmltvHelper:
+    // images are downloaded sequentially (Wikimedia answers 429 to bursts)
+    // and rendered from disk, so QQuickImage never requests the remote host.
+    property var iconFiles: ({})
     property var m3uChannels: []
     property var callbacks: ({})
     property int requestCounter: 0
@@ -410,6 +414,16 @@ Item {
         for (var channelResult = 0; channelResult < result.length; channelResult++)
             result[channelResult].programs.sort(function (a, b) { return a.start - b.start })
         channels = selectionConfigured ? result : result.slice(0, maxChannels)
+        var files = ({})
+        for (var iconIndex = 0; iconIndex < channels.length; iconIndex++) {
+            var channelIcon = channels[iconIndex].icon
+            if (!channelIcon)
+                continue
+            var localIcon = XmltvHelper.requestIcon(channelIcon)
+            if (localIcon.length > 0)
+                files[channelIcon] = localIcon
+        }
+        iconFiles = files
         var visibleProgramCount = 0
         for (var visibleIndex = 0; visibleIndex < channels.length; visibleIndex++)
             visibleProgramCount += channels[visibleIndex].programs.length
@@ -580,6 +594,13 @@ Item {
                 callback(status, url, message)
             }
         }
+        onIconReady: {
+            var files = ({})
+            for (var key in tvGuide.iconFiles)
+                files[key] = tvGuide.iconFiles[key]
+            files[remoteUrl] = localUrl
+            tvGuide.iconFiles = files
+        }
         onSlimFinished: {
             if (tag !== tvGuide.slimTag)
                 return
@@ -622,13 +643,6 @@ Item {
 
     function timeLabel(hour) {
         return Qt.formatTime(new Date(windowStart + hour * 3600000), "HH:mm")
-    }
-
-    // Icon URLs come from the XMLTV file and the M3U playlist: both remote
-    // and untrusted. Never let a file: or other local scheme reach Image.
-    function iconUrl(url) {
-        var text = String(url || "")
-        return /^https?:\/\//i.test(text) ? text : ""
     }
 
     Timer {
@@ -801,7 +815,7 @@ Item {
                                 width: visible ? units.gu(2.5) : 0
                                 height: units.gu(2.5)
                                 fillMode: Image.PreserveAspectFit
-                                source: tvGuide.iconUrl(modelData.icon)
+                                source: tvGuide.iconFiles[modelData.icon] || ""
                                 // Une icône distante peut être absente ou ne pas
                                 // charger : seul le nom reste, centré.
                                 visible: status === Image.Ready
