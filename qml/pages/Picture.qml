@@ -201,10 +201,11 @@ Item {
                     asynchronous: true
                     cache: true
 
-                    // One diagnostic line per undecodable file: Qt also logs
-                    // the failure, but without naming the file.
+                    // One diagnostic line per undecodable file, debug builds
+                    // only: Qt also logs the failure, but without naming the
+                    // file.
                     onStatusChanged:
-                        if (status === Image.Error)
+                        if (status === Image.Error && DEBUG_MODE)
                             console.log("Picture: undecodable file " + filePath)
                 }
 

@@ -381,15 +381,15 @@ Item {
             var withoutGuide = []
             for (var m3uIndex = 0; m3uIndex < m3uChannels.length; m3uIndex++) {
                 var entry = m3uChannels[m3uIndex]
-                var id = entry.id
+                var entryId = entry.id
                 var row = {
-                    id: id,
-                    name: entry.name || names[channelKey(id)] || i18n.tr("Channel"),
+                    id: entryId,
+                    name: entry.name || names[channelKey(entryId)] || i18n.tr("Channel"),
                     number: m3uIndex + 1,
                     stream: entry.stream,
                     // Logo M3U (tvg-logo) ; à défaut l'icône XMLTV de la chaîne.
-                    icon: entry.logo || icons[channelKey(id)] || "",
-                    programs: (programsByChannel[channelKey(id)] || []).slice()
+                    icon: entry.logo || icons[channelKey(entryId)] || "",
+                    programs: (programsByChannel[channelKey(entryId)] || []).slice()
                 }
                 if (row.programs.length > 0)
                     withGuide.push(row)

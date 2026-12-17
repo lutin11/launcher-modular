@@ -1,0 +1,68 @@
+<!-- Stub DTD for local IDE validation of the XMLTV fixtures.
+     The tests never load it: the application and the tests intentionally
+     strip the DOCTYPE before parsing (see xmltvcore.cpp). -->
+<!ELEMENT audio-described ANY>
+<!ELEMENT category ANY>
+<!ATTLIST category
+    lang CDATA #IMPLIED
+>
+<!ELEMENT channel ANY>
+<!ATTLIST channel
+    id CDATA #IMPLIED
+>
+<!ELEMENT credits ANY>
+<!ELEMENT date ANY>
+<!ELEMENT desc ANY>
+<!ATTLIST desc
+    lang CDATA #IMPLIED
+>
+<!ELEMENT display-name ANY>
+<!ELEMENT episode-num ANY>
+<!ATTLIST episode-num
+    system CDATA #IMPLIED
+>
+<!ELEMENT guest ANY>
+<!ELEMENT icon ANY>
+<!ATTLIST icon
+    fill CDATA #IMPLIED
+    fit CDATA #IMPLIED
+    fm CDATA #IMPLIED
+    h CDATA #IMPLIED
+    q CDATA #IMPLIED
+    src CDATA #IMPLIED
+    w CDATA #IMPLIED
+>
+<!ELEMENT keyword ANY>
+<!ELEMENT previously-shown ANY>
+<!ELEMENT programme ANY>
+<!ATTLIST programme
+    channel CDATA #IMPLIED
+    start CDATA #IMPLIED
+    stop CDATA #IMPLIED
+>
+<!ELEMENT series-id ANY>
+<!ATTLIST series-id
+    system CDATA #IMPLIED
+>
+<!ELEMENT sub-title ANY>
+<!ATTLIST sub-title
+    lang CDATA #IMPLIED
+>
+<!ELEMENT subtitles ANY>
+<!ATTLIST subtitles
+    type CDATA #IMPLIED
+>
+<!ELEMENT title ANY>
+<!ATTLIST title
+    lang CDATA #IMPLIED
+>
+<!ELEMENT tv ANY>
+<!ATTLIST tv
+    date CDATA #IMPLIED
+    generated-ts CDATA #IMPLIED
+    generator-info-name CDATA #IMPLIED
+    generator-info-url CDATA #IMPLIED
+    source-info-name CDATA #IMPLIED
+    source-info-url CDATA #IMPLIED
+>
+<!ELEMENT url ANY>

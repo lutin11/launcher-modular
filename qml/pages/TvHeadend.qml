@@ -232,7 +232,7 @@ Item {
             if (!entry)
                 continue
             var channelUuid = entry.channelUuid || entry.channel || ""
-            var key = String(channelUuid) + "|" + String(entry.channelName || "")
+            var entryKey = String(channelUuid) + "|" + String(entry.channelName || "")
             // TVHeadend returns epoch seconds; accept milliseconds too.
             var start = Number(entry.start || 0)
             var stop = Number(entry.stop || entry.end || 0)
@@ -240,8 +240,8 @@ Item {
             if (stop < 100000000000) stop *= 1000
             if (!start || !stop || stop <= start)
                 continue
-            if (!byChannel[key])
-                byChannel[key] = {
+            if (!byChannel[entryKey])
+                byChannel[entryKey] = {
                     id: channelUuid,
                     number: entry.channelNumber || entry.channelnumber || "",
                     name: entry.channelName || entry.channelname || i18n.tr("Channel"),
@@ -251,9 +251,9 @@ Item {
             // l'identifiant "image" des événements EPG est souvent le logo de
             // la chaîne ; channel/grid aura priorité si l'icône de chaîne
             // existe (applyChannelIcons).
-            if (!byChannel[key].icon)
-                byChannel[key].icon = channelIconUrl(entry.image)
-            byChannel[key].programs.push({
+            if (!byChannel[entryKey].icon)
+                byChannel[entryKey].icon = channelIconUrl(entry.image)
+            byChannel[entryKey].programs.push({
                 eventId: entry.eventId || entry.eventid || 0,
                 title: entry.title || entry.summary || i18n.tr("Untitled"),
                 // TVHeadend (src/api/api_epg.c) : subtitle, summary (texte

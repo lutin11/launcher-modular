@@ -385,12 +385,12 @@ MainView {
         if (url === "")
             return false
         var cache = launchermodular.pageSettingsComponents
-        var component = cache[url]
-        if (component === undefined) {
-            component = Qt.createComponent(url)
-            cache[url] = component
+        var settingsComponent = cache[url]
+        if (settingsComponent === undefined) {
+            settingsComponent = Qt.createComponent(url)
+            cache[url] = settingsComponent
         }
-        return component !== null && component.status !== Component.Error
+        return settingsComponent !== null && settingsComponent.status !== Component.Error
     }
 
     // Open the settings page of the page at index (used by "Manage pages").
@@ -413,14 +413,14 @@ MainView {
             return
         }
         var cache = launchermodular.pageSettingsComponents
-        var component = cache[url]
-        if (component === undefined) {
-            component = Qt.createComponent(url)
-            cache[url] = component
-            component.statusChanged.connect(function () {
-                if (component.status === Component.Error)
+        var settingsComponent = cache[url]
+        if (settingsComponent === undefined) {
+            settingsComponent = Qt.createComponent(url)
+            cache[url] = settingsComponent
+            settingsComponent.statusChanged.connect(function () {
+                if (settingsComponent.status === Component.Error)
                     console.warn("Page settings failed to compile:", url,
-                                 component.errorString())
+                                 settingsComponent.errorString())
                 // Re-evaluate the gear of the page this component belongs to.
                 if (url === launchermodular.currentPageSettingsUrl())
                     launchermodular.refreshContextGear()
@@ -429,8 +429,8 @@ MainView {
         // A still-loading settings page shows the gear: it almost always
         // ends Ready, and a later Error re-runs this function through
         // statusChanged and hides it again.
-        contextGearVisible = component.status === Component.Ready
-                || component.status === Component.Loading
+        contextGearVisible = settingsComponent.status === Component.Ready
+                || settingsComponent.status === Component.Loading
     }
 
     function openCurrentPageSettings() {

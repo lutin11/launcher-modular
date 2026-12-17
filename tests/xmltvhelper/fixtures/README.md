@@ -18,3 +18,10 @@ DOCTYPE, décompression gzip/zip, filtrage par fenêtre horaire `slim()`).
 Pour regénérer un extrait quand un guide change de structure : prélever les
 3 premiers blocs `<channel>` et les `<programme>` des 24 premières heures,
 en conservant l'en-tête brut (déclaration XML + DOCTYPE le cas échéant).
+
+`xmltv.dtd` est un DTD factice local, uniquement pour la validation XML dans
+l'IDE (les tests et l'application retirent le DOCTYPE avant toute analyse et
+ne chargent jamais ce fichier). IDEA ne résolvant pas seul le SYSTEM relatif
+`xmltv.dtd`, l'enregistrer dans Settings | Languages & Frameworks | Schemas
+and DTDs (URI `xmltv.dtd` vers ce fichier) ou ignorer l'avertissement « URI
+is not registered ».

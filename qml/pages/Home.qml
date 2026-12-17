@@ -277,9 +277,11 @@ Item {
 
             var desktopId = fav.action.replace("application:///", "");
             var found = false;
+            var j = 0;
+            var app = null;
 
-            for (var j = 0; j < AppHandler.appsinfo.length; j++) {
-                var app = AppHandler.appsinfo[j];
+            for (j = 0; j < AppHandler.appsinfo.length; j++) {
+                app = AppHandler.appsinfo[j];
                 if (app.action === fav.action) {
                     found = true;
                     break;
@@ -287,8 +289,8 @@ Item {
             }
             if (found) continue;
 
-            for (var j = 0; j < AppHandler.appsinfo.length; j++) {
-                var app = AppHandler.appsinfo[j];
+            for (j = 0; j < AppHandler.appsinfo.length; j++) {
+                app = AppHandler.appsinfo[j];
                 var pkgName = app.getProp("package_name");
                 if (pkgName && (pkgName + ".desktop") === desktopId) {
                     launchermodular.favoriteAppsModel.setProperty(i, "action", app.action);
@@ -300,8 +302,8 @@ Item {
             }
             if (found) continue;
 
-            for (var j = 0; j < AppHandler.appsinfo.length; j++) {
-                var app = AppHandler.appsinfo[j];
+            for (j = 0; j < AppHandler.appsinfo.length; j++) {
+                app = AppHandler.appsinfo[j];
                 if (app.name === fav.name) {
                     launchermodular.favoriteAppsModel.setProperty(i, "action", app.action);
                     launchermodular.favoriteAppsModel.setProperty(i, "icon", app.icon);
