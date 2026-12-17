@@ -238,11 +238,15 @@ Tri effectué sur pièces (qmllint est vierge sur ces fichiers, et l'exécution
 desktop prouve le comportement) :
 
 1. **Faux positifs — ne pas toucher au code** :
-   - `Main.qml` 389/417/419 « Expression expected / Statement expected » :
-     lignes relues (`Qt.createComponent`, `cache[url] = component`,
-     `statusChanged.connect`) syntaxiquement valides en Qt 5 ;
-   - `Main.qml` 1917 « Duplicate label » : deux propriétés `source` dans des
-     objets distincts (`LomiriShape` + son `Image` interne) — correct en QML ;
+   - « Duplicate label » dans `LomiriShape { source: Image { source: … } }`
+     (`Main.qml:2069`, `PagesSetup.qml:364/465`, ancienne ligne 1917 citée
+     plus bas) : deux propriétés `source` dans des objets distincts ;
+     correct en QML (vérifié `qmllint`) ;
+   - `tests/xmltvhelper/fixtures/*.xml` « URI is not registered » : DOCTYPE
+     externe volontaire des extraits réels ; l'application et les tests le
+     retirent avant analyse. Le DTD factice `fixtures/xmltv.dtd` sert à la
+     validation IDE, à enregistrer localement (voir
+     `tests/xmltvhelper/fixtures/README.md`) ;
    - « Void function return value is used » dans des liaisons, « 'height'
      should probably not be assigned to 'width' » quand `height: width` est
      l'idiome volontaire (icônes carrées), « 'return' is unnecessary » :
@@ -250,12 +254,16 @@ desktop prouve le comportement) :
    - « Contents of collection … never queried » et « value assigned to
      'cleaned' is never used » : la collection/valeur **est** renvoyée
      (vérifié `protectSecrets`, `sanitizeName`).
-2. **Corrections réelles — à faire** (sans changer le comportement) :
+2. **Corrections réelles** (sans changer le comportement) :
    - `==`/`!=` → `===`/`!==` avec conversion explicite `String()` là où un
      type `Url` est comparé à une chaîne (gardiens `folder != "file://" + root`
      dans Folders/Music/Videos — comparateur **comportemental**, à tester) ;
-   - déclarations `var` dupliquées dans la même portée (`Home.qml` 187-210,
-     `TvGuide.qml` 319/329, `TvHeadend.qml` 148/174) ;
+   - déclarations `var` dupliquées dans la même portée (`Home.qml` 281-304,
+     `TvGuide.qml` 384/403, `TvHeadend.qml` 148/174 puis 235/270) : fait ;
+   - `Main.qml` (pageHasSettings, refreshContextGear) : variable locale
+     `component` renommée `settingsComponent` (mot-clé contextuel QML
+     `component` à l'origine des erreurs d'analyse IDEA « Expression
+     expected / Statement expected ») : fait ;
    - paramètres inutilisés (`body` tvheadend/Settings 89, `fileName`
      MusicPlayer 261) : préfixer `_` ou retirer ;
    - `nextcloudfolders/Settings.qml:167` : balise HTML **obsolète** dans une
