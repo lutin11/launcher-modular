@@ -50,10 +50,61 @@ SettingsPage {
         pageStack.pop()
     }
 
+    // Save on leaving through any path: Escape or the system back pop the page
+    // straight from the stack (Main.qml Keys.onPressed), which never runs the
+    // backHandler above, and the additions then survived only until the app
+    // exited cleanly — a crash lost them (KNOWN_ISSUES §2.6).
+    Component.onDestruction: launchermodular.settings.favoriteApps = launchermodular.getFavoriteAppsArray()
+
+    // The delete Action must live outside the delegate, like the ListItemActions
+    // container it belongs to. Lomiri's ListItemPopover (context menu opened by
+    // right click, or ActionSelectionPopover used for swipe on some paths) keeps
+    // a raw pointer to the Action of each row: when the delegate is destroyed by
+    // a deletion, the Action owned by the delegate dies with it and a further
+    // click in the still visible popover dereferences the freed object
+    // (SIGSEGV in libLomiriToolkit, UCListItem mouse release path).
+    Action {
+        id: actionDeleteFavorit
+        text: i18n.tr("Delete")
+        iconName: "edit-delete"
+        // UCAction::trigger() emits triggered(value) with the index of the row
+        // the action was triggered from (ListItemPopover sets action.value to
+        // the caller index, the ListItem swipe sets it to the delegate index).
+        // The popover stays clickable for a moment while it hides: a second
+        // click would remove the neighbour shifted into the same index, so a
+        // trigger arriving right after one that already removed a row is
+        // ignored. Re-opening a popover for the next favorite takes longer
+        // than this guard.
+        property real lastTriggerMs: 0
+        onTriggered: {
+            var now = Date.now()
+            var target = -1
+            if (now - lastTriggerMs >= 600
+                    && typeof value === "number" && value >= 0
+                    && value < launchermodular.favoriteAppsModel.count) {
+                target = value
+            }
+            if (target >= 0) {
+                lastTriggerMs = now
+                launchermodular.favoriteAppsModel.remove(target)
+            } else {
+                console.warn("delete favorite: no valid row index, ignored")
+            }
+        }
+    }
+
     Component {
         id: listHomeAppDialog
         Dialog {
             id: listAppDialog
+            // Time the picker popped up. The second click of a double click
+            // on the Add button lands on this dialog ~120 ms later, at a
+            // position the user never saw (the dialog covers the button):
+            // rows clicked that early are ignored, so one double click can
+            // only ever add the app of a later, deliberate row click.
+            property real shownMs: 0
+            Component.onCompleted: shownMs = Date.now()
+
             ListView {
                 model: AppHandler.appsinfo.length
                 height: pageSettingsHome.height * 0.65
@@ -79,6 +130,11 @@ SettingsPage {
                     }
                     divider.visible: false
                     onClicked: {
+                        // Ignore the second click of a double click on the
+                        // Add button, which lands on this row while the user
+                        // has not seen the dialog yet (shownMs above).
+                        if (Date.now() - listAppDialog.shownMs < 600)
+                            return
                         if (DEBUG_MODE) console.log("add fav app:", JSON.stringify(elem))
                         launchermodular.favoriteAppsModel.append({
                             "name": elem.name,
@@ -111,9 +167,22 @@ SettingsPage {
                 Button {
                     width: parent.width
                     text: i18n.tr("Add a favorite application")
+                    // On desktop a double click used to open the picker twice:
+                    // the second dialog lingers invisibly under the first and
+                    // a later click meant for another control then lands on one
+                    // of its rows (an app is added, or Cancel is pressed,
+                    // without an apparent cause). Ignore re-triggers for a
+                    // moment so one double click cannot open two dialogs.
+                    property real lastOpenMs: 0
                     color: "#0E8420"
                     iconName: "add"
-                    onClicked: PopupUtils.open(listHomeAppDialog)
+                    onClicked: {
+                        var now = Date.now()
+                        if (now - lastOpenMs < 600)
+                            return
+                        lastOpenMs = now
+                        PopupUtils.open(listHomeAppDialog)
+                    }
                 }
 
                 ListView {
@@ -143,17 +212,42 @@ SettingsPage {
                                 height: width
                                 radius: "medium"
                             }
+
+                            // Visible trash at the end of the row (maintainer
+                            // request): it deletes this row directly, without
+                            // the swipe popover, the shared Action or its
+                            // double-click guard. The index comes from the
+                            // delegate, which is rebuilt on every model change.
+                            Item {
+                                SlotsLayout.position: SlotsLayout.Trailing
+                                width: units.gu(5)
+                                height: units.gu(5)
+                                Accessible.name: i18n.tr("Delete")
+                                Accessible.role: Accessible.Button
+
+                                ThemedIcon {
+                                    id: trashFavoritIcon
+                                    anchors.centerIn: parent
+                                    width: units.gu(2.5)
+                                    height: width
+                                    themeName: "edit-delete"
+                                }
+
+                                ColorOverlay {
+                                    anchors.fill: trashFavoritIcon
+                                    source: trashFavoritIcon
+                                    color: "#FFFFFF"
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: launchermodular.favoriteAppsModel.remove(index)
+                                }
+                            }
                         }
 
                         leadingActions: ListItemActions {
-                            actions: [
-                                Action {
-                                    id: actionDeleteFavorit
-                                    text: i18n.tr("Delete")
-                                    iconName: "edit-delete"
-                                    onTriggered: launchermodular.favoriteAppsModel.remove(index)
-                                }
-                            ]
+                            actions: [actionDeleteFavorit]
                         }
                         onPressAndHold: {
                             ListView.view.ViewItems.dragMode = !ListView.view.ViewItems.dragMode

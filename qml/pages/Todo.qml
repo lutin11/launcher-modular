@@ -19,6 +19,38 @@ Item {
     // Shared header contract (see Main.qml).
     readonly property string headerTitle: i18n.tr("Tasks")
 
+    // The delete Action must live outside the delegate, like the ListItemActions
+    // container it belongs to: the Lomiri popover (context menu / swipe) keeps a
+    // raw pointer to it and would dereference freed memory when a deletion
+    // destroys the delegate (same crash as the favorites list, see
+    // qml/pages/home/Settings.qml).
+    Action {
+        id: actionDelete
+        text: i18n.tr("Delete")
+        iconName: "edit-delete"
+        // UCAction::trigger() emits triggered(value) with the row index the
+        // action was triggered from; the popover stays clickable for a moment
+        // while it hides, so a second trigger would remove the neighbour
+        // shifted into the same index and is ignored (see the same guard in
+        // qml/pages/home/Settings.qml).
+        property real lastTriggerMs: 0
+        onTriggered: {
+            var now = Date.now()
+            var target = -1
+            if (now - lastTriggerMs >= 600
+                    && typeof value === "number" && value >= 0
+                    && value < TodoModel.itemModel.count) {
+                target = value
+            }
+            if (target >= 0) {
+                lastTriggerMs = now
+                TodoModel.remove(target)
+            } else {
+                console.warn("delete task: no valid row index, ignored")
+            }
+        }
+    }
+
     ListView{
         id:todoList
         anchors.fill: parent
@@ -130,16 +162,7 @@ Item {
             }
 
             leadingActions: ListItemActions {
-                actions: [
-                    Action {
-                        id: actionDelete
-                        text: i18n.tr("Delete")
-                        iconName: "edit-delete"
-                        onTriggered: {
-                            TodoModel.remove(index)
-                        }
-                    }
-                ]
+                actions: [actionDelete]
             }
 
             MouseArea {

@@ -158,6 +158,11 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
    `Main.qml`**: a crash or `SIGKILL` loses the latest
    pages/favorites/icons changes. Save on every mutation (as the custom-icon
    dialog already does).
+   *Partially fixed December 2026*: leaving the home settings through Escape
+   or the system back popped the page without running its `backHandler`, so
+   favorite additions were only kept until the next crash; `home/Settings.qml`
+   now also writes `settings.favoriteApps` in `Component.onDestruction`. Page
+   and custom-icon changes still wait for the destruction of `Main.qml`.
 7. **`LibertineWorker::run()` re-injects `DISPLAY` with a `":0"` default**
    (`TODO` in the code) — fragile under Wayland/XWayland.
 8. **Crash while an arrow key is held on — `QtQuick.XmlListModel`
@@ -214,6 +219,47 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
    explicitly, with the same condition for the hint. (The guided tour,
    `qml/components/Tutorial.qml`, explains the swipe-up gesture without
    changing this drawer.)
+10. **Crash when deleting a favourite, a task or a playlist — fixed December
+    2026, awaiting a device test**: the device cores (SIGSEGV inside
+    `libLomiriToolkit.so.5`, mouse release path of `UCListItem`, e.g. core
+    48270 at `+0xde74e`) and the `image://theme/view-grid-symbolic` warnings
+    have one mechanism: the delete `Action` was declared **inside the list
+    delegate**, while the Lomiri popover opened for the swipe or the context
+    menu (`ListItemPopover`/`ActionSelectionPopover`) keeps a raw C++ pointer
+    to the Action of each row. Clicking Delete removes the model row, the
+    delegate and its Action die, and the popover — still clickable for a
+    moment while it hides — dereferences the freed Action on the next click.
+    Reproduced deterministically on desktop (Xvfb harness with the framework
+    of the clickable image: right click on a row, click Delete, click the row
+    again 30 ms later → same crash offset as the device core). Fix applied in
+    `qml/pages/home/Settings.qml`, `qml/pages/Todo.qml` and
+    `qml/pages/music/PlaylistsView.qml`: the delete Action now lives at page
+    level and survives the delegate; `UCAction::triggered(value)` carries the
+    index of the row it was triggered from, and a 600 ms re-trigger guard
+    prevents the hiding popover from deleting the neighbour shifted into the
+    same index. Verified: the three files compile in the clickable image, and
+    the desktop harness shows no crash with the page-level pattern (single and
+    double clicks, both rows). Not verified on a device: swipe deletion,
+    context-menu deletion and the fast double-tap. The `view-grid-symbolic`
+    warning itself is cosmetic: the drag delegate of `ListItemStyle.qml` asks
+    the icon theme for that name, which non-Ubuntu-Touch themes lack.
+    A second desktop mechanism, observed while reproducing the favourite
+    bugs ("adding an app removes the previous one", "a long press on a row
+    opens the weather settings"): a double click of « Add a favorite
+    application » opened the picker twice, and the second dialog lingered
+    invisibly under the first, so a later click meant for another control hit
+    one of its rows; likewise a gear double click pushed the settings page
+    twice. The visible trash button of the favourite rows also removes the
+    reason to keep a popover open while the list mutates. Guards added in
+    December 2026: `home/Settings.qml` ignores an Add re-trigger for 600 ms;
+    the picker rows ignore clicks arriving less than 600 ms after the dialog
+    popped up (the second click of a double click lands on the dialog that
+    just covered the button), so a double click followed by one deliberate
+    row click adds exactly one app; and `openCurrentPageSettings()` in
+    `Main.qml` debounces the settings push the same way. Verified on desktop
+    (XTEST sequences: double click Add then pick one row adds exactly one
+    app; double click gear pushes one page; trash deletes exactly its row;
+    long press on a row toggles the drag mode). Not verified on a device.
 
 ## 3. Portability and framework compliance
 

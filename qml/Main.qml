@@ -433,11 +433,21 @@ MainView {
                 || settingsComponent.status === Component.Loading
     }
 
+    // Debounce of the settings pushes. On desktop a double click of a gear
+    // (or a second click landing while the page animates in) used to push
+    // the same settings page twice: the copy underneath stays in the stack
+    // and every later back step shows a settings page again.
+    property real lastPageSettingsPushMs: 0
+
     function openCurrentPageSettings() {
         var page = currentPage()
         var url = currentPageSettingsUrl()
         if (!page || url === "")
             return
+        var now = Date.now()
+        if (now - launchermodular.lastPageSettingsPushMs < 600)
+            return
+        launchermodular.lastPageSettingsPushMs = now
         pageStack.push(Qt.resolvedUrl(url),
                        { pageIndex: displayToReal(view.currentIndex),
                          pageName: page.name, pageUid: page.uid })
