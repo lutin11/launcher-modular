@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE tv SYSTEM "xmltv.dtd"><tv generator-info-name="www.matthuisman.nz" generated-ts="1797459778">
+<channel id="673247127d5da5000817b4d6">
+    <display-name>Pluto TV Trending Now</display-name>
+    <icon src="https://images.pluto.tv/channels/673247127d5da5000817b4d6/colorLogoPNG_1732662634386.png"/>
+  </channel>
+<channel id="5ba3fb9c4b078e0f37ad34e8">
+    <display-name>Pluto TV Spotlight</display-name>
+    <icon src="https://images.pluto.tv/channels/5ba3fb9c4b078e0f37ad34e8/colorLogoPNG.png"/>
+  </channel>
+<channel id="68fbf8101d26140175db8b58">
+    <display-name>Pluto TV Franchise Favorites</display-name>
+    <icon src="https://images.pluto.tv/channels/68fbf8101d26140175db8b58/colorLogoPNG_1762383685562.png"/>
+  </channel>
+<programme channel="5ba3fb9c4b078e0f37ad34e8" start="20261216194500 +0000" stop="20261216224500 +0000">
+    <title>Kill Bill: Volume 2</title>
+    <episode-num system="original-air-date">20040322000000 +0000</episode-num>
+    <desc>Writer-director Quentin Tarantino completes the quest for revenge started in KILL BILL: VOL. 1. The Bride (Uma Thurman) crosses the final names off her death list in KILL BILL: VOL. 2.</desc>
+    <icon src="https://images.pluto.tv/episodes/68dab13ce466f791b5add3a9/poster_1791595183627.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20040322</date>
+    <series-id system="pluto">68dab13be466f791b5add384</series-id>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5ba3fb9c4b078e0f37ad34e8" start="20261216224500 +0000" stop="20261217010000 +0000">
+    <title>Magic Mike</title>
+    <episode-num system="original-air-date">20120629000000 +0000</episode-num>
+    <desc>Channing Tatum plays Magic Mike, a womanizing hustler with an entrepreneurial spirit who makes his living on the stage. When he takes on a protégé, he finds himself falling for the newcomer's sister—and questioning his life choices.</desc>
+    <icon src="https://images.pluto.tv/episodes/6b05e18ee94c65a6a1da884f/poster_1796685148829.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20120629</date>
+    <series-id system="pluto">6b05e18ee94c65a6a1da882a</series-id>
+    <category>Romance</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5ba3fb9c4b078e0f37ad34e8" start="20261217010000 +0000" stop="20261217033000 +0000">
+    <title>Magic Mike XXL</title>
+    <episode-num system="original-air-date">20150701000000 +0000</episode-num>
+    <desc>Channing Tatum rocks the stage once more. Three years after Magic Mike bowed out of the stripper life, his remaining crew is ready to throw in the towel with one last blow-out performance—and Magic Mike is sharing the spotlight!</desc>
+    <icon src="https://images.pluto.tv/episodes/6b05e2eb8083513e9e988504/poster_1795547931995.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20150701</date>
+    <series-id system="pluto">6b05e2ea8083513e9e9884df</series-id>
+    <category>Romance</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5ba3fb9c4b078e0f37ad34e8" start="20261217033000 +0000" stop="20261217054500 +0000">
+    <title>300: Rise of an Empire</title>
+    <episode-num system="original-air-date">20140307000000 +0000</episode-num>
+    <desc>300: Rise of an Empire, told in the breathtaking visual style of the blockbuster 300, is a new chapter of the epic saga, which takes the action to a new battlefield—the sea.</desc>
+    <icon src="https://images.pluto.tv/episodes/6b05e032b21bb5ab02602aa5/poster_1795554721341.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20140307</date>
+    <series-id system="pluto">6b05e031b21bb5ab02602a81</series-id>
+    <category>Adventure</category>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5ba3fb9c4b078e0f37ad34e8" start="20261217054500 +0000" stop="20261217080000 +0000">
+    <title>Snakes on a Plane</title>
+    <episode-num system="original-air-date">20060818000000 +0000</episode-num>
+    <desc>When hundreds of venomous snakes invade an ill-fated trans-Pacific flight in this action horror extravaganza, it's up to Samuel L. Jackson to thwart the scheme of an assassin to eliminate a key witness -- and kick some serpentine asps!</desc>
+    <icon src="https://images.pluto.tv/episodes/6ae4f47c7102b85b82a76a8b/poster_1793389693582.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20060818</date>
+    <series-id system="pluto">6ae4f47c7102b85b82a76a67</series-id>
+    <category>Adventure</category>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5ba3fb9c4b078e0f37ad34e8" start="20261217080000 +0000" stop="20261217101500 +0000">
+    <title>Deep Blue Sea</title>
+    <episode-num system="original-air-date">19990728000000 +0000</episode-num>
+    <desc>One of nature's most perfect killing machines has been re-engineered as something smarter, faster, and deadlier. When things go wrong, the aquatic killing machines begin hunting their creators, who are alone and adrift on the Deep Blue Sea.</desc>
+    <icon src="https://images.pluto.tv/episodes/61818ab584bc46001a39dda5/poster_1793292482969.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>19990728</date>
+    <series-id system="pluto">61818ab284bc46001a39dd9e</series-id>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5ba3fb9c4b078e0f37ad34e8" start="20261217101500 +0000" stop="20261217140000 +0000">
+    <title>The Godfather</title>
+    <episode-num system="original-air-date">19720315000000 +0000</episode-num>
+    <desc>A chilling portrait of the Corleone family's rise and near fall from power in America, along with the story of the Sicilian clan's ugly crime business in which they are engaged.</desc>
+    <icon src="https://images.pluto.tv/episodes/6137ee7dc79f030013e056d0/poster_1791417602317.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>19720315</date>
+    <series-id system="pluto">6137ee7bc79f030013e056c9</series-id>
+    <category>Crime</category>
+    <category>Drama</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5ba3fb9c4b078e0f37ad34e8" start="20261217140000 +0000" stop="20261217160000 +0000">
+    <title>The Outer Threat</title>
+    <episode-num system="original-air-date">20260710000000 +0000</episode-num>
+    <desc>An astrophysicist's alien discovery forces him and his family to flee their home, chased by a mysterious pursuer. Their escape tests the limits between cosmic truth and paranoia.</desc>
+    <icon src="https://images.pluto.tv/episodes/6a6129b2fb2bd7ef085dc332/poster_1791331203358.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20260710</date>
+    <series-id system="pluto">6a6129b1fb2bd7ef085dc30d</series-id>
+    <category>Movie</category>
+    <category>Science fiction</category>
+  </programme>
+<programme channel="673247127d5da5000817b4d6" start="20261216200000 +0000" stop="20261216224500 +0000">
+    <title>Mrs. Doubtfire</title>
+    <episode-num system="original-air-date">19931124000000 +0000</episode-num>
+    <desc>An eccentric dad dresses as a British nanny to care for his kids at their mother's home.</desc>
+    <icon src="https://images.pluto.tv/episodes/6736ab272678a50014a48236/poster_1793374923385.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>19931124</date>
+    <series-id system="pluto">6736ab232678a50014a48211</series-id>
+    <category>Screwball</category>
+    <category>Comedy</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="673247127d5da5000817b4d6" start="20261216224500 +0000" stop="20261217004500 +0000">
+    <title>Jingle All the Way</title>
+    <episode-num system="original-air-date">19961122000000 +0000</episode-num>
+    <desc>A father's Christmas Eve turns into a madcap scramble to find a much-sought-after toy for his son.</desc>
+    <icon src="https://images.pluto.tv/episodes/6925bd6982c5f9296d6fa0b8/poster_1794849251977.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>19961122</date>
+    <series-id system="pluto">6925bd6882c5f9296d6fa093</series-id>
+    <category>Comedy</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="673247127d5da5000817b4d6" start="20261217004500 +0000" stop="20261217030000 +0000">
+    <title>Father of the Bride</title>
+    <episode-num system="original-air-date">19911220000000 +0000</episode-num>
+    <desc>Steve Martin turns in a heartwarming and hilarious performance.</desc>
+    <icon src="https://images.pluto.tv/episodes/6ad919c4a586c4b3c9644a73/poster_1796339565662.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>19911220</date>
+    <series-id system="pluto">6ad919c3a586c4b3c9644a4d</series-id>
+    <category>Comedy</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="673247127d5da5000817b4d6" start="20261217030000 +0000" stop="20261217054500 +0000">
+    <title>Mrs. Doubtfire</title>
+    <episode-num system="original-air-date">19931124000000 +0000</episode-num>
+    <desc>An eccentric dad dresses as a British nanny to care for his kids at their mother's home.</desc>
+    <icon src="https://images.pluto.tv/episodes/6736ab272678a50014a48236/poster_1793374923385.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>19931124</date>
+    <series-id system="pluto">6736ab232678a50014a48211</series-id>
+    <category>Screwball</category>
+    <category>Comedy</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="673247127d5da5000817b4d6" start="20261217054500 +0000" stop="20261217074500 +0000">
+    <title>Jingle All the Way</title>
+    <episode-num system="original-air-date">19961122000000 +0000</episode-num>
+    <desc>A father's Christmas Eve turns into a madcap scramble to find a much-sought-after toy for his son.</desc>
+    <icon src="https://images.pluto.tv/episodes/6925bd6982c5f9296d6fa0b8/poster_1794849251977.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>19961122</date>
+    <series-id system="pluto">6925bd6882c5f9296d6fa093</series-id>
+    <category>Comedy</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="673247127d5da5000817b4d6" start="20261217074500 +0000" stop="20261217094500 +0000">
+    <title>First Blood</title>
+    <episode-num system="original-air-date">19821022000000 +0000</episode-num>
+    <desc>A soft-spoken Vietnam vet drifts into a small town looking for no trouble, but finds it in the form of a psychotic local sheriff who finds pleasure in hating him for no reason.</desc>
+    <icon src="https://images.pluto.tv/episodes/654a4b563e6938001ade0cca/poster_1791402482106.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>19821022</date>
+    <series-id system="pluto">654a4b533e6938001ade0ca7</series-id>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="673247127d5da5000817b4d6" start="20261217094500 +0000" stop="20261217114500 +0000">
+    <title>Rambo: First Blood Part II</title>
+    <episode-num system="original-air-date">19850522000000 +0000</episode-num>
+    <desc>John Rambo is sent on an assignment back to Southeast Asia to uncover evidence of still missing POWs, and ends up with his hands full when he comes up against Vietnamese soldiers still guarding the camps.</desc>
+    <icon src="https://images.pluto.tv/episodes/654a4885939c4b001a54d842/poster_1791412922121.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>19850522</date>
+    <series-id system="pluto">654a4882939c4b001a54d81e</series-id>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="673247127d5da5000817b4d6" start="20261217114500 +0000" stop="20261217140000 +0000">
+    <title>Rambo III</title>
+    <episode-num system="original-air-date">19880525000000 +0000</episode-num>
+    <desc>Rambo refuses to join his friend and former mentor, Colonel Trautman, on a mission to Afghanistan. The mission fails, and Russian troops capture Trautman. Now Rambo must infiltrate the Russian fortress to save his only friend.</desc>
+    <icon src="https://images.pluto.tv/episodes/654aa558e2a2d8001a50139a/poster_1791412941192.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>19880525</date>
+    <series-id system="pluto">654aa557e2a2d8001a501377</series-id>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="673247127d5da5000817b4d6" start="20261217140000 +0000" stop="20261217160000 +0000">
+    <title>Commando (1985)</title>
+    <episode-num system="original-air-date">00010101000000 +0000</episode-num>
+    <desc>An ex-commando is pressed back into service when his daughter is kidnapped.</desc>
+    <icon src="https://images.pluto.tv/episodes/6ad90a49a815742894ececd6/poster_1792608844744.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>00010101</date>
+    <series-id system="pluto">6ad90a48a815742894ececb2</series-id>
+    <category>Adventure</category>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="68fbf8101d26140175db8b58" start="20261216220000 +0000" stop="20261217013000 +0000">
+    <title>Mission: Impossible - Dead Reckoning</title>
+    <episode-num system="original-air-date">20230712000000 +0000</episode-num>
+    <desc>Ethan Hunt (Tom Cruise) and his IMF team embark on their most dangerous mission yet: To track down a terrifying new weapon that threatens all of humanity before it falls into the hands of a mysterious, all-powerful enemy.</desc>
+    <icon src="https://images.pluto.tv/episodes/6adf63ee7102b85b82209aa6/poster_1793830706022.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20230712</date>
+    <series-id system="pluto">6adf63ed7102b85b82209a80</series-id>
+    <category>Adventure</category>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="68fbf8101d26140175db8b58" start="20261217013000 +0000" stop="20261217043000 +0000">
+    <title>Mission: Impossible - Ghost Protocol</title>
+    <episode-num system="original-air-date">20111216000000 +0000</episode-num>
+    <desc>Agent Ethan Hunt and his elite team go underground after a bombing implicates them as terrorists. While trying to clear their name, the team uncovers a plot to start a nuclear war.</desc>
+    <icon src="https://images.pluto.tv/episodes/6254c85687cec40013564698/poster_1794251167919.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20111216</date>
+    <series-id system="pluto">6254c81a87cec40013564690</series-id>
+    <category>Action</category>
+    <category>Espionage Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="68fbf8101d26140175db8b58" start="20261217043000 +0000" stop="20261217071500 +0000">
+    <title>Mission: Impossible - Rogue Nation</title>
+    <episode-num system="original-air-date">20180224000000 +0000</episode-num>
+    <desc>Ethan and team take on their most impossible mission yet, eradicating the Syndicate - an International rogue organization as highly skilled as they are, committed to destroying the IMF.</desc>
+    <icon src="https://images.pluto.tv/episodes/680a1f52a21058b98f863512/poster_1785760201460.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20180224</date>
+    <series-id system="pluto">680a1f50a21058b98f8634ec</series-id>
+    <category>Action</category>
+    <category>Espionage Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="68fbf8101d26140175db8b58" start="20261217071500 +0000" stop="20261217104500 +0000">
+    <title>Mission: Impossible - Dead Reckoning</title>
+    <episode-num system="original-air-date">20230712000000 +0000</episode-num>
+    <desc>Ethan Hunt (Tom Cruise) and his IMF team embark on their most dangerous mission yet: To track down a terrifying new weapon that threatens all of humanity before it falls into the hands of a mysterious, all-powerful enemy.</desc>
+    <icon src="https://images.pluto.tv/episodes/6adf63ee7102b85b82209aa6/poster_1793830706022.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20230712</date>
+    <series-id system="pluto">6adf63ed7102b85b82209a80</series-id>
+    <category>Adventure</category>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="68fbf8101d26140175db8b58" start="20261217104500 +0000" stop="20261217134500 +0000">
+    <title>Mission: Impossible - Ghost Protocol</title>
+    <episode-num system="original-air-date">20111216000000 +0000</episode-num>
+    <desc>Agent Ethan Hunt and his elite team go underground after a bombing implicates them as terrorists. While trying to clear their name, the team uncovers a plot to start a nuclear war.</desc>
+    <icon src="https://images.pluto.tv/episodes/6254c85687cec40013564698/poster_1794251167919.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20111216</date>
+    <series-id system="pluto">6254c81a87cec40013564690</series-id>
+    <category>Action</category>
+    <category>Espionage Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="68fbf8101d26140175db8b58" start="20261217134500 +0000" stop="20261217163000 +0000">
+    <title>Mission: Impossible - Rogue Nation</title>
+    <episode-num system="original-air-date">20180224000000 +0000</episode-num>
+    <desc>Ethan and team take on their most impossible mission yet, eradicating the Syndicate - an International rogue organization as highly skilled as they are, committed to destroying the IMF.</desc>
+    <icon src="https://images.pluto.tv/episodes/680a1f52a21058b98f863512/poster_1785760201460.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20180224</date>
+    <series-id system="pluto">680a1f50a21058b98f8634ec</series-id>
+    <category>Action</category>
+    <category>Espionage Action</category>
+    <category>Movie</category>
+  </programme>
+</tv>

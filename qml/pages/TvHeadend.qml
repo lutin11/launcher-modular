@@ -55,7 +55,9 @@ Item {
     property var selectedProgram: null
     property var selectedChannel: null
 
-    readonly property real channelColumnWidth: units.gu(9)
+    // Icône au-dessus du nom : la colonne descend de gu(9) à gu(6) sans
+    // réduire la largeur du nom (≈ 5,4 gu), la grille gagne 3 gu.
+    readonly property real channelColumnWidth: units.gu(6)
     readonly property real hourWidth: units.gu(9)
     readonly property real rowHeight: units.gu(6)
     readonly property real headerHeight: units.gu(4)
@@ -536,22 +538,28 @@ Item {
                     Item {
                         width: parent.width
                         height: tvheadend.rowHeight
-                        // Icône de la chaîne quand le serveur la fournit.
-                        Image {
-                            id: tvhChannelIcon
-                            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                            width: visible ? units.gu(2.5) : 0
-                            height: units.gu(2.5)
-                            fillMode: Image.PreserveAspectFit
-                            source: tvheadend.iconUrl(modelData.icon)
-                            visible: status === Image.Ready
-                        }
-                        Label {
-                            anchors { left: tvhChannelIcon.right; right: parent.right; leftMargin: units.gu(0.5); rightMargin: units.gu(0.5); verticalCenter: parent.verticalCenter }
-                            text: (modelData.number ? modelData.number + " " : "") + modelData.name
-                            color: launchermodular.settings.textColor
-                            elide: Text.ElideRight
-                            font.pixelSize: units.gu(1.5)
+                        // Icône de la chaîne au-dessus du nom : la colonne
+                        // reste étroite au profit de la grille.
+                        Column {
+                            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                            spacing: units.gu(0.2)
+                            Image {
+                                id: tvhChannelIcon
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: visible ? units.gu(2.5) : 0
+                                height: units.gu(2.5)
+                                fillMode: Image.PreserveAspectFit
+                                source: tvheadend.iconUrl(modelData.icon)
+                                visible: status === Image.Ready
+                            }
+                            Label {
+                                anchors { left: parent.left; right: parent.right; leftMargin: units.gu(0.3); rightMargin: units.gu(0.3) }
+                                horizontalAlignment: Text.AlignHCenter
+                                text: (modelData.number ? modelData.number + " " : "") + modelData.name
+                                color: launchermodular.settings.textColor
+                                elide: Text.ElideRight
+                                font.pixelSize: units.gu(1.5)
+                            }
                         }
                     }
                 }

@@ -70,7 +70,9 @@ Item {
     // le trait "maintenant" et met en évidence les programmes en cours.
     property real nowTime: 0
 
-    readonly property real channelColumnWidth: units.gu(9)
+    // Icône au-dessus du nom : la colonne descend de gu(9) à gu(6) sans
+    // réduire la largeur du nom (≈ 5,4 gu), la grille gagne 3 gu.
+    readonly property real channelColumnWidth: units.gu(6)
     readonly property real hourWidth: units.gu(9)
     readonly property real rowHeight: units.gu(6)
     readonly property real headerHeight: units.gu(4)
@@ -196,9 +198,10 @@ Item {
     // filtered copy built by XmltvHelper (small), or the unfiltered cache
     // when filtering failed (see onSlimFinished).
     function requestWindow() {
-        if (slimFailed || !XmltvHelper.hasCache(xmltvUrl, 0)) {
-            if (XmltvHelper.hasCache(xmltvUrl, 0))
-                setXmltvSource(XmltvHelper.cachedUrl(xmltvUrl))
+        if (!XmltvHelper.hasCache(xmltvUrl, 0))
+            return // downloadXmltv() is running and calls this back on success
+        if (slimFailed) {
+            setXmltvSource(XmltvHelper.cachedUrl(xmltvUrl))
             return
         }
         xmltvRequestCounter++
@@ -787,25 +790,30 @@ Item {
                     Item {
                         width: parent.width
                         height: tvGuide.rowHeight
-                        // Icône de la chaîne quand elle existe (logo M3U
-                        // tvg-logo ou icône XMLTV, voir rebuild()).
-                        Image {
-                            id: guideChannelIcon
-                            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                            width: visible ? units.gu(2.5) : 0
-                            height: units.gu(2.5)
-                            fillMode: Image.PreserveAspectFit
-                            source: tvGuide.iconUrl(modelData.icon)
-                            // Une icône distante peut être absente ou ne pas
-                            // charger : on laisse alors toute la place au nom.
-                            visible: status === Image.Ready
-                        }
-                        Label {
-                            anchors { left: guideChannelIcon.right; right: parent.right; leftMargin: units.gu(0.5); rightMargin: units.gu(0.5); verticalCenter: parent.verticalCenter }
-                            text: (modelData.number ? modelData.number + " " : "") + modelData.name
-                            color: launchermodular.settings.textColor
-                            elide: Text.ElideRight
-                            font.pixelSize: units.gu(1.5)
+                        // Icône de la chaîne au-dessus du nom : la colonne
+                        // reste étroite au profit de la grille.
+                        Column {
+                            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                            spacing: units.gu(0.2)
+                            Image {
+                                id: guideChannelIcon
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: visible ? units.gu(2.5) : 0
+                                height: units.gu(2.5)
+                                fillMode: Image.PreserveAspectFit
+                                source: tvGuide.iconUrl(modelData.icon)
+                                // Une icône distante peut être absente ou ne pas
+                                // charger : seul le nom reste, centré.
+                                visible: status === Image.Ready
+                            }
+                            Label {
+                                anchors { left: parent.left; right: parent.right; leftMargin: units.gu(0.3); rightMargin: units.gu(0.3) }
+                                horizontalAlignment: Text.AlignHCenter
+                                text: (modelData.number ? modelData.number + " " : "") + modelData.name
+                                color: launchermodular.settings.textColor
+                                elide: Text.ElideRight
+                                font.pixelSize: units.gu(1.5)
+                            }
                         }
                     }
                 }

@@ -1,0 +1,331 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE tv SYSTEM "xmltv.dtd"><tv generator-info-name="www.matthuisman.nz" generated-ts="1797459974">
+<channel id="5dcde437229eff00091b6c30">
+    <display-name>Pluto TV Cine Estelar</display-name>
+    <icon src="https://images.pluto.tv/channels/5dcde437229eff00091b6c30/colorLogoPNG_1796073993642.png"/>
+  </channel>
+<channel id="5dcb62e63d4d8f0009f36881">
+    <display-name>Pluto TV Cine Acción</display-name>
+    <icon src="https://images.pluto.tv/channels/5dcb62e63d4d8f0009f36881/colorLogoPNG_1797373848954.png"/>
+  </channel>
+<channel id="5e972a21ad709d00074195ba">
+    <display-name>Estrellas de Acción</display-name>
+    <icon src="https://images.pluto.tv/channels/5e972a21ad709d00074195ba/colorLogoPNG.png"/>
+  </channel>
+<programme channel="5dcb62e63d4d8f0009f36881" start="20261216212200 +0000" stop="20261216221600 +0000">
+    <title>El Asalto</title>
+    <episode-num system="onscreen">S01E01</episode-num>
+    <episode-num system="pluto">63ce8bdde8fb16001a923f2c</episode-num>
+    <episode-num system="original-air-date">20130826000000 +0000</episode-num>
+    <desc>Un robo a un banco entrelaza las vidas del director de la sucursal, un restaurador, una joven policía embarazada, un policía veterano, y una docena de personas. Vivirán varias horas en compañía de cuatro ladrones con perfiles muy diferentes.</desc>
+    <icon src="https://images.pluto.tv/series/63ce8bdbe8fb16001a923f0d/tile.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=900&amp;q=75&amp;w=900"/>
+    <date>20130826</date>
+    <series-id system="pluto">63ce8bdbe8fb16001a923f0d</series-id>
+    <sub-title>Episodio 1</sub-title>
+    <category>Series</category>
+    <category>Action</category>
+  </programme>
+<programme channel="5dcb62e63d4d8f0009f36881" start="20261216221600 +0000" stop="20261216231200 +0000">
+    <title>El Asalto</title>
+    <episode-num system="onscreen">S01E02</episode-num>
+    <episode-num system="pluto">63ce91795b7902001410962b</episode-num>
+    <episode-num system="original-air-date">00010101000000 +0000</episode-num>
+    <desc>Una joven policía, da suministros a los rehenes, uno de los cuatro ladrones está enfermo y necesita insulina. El Comisionado acepta darle una dosis a cambio de un rehén. En el sótano, dos cómplices perforan una pared que da acceso a la bóveda.</desc>
+    <icon src="https://images.pluto.tv/series/63ce8bdbe8fb16001a923f0d/tile.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=900&amp;q=75&amp;w=900"/>
+    <date>00010101</date>
+    <series-id system="pluto">63ce8bdbe8fb16001a923f0d</series-id>
+    <sub-title>Episodio 2</sub-title>
+    <category>Series</category>
+    <category>Action</category>
+  </programme>
+<programme channel="5dcb62e63d4d8f0009f36881" start="20261216231200 +0000" stop="20261217000900 +0000">
+    <title>El Asalto</title>
+    <episode-num system="onscreen">S01E03</episode-num>
+    <episode-num system="pluto">63ce8ea9f97d0100130ee8f6</episode-num>
+    <episode-num system="original-air-date">00010101000000 +0000</episode-num>
+    <desc>Alex accede a la bóveda, y a un botín de ocho millones de euros. Los rehenes siguen atados con sus ojos vendados. Los ladrones se preparan para evacuar el banco a través de los sótanos.</desc>
+    <icon src="https://images.pluto.tv/series/63ce8bdbe8fb16001a923f0d/tile.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=900&amp;q=75&amp;w=900"/>
+    <date>00010101</date>
+    <series-id system="pluto">63ce8bdbe8fb16001a923f0d</series-id>
+    <sub-title>Episodio 3</sub-title>
+    <category>Series</category>
+    <category>Action</category>
+  </programme>
+<programme channel="5dcb62e63d4d8f0009f36881" start="20261217000900 +0000" stop="20261217020500 +0000">
+    <title>Los verdugos de la mafia</title>
+    <episode-num system="original-air-date">20020723000000 +0000</episode-num>
+    <desc>Pally LeMarr, un duro policía de Boston, que se ve obligado a retirarse, es involuntariamente convertido en criminal por su hermano, Ray.</desc>
+    <icon src="https://images.pluto.tv/episodes/5e851407141aba001ac4fa47/poster.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20020723</date>
+    <series-id system="pluto">5e851406141aba001ac4fa41</series-id>
+    <category>Movie</category>
+    <category>Drama</category>
+  </programme>
+<programme channel="5dcb62e63d4d8f0009f36881" start="20261217020500 +0000" stop="20261217034100 +0000">
+    <title>Operación Overlord</title>
+    <episode-num system="original-air-date">20211005000000 +0000</episode-num>
+    <desc>Una semana antes de asaltar las playas de Normandía, dos soldados estadounidenses se infiltran en un complejo abandonado para rescatar a un prisionero de guerra de las garras del régimen nazi.</desc>
+    <icon src="https://images.pluto.tv/episodes/627c0a1255812e0013edde9f/poster_1769453641885.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20211005</date>
+    <series-id system="pluto">627c0a0d55812e0013edde98</series-id>
+    <category>Military &amp; War Action</category>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5dcb62e63d4d8f0009f36881" start="20261217034100 +0000" stop="20261217055000 +0000">
+    <title>In Time</title>
+    <episode-num system="original-air-date">00010101000000 +0000</episode-num>
+    <desc>En un futuro en que la gente deja de envejecer a los 25 años, el dinero puede comprar la juventud inmortal.</desc>
+    <icon src="https://images.pluto.tv/episodes/68f2a74fd70c07ace8dde53e/poster_1760747178748.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>00010101</date>
+    <series-id system="pluto">68f2a74ed70c07ace8dde51f</series-id>
+    <category>Fantasy</category>
+    <category>Movie</category>
+    <category>Science fiction</category>
+  </programme>
+<programme channel="5dcb62e63d4d8f0009f36881" start="20261217055000 +0000" stop="20261217073400 +0000">
+    <title>Jumper</title>
+    <episode-num system="original-air-date">20080214000000 +0000</episode-num>
+    <desc>David Rice es un Jumper, una anomalía genética con el poder de teletransportarse instantáneamente a cualquier lugar del mundo y descubre que existen otros como él.</desc>
+    <icon src="https://images.pluto.tv/episodes/6ace3acbed186c2c858463a4/poster_1791900365055.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20080214</date>
+    <series-id system="pluto">6ace3acaed186c2c85846384</series-id>
+    <category>Adventure</category>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5dcb62e63d4d8f0009f36881" start="20261217073400 +0000" stop="20261217091400 +0000">
+    <title>IP Man – El Maestro Del Kung Fu</title>
+    <episode-num system="original-air-date">20191223000000 +0000</episode-num>
+    <desc>El legendario maestro de artes marciales Ip Man trabaja como capitán de la policía local y es acusado del asesinato de un gángster local. En busca de venganza, la hija del criminal comienza a perseguir a Ip Man.</desc>
+    <icon src="https://images.pluto.tv/episodes/6811194103a2ab14da84f075/poster_1790879765470.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20191223</date>
+    <series-id system="pluto">6811194003a2ab14da84f053</series-id>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5dcb62e63d4d8f0009f36881" start="20261217091400 +0000" stop="20261217112200 +0000">
+    <title>The Sentinel</title>
+    <episode-num system="original-air-date">20060318000000 +0000</episode-num>
+    <desc>Un agente es culpado injustamente por planear el asesinato del presidente.</desc>
+    <icon src="https://images.pluto.tv/episodes/6925d821232b4e31aa3595e7/poster_1764098249320.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20060318</date>
+    <series-id system="pluto">6925d820232b4e31aa3595c7</series-id>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5dcb62e63d4d8f0009f36881" start="20261217112200 +0000" stop="20261217133100 +0000">
+    <title>Street Kings</title>
+    <episode-num system="original-air-date">00010101000000 +0000</episode-num>
+    <desc>Un veterano de LAPD debe ir en contra de la cultura policial de la que formó parte toda su carrera.</desc>
+    <icon src="https://images.pluto.tv/episodes/6925d6bc270d239ba3b432bf/poster_1764087489196.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>00010101</date>
+    <series-id system="pluto">6925d6bb270d239ba3b432a0</series-id>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5dcb62e63d4d8f0009f36881" start="20261217133100 +0000" stop="20261217151200 +0000">
+    <title>Un Hombre Común</title>
+    <episode-num system="original-air-date">19691231000000 +0000</episode-num>
+    <desc>Un hombre misterioso (Ben Kingsley) lanza bombas en todo Colombo, Sri Lanka y amenaza con detonar los explosivos si el gobierno no libera a cuatro terroristas encarcelados. La situación se complica aún más cuando se llama a la Policía.</desc>
+    <icon src="https://images.pluto.tv/episodes/5f7b8795e4b56900138b7f46/poster_1769630041808.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>19691231</date>
+    <series-id system="pluto">5f7b8793e4b56900138b7f40</series-id>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5dcde437229eff00091b6c30" start="20261216195300 +0000" stop="20261216220100 +0000">
+    <title>The Sentinel</title>
+    <episode-num system="original-air-date">20060318000000 +0000</episode-num>
+    <desc>Un agente es culpado injustamente por planear el asesinato del presidente.</desc>
+    <icon src="https://images.pluto.tv/episodes/6925d821232b4e31aa3595e7/poster_1764098249320.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20060318</date>
+    <series-id system="pluto">6925d820232b4e31aa3595c7</series-id>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5dcde437229eff00091b6c30" start="20261216220100 +0000" stop="20261216235700 +0000">
+    <title>Rescate Sangriento</title>
+    <episode-num system="original-air-date">20090519000000 +0000</episode-num>
+    <desc>Un ganster ruso retirado, actualmente escritor de novelas, es tentado a volver a la vida criminal cuando descubre que su hija va a casarse con el hijo de su enemigo.</desc>
+    <icon src="https://images.pluto.tv/episodes/60c8abc436537d001332099c/poster_1777921921636.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20090519</date>
+    <series-id system="pluto">60c8abc336537d0013320996</series-id>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5dcde437229eff00091b6c30" start="20261216235700 +0000" stop="20261217015400 +0000">
+    <title>El Guardaespaldas 2</title>
+    <episode-num system="original-air-date">20100101000000 +0000</episode-num>
+    <desc>Tras salir de la cárcel, un criminal del sur de Londres intenta olvidar su pasado y cambiar de vida; se convierte entonces en el protector de una joven actriz que tiene ciertos problemas.</desc>
+    <icon src="https://images.pluto.tv/episodes/604b91d7b2b870001a05ee96/poster_1769455805520.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20100101</date>
+    <series-id system="pluto">604b91d5b2b870001a05ee90</series-id>
+    <category>Crime</category>
+    <category>Drama</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5dcde437229eff00091b6c30" start="20261217015400 +0000" stop="20261217035400 +0000">
+    <title>El Maquinista</title>
+    <episode-num system="original-air-date">20041022000000 +0000</episode-num>
+    <desc>Hace un año que Trevor no puede dormir. Cuando empiezan a aparecer notas en su casa y sus alucinaciones causan un accidente, tratará de descubrir si hay un complot para enloquecerlo, o si su cansancio le ha hecho perder la razón.</desc>
+    <icon src="https://images.pluto.tv/episodes/62fcf803362313001aa9cf51/poster.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20041022</date>
+    <series-id system="pluto">62fcf7c9362313001aa9cf4a</series-id>
+    <category>Crime</category>
+    <category>Drama</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5dcde437229eff00091b6c30" start="20261217035400 +0000" stop="20261217060300 +0000">
+    <title>Street Kings</title>
+    <episode-num system="original-air-date">00010101000000 +0000</episode-num>
+    <desc>Un veterano de LAPD debe ir en contra de la cultura policial de la que formó parte toda su carrera.</desc>
+    <icon src="https://images.pluto.tv/episodes/6925d6bc270d239ba3b432bf/poster_1764087489196.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>00010101</date>
+    <series-id system="pluto">6925d6bb270d239ba3b432a0</series-id>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5dcde437229eff00091b6c30" start="20261217060300 +0000" stop="20261217081100 +0000">
+    <title>The Sentinel</title>
+    <episode-num system="original-air-date">20060318000000 +0000</episode-num>
+    <desc>Un agente es culpado injustamente por planear el asesinato del presidente.</desc>
+    <icon src="https://images.pluto.tv/episodes/6925d821232b4e31aa3595e7/poster_1764098249320.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20060318</date>
+    <series-id system="pluto">6925d820232b4e31aa3595c7</series-id>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5dcde437229eff00091b6c30" start="20261217081100 +0000" stop="20261217100400 +0000">
+    <title>12 horas (Gone)</title>
+    <episode-num system="original-air-date">20120224000000 +0000</episode-num>
+    <desc>Amanda Seyfried (El precio del mañana, La chica de la capa roja) interpreta este intenso thriller acerca de una joven desesperada que, tras ser ignorada por la policía, debe salir a buscar al asesino serial que ella cree secuestró a su hermana menor.</desc>
+    <icon src="https://images.pluto.tv/episodes/66c4acaa6134930013082fd9/poster_1776978393803.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20120224</date>
+    <series-id system="pluto">66c4aca96134930013082fb9</series-id>
+    <category>Thriller</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5dcde437229eff00091b6c30" start="20261217100400 +0000" stop="20261217121800 +0000">
+    <title>Runaway Jury</title>
+    <episode-num system="original-air-date">20031009000000 +0000</episode-num>
+    <desc>Un miembro jurado se une a un "asesor" que trata de manipular el juicio</desc>
+    <icon src="https://images.pluto.tv/episodes/6925d5518e21e6575a55beab/poster_1764087129131.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20031009</date>
+    <series-id system="pluto">6925d5508e21e6575a55be8b</series-id>
+    <category>Thriller</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5dcde437229eff00091b6c30" start="20261217121800 +0000" stop="20261217140700 +0000">
+    <title>Runner, Runner</title>
+    <episode-num system="original-air-date">00010101000000 +0000</episode-num>
+    <desc>Richie cree que lo estafaron,  va a Costa Rica para enfrentar a un magnate.</desc>
+    <icon src="https://images.pluto.tv/episodes/690369c6d2a007fabafe8e6d/poster_1761849843786.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>00010101</date>
+    <series-id system="pluto">690369c5d2a007fabafe8e4d</series-id>
+    <category>Thriller</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5dcde437229eff00091b6c30" start="20261217140700 +0000" stop="20261217161300 +0000">
+    <title>Temple Suicida</title>
+    <episode-num system="original-air-date">19980417000000 +0000</episode-num>
+    <desc>Un grupo de niños ricos secuestran a un jefe de la mafia retirado para obligarlo a ayudar a salvar a la hermana secuestrada de uno de ellos.</desc>
+    <icon src="https://images.pluto.tv/episodes/5ecd163793132e001aa916fa/poster.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>19980417</date>
+    <series-id system="pluto">5ecd163693132e001aa916f2</series-id>
+    <category>Thriller</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5e972a21ad709d00074195ba" start="20261216211000 +0000" stop="20261216230100 +0000">
+    <title>Peligro en la montaña</title>
+    <episode-num system="original-air-date">00010101000000 +0000</episode-num>
+    <desc>Joe Braven es un humilde leñador que vive en la frontera de los Estados Unidos. Cuando es asaltado por un grupo de traficantes de drogas en la recluida cabaña donde vive, hará todo lo que puede para proteger a su familia.</desc>
+    <icon src="https://images.pluto.tv/episodes/5f7b879be4b56900138b7fba/poster_1769630403085.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>00010101</date>
+    <series-id system="pluto">5f7b8799e4b56900138b7fb4</series-id>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5e972a21ad709d00074195ba" start="20261216230100 +0000" stop="20261217005700 +0000">
+    <title>En el juego del Asesino</title>
+    <episode-num system="original-air-date">00010101000000 +0000</episode-num>
+    <desc>La policía detiene a un psicópata al que se le relaciona con múltiples raptos y asesinatos de mujeres, pero su captura será solo el principio de una cuenta atrás en busca de sus víctimas</desc>
+    <icon src="https://images.pluto.tv/episodes/64df84a1e675cb001311b90d/poster_1777997162682.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>00010101</date>
+    <series-id system="pluto">64df84a0e675cb001311b8ef</series-id>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5e972a21ad709d00074195ba" start="20261217005700 +0000" stop="20261217032900 +0000">
+    <title>Zona de miedo</title>
+    <episode-num system="original-air-date">20080101000000 +0000</episode-num>
+    <desc>En Irak, una unidad de élite de artificieros norteamericanos actúa en una caótica ciudad donde cualquier persona puede ser un enemigo y cualquier objeto, una bomba.</desc>
+    <icon src="https://images.pluto.tv/episodes/604b91f9b2b870001a05f1cb/poster_1788295325496.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20080101</date>
+    <series-id system="pluto">604b91f7b2b870001a05f1c5</series-id>
+    <category>Drama</category>
+    <category>War Drama</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5e972a21ad709d00074195ba" start="20261217032900 +0000" stop="20261217053000 +0000">
+    <title>El transportador 3</title>
+    <episode-num system="original-air-date">00010101000000 +0000</episode-num>
+    <desc>Frank Martin es un indiscutible especialista en entregas de alto riesgo. En esta ocasión está obligado bajo amenazas a trasladar dos voluminosas bolsas y una joven ucraniana desde Marsella hasta Odessa</desc>
+    <icon src="https://images.pluto.tv/episodes/5e6a42b4e2fa10001becd22d/poster_1769646963724.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>00010101</date>
+    <series-id system="pluto">5e6a42b2e2fa10001becd227</series-id>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5e972a21ad709d00074195ba" start="20261217053000 +0000" stop="20261217074700 +0000">
+    <title>Atrapada en Guantánamo</title>
+    <episode-num system="original-air-date">00010101000000 +0000</episode-num>
+    <desc>Una guardia en Bahía Guantánamo inicia una extraña amistad con uno de los detenidos más antiguos en la instalación.</desc>
+    <icon src="https://images.pluto.tv/episodes/604a4954b2b870001a05d3f8/poster_1769456161119.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>00010101</date>
+    <series-id system="pluto">604a4950b2b870001a05d3f0</series-id>
+    <category>Drama</category>
+    <category>War Drama</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5e972a21ad709d00074195ba" start="20261217074700 +0000" stop="20261217095500 +0000">
+    <title>Armados y peligrosos</title>
+    <episode-num system="original-air-date">00010101000000 +0000</episode-num>
+    <desc>Dos criminales se meten en problemas con la patrulla fronteriza de los Estados Unidos, después de reunirse con un narcotraficante mexicano.</desc>
+    <icon src="https://images.pluto.tv/episodes/67378c27e07f280013a8593d/poster_1769109841964.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>00010101</date>
+    <series-id system="pluto">67378c25e07f280013a8591c</series-id>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5e972a21ad709d00074195ba" start="20261217095500 +0000" stop="20261217115000 +0000">
+    <title>GUERRA ENTRE HERMANOS</title>
+    <episode-num system="original-air-date">20170101000000 +0000</episode-num>
+    <desc>Un mafioso sureño intenta rescatar a su hermano secuestrado.</desc>
+    <icon src="https://images.pluto.tv/episodes/673787eae103890013954d59/poster_1769103001456.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20170101</date>
+    <series-id system="pluto">673787e8e103890013954d0f</series-id>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5e972a21ad709d00074195ba" start="20261217115000 +0000" stop="20261217134400 +0000">
+    <title>Institnto predador</title>
+    <episode-num system="original-air-date">20190101000000 +0000</episode-num>
+    <desc>Frank captura animales salvajes en la jungla brasileña, incluido un jaguar blanco de 180 kilos. Los embarca en el mismo barco que un asesino arrestado. El asesino se libera y libera a los animales.</desc>
+    <icon src="https://images.pluto.tv/episodes/67377721882f6d0013730890/poster_1769026322261.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>20190101</date>
+    <series-id system="pluto">6737771f882f6d0013730871</series-id>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+<programme channel="5e972a21ad709d00074195ba" start="20261217134400 +0000" stop="20261217155100 +0000">
+    <title>Operation Condor</title>
+    <episode-num system="original-air-date">19910101000000 +0000</episode-num>
+    <desc>Jackie Chan busca un tesoro nazi en el desierto del Sáhara. Acompañado de hermosas mujeres de España, hay peleas de kung fu y comedia.</desc>
+    <icon src="https://images.pluto.tv/episodes/68484871b66727eb7442b070/poster_1790887323729.jpg?fill=blur&amp;fit=fill&amp;fm=jpg&amp;h=1000&amp;q=75&amp;w=694"/>
+    <date>19910101</date>
+    <series-id system="pluto">68484870b66727eb7442b052</series-id>
+    <category>Adventure</category>
+    <category>Action</category>
+    <category>Movie</category>
+  </programme>
+</tv>

@@ -136,7 +136,7 @@ plugins sont indépendants entre eux** et ne communiquent que par QML.
 | `CalculatorHelper` | Mini-calculatrice (regex puis `QJSEngine`) | Core, Qml, Quick, DBus | `Home`, `widgets/Calculator` |
 | `Platform` | Dépendances réellement présentes (fichiers, binaires du `PATH`, providers, un seul service D-Bus évalué paresseusement) et texte de diagnostic | Core, Qml, Quick, DBus | `Main`, `Home`, `Help`, `Pagemanagement`, `home/Settings`, `SearchContact`, `FavoriteContact` |
 | `SecureStore` | Chiffrement AES-256-GCM des mots de passe persistés, clé locale 0600 séparée de la configuration | Core, Qml, OpenSSL | `Main`, pages Kodi/TVHeadend, réglages Nextcloud |
-| `XmltvHelper` | Téléchargement XMLTV, décompression gzip/zip vers le cache, extraction de la liste des chaînes ; `slim()` produit en arrière-plan (QtConcurrent) une copie filtrée sur une fenêtre horaire pour les gros flux nationaux | Core, Qml, Network, Concurrent, zlib | `TvGuide`, `tvguide/Settings` |
+| `XmltvHelper` | Téléchargement XMLTV, décompression gzip/zip vers le cache, extraction de la liste des chaînes ; `slim()` produit en arrière-plan (QtConcurrent) une copie filtrée sur une fenêtre horaire pour les gros flux nationaux. Fonctions pures dans `xmltvcore.cpp`, couvertes par `tests/xmltvhelper` | Core, Qml, Network, Concurrent, zlib | `TvGuide`, `tvguide/Settings` |
 
 Hors plugins : `WindowController` (plein écran), utilisé par `Clock` et
 `Picture`.

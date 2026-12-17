@@ -40,6 +40,7 @@ dans un second fichier.
 | UI des réglages | Conventions : `SETTINGS_UI.md` — Validation visuelle : `UI_VALIDATION.md` | Deux fichiers, deux usages |
 | Pages et widgets | `ARCHITECTURE.md` §6.2/6.3 | |
 | Debug desktop | `DEBUG_README.md` + `tools/debug/` | |
+| Tests automatisés | `tests/run.sh` + `tests/xmltvhelper/` (QtTest, fixtures réelles `fixtures/README.md`) | Seuls tests du dépôt ; CI inchangée (compilation). Lancement : `CLICKABLE_FRAMEWORK=<framework> clickable run tests/run.sh` |
 
 ## 3. Doublons supprimés
 

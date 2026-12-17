@@ -9,6 +9,8 @@ set(PLUGIN XmltvHelper)
 set(SRC
     xmltvhelper.cpp
     xmltvhelper.h
+    xmltvcore.cpp
+    xmltvcore.h
     plugin.cpp
     plugin.h
 )
@@ -16,13 +18,14 @@ set(SRC
 set(CMAKE_AUTOMOC ON)
 
 find_package(ZLIB REQUIRED)
-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Qml Network)
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Qml Network Concurrent)
 add_library(${PLUGIN} MODULE ${SRC})
 set_target_properties(${PLUGIN} PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/${PLUGIN})
 target_link_libraries(${PLUGIN}
     Qt${QT_VERSION_MAJOR}::Core
     Qt${QT_VERSION_MAJOR}::Qml
     Qt${QT_VERSION_MAJOR}::Network
+    Qt${QT_VERSION_MAJOR}::Concurrent
     ZLIB::ZLIB)
 
 if(NOT PLUGIN_IMPORT_DIR)

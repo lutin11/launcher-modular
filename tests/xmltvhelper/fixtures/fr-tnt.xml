@@ -1,0 +1,422 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE tv SYSTEM "xmltv.dtd">
+<!-- Generated with XML TV Fr v4.2.1 -->
+<tv source-info-url="https://github.com/racacax/XML-TV-Fr" source-info-name="XML TV Fr" generator-info-name="XML TV Fr" generator-info-url="https://github.com/racacax/XML-TV-Fr">
+<channel id="TF1.fr">
+    <display-name>TF1</display-name>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~channel~f2b6de26acc4dc3e.png/480x480/quality/100/tf1.png"/>
+  </channel>
+<channel id="France2.fr">
+    <display-name>France 2</display-name>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~channel~606394a5b095653a.png/480x480/quality/100/france-2.png"/>
+  </channel>
+<channel id="France3.fr">
+    <display-name>France 3</display-name>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~channel~61eebbb6e38360ae.png/480x480/quality/100/france-3.png"/>
+  </channel>
+<programme start="20261215004000 +0100" stop="20261215013000 +0100" channel="TF1.fr">
+    <title lang="fr">New York Unité Spéciale (Le plan) S13 (14/23)</title>
+    <desc lang="fr">«Le plan»Une avocate et son mari ont été abattus à leur domicile. Leur fille de 14 ans est entre la vie et la mort. Sur un mur, Benson découvre une insulte homophobe.</desc>
+    <category lang="fr">Série Policière</category>
+    <icon src="https://images.voomotion.be/Events/2025/07/25/34/2003281_A.jpg"/>
+  </programme>
+<programme start="20261215013000 +0100" stop="20261215022000 +0100" channel="TF1.fr">
+    <title lang="fr">New York Unité Spéciale (Crime sur ordonnance) S3 (1/23)</title>
+    <desc lang="fr">«Crime sur ordonnance»Une jeune femme se présente au commissariat pour dénoncer le viol dont elle a été victime : elle accuse son père d'être responsable de l'agression.</desc>
+    <category lang="fr">Série Policière</category>
+    <icon src="https://images.voomotion.be/Events/2026/05/07/00/2143638_A.jpg"/>
+  </programme>
+<programme start="20261215055000 +0100" stop="20261215065500 +0100" channel="TF1.fr">
+    <title lang="fr">TFou</title>
+    <desc lang="fr">Une émission jeunesse qui propose les meilleures séries de dessins animés du moment.</desc>
+    <category lang="fr">Magazine</category>
+    <icon src="https://images.voomotion.be/Events/2026/06/12/04/2626053_A.jpg"/>
+  </programme>
+<programme start="20261215065500 +0100" stop="20261215100000 +0100" channel="TF1.fr">
+    <title lang="fr">Bonjour ! La Matinale TF1</title>
+    <desc lang="fr">"Bonjour ! La Matinale TF1" est le premier rendez-vous de la journée à l'antenne de TF1 du lundi au vendredi, présenté par Bruce Toussaint et sa bande chroniqueurs.</desc>
+    <category lang="fr">Magazine d'information</category>
+    <icon src="https://images.voomotion.be/Events/2026/10/16/10/2749844_A.jpg"/>
+  </programme>
+<programme start="20261215100000 +0100" stop="20261215105500 +0100" channel="TF1.fr">
+    <title lang="fr">Bonjour ! Avec vous</title>
+    <desc lang="fr">Un nouveau rendez-vous présenté par Christophe Beaugrand et son équipe de chroniqueurs : Jacques Legros, Cécile de Ménibus, Julie Tomeï et Bénédicte Le Chatelier pour débattre de l'actualité et des grandes questions de société avec des chroniques variées autour du bien-être, de la culture... L'émission favorise l'interaction avec le public grâce à un QR code affiché à l'écran pour échanger avec les chroniqueurs en direct.</desc>
+    <category lang="fr">Magazine d'information</category>
+    <icon src="https://images.voomotion.be/Events/2026/10/16/33/2749847_A.jpg"/>
+  </programme>
+<programme start="20261215105500 +0100" stop="20261215114500 +0100" channel="TF1.fr">
+    <title lang="fr">Les Feux de l'amour (n°9628)</title>
+    <desc lang="fr">Nikki, Victoria et Nick s'interrogent quant aux réelles intentions de Victor. En parallèle, Adam compte bien tirer profit de la position favorable dans laquelle il se trouve.</desc>
+    <category lang="fr">Série</category>
+    <icon src="https://images.voomotion.be/Events/2023/11/16/06/1681933_A.jpg"/>
+  </programme>
+<programme start="20261215114500 +0100" stop="20261215115000 +0100" channel="TF1.fr">
+    <title lang="fr">Petits plats en équilibre</title>
+    <desc lang="fr">Chaque jour, Laurent Mariotte propose des recettes simples et savoureuses pour profiter des ingrédients de saison, en donnant la part belle aux produits locaux.</desc>
+    <category lang="fr">Magazine</category>
+    <icon src="https://images.voomotion.be/Events/2026/12/13/15/2763832_A.jpg"/>
+  </programme>
+<programme start="20261215115000 +0100" stop="20261215125000 +0100" channel="TF1.fr">
+    <title lang="fr">Les douze coups de midi</title>
+    <desc lang="fr">Chaque jour, quatre candidats s'affrontent pour empocher les 30 000 euros de la cagnotte et décrocher l'étoile mystérieuse et ses cadeaux. Seule condition, bien répondre aux questions de culture générale posées par Jean-Luc Reichmann.</desc>
+    <category lang="fr">Jeu</category>
+    <icon src="https://images.voomotion.be/Events/2025/10/11/02/1726981_A.jpg"/>
+  </programme>
+<programme start="20261215125000 +0100" stop="20261215125500 +0100" channel="TF1.fr">
+    <title lang="fr">Au coeur des Restos du coeur</title>
+    <desc lang="fr">Ce programme court montre l'étendue des actions des Restos du Coeur sur tout le territoire et le rôle des bénévoles sur le terrain.</desc>
+    <category lang="fr">Mag Société</category>
+    <icon src="https://images.voomotion.be/Events/2025/11/24/13/2619434_A.jpg"/>
+  </programme>
+<programme start="20261215125500 +0100" stop="20261215130000 +0100" channel="TF1.fr">
+    <title lang="fr">Petits plats en équilibre</title>
+    <desc lang="fr">Chaque jour, Laurent Mariotte propose des recettes simples et savoureuses pour profiter des ingrédients de saison, en donnant la part belle aux produits locaux.</desc>
+    <category lang="fr">Magazine</category>
+    <icon src="https://images.voomotion.be/Events/2026/12/13/15/2763832_A.jpg"/>
+  </programme>
+<programme start="20261215130000 +0100" stop="20261215135000 +0100" channel="TF1.fr">
+    <title lang="fr">JT 13h</title>
+    <desc lang="fr">L'actualité régionale, nationale et internationale décryptée chaque jour. Depuis près de 50 ans, le journal met en lumière les territoires français à travers des initiatives comme "Votre Plus Beau Marché" et "SOS Village".</desc>
+    <category lang="fr">Infos</category>
+    <icon src="https://images.voomotion.be/Events/2026/12/13/05/2763894_A.jpg"/>
+  </programme>
+<programme start="20261215135000 +0100" stop="20261215135500 +0100" channel="TF1.fr">
+    <title lang="fr">Petits plats en équilibre</title>
+    <desc lang="fr">Chaque jour, Laurent Mariotte propose des recettes simples et savoureuses pour profiter des ingrédients de saison, en donnant la part belle aux produits locaux.</desc>
+    <category lang="fr">Magazine</category>
+    <icon src="https://images.voomotion.be/Events/2026/12/13/15/2763832_A.jpg"/>
+  </programme>
+<programme start="20261215135500 +0100" stop="20261215140000 +0100" channel="TF1.fr">
+    <title lang="fr">Météo</title>
+    <desc lang="fr">Prévisions météorologiques en France par le service de TF1.</desc>
+    <category lang="fr">Météo</category>
+    <icon src="https://images.voomotion.be/Events/2026/06/12/07/2619673_A.jpg"/>
+  </programme>
+<programme start="20261215140000 +0100" stop="20261215142500 +0100" channel="TF1.fr">
+    <title lang="fr">Plus belle la vie, encore plus belle S3 (n°736)</title>
+    <desc lang="fr">Jennifer s'interroge sur l'attitude troublante de son nouveau superviseur, tandis que pour Baptiste et Djawad, les vacances de Noël se jouent sur un coup de dés.</desc>
+    <category lang="fr">Série Dramatique</category>
+    <icon src="https://images.voomotion.be/Events/2026/06/11/05/2621500_A.jpg"/>
+  </programme>
+<programme start="20261215142500 +0100" stop="20261215160000 +0100" channel="TF1.fr">
+    <title lang="fr">Un petit secret pour Noël</title>
+    <desc lang="fr">En pleine pause dans leur relation, une femme et son compagnon profitent de la magie des fêtes de Noël pour raviver la flamme de leur couple.</desc>
+    <category lang="fr">Film</category>
+    <icon src="https://images.voomotion.be/Events/2026/11/20/12/2758728_A.jpg"/>
+  </programme>
+<programme start="20261215160000 +0100" stop="20261215173000 +0100" channel="TF1.fr">
+    <title lang="fr">Joyeux Noël</title>
+    <desc lang="fr">Prise au piège de la célébrité, une jeune femme se résout à continuer de mentir après s'être fait passer pour une autre pour les besoins d'un concours.</desc>
+    <category lang="fr">Film</category>
+    <icon src="https://images.voomotion.be/Events/2025/11/12/06/2612120_A.jpg"/>
+  </programme>
+<programme start="20261215173000 +0100" stop="20261215183000 +0100" channel="TF1.fr">
+    <title lang="fr">Star Academy, la quotidienne S14</title>
+    <desc lang="fr">La Quotidienne permettra de suivre les élèves au fil de leur semaine : cours, répétitions, évaluations, moments de vie et préparation du prochain prime. Chaque mercredi, après l'annonce des nommés par Mosimann, les téléspectateurs pourront soutenir leur candidat préféré en participant aux votes.</desc>
+    <category lang="fr">Télé-Réalité</category>
+    <icon src="https://images.voomotion.be/Events/2026/11/08/21/2755573_A.jpg"/>
+  </programme>
+<programme start="20261215183000 +0100" stop="20261215191000 +0100" channel="TF1.fr">
+    <title lang="fr">Ici tout commence S7 (n°1589)</title>
+    <desc lang="fr">Ninon et Loup soutiennent Bianca, coûte que coûte. Au Secret Santa de l'Institut, Nils s'amuse à jouer les trouble-fête. Carla fait le lien entre sa mère et sa tante.</desc>
+    <category lang="fr">Série Dramatique</category>
+    <icon src="https://images.voomotion.be/Events/2026/12/12/08/2763722_A.jpg"/>
+  </programme>
+<programme start="20261215191000 +0100" stop="20261215195500 +0100" channel="TF1.fr">
+    <title lang="fr">Demain nous appartient S10 (n°2357)</title>
+    <desc lang="fr">Un témoignage à la barre bouleverse la salle d'audience. Furieux, Milo interpelle Alex après ses cachotteries. Damien propose à Philippine d'emménager chez les Roussel.</desc>
+    <category lang="fr">Série Dramatique</category>
+    <icon src="https://images.voomotion.be/Events/2026/12/11/07/2763176_A.jpg"/>
+  </programme>
+<programme start="20261215195500 +0100" stop="20261215200000 +0100" channel="TF1.fr">
+    <title lang="fr">Météo</title>
+    <desc lang="fr">Découvrez les prévisions météo du jour, la météo de demain ainsi que les bulletins météorologiques des prochains jours en France métropolitaine et en Corse.</desc>
+    <category lang="fr">Météo</category>
+    <icon src="https://images.voomotion.be/Events/2026/06/12/07/2619673_A.jpg"/>
+  </programme>
+<programme start="20261215200000 +0100" stop="20261215204500 +0100" channel="TF1.fr">
+    <title lang="fr">JT 20h</title>
+    <desc lang="fr">Le journal télévisé met en lumière de nombreux reportages, documentaires et duplex informant les Français sur les sujets sociétaux, environnementaux et économiques. La rédaction décrypte l'actualité française et internationale afin de proposer un condensé exhaustif de l'actualité.</desc>
+    <category lang="fr">Infos</category>
+    <icon src="https://images.voomotion.be/Events/2026/11/15/03/2619411_A.jpg"/>
+  </programme>
+<programme start="20261215204500 +0100" stop="20261215205500 +0100" channel="TF1.fr">
+    <title lang="fr">My Million</title>
+    <desc lang="fr">Découvrez les 5 numéros gagnants et les 2 bonnes étoiles d'EuroMillions ainsi que les codes gagnants My Million des derniers tirages !</desc>
+    <category lang="fr">Jeu</category>
+    <icon src="https://images.voomotion.be/Events/2026/12/10/59/2626069_A.jpg"/>
+  </programme>
+<programme start="20261215205500 +0100" stop="20261215210000 +0100" channel="TF1.fr">
+    <title lang="fr">Météo</title>
+    <desc lang="fr">Prévisions météorologiques en France par le service de TF1.</desc>
+    <category lang="fr">Météo</category>
+    <icon src="https://images.voomotion.be/Events/2026/06/12/07/2619673_A.jpg"/>
+  </programme>
+<programme start="20261215210000 +0100" stop="20261215211000 +0100" channel="TF1.fr">
+    <title lang="fr">C'est Canteloup</title>
+    <desc lang="fr">Détournements d'images d'actualité, parodies, interviews décalées, Nicolas Canteloup propose une satire des faits marquants de la journée avec, pour signature, ses imitations des personnages qui font l'événement dans le monde de la politique, du spectacle et des médias.</desc>
+    <category lang="fr">Divertissement</category>
+    <icon src="https://images.voomotion.be/Events/2026/11/10/06/2756119_A.jpg"/>
+  </programme>
+<programme start="20261215211000 +0100" stop="20261215234500 +0100" channel="TF1.fr">
+    <title lang="fr">Avengers : Infinity War</title>
+    <desc lang="fr">Des super-héros et leurs alliés unissent leurs forces pour mettre hors d'état de nuire un ennemi redoutable dont le pouvoir dépend de pierres magiques.</desc>
+    <category lang="fr">Fantastique</category>
+    <icon src="https://images.voomotion.be/Events/2025/10/23/11/2604220_A.jpg"/>
+  </programme>
+<programme start="20261215234500 +0100" stop="20261216013000 +0100" channel="TF1.fr">
+    <title lang="fr">Venom 2 : Let There Be Carnage</title>
+    <desc lang="fr">Un journaliste, transformé en créature monstrueuse, doit absolument mettre hors d'état de nuire un tueur en série, également atteint par un symbiote.</desc>
+    <category lang="fr">Fantastique</category>
+    <icon src="https://images.voomotion.be/Events/2025/07/03/00/2555825_A.jpg"/>
+  </programme>
+<programme start="20261215001500 +0100" stop="20261215002000 +0100" channel="France2.fr">
+    <title lang="fr">Expression directe</title>
+    <sub-title lang="fr">Les Ecologistes</sub-title>
+    <category lang="fr">Culture Infos</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~fc36045ec195fd30.jpeg/640x360/quality/80/expression-directe.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215002000 +0100" stop="20261215015000 +0100" channel="France2.fr">
+    <title lang="fr">Noir comme neige : Chute libre</title>
+    <desc lang="fr">Au cours d'une sortie à ski en haute montagne, le capitaine Andréas Meyer assiste au crash d'un avion de tourisme. Une fois parvenu sur le lieu de l'accident, il découvre le pilote mort aux côtés d'une mystérieuse mallette, avant d'être violemment attaqué par un inconnu masqué qui le laisse pour mort. Secouru in extremis par Constance, Andréas décide de se cacher en montagne pour récupérer la mallette tombée dans le ravin et tendre un piège à son agresseur. Constance, forcée de couvrir son plan, ment à sa hiérarchie et à Violette, la fille d'Andréas. Ensemble, ils s'allient une fois encore pour démasquer l'inconnu et comprendre son rôle dans le crash...</desc>
+    <credits>
+      <guest>Laurent Gerra</guest>
+      <guest>Clémentine Poidatz</guest>
+      <guest>Nicolas Breuil</guest>
+      <guest>Margaux Ribagnac-Vin</guest>
+      <guest>Lilas-Rose Gilberti</guest>
+      <guest>Jhon Rachid</guest>
+      <guest>Yvon Martin</guest>
+      <guest>Marion Creusvaux</guest>
+    </credits>
+    <category lang="fr">Téléfilm</category>
+    <keyword>audio-description</keyword>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~227bd2cc1bab51de.jpeg/640x360/quality/80/noir-comme-neige-chute-libre.jpg"/>
+    <previously-shown/>
+    <subtitles type="teletext"/>
+    <audio-described/>
+  </programme>
+<programme start="20261215015000 +0100" stop="20261215024500 +0100" channel="France2.fr">
+    <title lang="fr">Marianne</title>
+    <sub-title lang="fr">Fin de partie</sub-title>
+    <category lang="fr">Série TV</category>
+    <keyword>audio-description</keyword>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~b6aab7c064609da2.jpeg/640x360/quality/80/marianne.jpg"/>
+    <previously-shown/>
+    <subtitles type="teletext"/>
+    <audio-described/>
+  </programme>
+<programme start="20261215024500 +0100" stop="20261215033500 +0100" channel="France2.fr">
+    <title lang="fr">Marianne</title>
+    <sub-title lang="fr">Les filles de l'ovalie</sub-title>
+    <category lang="fr">Série TV</category>
+    <keyword>audio-description</keyword>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~85a625687424a247.jpeg/640x360/quality/80/marianne.jpg"/>
+    <previously-shown/>
+    <subtitles type="teletext"/>
+    <audio-described/>
+  </programme>
+<programme start="20261215033500 +0100" stop="20261215040000 +0100" channel="France2.fr">
+    <title lang="fr">Marianne</title>
+    <sub-title lang="fr">Le fric, c'est chic</sub-title>
+    <category lang="fr">Série TV</category>
+    <keyword>audio-description</keyword>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~fec275f42bdd793b.jpeg/640x360/quality/80/marianne.jpg"/>
+    <previously-shown/>
+    <subtitles type="teletext"/>
+    <audio-described/>
+  </programme>
+<programme start="20261215040000 +0100" stop="20261215042500 +0100" channel="France2.fr">
+    <title lang="fr">Journal Météo climat outre-mer</title>
+    <category lang="fr">Autre</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~489adc6c457dd2e3.jpeg/640x360/quality/80/journal-meteo-climat-outre-mer.jpg"/>
+    <previously-shown/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215042500 +0100" stop="20261215045500 +0100" channel="France2.fr">
+    <title lang="fr">Le Colorado provençal : le monde des ocres</title>
+    <desc lang="fr">Il y a plusieurs millions d'années, ce qui allait devenir la Provence était sous la mer. La mer en se retirant laissa derrière elle des bancs de sables enrichis d'argile et des rivages ocreux et blancs. Le paysage de ce coin de Provence, bonifié par ses carrières, est le résultat de la nature, de l'érosion et du travail des hommes. Sans eux, l'ocre serait restée secrète, cachée sous la végétation. Avec Sophie Seigneur, Nicolas Raymond, Richard Mégret, Christophe Allemand, Nicolas Brandel, Gilles Camus.</desc>
+    <category lang="fr">Culture Infos</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~82877b91bd04acf1.jpeg/640x360/quality/80/le-colorado-provencal-le-monde-des-ocres.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215045500 +0100" stop="20261215051000 +0100" channel="France2.fr">
+    <title lang="fr">Pays et marchés du monde</title>
+    <sub-title lang="fr">Mayotte : Petite Terre</sub-title>
+    <desc lang="fr">Caméraman reporter, Xavier Petit part à la découverte d'un pays, d'une ville, d'un peuple et, bien sûr, d'un marché traditionnel et d'une spécialité locale.</desc>
+    <category lang="fr">Culture Infos</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~455fd48816084525.jpeg/640x360/quality/80/pays-et-marches-du-monde.jpg"/>
+    <previously-shown/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215051000 +0100" stop="20261215060000 +0100" channel="France2.fr">
+    <title lang="fr">Tout le monde veut prendre sa place</title>
+    <category lang="fr">Autre</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~b6f0bb721f9c6cd4.jpeg/640x360/quality/80/tout-le-monde-veut-prendre-sa-place.jpg"/>
+    <previously-shown/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215060000 +0100" stop="20261215063500 +0100" channel="France2.fr">
+    <title lang="fr">Le 6h info</title>
+    <category lang="fr">Autre</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~a688e824581432bc.jpeg/640x360/quality/80/le-6h-info.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215063500 +0100" stop="20261215080000 +0100" channel="France2.fr">
+    <title lang="fr">Télématin</title>
+    <category lang="fr">Culture Infos</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~aeaa7c4c492e1b2e.jpeg/640x360/quality/80/telematin.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215080000 +0100" stop="20261215081700 +0100" channel="France2.fr">
+    <title lang="fr">Journal 08h00</title>
+    <category lang="fr">Autre</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~8a75720ff36e22ec.jpeg/640x360/quality/80/journal-08h00.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215081700 +0100" stop="20261215091500 +0100" channel="France2.fr">
+    <title lang="fr">Télématin</title>
+    <category lang="fr">Culture Infos</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~aeaa7c4c492e1b2e.jpeg/640x360/quality/80/telematin.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215091500 +0100" stop="20261215104000 +0100" channel="France2.fr">
+    <title lang="fr">Télématin, la suite</title>
+    <category lang="fr">Culture Infos</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~dce8534a3978184a.jpeg/640x360/quality/80/telematin-la-suite.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215104000 +0100" stop="20261215105000 +0100" channel="France2.fr">
+    <title lang="fr">Journal Météo climat outre-mer</title>
+    <category lang="fr">Autre</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~489adc6c457dd2e3.jpeg/640x360/quality/80/journal-meteo-climat-outre-mer.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215105000 +0100" stop="20261215112000 +0100" channel="France2.fr">
+    <title lang="fr">Chacun son tour</title>
+    <category lang="fr">Autre</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~d0f0a861fa487f2f.jpeg/640x360/quality/80/chacun-son-tour.jpg"/>
+    <previously-shown/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215112000 +0100" stop="20261215115500 +0100" channel="France2.fr">
+    <title lang="fr">Chacun son tour</title>
+    <category lang="fr">Autre</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~d0f0a861fa487f2f.jpeg/640x360/quality/80/chacun-son-tour.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215115500 +0100" stop="20261215125000 +0100" channel="France2.fr">
+    <title lang="fr">Tout le monde veut prendre sa place</title>
+    <category lang="fr">Autre</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~b6f0bb721f9c6cd4.jpeg/640x360/quality/80/tout-le-monde-veut-prendre-sa-place.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215125000 +0100" stop="20261215125500 +0100" channel="France2.fr">
+    <title lang="fr">La minute des Maternelles</title>
+    <category lang="fr">Culture Infos</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~603cd3be505f12df.jpeg/640x360/quality/80/la-minute-des-maternelles.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215125500 +0100" stop="20261215130000 +0100" channel="France2.fr">
+    <title lang="fr">Journal Météo Climat</title>
+    <category lang="fr">Autre</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~05b8e9b551bb43d8.jpeg/640x360/quality/80/journal-meteo-climat.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215130000 +0100" stop="20261215134000 +0100" channel="France2.fr">
+    <title lang="fr">Journal 13h00</title>
+    <category lang="fr">Autre</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~27f1d9557140c609.jpeg/640x360/quality/80/journal-13h00.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215134000 +0100" stop="20261215134500 +0100" channel="France2.fr">
+    <title lang="fr">Journal Météo Climat</title>
+    <category lang="fr">Autre</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~05b8e9b551bb43d8.jpeg/640x360/quality/80/journal-meteo-climat.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215134500 +0100" stop="20261215135000 +0100" channel="France2.fr">
+    <title lang="fr">La p'tite librairie</title>
+    <sub-title lang="fr">L'Expédition de Humphry Clinker, de Tobias Smollett</sub-title>
+    <desc lang="fr">Parce que la lecture est et restera l'un des meilleurs moyens de toujours s'évader, François Busnel invite les téléspectateurs à pénétrer dans "La P'tite Librairie". Sur les étagères, on y trouve des romans, des essais, de grands classiques ou des bandes dessinées. En bref, des livres à dévorer sans modération pour faire voyager l'esprit depuis son canapé. François Busnel propose chaque jour de découvrir ou redécouvrir une oeuvre française ou étrangère : roman, essai, grand classique ou encore bande dessinée. Bref, il s'agit là d'une bonne occasion de se mettre à la page.</desc>
+    <credits>
+      <guest>François Busnel</guest>
+    </credits>
+    <category lang="fr">Culture Infos</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~52b57e807e0acbd8.jpeg/640x360/quality/80/la-p-tite-librairie.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215135000 +0100" stop="20261215135500 +0100" channel="France2.fr">
+    <title lang="fr">Expression directe</title>
+    <sub-title lang="fr">RN</sub-title>
+    <desc lang="fr">Organisations syndicales, partis politiques, mais aussi mouvements d'entrepreneurs prennent la parole.</desc>
+    <category lang="fr">Culture Infos</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~fc36045ec195fd30.jpeg/640x360/quality/80/expression-directe.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215135500 +0100" stop="20261215150500 +0100" channel="France2.fr">
+    <title lang="fr">Ça commence aujourd'hui</title>
+    <sub-title lang="fr">Tradition, transmission, pour eux l'esprit de Noël, c'est toute l'année !</sub-title>
+    <desc lang="fr">Cette émission, présentée par Faustine Bollaert, propose des témoignages de vie racontés par ceux qui ont vécu des expériences particulières ou des moments importants de leur existence. Adoption, santé, sexualité, réseaux sociaux, accident ou encore escroquerie, les thèmes abordés sont aussi divers que les invités présents sur le plateau. Chacun leur tour, ils relatent leurs histoires afin de les partager et d’offrir des éclairages. Ce programme de 58 minutes donne rendez-vous aux téléspectateurs du lundi au vendredi juste après le journal de la mi-journée à 13 h 55.</desc>
+    <credits>
+      <guest>Faustine Bollaert</guest>
+    </credits>
+    <category lang="fr">Culture Infos</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~232b2deec1a80ec9.jpeg/640x360/quality/80/ca-commence-aujourd-hui.jpg"/>
+  </programme>
+<programme start="20261215150500 +0100" stop="20261215162500 +0100" channel="France2.fr">
+    <title lang="fr">Le Mag de la santé</title>
+    <category lang="fr">Culture Infos</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~21ae0b4b9d68acbd.jpeg/640x360/quality/80/le-mag-de-la-sante.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215162500 +0100" stop="20261215172000 +0100" channel="France2.fr">
+    <title lang="fr">Affaire conclue, tout le monde a quelque chose à vendre</title>
+    <category lang="fr">Culture Infos</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~612f091f90a611eb.jpeg/640x360/quality/80/affaire-conclue-tout-le-monde-a-quelque-chose-a-vendre.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215172000 +0100" stop="20261215180100 +0100" channel="France2.fr">
+    <title lang="fr">Affaire conclue, tout le monde a quelque chose à vendre</title>
+    <category lang="fr">Culture Infos</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~612f091f90a611eb.jpeg/640x360/quality/80/affaire-conclue-tout-le-monde-a-quelque-chose-a-vendre.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215180100 +0100" stop="20261215183500 +0100" channel="France2.fr">
+    <title lang="fr">Tout le monde a son mot à dire</title>
+    <category lang="fr">Autre</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~b30db18c20518233.jpeg/640x360/quality/80/tout-le-monde-a-son-mot-a-dire.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215183500 +0100" stop="20261215191000 +0100" channel="France2.fr">
+    <title lang="fr">N'oubliez pas les paroles</title>
+    <category lang="fr">Autre</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~08b0d238f4bed6c7.jpeg/640x360/quality/80/n-oubliez-pas-les-paroles.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215191000 +0100" stop="20261215195500 +0100" channel="France2.fr">
+    <title lang="fr">N'oubliez pas les paroles</title>
+    <category lang="fr">Autre</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~08b0d238f4bed6c7.jpeg/640x360/quality/80/n-oubliez-pas-les-paroles.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215195500 +0100" stop="20261215200000 +0100" channel="France2.fr">
+    <title lang="fr">Journal Météo Climat</title>
+    <category lang="fr">Autre</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~05b8e9b551bb43d8.jpeg/640x360/quality/80/journal-meteo-climat.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215200000 +0100" stop="20261215210000 +0100" channel="France2.fr">
+    <title lang="fr">Journal 20h00</title>
+    <category lang="fr">Autre</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~507356710a1496e3.jpeg/640x360/quality/80/journal-20h00.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+<programme start="20261215210000 +0100" stop="20261215210500 +0100" channel="France2.fr">
+    <title lang="fr">Journal Météo Climat</title>
+    <category lang="fr">Autre</category>
+    <icon src="https://www.programme-tv.net/imgre/fit/~2~program~05b8e9b551bb43d8.jpeg/640x360/quality/80/journal-meteo-climat.jpg"/>
+    <subtitles type="teletext"/>
+  </programme>
+</tv>
