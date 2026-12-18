@@ -196,6 +196,11 @@ Item {
             // callback: an unqualified write can land on the read-only QML
             // global object ("Invalid write to global property", seen in
             // the field at this line).
+            // The id itself is null once the page has been destroyed, which
+            // the pager does to pages that are no longer neighbours: a reply
+            // landing after that belongs to nobody (Qt 5.12 report: "Value
+            // is null and could not be converted to an object").
+            if (!nextcloudFolders) return
             nextcloudFolders.loading = false
 
             if (xhr.status === 207) {
@@ -307,6 +312,9 @@ Item {
 
         xhr.onreadystatechange = function() {
             if (xhr.readyState !== XMLHttpRequest.DONE) return
+            // Same contract as fetchFolder: a reply that arrives after the
+            // page was destroyed stops the queue with it (see the guard there).
+            if (!nextcloudFolders) return
 
             if (xhr.status === 200) {
                 var cachePath = downloadCacheDir + safeCacheName(file.name, index)

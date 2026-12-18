@@ -104,20 +104,25 @@ Page {
 
         xhr.onreadystatechange = function() {
             if (xhr.readyState !== XMLHttpRequest.DONE) return
-            loading = false
+            // The settings page is pushed on the pageStack and destroyed on
+            // pop: a test still in flight when the user leaves must stop here
+            // (Qt 5.12: "TypeError: Value is null and could not be converted
+            // to an object" writing through a destroyed id).
+            if (!pageSettingsNextcloudFolders) return
+            pageSettingsNextcloudFolders.loading = false
 
             if (xhr.status === 207) {
-                testSucced = i18n.tr("Success !")
+                pageSettingsNextcloudFolders.testSucced = i18n.tr("Success !")
             } else if (xhr.status === 401) {
-                errorMessage = i18n.tr("Authentication failed. Check username/app password.")
+                pageSettingsNextcloudFolders.errorMessage = i18n.tr("Authentication failed. Check username/app password.")
             } else if (xhr.status === 0) {
-                errorMessage = i18n.tr("Network error. Check server URL and connectivity.")
+                pageSettingsNextcloudFolders.errorMessage = i18n.tr("Network error. Check server URL and connectivity.")
             } else {
-                errorMessage = i18n.tr("Error %1 while loading folder.").arg(xhr.status)
+                pageSettingsNextcloudFolders.errorMessage = i18n.tr("Error %1 while loading folder.").arg(xhr.status)
             }
-            if (errorMessage !== "") {
-                testSucced = i18n.tr("Failed")
-                if (DEBUG_MODE) console.log(errorMessage)
+            if (pageSettingsNextcloudFolders.errorMessage !== "") {
+                pageSettingsNextcloudFolders.testSucced = i18n.tr("Failed")
+                if (DEBUG_MODE) console.log(pageSettingsNextcloudFolders.errorMessage)
             }
         }
 

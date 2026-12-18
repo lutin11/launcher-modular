@@ -603,15 +603,17 @@ Item {
                     loadChannelData
                 )
 
-                /*
-                 * Configure Atom before assigning XML.
-                 */
+                // Configure Atom before assigning XML: without the namespace
+                // declaration the first pass finds no channel, and re-adding
+                // the same document inside the retry does not reload it on
+                // Qt 5.15. (A leftover "channelData = null" write here threw
+                // "Invalid write to global property" on Qt 5.12 before
+                // channel.xml was ever assigned, killing every Atom feed;
+                // the variable lives in loadChannelData, not here.)
                 if (feedType === "atom") {
                     channel.namespaceDeclarations =
                         "declare default element namespace " +
                         "'http://www.w3.org/2005/Atom';"
-
-                    channelData = null
                 }
 
                 channel.xml = response
