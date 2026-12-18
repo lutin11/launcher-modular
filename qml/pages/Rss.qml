@@ -121,7 +121,12 @@ Item {
     // in rss/Settings.qml).
     Connections {
         target: launchermodular.settings
-        onRssFeedChanged: {
+        // The flag is a bool property named rssFeedChanged, so its notify
+        // signal is rssFeedChangedChanged: writing onRssFeedChanged here did
+        // not connect to anything ("Cannot assign to non-existent property"
+        // in the log) and feeds saved in the settings page waited for a
+        // manual reload.
+        onRssFeedChangedChanged: {
             if (!launchermodular.settings.rssFeedChanged || !visible || !completed)
                 return
             if (DEBUG_MODE) console.log("reload after feed change")

@@ -162,8 +162,13 @@ SettingsPage {
                                     : "../../../assets/placeholder-app-icon.svg"
                             smooth: true
                             asynchronous: true
+                            // One independent expression per axis: making the
+                            // height depend on its sibling grouped property
+                            // re-enters the sourceSize update and Qt reports a
+                            // binding loop ("Binding loop detected for property
+                            // sourceSize.height").
                             sourceSize.width: units.gu(4) * Screen.devicePixelRatio
-                            sourceSize.height: sourceSize.width
+                            sourceSize.height: units.gu(4) * Screen.devicePixelRatio
                         }
                         SlotsLayout.position: SlotsLayout.Leading
                         width: units.gu(4)

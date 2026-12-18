@@ -183,6 +183,10 @@ Item {
 
     function fetchFolder(path) {
         loading = true
+        // A failure must not outlive the request that raised it: the folder
+        // list stays hidden while errorMessage is set, so one aborted request
+        // kept showing "Network error" over a folder that loaded fine later.
+        nextcloudFolders.errorMessage = ""
 
         var xhr = new XMLHttpRequest()
         xhr.open("PROPFIND", davUrl(path))

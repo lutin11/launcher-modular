@@ -1545,6 +1545,22 @@ MainView {
                                         // Inject everything before making the
                                         // page visible: onVisibleChanged reads
                                         // pageUid/pageIndex.
+                                        //
+                                        // Start from hidden. A page created
+                                        // while it is already the current one
+                                        // (a jump from the bottom bar, or a
+                                        // swipe that beats the background
+                                        // build) would otherwise go straight
+                                        // from the default "true" to a binding
+                                        // that also evaluates true: no signal,
+                                        // so the reload hooks of onVisibleChanged
+                                        // never ran and the page kept the
+                                        // account it had read before pageUid
+                                        // existed. Writing false first makes
+                                        // the binding emit the change the page
+                                        // expects, for every entry that takes
+                                        // over.
+                                        item.visible = false
                                         item.visible = Qt.binding(function() {
                                             return pageLoader.parent.displayIndex === view.currentIndex
                                         })
