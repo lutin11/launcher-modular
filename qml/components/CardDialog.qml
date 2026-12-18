@@ -65,7 +65,10 @@ Item {
         radius: units.gu(1)
         color: Theme.palette.normal.background
         border.width: units.dp(1)
-        border.color: Qt.alpha(Theme.palette.lightGrey, 0.4)
+        // Qt.alpha is not a function on this engine and the theme has no
+        // lightGrey (only the palette.normal.* family): a translucent white
+        // hairline on the card background, on the dark theme as designed.
+        border.color: Qt.rgba(1, 1, 1, 0.25)
 
         Column {
             id: cardOuter
