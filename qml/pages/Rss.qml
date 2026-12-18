@@ -114,6 +114,23 @@ Item {
         scheduleAutoRefresh()
     }
 
+    // Returning from the page settings must show the new feeds without the
+    // refresh button: the settings page is pushed on top of the pager, so
+    // this page's "visible" never toggles and the flag would wait forever.
+    // React to the flag as soon as the settings store it (the save happens
+    // in rss/Settings.qml).
+    Connections {
+        target: launchermodular.settings
+        onRssFeedChanged: {
+            if (!launchermodular.settings.rssFeedChanged || !visible || !completed)
+                return
+            if (DEBUG_MODE) console.log("reload after feed change")
+            RssModel.buildModel()
+            _mainFeed.updateFeed()
+            launchermodular.settings.rssFeedChanged = false
+        }
+    }
+
     onVisibleChanged: {
         if (!visible || !completed) {
             // Hidden: nothing to fetch in the background.
