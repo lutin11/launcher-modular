@@ -5,7 +5,7 @@ import Qt.labs.settings 1.0
 import QtQuick.Controls 2.2
 import Lomiri.Components 1.3
 import "pages"
-import Lomiri.Components.Popups 1.3
+import "components"
 import Lomiri.Components.Themes 1.3
 import Qt.labs.folderlistmodel 2.12
 import MySettings 1.0
@@ -46,7 +46,7 @@ Page {
                     iconName: "add"
                     text: i18n.tr("Add")
                     onTriggered: {
-                        PopupUtils.open(listPageDialog);
+                        listPageDialogItem.open();
                     }
                 }
            ]
@@ -54,220 +54,213 @@ Page {
         }
     }
 
-    Component {
-        id: listPageDialog
-        Dialog {
-            id: listPageDialogue
-            text: i18n.tr("Choose a page")
+    // In-page card: a Dialog opened through PopupUtils would be painted by
+    // the window Overlay and rotated by 90° on desktop (see CardDialog).
+    CardDialog {
+        id: listPageDialogItem
+        text: i18n.tr("Choose a page")
 
-            Flickable {
-                id: flickableFolder
-                height: units.gu(22)
-                contentHeight: customPageFolder.height+pageFolder.height
-                flickableDirection: Flickable.VerticalFlick
-                clip: true
+        Flickable {
+            id: flickableFolder
+            width: parent.width
+            height: units.gu(22)
+            contentHeight: customPageFolder.height+pageFolder.height
+            flickableDirection: Flickable.VerticalFlick
+            clip: true
 
-                ScrollBar.vertical: ScrollBar {
-                    active: true;
+            ScrollBar.vertical: ScrollBar {
+                active: true;
 
-                    onActiveChanged: {
-                        if (!active)
-                            active = true;
-                    }
+                onActiveChanged: {
+                    if (!active)
+                        active = true;
+                }
+            }
+
+            ListView {
+                id: customPageFolder
+                model: folderModelCustom
+                interactive: false
+                height: contentHeight
+                width: parent.width
+
+                FolderListModel {
+                    id: folderModelCustom
+                    nameFilters: ["*.qml"]
+                    folder: MySettings.getHomeLocation()+"/.launchermodular/pages/"
+                    showDirs: false
                 }
 
-                ListView {
-                    id: customPageFolder
-                    model: folderModelCustom
-                    interactive: false
-                    height: contentHeight
-                    width: parent.width
-
-                    FolderListModel {
-                        id: folderModelCustom
-                        nameFilters: ["*.qml"]
-                        folder: MySettings.getHomeLocation()+"/.launchermodular/pages/"
-                        showDirs: false
-                    }
-
-                    delegate: ListItem {
-                        ListItemLayout {
-                            height: modelLayout2.height + (divider.visible ? divider.height : 0)
-                            id: modelLayout2
-                            title.text: i18n.tr(fileBaseName)
-                            LomiriShape {
-                                source: Image {
-                                    id: customPageImage
-                                    // Personal pages keep their icon beside
-                                    // themselves; when they ship none, the
-                                    // "?" of an unknown page is shown.
-                                    source: launchermodular.pageIcon({
-                                        "icon": MySettings.getHomeLocation()
-                                                + "/.launchermodular/pages/"
-                                                + fileBaseName.toLowerCase()
-                                                + "/assets/icon.svg",
-                                        "name": fileName
-                                    })
-                                    sourceSize.width: units.gu(4)
-                                    sourceSize.height: units.gu(4)
-                                    asynchronous: true
-                                    smooth: true
-                                }
-                                SlotsLayout.position: SlotsLayout.Leading;
-                                width: units.gu(4)
-                                height: width
-                                radius : "medium"
+                delegate: ListItem {
+                    ListItemLayout {
+                        height: modelLayout2.height + (divider.visible ? divider.height : 0)
+                        id: modelLayout2
+                        title.text: i18n.tr(fileBaseName)
+                        LomiriShape {
+                            source: Image {
+                                id: customPageImage
+                                // Personal pages keep their icon beside
+                                // themselves; when they ship none, the
+                                // "?" of an unknown page is shown.
+                                source: launchermodular.pageIcon({
+                                    "icon": MySettings.getHomeLocation()
+                                            + "/.launchermodular/pages/"
+                                            + fileBaseName.toLowerCase()
+                                            + "/assets/icon.svg",
+                                    "name": fileName
+                                })
+                                sourceSize.width: units.gu(4)
+                                sourceSize.height: units.gu(4)
+                                asynchronous: true
+                                smooth: true
                             }
-                        }
-                        divider.visible: false
-                        onClicked: {
-                            // A second Home makes no sense: a Home page is
-                            // always required and it is not removable. Only a
-                            // Home entry is refused; the other pages are added
-                            // normally.
-                            if (fileName === "Home.qml") {
-                                for (var pageIndex = 0; pageIndex < launchermodular.pageModel.count; pageIndex++) {
-                                    if (launchermodular.pageModel.get(pageIndex).name === "Home.qml")
-                                        return
-                                }
-                            }
-                            // A personal page is code that runs with the
-                            // rights of the launcher: confirm before adding.
-                            PopupUtils.open(customPageConfirmDialog, pageSettings, {
-                                "pageFileName": fileName,
-                                "pageBaseName": fileBaseName
-                            })
+                            SlotsLayout.position: SlotsLayout.Leading;
+                            width: units.gu(4)
+                            height: width
+                            radius : "medium"
                         }
                     }
-                }
-
-                // Confirmation before adding a page of ~/.launchermodular/
-                // pages: a third-party QML file is executed, not data.
-                Component {
-                    id: customPageConfirmDialog
-                    Dialog {
-                        id: customPageConfirmDialogue
-                        property string pageFileName: ""
-                        property string pageBaseName: ""
-                        title: i18n.tr("Add this page?")
-                        text: i18n.tr("A personal page is a program: it runs with the same rights as the launcher and can do anything the launcher can do. Only add pages you trust.")
-
-                        Item {
-                            height: units.gu(5)
-                            width: parent.width
-                            Button {
-                                anchors.left: parent.left
-                                height: units.gu(4)
-                                width: (parent.width/2)-units.gu(2)
-                                text: i18n.tr("Add")
-                                color: "#0E8420"
-                                onClicked: {
-                                    launchermodular.pageModel.append({
-                                        "name": pageFileName,
-                                        "icon": MySettings.getHomeLocation() + "/.launchermodular/pages/" + pageBaseName.toLowerCase() + "/assets/icon.svg",
-                                        "data": {},
-                                        "directory": MySettings.getHomeLocation() + "/.launchermodular/pages/",
-                                        "uid": launchermodular.newPageUid()
-                                    })
-                                    launchermodular.logCustomImport("page", pageFileName, "")
-                                    PopupUtils.close(customPageConfirmDialogue)
-                                    PopupUtils.close(listPageDialogue)
-                                }
-                            }
-                            Button {
-                                anchors.right: parent.right
-                                height: units.gu(4)
-                                width: (parent.width/2)-units.gu(2)
-                                text: i18n.tr("Cancel")
-                                onClicked: PopupUtils.close(customPageConfirmDialogue)
+                    divider.visible: false
+                    onClicked: {
+                        // A second Home makes no sense: a Home page is
+                        // always required and it is not removable. Only a
+                        // Home entry is refused; the other pages are added
+                        // normally.
+                        if (fileName === "Home.qml") {
+                            for (var pageIndex = 0; pageIndex < launchermodular.pageModel.count; pageIndex++) {
+                                if (launchermodular.pageModel.get(pageIndex).name === "Home.qml")
+                                    return
                             }
                         }
-                    }
-                }
-
-                ListView {
-                    id: pageFolder
-                    model: folderModel
-                    interactive: false
-                    anchors.top: customPageFolder.bottom
-                    height: contentHeight
-                    width: parent.width
-
-                    FolderListModel {
-                        id: folderModel
-                        nameFilters: ["*.qml"]
-                        folder: "pages/"
-                        showDirs: false
-                    }
-
-                    delegate: ListItem {
-                        // Pages that need an external module missing from this machine
-                        // cannot be added, so they are not offered. Personal pages are
-                        // never filtered. Qt.labs.folderlistmodel has no pattern property
-                        // to drop them from the model, so the row is collapsed and made
-                        // inert instead: an invisible item receives no click.
-                        property bool usable: PageRequirements.isAvailable(Platform, fileName)
-                        visible: usable
-                        height: usable ? (modelLayout3.height + (divider.visible ? divider.height : 0)) : 0
-
-                        ListItemLayout {
-                            height: modelLayout3.height + (divider.visible ? divider.height : 0)
-                            id: modelLayout3
-                            title.text: i18n.tr(fileBaseName)
-                            LomiriShape {
-                                source: Image {
-                                    id: pageImage
-                                    // Same rule as everywhere: the icon of the
-                                    // page directory, or the "?" of a page that
-                                    // has none.
-                                    source: launchermodular.pageIcon({
-                                        "icon": "pages/"
-                                                + fileBaseName.toLowerCase()
-                                                + "/assets/icon.svg",
-                                        "name": fileName
-                                    })
-                                    sourceSize.width: units.gu(4)
-                                    sourceSize.height: units.gu(4)
-                                    asynchronous: true
-                                    smooth: true
-                                }
-                                SlotsLayout.position: SlotsLayout.Leading;
-                                width: units.gu(4)
-                                height: width
-                                radius : "medium"
-                            }
-                        }
-                        divider.visible: false
-                        onClicked: {
-                            // A second Home makes no sense: a Home page is
-                            // always required and it is not removable. Only a
-                            // Home entry is refused; the other pages are added
-                            // normally.
-                            if (fileName === "Home.qml") {
-                                for (var pageIndex = 0; pageIndex < launchermodular.pageModel.count; pageIndex++) {
-                                    if (launchermodular.pageModel.get(pageIndex).name === "Home.qml")
-                                        return
-                                }
-                            }
-                            launchermodular.pageModel.append({
-                                "name": fileName,
-                                "icon": "pages/" + fileBaseName.toLowerCase() + "/assets/icon.svg",
-                                "data": {},
-                                "directory": "pages/",
-                                "uid": launchermodular.newPageUid()
-                            })
-                            PopupUtils.close(listPageDialogue)
-                        }
+                        // The confirmation card is a sibling of the chooser
+                        // card: fill in the target page before opening it.
+                        customPageConfirmItem.pageFileName = fileName
+                        customPageConfirmItem.pageBaseName = fileBaseName
+                        customPageConfirmItem.open()
                     }
                 }
             }
 
-            Button {
-                text: i18n.tr("Cancel")
-                color: Theme.palette.normal.overlaySecondaryText
-                onClicked: PopupUtils.close(listPageDialogue)
+            ListView {
+                id: pageFolder
+                model: folderModel
+                interactive: false
+                anchors.top: customPageFolder.bottom
+                height: contentHeight
+                width: parent.width
+
+                FolderListModel {
+                    id: folderModel
+                    nameFilters: ["*.qml"]
+                    folder: "pages/"
+                    showDirs: false
+                }
+
+                delegate: ListItem {
+                    // Pages that need an external module missing from this machine
+                    // cannot be added, so they are not offered. Personal pages are
+                    // never filtered. Qt.labs.folderlistmodel has no pattern property
+                    // to drop them from the model, so the row is collapsed and made
+                    // inert instead: an invisible item receives no click.
+                    property bool usable: PageRequirements.isAvailable(Platform, fileName)
+                    visible: usable
+                    height: usable ? (modelLayout3.height + (divider.visible ? divider.height : 0)) : 0
+
+                    ListItemLayout {
+                        height: modelLayout3.height + (divider.visible ? divider.height : 0)
+                        id: modelLayout3
+                        title.text: i18n.tr(fileBaseName)
+                        LomiriShape {
+                            source: Image {
+                                id: pageImage
+                                // Same rule as everywhere: the icon of the
+                                // page directory, or the "?" of a page that
+                                // has none.
+                                source: launchermodular.pageIcon({
+                                    "icon": "pages/"
+                                            + fileBaseName.toLowerCase()
+                                            + "/assets/icon.svg",
+                                    "name": fileName
+                                })
+                                sourceSize.width: units.gu(4)
+                                sourceSize.height: units.gu(4)
+                                asynchronous: true
+                                smooth: true
+                            }
+                            SlotsLayout.position: SlotsLayout.Leading;
+                            width: units.gu(4)
+                            height: width
+                            radius : "medium"
+                        }
+                    }
+                    divider.visible: false
+                    onClicked: {
+                        // A second Home makes no sense: a Home page is
+                        // always required and it is not removable. Only a
+                        // Home entry is refused; the other pages are added
+                        // normally.
+                        if (fileName === "Home.qml") {
+                            for (var pageIndex = 0; pageIndex < launchermodular.pageModel.count; pageIndex++) {
+                                if (launchermodular.pageModel.get(pageIndex).name === "Home.qml")
+                                    return
+                            }
+                        }
+                        launchermodular.pageModel.append({
+                            "name": fileName,
+                            "icon": "pages/" + fileBaseName.toLowerCase() + "/assets/icon.svg",
+                            "data": {},
+                            "directory": "pages/",
+                            "uid": launchermodular.newPageUid()
+                        })
+                        listPageDialogItem.close()
+                    }
+                }
             }
         }
+
+        buttons: Button {
+            text: i18n.tr("Cancel")
+            color: Theme.palette.normal.overlaySecondaryText
+            onClicked: listPageDialogItem.close()
+        }
+    }
+
+    // Confirmation before adding a page of ~/.launchermodular/pages: a
+    // third-party QML file is executed, not data. Sibling of the chooser
+    // card, declared after it so it paints on top of it.
+    CardDialog {
+        id: customPageConfirmItem
+        property string pageFileName: ""
+        property string pageBaseName: ""
+        title: i18n.tr("Add this page?")
+        text: i18n.tr("A personal page is a program: it runs with the same rights as the launcher and can do anything the launcher can do. Only add pages you trust.")
+
+        buttons: [
+            Button {
+                width: (customPageConfirmItem.contentWidth - units.gu(1)) / 2
+                height: units.gu(4)
+                text: i18n.tr("Add")
+                color: "#0E8420"
+                onClicked: {
+                    launchermodular.pageModel.append({
+                        "name": customPageConfirmItem.pageFileName,
+                        "icon": MySettings.getHomeLocation() + "/.launchermodular/pages/" + customPageConfirmItem.pageBaseName.toLowerCase() + "/assets/icon.svg",
+                        "data": {},
+                        "directory": MySettings.getHomeLocation() + "/.launchermodular/pages/",
+                        "uid": launchermodular.newPageUid()
+                    })
+                    launchermodular.logCustomImport("page", customPageConfirmItem.pageFileName, "")
+                    customPageConfirmItem.close()
+                    listPageDialogItem.close()
+                }
+            },
+            Button {
+                width: (customPageConfirmItem.contentWidth - units.gu(1)) / 2
+                height: units.gu(4)
+                text: i18n.tr("Cancel")
+                onClicked: customPageConfirmItem.close()
+            }
+        ]
     }
 
     // Index of the page waiting for the deletion confirmation, -1 when none.
@@ -278,18 +271,17 @@ Page {
     // Guide format for destructive actions (audit U7): the destructive button
     // carries the semantic negative colour and comes first, the secondary
     // "Cancel" stays grey.
-    Component {
-        id: deletePageDialog
-        Dialog {
-            id: deletePageDialogue
-            title: i18n.tr("Delete page")
-            text: pageSettings.pendingDeleteIndex >= 0
-                  && pageSettings.pendingDeleteIndex < launchermodular.pageModel.count
-                  ? i18n.tr("Remove %1 from the launcher?").arg(
-                        i18n.tr(launchermodular.pageModel.get(pageSettings.pendingDeleteIndex)
-                            .name.split(".")[0]))
-                  : i18n.tr("Remove this page from the launcher?")
+    CardDialog {
+        id: deletePageDialogItem
+        title: i18n.tr("Delete page")
+        text: pageSettings.pendingDeleteIndex >= 0
+              && pageSettings.pendingDeleteIndex < launchermodular.pageModel.count
+              ? i18n.tr("Remove %1 from the launcher?").arg(
+                    i18n.tr(launchermodular.pageModel.get(pageSettings.pendingDeleteIndex)
+                        .name.split(".")[0]))
+              : i18n.tr("Remove this page from the launcher?")
 
+        buttons: [
             Button {
                 text: i18n.tr("Delete")
                 // Lomiri Button.color takes a colour value: the semantic
@@ -298,7 +290,7 @@ Page {
                 onClicked: {
                     var index = pageSettings.pendingDeleteIndex
                     pageSettings.pendingDeleteIndex = -1
-                    PopupUtils.close(deletePageDialogue)
+                    deletePageDialogItem.close()
                     if (index < 0 || index >= launchermodular.pageModel.count)
                         return
                     // A Home page is required: never delete the last one.
@@ -311,16 +303,26 @@ Page {
                         pageSettings.selectedIndex--
                     launchermodular.pageModel.remove(index)
                 }
-            }
-
+            },
             Button {
                 text: i18n.tr("Cancel")
                 color: Theme.palette.normal.overlaySecondaryText
                 onClicked: {
                     pageSettings.pendingDeleteIndex = -1
-                    PopupUtils.close(deletePageDialogue)
+                    deletePageDialogItem.close()
                 }
             }
+        ]
+    }
+
+    // A card left open while the page is left (header back, page destroyed
+    // or covered) would show again on the next visit: closing keeps each
+    // visit clean.
+    onVisibleChanged: {
+        if (!visible) {
+            listPageDialogItem.close()
+            customPageConfirmItem.close()
+            deletePageDialogItem.close()
         }
     }
 
@@ -541,7 +543,7 @@ Page {
                                 // Deleting a page is destructive: ask first
                                 // (audit U7).
                                 pageSettings.pendingDeleteIndex = index
-                                PopupUtils.open(deletePageDialog)
+                                deletePageDialogItem.open()
                             }
                         }
 

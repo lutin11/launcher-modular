@@ -6,7 +6,6 @@ import QtGraphicalEffects 1.12
 import Lomiri.Components 1.3
 import Lomiri.Components.ListItems 1.3 as ListItemHeader
 import AppHandler 1.0
-import Lomiri.Components.Popups 1.3
 import Lomiri.Components.Themes 1.3
 import Platform 1.0
 import "../../components"
@@ -93,65 +92,74 @@ SettingsPage {
         }
     }
 
-    Component {
-        id: listHomeAppDialog
-        Dialog {
-            id: listAppDialog
-            // Time the picker popped up. The second click of a double click
-            // on the Add button lands on this dialog ~120 ms later, at a
-            // position the user never saw (the dialog covers the button):
-            // rows clicked that early are ignored, so one double click can
-            // only ever add the app of a later, deliberate row click.
-            property real shownMs: 0
-            Component.onCompleted: shownMs = Date.now()
+    // In-page card: a Dialog opened through PopupUtils would be painted by
+    // the window Overlay and rotated by 90° on desktop (see CardDialog).
+    // Declared in the SettingsPage overlay so it does not scroll with the
+    // settings.
+    overlay: CardDialog {
+        id: listAppDialog
+        // Time the picker was shown. The second click of a double click
+        // on the Add button lands on this card ~120 ms later, at a
+        // position the user never saw (the card covers the button):
+        // rows clicked that early are ignored, so one double click can
+        // only ever add the app of a later, deliberate row click.
+        property real shownMs: 0
+        onVisibleChanged: {
+            if (visible)
+                shownMs = Date.now()
+        }
 
-            ListView {
-                model: AppHandler.appsinfo.length
-                height: pageSettingsHome.height * 0.65
+        ListView {
+            model: AppHandler.appsinfo.length
+            // Without an explicit width the list collapsed to nothing and
+            // the picker showed no row at all.
+            width: parent.width
+            height: Math.min(pageSettingsHome.height * 0.65, units.gu(40))
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
 
-                delegate: ListItem {
-                    property var elem: AppHandler.appsinfo[index]
+            delegate: ListItem {
+                property var elem: AppHandler.appsinfo[index]
 
-                    ListItemLayout {
-                        id: homeListItemLayout
-                        height: homeListItemLayout.height + (divider.visible ? divider.height : 0)
-                        title.text: elem.name
-                        LomiriShape {
-                            source: Image {
-                                id: screenshotAppFavorite
-                                source: elem.icon
-                                smooth: true
-                            }
-                            SlotsLayout.position: SlotsLayout.Leading
-                            width: units.gu(4)
-                            height: width
-                            radius: "medium"
+                ListItemLayout {
+                    id: homeListItemLayout
+                    height: homeListItemLayout.height + (divider.visible ? divider.height : 0)
+                    title.text: elem.name
+                    LomiriShape {
+                        source: Image {
+                            id: screenshotAppFavorite
+                            source: elem.icon
+                            smooth: true
                         }
-                    }
-                    divider.visible: false
-                    onClicked: {
-                        // Ignore the second click of a double click on the
-                        // Add button, which lands on this row while the user
-                        // has not seen the dialog yet (shownMs above).
-                        if (Date.now() - listAppDialog.shownMs < 600)
-                            return
-                        if (DEBUG_MODE) console.log("add fav app:", JSON.stringify(elem))
-                        launchermodular.favoriteAppsModel.append({
-                            "name": elem.name,
-                            "icon": elem.icon,
-                            "action": elem.action,
-                            "container": elem.container
-                        })
-                        PopupUtils.close(listAppDialog)
+                        SlotsLayout.position: SlotsLayout.Leading
+                        width: units.gu(4)
+                        height: width
+                        radius: "medium"
                     }
                 }
+                divider.visible: false
+                onClicked: {
+                    // Ignore the second click of a double click on the
+                    // Add button, which lands on this row while the user
+                    // has not seen the card yet (shownMs above).
+                    if (Date.now() - listAppDialog.shownMs < 600)
+                        return
+                    if (DEBUG_MODE) console.log("add fav app:", JSON.stringify(elem))
+                    launchermodular.favoriteAppsModel.append({
+                        "name": elem.name,
+                        "icon": elem.icon,
+                        "action": elem.action,
+                        "container": elem.container
+                    })
+                    listAppDialog.close()
+                }
             }
+        }
 
-            Button {
-                text: i18n.tr("Cancel")
-                color: Theme.palette.normal.overlaySecondaryText
-                onClicked: PopupUtils.close(listAppDialog)
-            }
+        buttons: Button {
+            text: i18n.tr("Cancel")
+            color: Theme.palette.normal.overlaySecondaryText
+            onClicked: listAppDialog.close()
         }
     }
 
@@ -181,7 +189,7 @@ SettingsPage {
                         if (now - lastOpenMs < 600)
                             return
                         lastOpenMs = now
-                        PopupUtils.open(listHomeAppDialog)
+                        listAppDialog.open()
                     }
                 }
 
