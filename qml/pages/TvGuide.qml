@@ -177,13 +177,16 @@ Item {
     }
 
     function setXmltvSource(url) {
-        if (epgModel.source === url && channelModel.source === url) {
-            epgModel.reload()
-            channelModel.reload()
-        } else {
-            epgModel.source = url
-            channelModel.source = url
-        }
+        // Always hand out an URL that changes: when the filtered file is
+        // replaced in place (new download for another window, corrected
+        // guide), XmlListModel deduplicates the source string and reload()
+        // itself keeps the previously parsed elements (measured: models
+        // stayed empty after the file on disk was fixed, until restart).
+        // The query parameter is ignored when the file is read, it only
+        // forces a fresh read.
+        var fresh = url + (url.indexOf("?") === -1 ? "?" : "&") + "t=" + Date.now()
+        epgModel.source = fresh
+        channelModel.source = fresh
     }
 
     // XMLTV files may be served as plain XML, gzip or zip. XmlListModel cannot
