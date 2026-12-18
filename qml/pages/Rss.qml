@@ -142,12 +142,12 @@ Item {
         // feeds were stored: read them again, then load them once.
         if (feedCount() === 0)
             RssModel.buildModel()
-        // Load once when the page is shown with configured feeds but no
-        // article yet; afterwards the cache and the settings flag decide.
-        if (launchermodular.settings.rssFeedChanged
-                || _mainFeed.refreshing
-                || listSortingTimer.running
-                || (feedCount() > 0 && feedList.model.count === 0)) {
+        // Coming back on screen reloads the news: the maintainer reported the
+        // page kept showing the articles of the previous visit. The reload
+        // stays cheap — inside the refresh window CachedHttpRequest answers
+        // from the stored response instead of the network — and it is the same
+        // entry point as the reload button, with its own guards.
+        if (feedCount() > 0 && !_mainFeed.refreshing && !listSortingTimer.running) {
             if (DEBUG_MODE) console.log("reload")
             _mainFeed.updateFeed()
             launchermodular.settings.rssFeedChanged = false
