@@ -440,6 +440,11 @@ Item {
 
     Component.onCompleted: load()
     onPageUidChanged: load()
+    // « Save » in the page settings must apply without the refresh button:
+    // setPageConfig bumps the revision (Main.qml) and the page re-reads its
+    // configuration, like Kodi.qml does.
+    property int configRevision: launchermodular.pageConfigRevision
+    onConfigRevisionChanged: load()
 
     function programX(start) {
         return Math.max(0, (start - windowStart) / (windowEnd - windowStart) * timeWidth)
