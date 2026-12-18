@@ -47,7 +47,7 @@ SettingsPage {
     SettingsSection {
         title: i18n.tr("Feeds")
         description: i18n.tr("Addresses read by the news feeds page. "
-                             + "Type an address and press Enter to add it.")
+                             + "Type an address and press Enter or Add.")
 
         SettingsCard {
             RowLayout {
@@ -85,21 +85,40 @@ SettingsPage {
                         return pattern.test(url);
                     }
 
-                    // The field itself reports the Return/Enter key through
-                    // accepted(); the attached Keys handler is bypassed as
-                    // soon as the field consumes the key event.
-                    onAccepted: {
-                        var url = rssField.text.trim()
+                    // One entry point for the two ways of adding a feed: the
+                    // Enter key and the "Add" button next to the field. On a
+                    // desktop keyboard the Return key does not always reach
+                    // accepted(), so the button is the only way (maintainer
+                    // report on 20.04).
+                    function submit() {
+                        var url = text.trim()
 
-                        if (!rssField.isValidUrl(url)) {
+                        if (!isValidUrl(url)) {
                             errorLine.text = i18n.tr("Invalid URL format")
                             return
                         }
 
                         errorLine.text = ""
-                        rssField.urlToSave = url
+                        urlToSave = url
                         NetworkHelper.checkUrlReachable(url)
                     }
+
+                    // The field itself reports the Return/Enter key through
+                    // accepted(); the attached Keys handler is bypassed as
+                    // soon as the field consumes the key event.
+                    onAccepted: submit()
+                }
+
+                Button {
+                    text: i18n.tr("Add")
+                    // Same green as the other "add" buttons of the settings.
+                    color: "#0E8420"
+                    enabled: rssField.text.trim().length > 0
+                    Layout.alignment: Qt.AlignVCenter
+                    Accessible.name: i18n.tr("Add this feed")
+                    Accessible.description: i18n.tr("Checks the address and adds "
+                                                    + "the feed to the list.")
+                    onClicked: rssField.submit()
                 }
             }
 
