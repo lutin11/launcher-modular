@@ -22,6 +22,14 @@ import "helpers/UrlGuard.js" as UrlGuard
 
 MainView {
     id: launchermodular
+    // Bounds behavior of the pager (stop at the content edges, no
+    // rubber-band past the two clones). Resolved once here because the
+    // qtdeclarative of the target registers this flag under the name
+    // Flickable.StopAtBounds only (Flickable.StopAtEdges evaluates to
+    // undefined, see also the shared modal lists that use the same name),
+    // and because inside the pager the name Flickable resolves to the
+    // attached object (pressDelay), which hides the type.
+    readonly property int pagerBoundsBehavior: Flickable.StopAtBounds
     objectName: 'mainView'
     applicationName: 'launchermodular.lut11'
     automaticOrientation: true
@@ -315,15 +323,16 @@ MainView {
     // to configure). Qt.createComponent caches components by URL, so the check
     // loads each file at most once.
     property bool contextGearVisible: false
-    // Current top-level page item (the Loader's loaded page). The shared
+    // Current top-level page item (the loaded page of the current pager
+    // entry). The shared
     // header reads the optional page contract from it:
     //   headerTitle   : translated title (fallback: the page file name)
     //   headerActions : array of { icon, name, action, enabled?, activeColor? }
     // A page that declares none of them still gets its derived title and the
     // settings gear, so third-party pages keep working unchanged.
     readonly property var currentPageItem: {
-        var loader = view ? view.currentItem : null
-        return loader && loader.item ? loader.item : null
+        var entry = view ? view.itemAtIndex(view.currentIndex) : null
+        return entry && entry.item ? entry.item : null
     }
     readonly property bool currentPageIsHome: {
         var page = currentPage()
@@ -522,7 +531,7 @@ MainView {
     // times). The Repeater only builds the pages once the list is ready.
     property bool pagesReady: false
 
-    // Circular paging. With more than one page the SwipeView holds two extra
+    // Circular paging. With more than one page the pager holds two extra
     // entries: a clone of the last page at index 0 and a clone of the first at
     // index pageCount+1. The real page of a display index:
     function displayToReal(display) {
@@ -583,10 +592,10 @@ MainView {
     function gotoRealPage(real) {
         if (real === displayToReal(view.currentIndex))
             return
-        view.setCurrentIndex(realToDisplay(real))
+        view.goToDisplay(realToDisplay(real))
     }
 
-    // The SwipeView resets its currentIndex when its content model changes
+    // The pager resets its currentIndex when its content model changes
     // (a page added or removed). Remember the real page the user is on and put
     // it back once the layout has settled, so the circular jump and the
     // bottom-bar indicator always point at a real page. Without this the
@@ -611,8 +620,8 @@ MainView {
             return;
         lastRealIndex = Math.max(0, Math.min(pageCount - 1, lastRealIndex));
         var target = realToDisplay(lastRealIndex);
-        if (view.currentIndex !== target)
-            view.currentIndex = target;
+        // The jump from a clone to the page it duplicates must be invisible.
+        view.goToDisplay(target, true);
     }
 
     onPageCountChanged: {
@@ -811,9 +820,9 @@ MainView {
                 if (launchermodular.activeModal || pageStack.depth > 0)
                     return
                 if (event.key === Qt.Key_Left)
-                    view.decrementCurrentIndex()
+                    view.goToDisplay(view.currentIndex - 1)
                 else
-                    view.incrementCurrentIndex()
+                    view.goToDisplay(view.currentIndex + 1)
                 event.accepted = true
             } else if (event.key === Qt.Key_Escape) {
                 if (launchermodular.activeModal) {
@@ -1313,26 +1322,64 @@ MainView {
                         }
                     }
 
-                    SwipeView {
+                    // Pager. A horizontal ListView is used instead of a
+                    // SwipeView: when currentIndex is jumped from one of the
+                    // two clones back to the real entry it duplicates, the
+                    // SwipeView of this Qt version keeps its internal pan
+                    // position where it was. Every further swipe then settles
+                    // back onto the clone and the view oscillates between the
+                    // clone and the real page until it reanchors (symptom of
+                    // the reported wrap-around bug). A ListView exposes its
+                    // position, so the invisible jump below controls it.
+                    ListView {
                         id: view
-                        // Display order: [clone of the last page, real pages…,
-                        // clone of the first page]; starting at 1 shows the
-                        // first real page.
-                        currentIndex: 1
+                        anchors.fill: parent
+                        orientation: Qt.Horizontal
+                        snapMode: ListView.SnapOneItem
+                        boundsBehavior: launchermodular.pagerBoundsBehavior
+                        highlightRangeMode: ListView.StrictlyEnforceRange
+                        highlightMoveDuration: 200
+                        // The keyboard arrows belong to the launcher (see the
+                        // Keys handler of the PageStack).
+                        keyNavigationWraps: false
+                        // Instantiate the neighbours just before they enter
+                        // the screen, see displayDistance below.
+                        cacheBuffer: width
                         // Full height: the shared header floats above the
                         // pages (transparent background), and every page but
                         // Home reserves its height at the top of its root.
                         // Home keeps its search bar at the very top and docks
                         // its settings gear inside that bar, so nothing jumps
                         // when paging.
-                        anchors.fill: parent
                         interactive: !launchermodular.settings.fullScreen
+                        // Display order: [clone of the last page, real pages…,
+                        // clone of the first page]; starting at 1 shows the
+                        // first real page.
+                        currentIndex: 1
+
+                        // Select a display index. immediate skips the slide:
+                        // it is how the clone-to-real jump stays invisible,
+                        // and how the view is realigned after the page list
+                        // changed.
+                        function goToDisplay(index, immediate) {
+                            if (count <= 0 || index < 0 || index >= count)
+                                return
+                            cancelFlick()
+                            highlightMoveDuration = immediate ? 0 : 200
+                            currentIndex = index
+                            if (immediate)
+                                // The exact resting position: every delegate
+                                // is exactly as wide as the view.
+                                contentX = index * width
+                            else
+                                positionViewAtIndex(index, ListView.Beginning)
+                        }
 
                         Component.onCompleted: currentIndex = launchermodular.pageCount > 1 ? 1 : 0
 
                         // Once settled on a clone, jump to the real page it
-                        // duplicates: the content is identical, so the switch is
-                        // invisible and the swipe can wrap again.
+                        // duplicates: the content is identical, so the switch
+                        // is invisible and the swipe can wrap again.
                         onCurrentIndexChanged: {
                             launchermodular.rememberRealIndex()
                             launchermodular.refreshContextGear()
@@ -1348,15 +1395,28 @@ MainView {
                                 Qt.callLater(launchermodular.clampViewIndex)
                         }
 
-                        Repeater {
-                            id: pageRepeater
-                            // Two extra entries for the circular paging.
-                            model: launchermodular.pagesReady
-                                   ? (launchermodular.pageCount > 1 ? launchermodular.pageCount + 2
-                                                                    : launchermodular.pageCount)
-                                   : 0
+                        // Two extra entries for the circular paging. Unlike
+                        // the Repeater this replaces, view.count follows the
+                        // model and never the instantiated delegates: distant
+                        // pages that are not built yet cannot shrink the view
+                        // below pageCount + 2 and put currentIndex
+                        // out of range any more.
+                        model: launchermodular.pagesReady
+                               ? (launchermodular.pageCount > 1 ? launchermodular.pageCount + 2
+                                                                : launchermodular.pageCount)
+                               : 0
+                        delegate: Item {
+                            // one page per screen
+                            width: view.width
+                            height: view.height
+                            // The loaded page, reachable the way the old
+                            // Loader delegate exposed it: Main and Tutorial
+                            // read `.item` on the current entry.
+                            property var item: pageLoader.item
+
                             Loader {
                                 id: pageLoader
+                                anchors.fill: parent
                                 property int realIndex: launchermodular.displayToReal(index)
                                 // The page and its two neighbours are created;
                                 // the others wait until they come close. Every
@@ -1399,7 +1459,12 @@ MainView {
                                 // neighbours are prepared in the background so
                                 // the first frame does not wait for them.
                                 asynchronous: displayDistance > 0
-                                visible: index === view.currentIndex
+                                // Neighbours stay visible too: the ListView
+                                // shows them while it slides from one page to
+                                // the next, and a hidden neighbour would read
+                                // as a blank gap mid-swipe. Off-screen pages
+                                // are clipped, so nothing is drawn twice.
+                                visible: displayDistance <= 1
                                 onLoaded: {
                                     if (item) {
                                         var page = launchermodular.pageModel.get(realIndex)
@@ -1499,11 +1564,11 @@ MainView {
                             bottomBarSettings.open()
                         } else if (dx > units.gu(4)) {
                             var nextReal = (launchermodular.displayToReal(view.currentIndex) + 1) % launchermodular.pageCount
-                            view.setCurrentIndex(launchermodular.realToDisplay(nextReal))
+                            view.goToDisplay(launchermodular.realToDisplay(nextReal))
                             startMouseX += units.gu(4)
                         } else if (-dx > units.gu(4)) {
                             var previousReal = (launchermodular.displayToReal(view.currentIndex) - 1 + launchermodular.pageCount) % launchermodular.pageCount
-                            view.setCurrentIndex(launchermodular.realToDisplay(previousReal))
+                            view.goToDisplay(launchermodular.realToDisplay(previousReal))
                             startMouseX -= units.gu(4)
                         }
                     }
@@ -1614,7 +1679,7 @@ MainView {
                                 onPressed: {
                                     mouse.accepted = false
                                     if(index !== launchermodular.displayToReal(view.currentIndex)) {
-                                        view.setCurrentIndex(launchermodular.realToDisplay(index));
+                                        view.goToDisplay(launchermodular.realToDisplay(index));
                                         iconBottomBar.source = (index >= 0 && index < launchermodular.pageModel.count)
                                            ? launchermodular.pageIcon(launchermodular.pageModel.get(index))
                                            : launchermodular.defaultPageIcon
@@ -2276,7 +2341,6 @@ MainView {
 
                 bottomBar: bottomBarLayout
                 pageView: view
-                pageRepeater: pageRepeater
 
                 // the automatic tour is a one-off, from the first run on
                 onVisibleChanged: {
