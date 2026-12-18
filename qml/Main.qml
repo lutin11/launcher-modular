@@ -601,12 +601,17 @@ MainView {
     }
 
     // The pager resets its currentIndex when its content model changes
-    // (a page added or removed). Remember the real page the user is on and put
-    // it back once the layout has settled, so the circular jump and the
-    // bottom-bar indicator always point at a real page. Without this the
-    // index could become out of range (no orange icon, no swipe).
+    // (a page added or removed), and the very first fill of the model leaves it
+    // on index 0. Remember the real page the user is on and put it back once
+    // the layout has settled, so the circular jump and the bottom-bar indicator
+    // always point at a real page. Without this the index could become out of
+    // range (no orange icon, no swipe).
     property int lastRealIndex: 0
     property bool pageCountChanging: false
+    // Set with the model: until a real page is current again, index 0 is the
+    // parking place of the ListView, not the end of the list (see
+    // rememberRealIndex).
+    property bool ignoreCloneIndex: false
 
     function rememberRealIndex() {
         if (!view || pageCount <= 0 || pageCountChanging)
@@ -615,9 +620,23 @@ MainView {
         var index = view.currentIndex;
         if (index < 0 || index >= total)
             return;
+        // The two clone entries of the circular paging duplicate the first and
+        // the last page. A swipe is the only gesture that should end there, so
+        // remembering the page they stand for is what lets the view jump to
+        // the real page and wrap again. While the page list is being (re)built
+        // it is different: the ListView parks its index on 0, which is the
+        // clone of the last page, and remembering it opened the launcher on the
+        // last page instead of Home (report on 20.04). The view is on a real
+        // page again as soon as the delegates exist, which clears the guard.
+        var onClone = pageCount > 1
+                && (index === 0 || index === pageCount + 1)
+        if (onClone && ignoreCloneIndex)
+            return;
         var real = displayToReal(index);
-        if (real >= 0 && real < pageCount)
+        if (real >= 0 && real < pageCount) {
             lastRealIndex = real;
+            ignoreCloneIndex = false;
+        }
     }
 
     function clampViewIndex() {
@@ -631,6 +650,7 @@ MainView {
 
     onPageCountChanged: {
         pageCountChanging = true;
+        ignoreCloneIndex = true;
         Qt.callLater(function() {
             clampViewIndex();
             refreshContextGear();
