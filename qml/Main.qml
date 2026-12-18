@@ -337,8 +337,7 @@ MainView {
     // A page that declares none of them still gets its derived title and the
     // settings gear, so third-party pages keep working unchanged.
     readonly property var currentPageItem: {
-        var entry = view ? view.itemAtIndex(view.currentIndex) : null
-        return entry && entry.item ? entry.item : null
+        return view && view.currentEntry ? view.currentEntry.item : null
     }
     readonly property bool currentPageIsHome: {
         var page = currentPage()
@@ -1364,6 +1363,28 @@ MainView {
                         // first real page.
                         currentIndex: 1
 
+                        // Entry delegate shown at a display index. Read from
+                        // the instantiated children instead of
+                        // ListView.itemAtIndex(), which does not exist before
+                        // Qt 5.13 (the target framework of 20.04 is 5.12).
+                        property var currentEntry: null
+
+                        function entryAt(displayIndex) {
+                            if (!contentItem)
+                                return null
+                            var children = contentItem.children
+                            for (var childIndex = 0; childIndex < children.length; childIndex++) {
+                                var child = children[childIndex]
+                                if (child && child.displayIndex === displayIndex)
+                                    return child
+                            }
+                            return null
+                        }
+
+                        function refreshCurrentEntry() {
+                            currentEntry = entryAt(currentIndex)
+                        }
+
                         // Select a display index. immediate skips the slide:
                         // it is how the clone-to-real jump stays invisible,
                         // and how the view is realigned after the page list
@@ -1388,6 +1409,7 @@ MainView {
                         // duplicates: the content is identical, so the switch
                         // is invisible and the swipe can wrap again.
                         onCurrentIndexChanged: {
+                            refreshCurrentEntry()
                             launchermodular.rememberRealIndex()
                             launchermodular.refreshContextGear()
                             if (launchermodular.pageCount <= 1)
@@ -1416,6 +1438,9 @@ MainView {
                             // one page per screen
                             width: view.width
                             height: view.height
+                            // Exposed so the ListView can find a delegate
+                            // without itemAtIndex() (Qt 5.13+).
+                            property int displayIndex: index
                             // The loaded page, reachable the way the old
                             // Loader delegate exposed it: Main and Tutorial
                             // read `.item` on the current entry.
@@ -1466,16 +1491,17 @@ MainView {
                                 // neighbours are prepared in the background so
                                 // the first frame does not wait for them.
                                 asynchronous: displayDistance > 0
-                                // Neighbours stay visible too: the ListView
-                                // shows them while it slides from one page to
-                                // the next, and a hidden neighbour would read
-                                // as a blank gap mid-swipe. Off-screen pages
-                                // are clipped, so nothing is drawn twice.
+                                // The Loader stays painted while the page is a
+                                // neighbour, so swipes never show a gap; the
+                                // page itself sees `visible` only while it is
+                                // the current entry, as with the old
+                                // SwipeView delegate, so every page's
+                                // onVisibleChanged still fires when it takes
+                                // over (reload hooks rely on it).
                                 visible: displayDistance <= 1
                                 onLoaded: {
                                     if (item) {
                                         var page = launchermodular.pageModel.get(realIndex)
-                                        item.visible = visible
                                         // Empty state: hand it what it must display
                                         if (typeof item.dependencies !== "undefined") {
                                             item.pageName = page.name
@@ -1496,10 +1522,14 @@ MainView {
                                         if (typeof item.pageUid !== "undefined") {
                                             item.pageUid = page.uid
                                         }
+                                        // Inject everything before making the
+                                        // page visible: onVisibleChanged reads
+                                        // pageUid/pageIndex.
+                                        item.visible = Qt.binding(function() {
+                                            return pageLoader.parent.displayIndex === view.currentIndex
+                                        })
+                                        view.refreshCurrentEntry()
                                     }
-                                }
-                                onVisibleChanged: {
-                                    if (item) item.visible = visible
                                 }
                                 // The component is compiled the first time the
                                 // page becomes active, then kept: an inactive

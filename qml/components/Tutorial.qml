@@ -216,7 +216,7 @@ Item {
     /// The page shown by the pager, that is the content of its current entry
     function currentPage() {
         try {
-            var entry = pageView.itemAtIndex(pageView.currentIndex);
+            var entry = pageView.entryAt(pageView.currentIndex);
             return entry ? entry.item : null;
         } catch (error) {
             // the view is not in the state the tour expects: nothing to explain
