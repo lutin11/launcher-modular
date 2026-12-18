@@ -30,6 +30,12 @@ MainView {
     // and because inside the pager the name Flickable resolves to the
     // attached object (pressDelay), which hides the type.
     readonly property int pagerBoundsBehavior: Flickable.StopAtBounds
+    // Set by a page control that needs a horizontal drag for itself (the
+    // Kodi volume slider): the pager stops reacting while it is held, so
+    // the gesture cannot be stolen mid-drag. Flickable.preventStealing is
+    // not usable here (the target engine rejects the attached property in
+    // a loaded page).
+    property bool pagerSwipeLocked: false
     objectName: 'mainView'
     applicationName: 'launchermodular.lut11'
     automaticOrientation: true
@@ -1352,6 +1358,7 @@ MainView {
                         // its settings gear inside that bar, so nothing jumps
                         // when paging.
                         interactive: !launchermodular.settings.fullScreen
+                                     && !launchermodular.pagerSwipeLocked
                         // Display order: [clone of the last page, real pages…,
                         // clone of the first page]; starting at 1 shows the
                         // first real page.

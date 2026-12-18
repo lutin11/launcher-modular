@@ -330,6 +330,8 @@ Item {
     }
 
     Component.onCompleted: reloadInstances()
+    // Never leave the pager locked if the page dies mid-drag.
+    Component.onDestruction: launchermodular.pagerSwipeLocked = false
     onPageUidChanged: reloadInstances()
     // The list is edited by the settings page too: re-read it when the page
     // config changes (the revision bumps on every setPageConfig).
@@ -577,34 +579,97 @@ Item {
                     FocusFrame { target: parent; radiusGu: 0.6 }
                 }
 
-                Slider {
+                // Custom slider rather than Lomiri's Slider: its InfoCard
+                // bubble stays on screen when the release is stolen by the
+                // pager flick, and a quick drag started on it can be captured
+                // by the page swipe (BUGS n°17). The plain track + handle
+                // shows the level continuously (the value label sits to the
+                // right) and the MouseArea locks the pager swipe for the
+                // duration of the drag (pagerSwipeLocked, see Main.qml).
+                Item {
                     id: volumeSlider
-                    width: parent.width - units.gu(6) - units.gu(1)
+                    width: parent.width - units.gu(6) - units.gu(5) - units.gu(2)
+                    height: units.gu(6)
                     anchors.verticalCenter: parent.verticalCenter
-                    minimumValue: 0
-                    maximumValue: 100
+
+                    // 0..100 like Kodi's Application.SetVolume.
+                    property int value: 50
+
+                    // No binding on value: dragging would break it. The
+                    // state from Kodi is pushed into the slider explicitly
+                    // (readVolume), the user gesture is pulled back here.
+                    onValueChanged: {
+                        if (value !== kodi.volume) {
+                            kodi.volume = value
+                            volumeDebounce.restart()
+                        }
+                    }
+
                     // Keyboard: Tab stops on the slider, arrows move it. The
                     // arrows must not reach the page-switch handler while the
                     // slider is focused.
                     activeFocusOnTab: true
                     Keys.onLeftPressed: {
-                        value = Math.max(minimumValue, value - 5)
+                        value = Math.max(0, value - 5)
                         event.accepted = true
                     }
                     Keys.onRightPressed: {
-                        value = Math.min(maximumValue, value + 5)
+                        value = Math.min(100, value + 5)
                         event.accepted = true
                     }
-                    // No binding on value: dragging would break it. The
-                    // state from Kodi is pushed into the slider explicitly
-                    // (readVolume), the user gesture is pulled back here.
-                    onValueChanged: {
-                        if (Math.round(value) !== kodi.volume) {
-                            kodi.volume = Math.round(value)
-                            volumeDebounce.restart()
-                        }
-                    }
+                    Accessible.role: Accessible.Slider
                     Accessible.name: i18n.tr("Volume")
+                    FocusFrame { target: volumeSlider; radiusGu: 0.6 }
+
+                    // Handle travel: from one handle edge to the other, so
+                    // 0 and 100 stay fully visible.
+                    readonly property real handleRadius: units.gu(1.25)
+                    readonly property real travel: Math.max(1, width - 2 * handleRadius)
+                    readonly property real handleX: handleRadius + (value / 100) * travel
+
+                    function valueFromX(x) {
+                        return Math.round(Math.max(0, Math.min(1, (x - handleRadius) / travel)) * 100)
+                    }
+
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width
+                        height: units.gu(0.5)
+                        radius: height / 2
+                        color: "#33FFFFFF"
+                    }
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: 0
+                        width: volumeSlider.handleX
+                        height: units.gu(0.5)
+                        radius: height / 2
+                        color: "#AEA79F"
+                    }
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: volumeSlider.handleX - volumeSlider.handleRadius
+                        width: 2 * volumeSlider.handleRadius
+                        height: width
+                        radius: width / 2
+                        color: "#AEA79F"
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        anchors.margins: units.gu(-0.5)
+                        // The pager stops reacting for the duration of the
+                        // drag (see pagerSwipeLocked in Main.qml): a quick
+                        // horizontal gesture started here must set the volume
+                        // and never turn the pages.
+                        onPressed: {
+                            launchermodular.pagerSwipeLocked = true
+                            volumeSlider.value = volumeSlider.valueFromX(mouse.x)
+                        }
+                        onPositionChanged: volumeSlider.value = volumeSlider.valueFromX(mouse.x)
+                        onReleased: launchermodular.pagerSwipeLocked = false
+                        onCanceled: launchermodular.pagerSwipeLocked = false
+                    }
                 }
 
                 Label {
