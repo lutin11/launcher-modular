@@ -21,6 +21,11 @@ ListItem {
 		summary.wrapMode:Text.WordWrap
 		summary.color: "#AEA79F"
 
+		// The logo and the channel name are two ways of marking the same feed,
+		// so exactly one of them is shown. Hiding the unused one is done with
+		// visible, never with a height of 0: a Text does not clip itself, so a
+		// collapsed box left the channel name painted over the row, truncated
+		// at the left edge of the window.
 		Image {
 			id:imgIcon
 			height:units.gu(3)
@@ -30,35 +35,24 @@ ListItem {
 			SlotsLayout.position: SlotsLayout.Trailing;
 			source:imageUrl ? imageUrl : (chImageUrl ? chImageUrl : "" )
 			asynchronous:true
+			visible: !!(imageUrl || chImageUrl)
 		}
 
 		Label {
 			id:txtIcon
-			height:2
-			width: height * 1.6
+			height:units.gu(3)
+			width: units.gu(5)
 			text: channel
 			color: "#ffffff"
 
 			horizontalAlignment: Text.AlignHCenter
+			verticalAlignment: Text.AlignVCenter
 			minimumPixelSize:units.gu(1);
 			wrapMode:Text.WordWrap
 			fontSizeMode: Text.Fit
 			SlotsLayout.position: SlotsLayout.Trailing;
+			visible: !imgIcon.visible
 		}
-		states : [
-			State {
-				name:"no_image_state"
-				when: !imageUrl &&  !chImageUrl
-				PropertyChanges { target:imgIcon; height:0;}
-				PropertyChanges { target:txtIcon; height:units.gu(3);}
-			},
-			State {
-				name:"has_image_state"
-				when: imageUrl ||  chImageUrl
-				PropertyChanges { target:imgIcon; height:units.gu(3);}
-				PropertyChanges { target:txtIcon; height:0;}
-			}
-		]
 	}
 }
 
