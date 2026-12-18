@@ -34,9 +34,26 @@ Icon {
                                        : Qt.resolvedUrl("../../assets/" + fallbackAsset + ".svg")
 
     name: themeAvailable === false ? "" : themeName
-    source: themeAvailable === false ? fallbackUrl : ""
 
-    // The probe cannot be this Icon: its own source goes through the bindings
+    // The fallback is written by a Binding which only exists while it is
+    // needed, instead of a `source:` binding on this Icon. Writing `source`
+    // always — even an empty string — replaces the source of the Icon: on the
+    // 20.04 toolkit (Lomiri Components 1.3.5012) `source` is an alias of the
+    // internal image, whose own binding to "image://theme/<name>" is then gone,
+    // so an Icon with a name and an empty source painted nothing. The 24.04
+    // toolkit (1.3.5110) reads the name when the source is empty, which is why
+    // the same code only lost its icons on 20.04.
+    Binding {
+        target: themedIcon
+        property: "source"
+        value: themedIcon.fallbackUrl
+        when: themedIcon.themeAvailable === false
+    }
+
+    // Another name means another answer: ask again.
+    onThemeNameChanged: themeAvailable = null
+
+    // The probe cannot be this Icon: its own source goes through the binding
     // above, so a miss would hide the name before the answer came. A hidden
     // Image asks the theme once, on the loading thread.
     Image {
