@@ -42,6 +42,35 @@ SettingsPage {
     readonly property color appearanceInkDim:
         Qt.rgba(appearanceInk.r, appearanceInk.g, appearanceInk.b, 0.72)
 
+    // The favourite picker follows the Home grid's filter: entries whose icon
+    // could not be resolved to a real file are left out when "Only show
+    // applications with an icon" is on. Same rule as Home.qml hasUsableIcon.
+    property var pickerAppIndexes: []
+
+    function hasUsableIconPath(iconPath) {
+        return !!iconPath && iconPath.charAt(0) === "/"
+                && (iconPath.endsWith(".png") || iconPath.endsWith(".svg"))
+    }
+
+    function hasUsableIcon(app) {
+        return !!app && hasUsableIconPath(app.icon)
+    }
+
+    function refreshPickerApps() {
+        var indexes = []
+        for (var appIndex = 0; appIndex < AppHandler.appsinfo.length; appIndex++) {
+            var app = AppHandler.appsinfo[appIndex]
+            if (!launchermodular.settings.showOnlyIconApps || hasUsableIcon(app))
+                indexes.push(appIndex)
+        }
+        pickerAppIndexes = indexes
+    }
+
+    Connections {
+        target: AppHandler
+        onAppinfoChanged: pageSettingsHome.refreshPickerApps()
+    }
+
     headerTitle: i18n.tr("Home settings")
 
     backHandler: function() {
@@ -110,7 +139,7 @@ SettingsPage {
         }
 
         ListView {
-            model: AppHandler.appsinfo.length
+            model: pageSettingsHome.pickerAppIndexes
             // Without an explicit width the list collapsed to nothing and
             // the picker showed no row at all.
             width: parent.width
@@ -119,7 +148,7 @@ SettingsPage {
             boundsBehavior: Flickable.StopAtBounds
 
             delegate: ListItem {
-                property var elem: AppHandler.appsinfo[index]
+                property var elem: AppHandler.appsinfo[modelData]
 
                 ListItemLayout {
                     id: homeListItemLayout
@@ -128,8 +157,13 @@ SettingsPage {
                     LomiriShape {
                         source: Image {
                             id: screenshotAppFavorite
-                            source: elem.icon
+                            source: pageSettingsHome.hasUsableIcon(elem)
+                                    ? elem.icon
+                                    : "../../../assets/placeholder-app-icon.svg"
                             smooth: true
+                            asynchronous: true
+                            sourceSize.width: units.gu(4) * Screen.devicePixelRatio
+                            sourceSize.height: sourceSize.width
                         }
                         SlotsLayout.position: SlotsLayout.Leading
                         width: units.gu(4)
@@ -189,6 +223,7 @@ SettingsPage {
                         if (now - lastOpenMs < 600)
                             return
                         lastOpenMs = now
+                        pageSettingsHome.refreshPickerApps()
                         listAppDialog.open()
                     }
                 }
@@ -212,7 +247,12 @@ SettingsPage {
                             LomiriShape {
                                 source: Image {
                                     id: screenshotAppFavorite
-                                    source: icon
+                                    // A theme name is not a file path: an app
+                                    // without a usable icon keeps the
+                                    // placeholder here too, as on Home.
+                                    source: pageSettingsHome.hasUsableIconPath(icon)
+                                            ? icon
+                                            : "../../../assets/placeholder-app-icon.svg"
                                     smooth: true
                                 }
                                 SlotsLayout.position: SlotsLayout.Leading
@@ -244,7 +284,9 @@ SettingsPage {
                                 ColorOverlay {
                                     anchors.fill: trashFavoritIcon
                                     source: trashFavoritIcon
-                                    color: "#FFFFFF"
+                                    // A delete is not a neutral action: the
+                                    // trash of the feed list uses the same red.
+                                    color: "#C7162B"
                                 }
 
                                 MouseArea {
@@ -967,5 +1009,6 @@ SettingsPage {
             AppHandler.resolveThemedIcons()
         }
         AppHandler.sort()
+        refreshPickerApps()
     }
 }
