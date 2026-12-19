@@ -1780,8 +1780,15 @@ MainView {
                 // first time running
                 Rectangle {
                     id: tutorialConfig
-                    // the guided tour explains the same gesture
+                    // the guided tour explains the same gesture, and a launcher
+                    // the user has already composed does not need the hint: it
+                    // covers the bar, so its mask would keep the page icons out
+                    // of sight. Only the single default page counts as not yet
+                    // configured. Adding a page dismisses it for good (see the
+                    // Connections near the end of this file), as does opening
+                    // the configuration bar once.
                     visible: launchermodular.settings.firstRun && !launchermodular.tutorialRequested
+                             && launchermodular.pageCount <= 1
                     color:"#111111"
                     height: units.gu(5)
 
@@ -2457,6 +2464,21 @@ MainView {
                 interval: 1500
                 onTriggered: launchermodular.tutorialRequested = true
             }
+        }
+    }
+
+    // The bottom-bar hint ("Drag up on the bottom bar to configure the
+    // launcher") hides the page icons behind an opaque mask: it is meant for a
+    // launcher the user has not composed yet. As soon as there is more than
+    // the single default page, the user knows how to add one, so the hint is
+    // dismissed and the choice is persisted: it does not come back on the next
+    // starts. This also covers pages added by the guided tour's chooser
+    // (PagesSetup.qml), which never opens the configuration bar itself.
+    Connections {
+        target: launchermodular.pageModel
+        onCountChanged: {
+            if (launchermodular.settings.firstRun && launchermodular.pageModel.count > 1)
+                launchermodular.settings.firstRun = false
         }
     }
 

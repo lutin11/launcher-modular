@@ -204,21 +204,25 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
    closes the race window in a way consistent with the stack; it is not a
    demonstrated cure and needs a device test with feeds configured, holding a
    direction key.
-9. **The configuration drawer depends on the page count, and on a binding
-   broken at first use**: `bottomBarSettings` in `qml/Main.qml` is a
-   `QtQuick.Controls 2` `Drawer` (`Main.qml` imports `QtQuick.Controls 2.2`
-   after `Lomiri.Components 1.3`, and Lomiri exposes no `Drawer` type), opened
-   with `visible: view.count > 1`. That drawer is the only entry point to
-   `Settings.qml` and `Pagemanagement.qml`. Two consequences, to confirm on a
-   device: with a single page — a fresh install — the drawer is not shown,
-   while the first-run hint in the bottom bar still reads "Swipe up to
-   configure the launcher"; and each of its six buttons calls
-   `bottomBarSettings.close()`, an imperative write which destroys the
-   `visible` binding, after which the drawer can no longer follow the page
-   count. → Keep `visible` free of bindings and open/close the drawer
-   explicitly, with the same condition for the hint. (The guided tour,
-   `qml/components/Tutorial.qml`, explains the swipe-up gesture without
-   changing this drawer.)
+9. **Configuration bar and first-run hint — fixed December 2026, awaiting a
+   device test**: this entry described `bottomBarSettings` as a
+   `QtQuick.Controls 2` `Drawer` opened with `visible: view.count > 1`, which
+   hid the only entry point to `Settings.qml` and `Pagemanagement.qml` on a
+   single-page (fresh) install and lost that binding on the first
+   `bottomBarSettings.close()` of its six buttons. Neither applies any more:
+   the bar is a plain `Item` driven by a `position` real (`open()`/`close()`,
+   `y: parent.height - position * height`), the drag on the bottom edge opens
+   it whatever the page count, and the comment above the item records why a
+   `Drawer` cannot be used at all (its popups are rotated by `QQuickOverlay`
+   when the window is wider than tall). The hint "Drag up on the bottom bar to
+   configure the launcher" is no longer bound to `firstRun` alone either: it
+   stays hidden while the launcher has more than the single default page, and
+   the first added page writes `firstRun = false`, so it does not come back.
+   Verified on desktop (container, 20.04 framework): a fresh profile keeps the
+   hint, adding a page in "Manage pages" removes it at once, `firstRun=false`
+   lands in the settings file, and the hint is still hidden after a restart.
+   Not verified on a device. (The guided tour, `qml/components/Tutorial.qml`,
+   still explains the swipe-up gesture.)
 10. **Crash when deleting a favourite, a task or a playlist — fixed December
     2026, awaiting a device test**: the device cores (SIGSEGV inside
     `libLomiriToolkit.so.5`, mouse release path of `UCListItem`, e.g. core
@@ -373,7 +377,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 | 8 | First test baseline (QTest / QML `TestCase` on pure functions: WebDAV parsing, feed sorting, version comparison) | Medium | Medium |
 | 9 | Single source of truth for the version | Low | Low |
 | 10 | Split `Main.qml` / `Home.qml` and freeze an explicit API for custom pages | Medium | High |
-| 11 | Make the configuration drawer reachable on a fresh install and after a button press (see §2.8) | Medium | Low |
+| 11 | Make the configuration drawer reachable on a fresh install and after a button press — **fixed 2026-12-19**: the bar is a plain `Item` opened by the drag whatever the page count, and the first-run hint is dismissed as soon as a page is added (see item 9 of §2); remains to be validated on a device | Medium | Low |
 | 12 | Music player bar: stays detached from the bottom bar — **corrigé 2026-12-05** : `bottomMargin` de `bottomBarHeight` supprimée (la zone de page s'arrête déjà au haut de la barre, la marge doublait la réservation) ; reste à valider sur l'appareil (voir `UX_ROADMAP.md` §1.C) | Medium | Very low |
 | 13 | Videos page shows nothing on device: instrument the folder root/status and log under `DEBUG_MODE`, name the scanned folder in the empty message; needs device reproduction (see `UX_ROADMAP.md` §1.B) | High | Low |
 | 14 | TvGuide/TvHeadend: header hour cells keep a fixed `gu(9)` while `timeWidth` grows with the page → misalignment and empty right side on wide layouts; make `hourWidth` adaptive (see `UX_ROADMAP.md` §1.E) | Medium | Low |
