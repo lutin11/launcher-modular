@@ -36,10 +36,21 @@ Item {
     }
 
     function updateFilteredModel() {
-        messageList.clear(); // Clear the existing list
-        var numberOfVisibleItems = launchermodular.settings.numberOfMessageWidget;
-        var count = Math.min(historyMessageModel.count, numberOfVisibleItems);
+        if (widgetLastMessage.filling) {
+            // A pass is already reading the daemon: note the request and let that
+            // pass do it once it is over, instead of clearing the list from under
+            // it (that is what duplicated the rows).
+            widgetLastMessage.refillWanted = true
+            return
+        }
+        widgetLastMessage.filling = true
+        widgetLastMessage.refillWanted = false
 
+        var numberOfVisibleItems = launchermodular.settings.numberOfMessageWidget;
+
+        // Build the rows first: the only touch on the visible list is the
+        // clear + append below, which no other pass can interrupt.
+        var rows = [];
         var visibleItemCount = 0; // Keep track of added items
 
         for (let i = 0; i < historyMessageModel.count && visibleItemCount < numberOfVisibleItems; i++) {
@@ -57,8 +68,8 @@ Item {
             var contactFullName = fetchContactById(contactId);
             var participantsString = participants.toString();
 
-            // Append the filtered event to the messageList
-            messageList.append({
+            // Collect the filtered event
+            rows.push({
                 participants: participantsString,
                 contactFullName: contactFullName,
                 timestamp: event.timestamp,
@@ -67,13 +78,36 @@ Item {
 
             visibleItemCount++;
         }
+
+        messageList.clear();
+        for (let i = 0; i < rows.length; i++) {
+            messageList.append(rows[i]);
+        }
+
+        widgetLastMessage.filling = false;
+        if (widgetLastMessage.refillWanted) {
+            refresh();
+        }
     }
 
     function updateListViewHeight() {
       // force view to refresh
     }
 
-    property var updateFilteredModelFunction: updateFilteredModel
+    /* Same reason as in Lastcall.qml: the fill blocks on the address book, so it
+     * must not run inside a signal handler of this widget. Qt.callLater also
+     * merges the requests coming from the settings and from the model. */
+    function refresh() {
+        Qt.callLater(updateFilteredModel)
+    }
+
+    property var updateFilteredModelFunction: refresh
+
+    /* See Lastcall.qml: the blocking contact lookups let Qt deliver other signals
+     * while this runs, countChanged among them, so one pass may start while
+     * another is still filling the list. */
+    property bool filling: false
+    property bool refillWanted: false
 
     Rectangle {
         id: message
@@ -110,7 +144,7 @@ Item {
         }
 
         Component.onCompleted: {
-            updateFilteredModel();
+            widgetLastMessage.refresh();
         }
 
         // Watch for changes to the parameters
@@ -134,6 +168,9 @@ Item {
                 sortField: "lastEventTimestamp"
                 sortOrder: HistorySort.DescendingOrder
             }
+            // See Lastcall.qml: the list follows the daemon instead of waiting
+            // for a manual refresh.
+            onCountChanged: widgetLastMessage.refresh()
         }
 
         ListView {
