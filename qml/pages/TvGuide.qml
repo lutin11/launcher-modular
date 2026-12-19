@@ -1,10 +1,10 @@
 import QtQuick 2.12
 import QtQuick.Layouts 1.12
 import Lomiri.Components 1.3
-import Lomiri.Components.Popups 1.3
 import NetworkHelper 1.0
 import XmltvHelper 1.0
 import QtQuick.XmlListModel 2.12
+import "../components"
 import "../helpers/UrlGuard.js" as UrlGuard
 
 // TV guide built from internet sources: channels come from an IPTV M3U
@@ -177,13 +177,16 @@ Item {
     }
 
     function setXmltvSource(url) {
-        if (epgModel.source === url && channelModel.source === url) {
-            epgModel.reload()
-            channelModel.reload()
-        } else {
-            epgModel.source = url
-            channelModel.source = url
-        }
+        // Always hand out an URL that changes: when the filtered file is
+        // replaced in place (new download for another window, corrected
+        // guide), XmlListModel deduplicates the source string and reload()
+        // itself keeps the previously parsed elements (measured: models
+        // stayed empty after the file on disk was fixed, until restart).
+        // The query parameter is ignored when the file is read, it only
+        // forces a fresh read.
+        var fresh = url + (url.indexOf("?") === -1 ? "?" : "&") + "t=" + Date.now()
+        epgModel.source = fresh
+        channelModel.source = fresh
     }
 
     // XMLTV files may be served as plain XML, gzip or zip. XmlListModel cannot
@@ -485,7 +488,7 @@ Item {
     function openProgram(channel, program) {
         selectedChannel = channel
         selectedProgram = program
-        PopupUtils.open(programDialog)
+        programDialogItem.open()
     }
 
     function programTimeLabel(program) {
@@ -509,69 +512,68 @@ Item {
             console.log("Stream URL refused: " + selectedChannel.stream)
     }
 
-    Component {
-        id: programDialog
+    // In-page card: a Dialog opened through PopupUtils would be painted by
+    // the window Overlay and rotated by 90° on desktop (see CardDialog).
+    CardDialog {
+        id: programDialogItem
 
-        Dialog {
-            id: programDialogItem
-            title: tvGuide.selectedProgram ? tvGuide.selectedProgram.title
-                                          : i18n.tr("Programme")
-            width: Math.min(tvGuide.width - units.gu(4), units.gu(46))
-            __closeOnDismissAreaPress: true
+        title: tvGuide.selectedProgram ? tvGuide.selectedProgram.title
+                                       : i18n.tr("Programme")
 
-            Flickable {
+        Flickable {
+            width: parent.width
+            height: Math.min(detailsColumn.height, units.gu(30))
+            contentHeight: detailsColumn.height
+            clip: true
+            flickableDirection: Flickable.VerticalFlick
+
+            Column {
+                id: detailsColumn
                 width: parent.width
-                height: Math.min(detailsColumn.height, units.gu(30))
-                contentHeight: detailsColumn.height
-                clip: true
-                flickableDirection: Flickable.VerticalFlick
+                spacing: units.gu(0.8)
 
-                Column {
-                    id: detailsColumn
+                Label {
                     width: parent.width
-                    spacing: units.gu(0.8)
-
-                    Label {
-                        width: parent.width
-                        text: tvGuide.selectedChannel ? tvGuide.selectedChannel.name : ""
-                        color: "#E95420"
-                        wrapMode: Text.WordWrap
-                        textFormat: Text.PlainText
-                    }
-                    Label {
-                        width: parent.width
-                        text: tvGuide.programTimeLabel(tvGuide.selectedProgram)
-                        color: "#AEA79F"
-                        wrapMode: Text.WordWrap
-                    }
-                    Label {
-                        width: parent.width
-                        text: tvGuide.selectedProgram
-                              && tvGuide.selectedProgram.description.length > 0
-                              ? tvGuide.selectedProgram.description
-                              : i18n.tr("No description")
-                        color: "#FFFFFF"
-                        wrapMode: Text.WordWrap
-                        textFormat: Text.PlainText
-                    }
+                    text: tvGuide.selectedChannel ? tvGuide.selectedChannel.name : ""
+                    color: "#E95420"
+                    wrapMode: Text.WordWrap
+                    textFormat: Text.PlainText
+                }
+                Label {
+                    width: parent.width
+                    text: tvGuide.programTimeLabel(tvGuide.selectedProgram)
+                    color: "#AEA79F"
+                    wrapMode: Text.WordWrap
+                }
+                Label {
+                    width: parent.width
+                    text: tvGuide.selectedProgram
+                          && tvGuide.selectedProgram.description.length > 0
+                          ? tvGuide.selectedProgram.description
+                          : i18n.tr("No description")
+                    color: "#FFFFFF"
+                    wrapMode: Text.WordWrap
+                    textFormat: Text.PlainText
                 }
             }
+        }
 
+        buttons: [
             Button {
                 text: i18n.tr("Watch")
                 color: "#0E8420"
                 visible: tvGuide.selectedChannel
                          && tvGuide.selectedChannel.stream.length > 0
                 onClicked: {
-                    PopupUtils.close(programDialogItem)
+                    programDialogItem.close()
                     tvGuide.watchSelectedProgram()
                 }
-            }
+            },
             Button {
                 text: i18n.tr("Close")
-                onClicked: PopupUtils.close(programDialogItem)
+                onClicked: programDialogItem.close()
             }
-        }
+        ]
     }
 
     Connections {

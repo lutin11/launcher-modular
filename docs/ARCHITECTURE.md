@@ -14,7 +14,7 @@ changement d'interface : `docs/UI_VALIDATION.md`.
 ## 1. Vue d'ensemble
 
 Launcher alternatif plein écran pour Ubuntu Touch / Lomiri. Il affiche des
-pages configurables dans un `SwipeView` (accueil, agenda, photos, RSS, musique,
+pages configurables dans un pager circulaire (`ListView`, voir §6.1 ; accueil, agenda, photos, RSS, musique,
 vidéos, Nextcloud, tâches, horloge…) et des widgets sur la page d'accueil.
 
 - Identifiant click : `launchermodular.lut11` — licence GPL-3.0
@@ -55,7 +55,10 @@ jamais, par exemple le calendrier Nextcloud qui ne se synchronise pas en
 
 ```
 main.cpp  (QGuiApplication + QQmlEngine)
-  - context property DEBUG_MODE        (constante compilée)
+  - context property DebugFlags        (objet que le réglage « Debug logging »
+                                        des réglages Home alimente)
+  - context property DEBUG_MODE        (portée par DebugFlags : commutable à
+                                        chaud, sans recompiler)
   - context property WindowController  (bascule plein écran)
   - polices DSEG7 (resources.qrc)
   - addImportPath(...)                 (chemin arm64 codé en dur)
@@ -64,7 +67,9 @@ main.cpp  (QGuiApplication + QQmlEngine)
 qml/Main.qml   (MainView Lomiri) -- nœud central
   - Settings (Qt.labs.settings) : tous les réglages persistés
   - ListModel : pageModel, customIconModel, favoriteAppsModel
-  - SwipeView : charge les pages (Qt.createComponent + Loader)
+  - Pager circulaire (`ListView` + deux clones aux extrémités) : charge les
+    pages (Qt.createComponent + Loader) ; `entryAt()` remplace
+    `itemAtIndex()`, absent avant Qt 5.13 (cible 20.04)
   - barre basse (icônes des pages + bouton 3 points ouvrant la modale de
     gestion des pages `components/PagesModal.qml`) + panneau de réglages du
     bord bas (item, pas un Drawer) : Pagemanagement, Autostart,
@@ -108,7 +113,7 @@ Principes :
 │   ├── Main.qml                         # point d'entrée, réglages globaux
 │   ├── Pagemanagement, ImportPage, GlobalImportPage,
 │   │   Autostart, Help, ChangeLogs, Translators (.qml)
-│   ├── pages/                           # pages du SwipeView (+ <nom>/Settings.qml)
+│   ├── pages/                           # pages du pager (+ <nom>/Settings.qml)
 │   ├── widgets/                         # widgets de l'accueil (+ Settings)
 │   ├── components/                      # composants réutilisables (RSS, formes…)
 │   ├── helpers/                         # CachedHttpRequest (worker + cache U1db)
@@ -146,7 +151,7 @@ Hors plugins : `WindowController` (plein écran), utilisé par `Clock` et
 ### 6.1 `Main.qml`
 
 Cœur de l'application : bloc `Settings` (≈65 propriétés persistées), trois
-`ListModel` persistés, `SwipeView` des pages, barre de navigation, panneau de
+`ListModel` persistés, pager circulaire des pages, barre de navigation, panneau de
 réglages du bord bas, dialogue de création d'icône personnalisée et masque
 pédagogique (`Tutorial`, présenté au premier lancement et relançable depuis
 l'aide) et écran de choix des pages (`PagesSetup.qml`, ouvert par « Get
@@ -160,6 +165,15 @@ Le mode sans image ne rend pas la fenêtre transparente sur desktop : la fenêtr
 est ARGB, mais le `Page`/`MainView` de Lomiri peint un fond opaque ; le bureau
 ne peut pas apparaître sans remplacer ce style. Le voile de couleur reste
 affiché et son opacité règle son mélange, ce qui préserve la lisibilité.
+
+Le pager est un `ListView` horizontal bordé de deux clones (la dernière page en
+position 0, la première en position `pageCount + 1`) pour que le balayage
+s'enchaîne dans les deux sens. Un delegate reste peint tant qu'il est voisin de
+la page courante, afin qu'aucun trou n'apparaisse pendant le glissé, mais la page
+qu'il porte ne voit `visible` vrai que lorsqu'elle est l'entrée courante : une
+page peut donc brancher un rechargement sur `onVisibleChanged` (Flux RSS,
+TVHeadend). L'entrée se lit avec `view.currentEntry` ou `view.entryAt(i)` — jamais
+`itemAtIndex()`, apparu avec Qt 5.13 alors que la cible 20.04 est en 5.12.
 
 La barre basse place les icônes des pages dans un viewport découpé entre le
 bord gauche de la barre et le bouton de menu (`iconsViewport`) : l'icône de la
@@ -186,7 +200,7 @@ Convention (identique pour pages embarquées et personnalisées) :
 
 ```
 pages/
-├── NomPage.qml            # composant affiché dans le SwipeView
+├── NomPage.qml            # composant affiché dans le pager
 └── nompage/               # nom en minuscules
     ├── Settings.qml       # réglages de la page (pageStack)
     └── assets/{icon.svg, page.png}

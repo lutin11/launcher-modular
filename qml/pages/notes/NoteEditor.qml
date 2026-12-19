@@ -283,10 +283,26 @@ Page {
                 height: parent.height
                 color: "transparent"
 
+                // Preview shows a pencil (edit), edit mode an eye. Two icons
+                // rather than one name/source switch: on the 20.04 toolkit
+                // Icon.source is an alias of the internal image, so writing an
+                // empty source also erases the icon of `name`, and the pencil
+                // stayed invisible (the 24.04 toolkit falls back on the name).
+                // The pencil goes through ThemedIcon because a desktop theme
+                // is not obliged to know "edit"; it paints the theme icon
+                // whenever the theme has one.
+                ThemedIcon {
+                    anchors.centerIn: parent
+                    visible: editor.preview
+                    themeName: "edit"
+                    width: units.gu(2)
+                    height: units.gu(2)
+                    color: launchermodular.settings.textColor
+                }
                 Icon {
                     anchors.centerIn: parent
-                    source: editor.preview ? "" : "assets/eye.svg"
-                    name: editor.preview ? "edit" : ""
+                    visible: !editor.preview
+                    source: "assets/eye.svg"
                     width: units.gu(2)
                     height: units.gu(2)
                     color: launchermodular.settings.textColor

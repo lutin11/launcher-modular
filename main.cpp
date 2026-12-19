@@ -16,6 +16,7 @@
 #include <QSettings>
 #include <QSurfaceFormat>
 #include "windowcontroller.h"
+#include "debugflags.h"
 
 // Directory holding qml/ and assets/. A click package keeps them next to the
 // binary; a system install puts them under the data directory chosen at
@@ -60,9 +61,13 @@ int main(int argc, char *argv[])
     app.setApplicationName("launchermodular.lut11");
     QQmlEngine engine;
 
-    // Set global debug property
-    bool debug = false; // true to enable debug
-    engine.rootContext()->setContextProperty("DEBUG_MODE", debug);
+    // Debug logging. DEBUG_MODE stays a context property (the pages, including
+    // third-party ones, read it under that name and QML will not declare a
+    // property with an upper case name); DebugFlags is the object the "Debug
+    // logging" switch of the Home settings writes, so the log can be turned on
+    // while the application runs instead of recompiling this file.
+    DebugFlags debugFlags(engine.rootContext(), false);
+    engine.rootContext()->setContextProperty("DebugFlags", &debugFlags);
 
     const QString dataDirectory = findDataDirectory();
     if (dataDirectory.isEmpty()) {

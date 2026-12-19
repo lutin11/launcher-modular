@@ -114,6 +114,28 @@ Item {
         scheduleAutoRefresh()
     }
 
+    // Returning from the page settings must show the new feeds without the
+    // refresh button: the settings page is pushed on top of the pager, so
+    // this page's "visible" never toggles and the flag would wait forever.
+    // React to the flag as soon as the settings store it (the save happens
+    // in rss/Settings.qml).
+    Connections {
+        target: launchermodular.settings
+        // The flag is a bool property named rssFeedChanged, so its notify
+        // signal is rssFeedChangedChanged: writing onRssFeedChanged here did
+        // not connect to anything ("Cannot assign to non-existent property"
+        // in the log) and feeds saved in the settings page waited for a
+        // manual reload.
+        onRssFeedChangedChanged: {
+            if (!launchermodular.settings.rssFeedChanged || !visible || !completed)
+                return
+            if (DEBUG_MODE) console.log("reload after feed change")
+            RssModel.buildModel()
+            _mainFeed.updateFeed()
+            launchermodular.settings.rssFeedChanged = false
+        }
+    }
+
     onVisibleChanged: {
         if (!visible || !completed) {
             // Hidden: nothing to fetch in the background.
@@ -125,12 +147,12 @@ Item {
         // feeds were stored: read them again, then load them once.
         if (feedCount() === 0)
             RssModel.buildModel()
-        // Load once when the page is shown with configured feeds but no
-        // article yet; afterwards the cache and the settings flag decide.
-        if (launchermodular.settings.rssFeedChanged
-                || _mainFeed.refreshing
-                || listSortingTimer.running
-                || (feedCount() > 0 && feedList.model.count === 0)) {
+        // Coming back on screen reloads the news: the maintainer reported the
+        // page kept showing the articles of the previous visit. The reload
+        // stays cheap — inside the refresh window CachedHttpRequest answers
+        // from the stored response instead of the network — and it is the same
+        // entry point as the reload button, with its own guards.
+        if (feedCount() > 0 && !_mainFeed.refreshing && !listSortingTimer.running) {
             if (DEBUG_MODE) console.log("reload")
             _mainFeed.updateFeed()
             launchermodular.settings.rssFeedChanged = false
@@ -586,15 +608,17 @@ Item {
                     loadChannelData
                 )
 
-                /*
-                 * Configure Atom before assigning XML.
-                 */
+                // Configure Atom before assigning XML: without the namespace
+                // declaration the first pass finds no channel, and re-adding
+                // the same document inside the retry does not reload it on
+                // Qt 5.15. (A leftover "channelData = null" write here threw
+                // "Invalid write to global property" on Qt 5.12 before
+                // channel.xml was ever assigned, killing every Atom feed;
+                // the variable lives in loadChannelData, not here.)
                 if (feedType === "atom") {
                     channel.namespaceDeclarations =
                         "declare default element namespace " +
                         "'http://www.w3.org/2005/Atom';"
-
-                    channelData = null
                 }
 
                 channel.xml = response

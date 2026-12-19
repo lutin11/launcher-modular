@@ -1,6 +1,5 @@
 import QtQuick 2.12
 import Lomiri.Components 1.3
-import Lomiri.Components.Popups 1.3
 import "../components"
 import "notes"
 import "notes/markdown.js" as Markdown
@@ -38,7 +37,6 @@ Item {
     // The Markdown help is opened once automatically, then from the "?" in the
     // top bar. The flag is global so it survives every Notes page instance.
     property bool markdownHelpOpen: false
-    property var markdownHelpObject: null
 
     NextcloudNotes { id: nextcloud }
 
@@ -97,19 +95,19 @@ Item {
     // the global flag prevents it from being recreated afterwards.
     function sampleNoteBody() {
         return [
-            "# Le Markdown",
+            "# " + i18n.tr("Le Markdown"),
             "",
             "Lorem ipsum **dolor sit amet**, *consectetur adipiscing elit*, sed do `eiusmod tempor` incididunt ut labore.",
             "",
-            "## Un exemple complet",
+            "## " + i18n.tr("Un exemple complet"),
             "",
-            "### Texte",
+            "### " + i18n.tr("Texte"),
             "",
             "Lorem ipsum dolor sit amet, **consectetur adipiscing elit**, *sed do eiusmod tempor* et `incididunt ut labore`.",
             "",
             "Lorem ipsum ~~dolor sit amet~~, consectetur adipiscing elit.",
             "",
-            "### Listes",
+            "### " + i18n.tr("Listes"),
             "",
             "- Lorem ipsum dolor sit amet",
             "- **Consectetur** adipiscing elit",
@@ -119,13 +117,13 @@ Item {
             "2. Consectetur adipiscing elit",
             "3. Sed do eiusmod tempor",
             "",
-            "### Citation et lien",
+            "### " + i18n.tr("Citation et lien"),
             "",
             "> Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
             "",
             "[Lorem ipsum](https://example.com) dolor sit amet.",
             "",
-            "### Tableau",
+            "### " + i18n.tr("Tableau"),
             "",
             "| Lorem | Ipsum |",
             "| --- | --- |",
@@ -174,25 +172,21 @@ Item {
         if (markdownHelpOpen)
             return
         markdownHelpOpen = true
-        markdownHelpObject = PopupUtils.open(markdownHelpComponent)
+        markdownHelpItem.open()
     }
 
     function closeMarkdownHelp() {
         launchermodular.settings.launcher_markdown_help = true
         markdownHelpOpen = false
-        if (markdownHelpObject) {
-            PopupUtils.close(markdownHelpObject)
-            markdownHelpObject = null
-        }
+        markdownHelpItem.close()
     }
 
-    // Called when the dialog is dismissed by the user (outside tap or another
+    // Called when the card is dismissed by the user (outside tap or another
     // close path) rather than by closeMarkdownHelp().
     function markdownHelpClosed() {
         if (!markdownHelpOpen)
             return
         markdownHelpOpen = false
-        markdownHelpObject = null
         launchermodular.settings.launcher_markdown_help = true
     }
 
@@ -384,94 +378,77 @@ Item {
         }
     }
 
-    // The Markdown syntax lightbox. A Dialog rather than a page: it must stay
-    // above the notes list, and the same instance can be reopened with "?".
-    Component {
-        id: markdownHelpComponent
+    // The Markdown syntax lightbox. In-page card rather than a page: it must
+    // stay above the notes list, and the same instance can be reopened with
+    // "?". A Dialog through PopupUtils would be painted by the window Overlay
+    // and rotated by 90° on desktop (see CardDialog).
+    CardDialog {
+        id: markdownHelpItem
 
-        Dialog {
-            id: markdownHelpDialog
-            title: i18n.tr("Markdown syntax")
-            width: Math.min(notesPage.width - units.gu(4), units.gu(46))
-            // Keep the dialog modal, but do not paint the large grey dim
-            // layer around the black help card.
-            __dimBackgroundColor: "transparent"
+        title: i18n.tr("Markdown syntax")
+        text: i18n.tr("Write notes in Markdown. Each block shows the Markdown on top and its rendering below:")
 
-            onVisibleChanged: {
-                if (!visible)
-                    notesPage.markdownHelpClosed()
-            }
+        onVisibleChanged: {
+            if (!visible)
+                notesPage.markdownHelpClosed()
+        }
 
-            ListView {
-                id: helpList
-                width: parent.width
-                height: Math.min(notesPage.height - units.gu(14), units.gu(40))
-                clip: true
-                spacing: units.gu(1)
-                boundsBehavior: Flickable.StopAtBounds
-                model: notesPage.markdownExamples
+        ListView {
+            id: helpList
+            width: parent.width
+            height: Math.min(notesPage.height - units.gu(14), units.gu(40))
+            clip: true
+            spacing: units.gu(1)
+            boundsBehavior: Flickable.StopAtBounds
+            model: notesPage.markdownExamples
 
-                header: Item {
-                    width: helpList.width
-                    height: introLabel.height + units.gu(1)
+            delegate: Rectangle {
+                width: helpList.width
+                height: exampleColumn.height + units.gu(2)
+                radius: units.gu(0.6)
+                color: "#151515"
+                border.width: units.dp(1)
+                border.color: "#33FFFFFF"
+
+                Column {
+                    id: exampleColumn
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        top: parent.top
+                        margins: units.gu(1)
+                    }
+                    spacing: units.gu(0.8)
 
                     Label {
-                        id: introLabel
                         width: parent.width
-                        text: i18n.tr("Write notes in Markdown. Each block shows the Markdown on top and its rendering below:")
-                        color: "#FFFFFF"
-                        wrapMode: Text.WordWrap
+                        text: modelData.syntax
+                        color: "#E95420"
+                        font.family: "monospace"
+                        font.pixelSize: units.gu(1.4)
+                        wrapMode: Text.WrapAnywhere
                     }
-                }
 
-                delegate: Rectangle {
-                    width: helpList.width
-                    height: exampleColumn.height + units.gu(2)
-                    radius: units.gu(0.6)
-                    color: "#151515"
-                    border.width: units.dp(1)
-                    border.color: "#33FFFFFF"
-
-                    Column {
-                        id: exampleColumn
-                        anchors {
-                            left: parent.left
-                            right: parent.right
-                            top: parent.top
-                            margins: units.gu(1)
-                        }
-                        spacing: units.gu(0.8)
-
-                        Label {
-                            width: parent.width
-                            text: modelData.syntax
-                            color: "#E95420"
-                            font.family: "monospace"
-                            font.pixelSize: units.gu(1.4)
-                            wrapMode: Text.WrapAnywhere
-                        }
-
-                        Text {
-                            width: parent.width
-                            textFormat: Text.RichText
-                            text: Markdown.toRichText(modelData.example)
-                            color: launchermodular.settings.textColor
-                            wrapMode: Text.Wrap
-                            font.pixelSize: units.gu(1.5)
-                            onLinkActivated: {
-                                if (/^(https?|mailto):/i.test(link))
-                                    Qt.openUrlExternally(link)
-                            }
+                    Text {
+                        width: parent.width
+                        textFormat: Text.RichText
+                        text: Markdown.toRichText(modelData.example)
+                        color: launchermodular.settings.textColor
+                        wrapMode: Text.Wrap
+                        font.pixelSize: units.gu(1.5)
+                        onLinkActivated: {
+                            if (/^(https?|mailto):/i.test(link))
+                                Qt.openUrlExternally(link)
                         }
                     }
                 }
             }
+        }
 
-            Button {
-                text: i18n.tr("Close")
-                color: "#0E8420"
-                onClicked: notesPage.closeMarkdownHelp()
-            }
+        buttons: Button {
+            text: i18n.tr("Close")
+            color: "#0E8420"
+            onClicked: notesPage.closeMarkdownHelp()
         }
     }
 

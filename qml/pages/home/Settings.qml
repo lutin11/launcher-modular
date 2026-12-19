@@ -6,7 +6,6 @@ import QtGraphicalEffects 1.12
 import Lomiri.Components 1.3
 import Lomiri.Components.ListItems 1.3 as ListItemHeader
 import AppHandler 1.0
-import Lomiri.Components.Popups 1.3
 import Lomiri.Components.Themes 1.3
 import Platform 1.0
 import "../../components"
@@ -42,6 +41,35 @@ SettingsPage {
     readonly property color appearanceInk: launchermodular.backgroundTextColor
     readonly property color appearanceInkDim:
         Qt.rgba(appearanceInk.r, appearanceInk.g, appearanceInk.b, 0.72)
+
+    // The favourite picker follows the Home grid's filter: entries whose icon
+    // could not be resolved to a real file are left out when "Only show
+    // applications with an icon" is on. Same rule as Home.qml hasUsableIcon.
+    property var pickerAppIndexes: []
+
+    function hasUsableIconPath(iconPath) {
+        return !!iconPath && iconPath.charAt(0) === "/"
+                && (iconPath.endsWith(".png") || iconPath.endsWith(".svg"))
+    }
+
+    function hasUsableIcon(app) {
+        return !!app && hasUsableIconPath(app.icon)
+    }
+
+    function refreshPickerApps() {
+        var indexes = []
+        for (var appIndex = 0; appIndex < AppHandler.appsinfo.length; appIndex++) {
+            var app = AppHandler.appsinfo[appIndex]
+            if (!launchermodular.settings.showOnlyIconApps || hasUsableIcon(app))
+                indexes.push(appIndex)
+        }
+        pickerAppIndexes = indexes
+    }
+
+    Connections {
+        target: AppHandler
+        onAppinfoChanged: pageSettingsHome.refreshPickerApps()
+    }
 
     headerTitle: i18n.tr("Home settings")
 
@@ -93,65 +121,84 @@ SettingsPage {
         }
     }
 
-    Component {
-        id: listHomeAppDialog
-        Dialog {
-            id: listAppDialog
-            // Time the picker popped up. The second click of a double click
-            // on the Add button lands on this dialog ~120 ms later, at a
-            // position the user never saw (the dialog covers the button):
-            // rows clicked that early are ignored, so one double click can
-            // only ever add the app of a later, deliberate row click.
-            property real shownMs: 0
-            Component.onCompleted: shownMs = Date.now()
+    // In-page card: a Dialog opened through PopupUtils would be painted by
+    // the window Overlay and rotated by 90° on desktop (see CardDialog).
+    // Declared in the SettingsPage overlay so it does not scroll with the
+    // settings.
+    overlay: CardDialog {
+        id: listAppDialog
+        // Time the picker was shown. The second click of a double click
+        // on the Add button lands on this card ~120 ms later, at a
+        // position the user never saw (the card covers the button):
+        // rows clicked that early are ignored, so one double click can
+        // only ever add the app of a later, deliberate row click.
+        property real shownMs: 0
+        onVisibleChanged: {
+            if (visible)
+                shownMs = Date.now()
+        }
 
-            ListView {
-                model: AppHandler.appsinfo.length
-                height: pageSettingsHome.height * 0.65
+        ListView {
+            model: pageSettingsHome.pickerAppIndexes
+            // Without an explicit width the list collapsed to nothing and
+            // the picker showed no row at all.
+            width: parent.width
+            height: Math.min(pageSettingsHome.height * 0.65, units.gu(40))
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
 
-                delegate: ListItem {
-                    property var elem: AppHandler.appsinfo[index]
+            delegate: ListItem {
+                property var elem: AppHandler.appsinfo[modelData]
 
-                    ListItemLayout {
-                        id: homeListItemLayout
-                        height: homeListItemLayout.height + (divider.visible ? divider.height : 0)
-                        title.text: elem.name
-                        LomiriShape {
-                            source: Image {
-                                id: screenshotAppFavorite
-                                source: elem.icon
-                                smooth: true
-                            }
-                            SlotsLayout.position: SlotsLayout.Leading
-                            width: units.gu(4)
-                            height: width
-                            radius: "medium"
+                ListItemLayout {
+                    id: homeListItemLayout
+                    height: homeListItemLayout.height + (divider.visible ? divider.height : 0)
+                    title.text: elem.name
+                    LomiriShape {
+                        source: Image {
+                            id: screenshotAppFavorite
+                            source: pageSettingsHome.hasUsableIcon(elem)
+                                    ? elem.icon
+                                    : "../../../assets/placeholder-app-icon.svg"
+                            smooth: true
+                            asynchronous: true
+                            // One independent expression per axis: making the
+                            // height depend on its sibling grouped property
+                            // re-enters the sourceSize update and Qt reports a
+                            // binding loop ("Binding loop detected for property
+                            // sourceSize.height").
+                            sourceSize.width: units.gu(4) * Screen.devicePixelRatio
+                            sourceSize.height: units.gu(4) * Screen.devicePixelRatio
                         }
-                    }
-                    divider.visible: false
-                    onClicked: {
-                        // Ignore the second click of a double click on the
-                        // Add button, which lands on this row while the user
-                        // has not seen the dialog yet (shownMs above).
-                        if (Date.now() - listAppDialog.shownMs < 600)
-                            return
-                        if (DEBUG_MODE) console.log("add fav app:", JSON.stringify(elem))
-                        launchermodular.favoriteAppsModel.append({
-                            "name": elem.name,
-                            "icon": elem.icon,
-                            "action": elem.action,
-                            "container": elem.container
-                        })
-                        PopupUtils.close(listAppDialog)
+                        SlotsLayout.position: SlotsLayout.Leading
+                        width: units.gu(4)
+                        height: width
+                        radius: "medium"
                     }
                 }
+                divider.visible: false
+                onClicked: {
+                    // Ignore the second click of a double click on the
+                    // Add button, which lands on this row while the user
+                    // has not seen the card yet (shownMs above).
+                    if (Date.now() - listAppDialog.shownMs < 600)
+                        return
+                    if (DEBUG_MODE) console.log("add fav app:", JSON.stringify(elem))
+                    launchermodular.favoriteAppsModel.append({
+                        "name": elem.name,
+                        "icon": elem.icon,
+                        "action": elem.action,
+                        "container": elem.container
+                    })
+                    listAppDialog.close()
+                }
             }
+        }
 
-            Button {
-                text: i18n.tr("Cancel")
-                color: Theme.palette.normal.overlaySecondaryText
-                onClicked: PopupUtils.close(listAppDialog)
-            }
+        buttons: Button {
+            text: i18n.tr("Cancel")
+            color: Theme.palette.normal.overlaySecondaryText
+            onClicked: listAppDialog.close()
         }
     }
 
@@ -181,7 +228,8 @@ SettingsPage {
                         if (now - lastOpenMs < 600)
                             return
                         lastOpenMs = now
-                        PopupUtils.open(listHomeAppDialog)
+                        pageSettingsHome.refreshPickerApps()
+                        listAppDialog.open()
                     }
                 }
 
@@ -204,7 +252,12 @@ SettingsPage {
                             LomiriShape {
                                 source: Image {
                                     id: screenshotAppFavorite
-                                    source: icon
+                                    // A theme name is not a file path: an app
+                                    // without a usable icon keeps the
+                                    // placeholder here too, as on Home.
+                                    source: pageSettingsHome.hasUsableIconPath(icon)
+                                            ? icon
+                                            : "../../../assets/placeholder-app-icon.svg"
                                     smooth: true
                                 }
                                 SlotsLayout.position: SlotsLayout.Leading
@@ -236,7 +289,9 @@ SettingsPage {
                                 ColorOverlay {
                                     anchors.fill: trashFavoritIcon
                                     source: trashFavoritIcon
-                                    color: "#FFFFFF"
+                                    // A delete is not a neutral action: the
+                                    // trash of the feed list uses the same red.
+                                    color: "#C7162B"
                                 }
 
                                 MouseArea {
@@ -948,6 +1003,41 @@ SettingsPage {
                 }
             }
         }
+
+        // Debug logging: the same console.log calls the developer build turns
+        // on at compile time, live. Reported logs go to the application output
+        // (clickable logs on a device), never to the screen.
+        SettingsCard {
+            Column {
+                width: parent.width
+                spacing: units.gu(1)
+
+                RowLayout {
+                    width: parent.width
+                    spacing: units.gu(1)
+                    Label {
+                        text: i18n.tr("Debug logging")
+                        color: "#FFFFFF"
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
+                        wrapMode: Text.WordWrap
+                    }
+                    Switch {
+                        checked: launchermodular.settings.debugLoggingEnabled
+                        Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
+                        onClicked: launchermodular.settings.debugLoggingEnabled = checked
+                    }
+                }
+
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    color: "#AEA79F"
+                    font.pixelSize: units.gu(1.3)
+                    text: i18n.tr("Writes what the pages do to the application log. Stays on until it is switched off again, and can slow the pages down.")
+                }
+            }
+        }
     }
 
     Component.onCompleted: {
@@ -959,5 +1049,6 @@ SettingsPage {
             AppHandler.resolveThemedIcons()
         }
         AppHandler.sort()
+        refreshPickerApps()
     }
 }

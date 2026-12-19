@@ -5,7 +5,7 @@ import Qt.labs.settings 1.0
 import QtQuick.Controls 2.2
 import Lomiri.Components 1.3
 import Lomiri.Components.ListItems 1.3 as ListItem
-import Lomiri.Components.Popups 1.3
+import "components"
 import Lomiri.Components.Themes 1.3
 import Platform 1.0
 import "pages"
@@ -106,52 +106,55 @@ Page {
                         id: diagnosticButton
                         anchors.centerIn: parent
                         text: i18n.tr("Diagnostic")
-                        onClicked: PopupUtils.open(diagnosticDialog)
-                    }
-
-                    // List of the dependencies really found on this machine. The
-                    // content is not translated: it is technical state, meant to
-                    // be copied into a bug report.
-                    Component {
-                        id: diagnosticDialog
-                        Dialog {
-                            id: diagnosticDialogue
-                            title: i18n.tr("Diagnostic")
-
-                            Flickable {
-                                width: units.gu(24)
-                                height: units.gu(30)
-                                contentHeight: diagnosticText.height
-                                clip: true
-
-                                TextEdit {
-                                    id: diagnosticText
-                                    width: parent.width
-                                    // A TextEdit does not size itself to its
-                                    // content: without this binding the dialog
-                                    // opens empty (contentHeight stays 0).
-                                    height: contentHeight
-                                    readOnly: true
-                                    selectByMouse: true
-                                    text: Platform.diagnostics()
-                                    // The dialog uses the light Lomiri surface:
-                                    // a hard-coded white text would be invisible.
-                                    color: Theme.palette.normal.backgroundText
-                                    font.family: "Monospace"
-                                    font.pixelSize: units.gu(1.6)
-                                    wrapMode: Text.WordWrap
-                                }
-                            }
-
-                            Button {
-                                text: i18n.tr("Close")
-                                onClicked: PopupUtils.close(diagnosticDialogue)
-                            }
-                        }
+                        onClicked: diagnosticDialogItem.open()
                     }
                 }
             }
         }
+    }
+
+    // List of the dependencies really found on this machine. The content is
+    // not translated: it is technical state, meant to be copied into a bug
+    // report. In-page card: a Dialog through PopupUtils would be rotated by
+    // 90° on desktop (see CardDialog).
+    CardDialog {
+        id: diagnosticDialogItem
+
+        title: i18n.tr("Diagnostic")
+
+        Flickable {
+            width: parent.width
+            height: units.gu(30)
+            contentHeight: diagnosticText.height
+            clip: true
+
+            TextEdit {
+                id: diagnosticText
+                width: parent.width
+                // A TextEdit does not size itself to its content: without
+                // this binding the card opens empty (contentHeight stays 0).
+                height: contentHeight
+                readOnly: true
+                selectByMouse: true
+                text: Platform.diagnostics()
+                color: Theme.palette.normal.backgroundText
+                font.family: "Monospace"
+                font.pixelSize: units.gu(1.6)
+                wrapMode: Text.WordWrap
+            }
+        }
+
+        buttons: Button {
+            text: i18n.tr("Close")
+            onClicked: diagnosticDialogItem.close()
+        }
+    }
+
+    // Leaving the page with the card open would keep it visible in the stack
+    // and show it again on the next visit: closing keeps each visit clean.
+    onVisibleChanged: {
+        if (!visible)
+            diagnosticDialogItem.close()
     }
 // HELP PAGE    
 }

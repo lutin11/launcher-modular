@@ -31,7 +31,6 @@ Item {
     property Item bottomBar: null
     /// The SwipeView of the pages, and the Repeater holding their loaders
     property Item pageView: null
-    property Item pageRepeater: null
 
     /// Emitted when the user leaves the tour, on the skip button or the last step
     signal finished()
@@ -214,11 +213,11 @@ Item {
         return false;
     }
 
-    /// The page shown by the SwipeView, that is the content of its loader
+    /// The page shown by the pager, that is the content of its current entry
     function currentPage() {
         try {
-            var loader = pageRepeater.itemAt(pageView.currentIndex);
-            return loader ? loader.item : null;
+            var entry = pageView.entryAt(pageView.currentIndex);
+            return entry ? entry.item : null;
         } catch (error) {
             // the view is not in the state the tour expects: nothing to explain
             return null;

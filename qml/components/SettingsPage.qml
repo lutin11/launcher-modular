@@ -13,6 +13,16 @@ Page {
     property var backHandler: null
     default property alias content: contentColumn.data
 
+    // Non-scrolling layer above the content, for modal cards (CardDialog):
+    // a card placed in `content` would scroll with the settings instead of
+    // covering them.
+    Item {
+        id: settingsOverlayLayer
+        anchors.fill: parent
+        z: 100
+    }
+    property alias overlay: settingsOverlayLayer.data
+
     header: PageHeader {
         id: pageHeader
         leadingActionBar.actions: [

@@ -106,8 +106,20 @@ Item {
             videoFileModel.folder = aFolder;
         } else {
             initialParsingDone = true;
-            videoFileModel.folder = rootVideo;
             if (DEBUG_MODE) console.log("searching model complet")
+            // "file://" + root is the root itself, a subfolder of it would
+            // also pass a startsWith test and must still go through the
+            // folder change below.
+            var atRoot = String(videoFileModel.folder) === "file://" + rootVideo
+            videoFileModel.folder = rootVideo;
+            if (atRoot) {
+                // The root was never left (a folder that only holds videos):
+                // reassigning the same folder emits nothing (Qt deduplicates
+                // the value) and the status change that fills the visible
+                // model would never come. Fill it here (initSearchModel
+                // clears first, so a later repeat is harmless).
+                initSearchModel();
+            }
         }
     }
 
