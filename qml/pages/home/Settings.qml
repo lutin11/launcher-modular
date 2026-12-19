@@ -1003,6 +1003,41 @@ SettingsPage {
                 }
             }
         }
+
+        // Debug logging: the same console.log calls the developer build turns
+        // on at compile time, live. Reported logs go to the application output
+        // (clickable logs on a device), never to the screen.
+        SettingsCard {
+            Column {
+                width: parent.width
+                spacing: units.gu(1)
+
+                RowLayout {
+                    width: parent.width
+                    spacing: units.gu(1)
+                    Label {
+                        text: i18n.tr("Debug logging")
+                        color: "#FFFFFF"
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
+                        wrapMode: Text.WordWrap
+                    }
+                    Switch {
+                        checked: launchermodular.settings.debugLoggingEnabled
+                        Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
+                        onClicked: launchermodular.settings.debugLoggingEnabled = checked
+                    }
+                }
+
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    color: "#AEA79F"
+                    font.pixelSize: units.gu(1.3)
+                    text: i18n.tr("Writes what the pages do to the application log. Stays on until it is switched off again, and can slow the pages down.")
+                }
+            }
+        }
     }
 
     Component.onCompleted: {

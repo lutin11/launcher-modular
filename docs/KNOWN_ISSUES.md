@@ -345,7 +345,9 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
    `.clickable/<arch>/…` files are). → Clean up and extend `.gitignore`.
 7. **`DEBUG_MODE` is a compiled constant** (`main.cpp`): remote debugging
    requires a rebuild; an environment variable or build option would be more
-   practical.
+   practical. → Resolved on 2026-12-19: `DebugFlags` carries the context
+   property and the "Debug logging" switch of the Home settings changes it
+   while the application runs (`docs/ARCHITECTURE.md` §3).
 8. **`build.sh`** at the repository root is a personal script (macOS/Docker
    Desktop oriented, with a dubious `pkill` quoting); move it out of the
    repository or document it. Do not run it.

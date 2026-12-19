@@ -55,7 +55,10 @@ jamais, par exemple le calendrier Nextcloud qui ne se synchronise pas en
 
 ```
 main.cpp  (QGuiApplication + QQmlEngine)
-  - context property DEBUG_MODE        (constante compilée)
+  - context property DebugFlags        (objet que le réglage « Debug logging »
+                                        des réglages Home alimente)
+  - context property DEBUG_MODE        (portée par DebugFlags : commutable à
+                                        chaud, sans recompiler)
   - context property WindowController  (bascule plein écran)
   - polices DSEG7 (resources.qrc)
   - addImportPath(...)                 (chemin arm64 codé en dur)

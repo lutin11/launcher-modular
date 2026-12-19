@@ -25,7 +25,9 @@ set(FULL_PROJECT_NAME "launchermodular.lut11")
 set(DESKTOP_FILE_NAME ${PROJECT_NAME}.desktop)
 set(MAIN_SRC_FILES
     windowcontroller.h
-    windowcontroller.cpp)
+    windowcontroller.cpp
+    debugflags.h
+    debugflags.cpp)
 
 # Components PATH. dpkg-architecture only exists on Debian based systems; there
 # CMake also knows the multiarch triplet from the compiler, and elsewhere the

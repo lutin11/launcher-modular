@@ -36,6 +36,19 @@ MainView {
     // not usable here (the target engine rejects the attached property in
     // a loaded page).
     property bool pagerSwipeLocked: false
+    // Debug logging. The pages and widgets guard their traces with
+    // « if (DEBUG_MODE) console.log(...) »; DEBUG_MODE is a context property of
+    // main.cpp, not a property of this file, because QML refuses a declared
+    // property whose name starts with an upper case letter and because the name
+    // belongs to the page contract (third-party pages under
+    // ~/.launchermodular/pages read it). DebugFlags is the object that lets the
+    // value change at run time: the switch below pushes the stored value into
+    // it, and every later trace of any page follows, on a device as well.
+    Binding {
+        target: DebugFlags
+        property: "enabled"
+        value: launchermodular.settings.debugLoggingEnabled === true
+    }
     objectName: 'mainView'
     applicationName: 'launchermodular.lut11'
     automaticOrientation: true
@@ -682,6 +695,8 @@ MainView {
         property bool firstRunNew: true
         property bool tutorialSeen: false
         property bool developerModeEnabled: false
+        // Console logging of the pages, driven from the Home settings.
+        property bool debugLoggingEnabled: false
         property string version: '0'
 
         property string apiOpenWeatherMap: ''
