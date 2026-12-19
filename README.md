@@ -3,11 +3,13 @@
 A launcher modular for ubuntu touch
 
 <p float="left">
-  <img src="assets/samples/TODO_Page.png" width="100" alt="Page note"/>
-  <img src="assets/samples/RSS_Page.png" width="100" alt="RSS page"/>
-  <img src="assets/samples/Add_Icon.png" width="100" alt="Add icon"/>
-  <img src="assets/samples/Add_Page.png" width="100" alt="Add page"/>
-  <img src="assets/samples/RSS_Setings.png" width="100" alt="RSS settings"/>
+  <img src="assets/samples/Home.png" width="100" alt="Home"/>
+  <img src="assets/samples/RSS.png" width="100" alt="RSS page"/>
+  <img src="assets/samples/NextcloudCalendar.png" width="100" alt="Nextcloud Calendar page"/>
+  <img src="assets/samples/Music.png" width="100" alt="Music page"/>
+  <img src="assets/samples/TVHeadend.png" width="100" alt="TVHeadend page"/>
+  <img src="assets/samples/Task.png" width="100" alt="Task page"/>
+  <img src="assets/samples/Kodi.png" width="100" alt="Kodi page"/>
 </p>
 
 Screenshots of the home, calendar, music and picture pages will be added back
