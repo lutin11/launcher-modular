@@ -1520,12 +1520,14 @@ MainView {
                                             && index === launchermodular.realToDisplay(homeIndex)
                                 }
                                 active: displayDistance <= 1 || keepAlive
-                                // Parsing a page is expensive on the phones
-                                // this launcher targets. Only the page being
-                                // shown is built synchronously; the two
-                                // neighbours are prepared in the background so
-                                // the first frame does not wait for them.
-                                asynchronous: displayDistance > 0
+                                // No `asynchronous` here: incubating a Loader
+                                // on a worker thread deadlocks the GUI thread
+                                // on at least one phone platform, which makes
+                                // the whole application unresponsive to touch
+                                // (see docs/ARCHITECTURE.md §6.5). Pages are
+                                // built on the GUI thread, and the
+                                // pageComponents cache below keeps each page
+                                // parsed only once.
                                 // The Loader stays painted while the page is a
                                 // neighbour, so swipes never show a gap; the
                                 // page itself sees `visible` only while it is

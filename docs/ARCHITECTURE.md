@@ -306,15 +306,16 @@ Le premier écran est la page Home. Tout ce qui n'est pas visible ne doit pas
   depuis une autre page ; Music garde le lecteur Audio. Les
   composants déjà compilés sont mémorisés dans `pageComponents` et partagés par
   les deux entrées du défilement circulaire ; une page n'est donc ni parsée ni
-  compilée deux fois. Les voisines sont chargées avec `asynchronous: true`.
+  compilée deux fois. Les voisines sont chargées de façon synchrone (voir
+  l'avertissement ci-dessous).
 - `Home` ne crée un widget que si son réglage est actif. Les widgets qui
-  interrogent les contacts, l'agenda, les alarmes ou le réseau sont chargés en
-  asynchrone. Le cas critique est `Weather` : ses deux `XmlListModel` lancent
+  interrogent les contacts, l'agenda, les alarmes ou le réseau sont instanciés
+  sur le thread GUI, uniquement quand leur réglage est actif (voir
+  l'avertissement ci-dessous). Le cas critique est `Weather` : ses deux `XmlListModel` lancent
   des requêtes dès qu'ils reçoivent une URL, même avec le widget masqué, et un
   délai réseau pouvait retarder la fin du premier écran de plusieurs secondes.
-  Il n'est plus instancié que si `widgetVisibleWeather` est vrai, en
-  asynchrone, et l'URL des modèles n'est affectée qu'une fois la boucle
-  d'événements démarrée.
+  Il n'est plus instancié que si `widgetVisibleWeather` est vrai, et l'URL
+  des modèles n'est affectée qu'une fois la boucle d'événements démarrée.
 - `MusicPlayer` n'est instancié que par `Music.qml` : la page Home créait
   auparavant un second lecteur inutilisé, ce qui initialisait QtMultimedia et
   GStreamer avant le premier écran.
@@ -328,6 +329,20 @@ Le premier écran est la page Home. Tout ce qui n'est pas visible ne doit pas
   par les données du serveur ; un échec réseau conserve l'instantané et les
   événements déjà affichés, et un compte changé ou un cache invalide n'affiche
   aucun événement de l'ancien compte.
+
+Avertissement — **`Loader { asynchronous: true }` est interdit dans cette
+application** : l'incubation asynchrone d'un `Loader` par le `QQmlEngine`
+deadloque le thread GUI sur au moins un téléphone cible (OnePlus N10 5G,
+Ubuntu Touch 24.04). Le thread principal reste bloqué dès le démarrage dans un
+`futex` qu'aucun autre thread ne réveille : l'application rend son premier
+écran mais ne traite plus aucun événement, le tactile comme les minuteurs sont
+morts. Constaté sur tous les builds contenant au moins un `Loader asynchronous`
+actif (pager des pages ou widgets de Home), disparu dès qu'aucun n'est présent
+(bisect par builds sur l'appareil, décembre 2026). `Image { asynchronous: true }`
+utilise un autre mécanisme (thread de décodage) et n'a posé aucun problème sur
+le même appareil. Les pages personnalisées tierces (`~/.launchermodular/pages/`)
+ne peuvent pas être garanties par le code de l'application : l'auteur d'une page
+personnalisée doit appliquer la même règle.
 
 Mesure de référence sur le bureau de développement (Mageia, X11, AppImage,
 une seule page Home, météo désactivée) : fin de chargement du premier écran

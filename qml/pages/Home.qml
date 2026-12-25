@@ -580,9 +580,10 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
 
                 // Widgets are loaded only when they are enabled. Their light
-                // animation is immediate; the ones querying contacts, the
-                // agenda, alarms or the network load asynchronously so that
-                // the first frame never waits for a provider or a timeout.
+                // animation is immediate. They are deliberately not created
+                // with `asynchronous` Loaders: incubating them on a worker
+                // thread deadlocks the GUI thread on at least one phone
+                // platform (see docs/ARCHITECTURE.md §6.5).
                 Loader {
                     id: clockWidget
                     active: launchermodular.settings.widgetVisibleClock
@@ -593,7 +594,6 @@ Item {
                 Loader {
                     id: weatherWidget
                     active: launchermodular.settings.widgetVisibleWeather
-                    asynchronous: true
                     source: "../widgets/Weather.qml"
                     width: active ? listColumn.width/2 : 0
                     height: active ? units.gu(24) : 0
@@ -619,7 +619,6 @@ Item {
                     Loader {
                         id: widgetAlarm
                         active: launchermodular.settings.widgetVisibleAlarm
-                        asynchronous: true
                         visible: active
                         width: listColumn.width/2
                         height: item ? item.height : 0
@@ -634,7 +633,6 @@ Item {
                         id: widgetLastCall
                         active: launchermodular.settings.widgetVisibleLastcall
                                 && Platform.hasHistoryModule && Platform.hasContactsModule
-                        asynchronous: true
                         visible: active
                         source: "../widgets/Lastcall.qml"
                     }
@@ -642,7 +640,6 @@ Item {
                         id: widgetLastMessage
                         active: launchermodular.settings.widgetVisibleLastmessage
                                 && Platform.hasHistoryModule && Platform.hasContactsModule
-                        asynchronous: true
                         visible: active
                         source: "../widgets/Lastmessage.qml"
                     }
@@ -655,7 +652,6 @@ Item {
                 Loader {
                   id: widgetEvent
                   active: launchermodular.settings.widgetVisibleEvent && Platform.hasOrganizerModule
-                  asynchronous: true
                   visible: active
                   source: "../widgets/Event.qml"
                 }
