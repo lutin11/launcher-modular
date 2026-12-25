@@ -357,7 +357,14 @@ Page {
                             width: parent.width
                             height: units.gu(2)
 
+                            // No anchors on the children: a Row lays them out
+                            // side by side (anchoring them inside a Row disables
+                            // the Row, see the runtime warning this fixes).
                             Row {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                spacing: units.gu(1)
+                                verticalAlignment: Row.AlignVCenter
+
                                 LomiriShape {
                                     id: thumbupLeft
                                     radius: "medium"
@@ -366,13 +373,10 @@ Page {
                                     }
                                     height: units.gu(2);
                                     width: units.gu(2);
-                                    anchors.left: parent.right
-                                    anchors.leftMargin: units.gu(1)
                                 }
 
                                 Label {
                                     id: thumbupText
-                                    anchors.left: thumbupLeft.right
                                     text: i18n.tr("If you like this app, please rank it on OpenStore")
                                     color: "#ffffff"
                                 }
@@ -384,8 +388,6 @@ Page {
                                     }
                                     height: units.gu(2);
                                     width: units.gu(2);
-                                    anchors.left: thumbupText.right
-                                    anchors.rightMargin: units.gu(3)
                                 }
                             }
                         }
