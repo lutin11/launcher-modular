@@ -1667,15 +1667,16 @@ MainView {
                 }
 
                 // Window through which the page icons are seen: from the left
-                // edge of the bar to the opaque three-dots button. The row is
-                // no longer recentred on the current page: the icons stay put
-                // and the current icon travels along the row; the row only
-                // starts sliding once that icon reaches the right edge (when
-                // advancing) or the left edge (when going back), where it then
-                // stays pinned. The icon of the current page is therefore
-                // always fully visible, and Home sits on the left edge by
-                // default. (Audit U10 note: the delegates remain keyboard and
-                // screen-reader reachable.)
+                // edge of the bar to the opaque three-dots button. While the
+                // row of icons fits in the window, it floats centred; once it
+                // is wider than the window it sits on the left edge, Home
+                // first. The row is no longer recentred on the current page:
+                // the icons stay put and the current icon travels along the
+                // row; the row only starts sliding once that icon reaches the
+                // right edge (when advancing) or the left edge (when going
+                // back), where it then stays pinned. The icon of the current
+                // page is therefore always fully visible. (Audit U10 note: the
+                // delegates remain keyboard and screen-reader reachable.)
                 Item {
                     id: iconsViewport
                     anchors.left: parent.left
@@ -1707,6 +1708,21 @@ MainView {
                         // travel-then-slide behaviour described above.
                         readonly property real delegateWidth: units.gu(3)
                         readonly property real pitch: delegateWidth + spacing
+                        // Full width of the row of delegates (the trailing
+                        // spacing after the last icon is not part of it).
+                        readonly property real rowWidth: count > 0 ? count * pitch - spacing : 0
+                        // Centring shift while the row fits the window. It is
+                        // centred on the whole bar (the screen), not on the
+                        // window left of the three-dots button, so the icons
+                        // sit in the middle of the display. The min() keeps
+                        // the row's right edge out of the opaque button: as
+                        // the row grows past what can be screen-centred, that
+                        // edge parks against the button, then the shift falls
+                        // to 0 (Home on the left edge) once the row is wider
+                        // than the window — all without a jump.
+                        readonly property real centerOffset:
+                            Math.max(0, Math.min((bottomBarLayout.width - rowWidth) / 2,
+                                                 iconsViewport.width - rowWidth))
                         property real scrollX: 0
                         function keepCurrentVisible() {
                             var min = currentIndex * pitch + delegateWidth - iconsViewport.width
@@ -1718,7 +1734,7 @@ MainView {
                         Component.onCompleted: keepCurrentVisible()
 
                         transform: Translate {
-                            x: -indicator.scrollX
+                            x: indicator.centerOffset - indicator.scrollX
                             Behavior on x {
                                 NumberAnimation { duration: 150 }
                             }
