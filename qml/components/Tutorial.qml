@@ -2,6 +2,7 @@ import QtQuick 2.12
 import QtQuick.Layouts 1.12
 import Lomiri.Components 1.3
 import Lomiri.Components.Themes 1.3
+import AppHandler 1.0
 
 /*
  * The guided tour of the launcher, shown at the first run and on request from
@@ -66,6 +67,7 @@ Item {
 
     onVisibleChanged: {
         if (visible) {
+            startDemo()
             // The tour explains Home, wherever it sits in the page list. With
             // the circular paging the SwipeView holds a clone of the last page
             // before the real pages, so a real page is displayed one index
@@ -84,9 +86,52 @@ Item {
             steps = buildSteps()
             showStep(0, false)
         } else {
+            stopDemo()
             steps = []
             stepIndex = 0
             targets = []
+        }
+    }
+
+    /*
+     * The temporary content shown while the tour runs, so that the steps
+     * about the widgets and the favorite applications have something to
+     * point at on a launcher nobody has configured yet:
+     *  - the weather widget, whose own demo mode (see Weather.qml) feeds it
+     *    sample data while it is unconfigured, and which shows real data
+     *    when the user has a city and a key;
+     *  - three favorite applications, taken from the installed ones, only
+     *    while the user has none. They carry a `demo` role: the cleanup
+     *    below removes exactly them, and the persistence of Main.qml skips
+     *    them, so an abrupt exit in the middle of the tour saves nothing.
+     */
+    property bool demoWeatherWasVisible: false
+
+    function startDemo() {
+        demoWeatherWasVisible = launchermodular.settings.widgetVisibleWeather
+        launchermodular.settings.widgetVisibleWeather = true
+        if (launchermodular.favoriteAppsModel.count > 0)
+            return
+        var apps = AppHandler.appsinfo
+        for (var i = 0; i < apps.length && launchermodular.favoriteAppsModel.count < 3; i++) {
+            if (!apps[i].name || !apps[i].action)
+                continue
+            launchermodular.favoriteAppsModel.append({
+                "name": apps[i].name,
+                "icon": apps[i].icon,
+                "action": apps[i].action,
+                "container": apps[i].container !== undefined ? apps[i].container : "",
+                "demo": true
+            })
+        }
+    }
+
+    function stopDemo() {
+        launchermodular.settings.widgetVisibleWeather = demoWeatherWasVisible
+        var model = launchermodular.favoriteAppsModel
+        for (var i = model.count - 1; i >= 0; i--) {
+            if (model.get(i).demo === true)
+                model.remove(i)
         }
     }
 

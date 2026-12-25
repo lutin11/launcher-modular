@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Sample payload of the guided tour (see qml/widgets/Weather.qml): the shape
+  of an OpenWeatherMap /data/2.5/weather?mode=xml reply, read by the widget's
+  current-weather model in place of the service while the tour runs and the
+  widget is unconfigured. Not user data, not translated: the description and
+  the city are what the demo shows.
+-->
+<current>
+  <city id="2988507" name="Paris">
+    <coord lon="2.35" lat="48.86"/>
+    <country>FR</country>
+    <timezone>2</timezone>
+  </city>
+  <temperature value="18.9" min="14.4" max="21.7" unit="celsius"/>
+  <humidity value="72" unit="%"/>
+  <pressure value="1018" unit="hPa"/>
+  <wind>
+    <speed value="3.6" name="Gentle Breeze"/>
+    <direction code="NW" name="Northwest"/>
+  </wind>
+  <clouds value="20" name="few clouds"/>
+  <precipitation mode="no"/>
+  <weather number="801" value="few clouds" icon="02d"/>
+  <lastupdate value="Sat, 01 Jan 2030 12:00:00 +0000"/>
+</current>

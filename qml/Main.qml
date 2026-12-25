@@ -305,6 +305,10 @@ MainView {
         var favoriteApps = [], favAppsCount = launchermodular.favoriteAppsModel.count;
         for (var favAppIndex=0; favAppIndex<favAppsCount; favAppIndex++) {
             var itemApps = launchermodular.favoriteAppsModel.get(favAppIndex);
+            // Rows the guided tour added for its favorites step (see
+            // Tutorial.startDemo) are not the user's choices: never save them.
+            if (itemApps.demo === true)
+                continue;
             favoriteApps.push({"name": itemApps.name, "icon": itemApps.icon, "action": itemApps.action, "container": itemApps.container});
         }
 
@@ -1668,15 +1672,16 @@ MainView {
 
                 // Window through which the page icons are seen: from the left
                 // edge of the bar to the opaque three-dots button. While the
-                // row of icons fits in the window, it floats centred; once it
-                // is wider than the window it sits on the left edge, Home
-                // first. The row is no longer recentred on the current page:
-                // the icons stay put and the current icon travels along the
-                // row; the row only starts sliding once that icon reaches the
-                // right edge (when advancing) or the left edge (when going
-                // back), where it then stays pinned. The icon of the current
-                // page is therefore always fully visible. (Audit U10 note: the
-                // delegates remain keyboard and screen-reader reachable.)
+                // row of icons fits in the window, it floats centred on the
+                // whole bar; once it is wider than the window it sits on the
+                // left edge, Home first. The row is no longer recentred on the
+                // current page: the icons stay put and the current icon
+                // travels along the row; the row only starts sliding once
+                // that icon reaches the right edge (when advancing) or the
+                // left edge (when going back), where it then stays pinned.
+                // The icon of the current page is therefore always fully
+                // visible. (Audit U10 note: the delegates remain keyboard and
+                // screen-reader reachable.)
                 Item {
                     id: iconsViewport
                     anchors.left: parent.left

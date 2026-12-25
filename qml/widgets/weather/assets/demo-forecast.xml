@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Sample forecast of the guided tour (see qml/widgets/Weather.qml): the shape
+  of an OpenWeatherMap /data/2.5/forecast?mode=xml reply, read by the widget's
+  next-days model in place of the service while the tour runs and the widget
+  is unconfigured. The dates are deliberately far in the future: the strip of
+  the next days shows one entry per day other than today at noon, and these
+  entries must stay eligible however late the tour is opened.
+-->
+<weatherdata>
+  <location>
+    <name>Paris</name>
+    <country>FR</country>
+  </location>
+  <forecast>
+    <time from="2030-01-01 12:00:00" to="2030-01-01 15:00:00">
+      <symbol number="800" name="clear sky" var="01d"/>
+      <precipitation/>
+      <windDirection deg="310" code="NW" name="Northwest"/>
+      <windSpeed mps="3.6" name="Gentle Breeze"/>
+      <temperature value="19.4" min="14.1" max="19.4" unit="celsius"/>
+      <humidity value="68" unit="%"/>
+      <pressure value="1018" unit="hPa"/>
+      <clouds value="4" name="sky clear"/>
+    </time>
+    <time from="2030-01-02 12:00:00" to="2030-01-02 15:00:00">
+      <symbol number="802" name="scattered clouds" var="03d"/>
+      <precipitation/>
+      <windDirection deg="250" code="WSW" name="West-southwest"/>
+      <windSpeed mps="4.7" name="Gentle Breeze"/>
+      <temperature value="17.2" min="12.8" max="17.9" unit="celsius"/>
+      <humidity value="76" unit="%"/>
+      <pressure value="1015" unit="hPa"/>
+      <clouds value="48" name="scattered clouds"/>
+    </time>
+    <time from="2030-01-03 12:00:00" to="2030-01-03 15:00:00">
+      <symbol number="500" name="light rain" var="10d"/>
+      <precipitation mode="rain"/>
+      <windDirection deg="200" code="SSW" name="South-southwest"/>
+      <windSpeed mps="5.1" name="Fresh Breeze"/>
+      <temperature value="15.0" min="11.3" max="15.6" unit="celsius"/>
+      <humidity value="84" unit="%"/>
+      <pressure value="1011" unit="hPa"/>
+      <clouds value="92" name="overcast clouds"/>
+    </time>
+    <time from="2030-01-04 12:00:00" to="2030-01-04 15:00:00">
+      <symbol number="804" name="overcast clouds" var="04d"/>
+      <precipitation/>
+      <windDirection deg="180" code="S" name="South"/>
+      <windSpeed mps="3.0" name="Light breeze"/>
+      <temperature value="16.3" min="12.0" max="16.8" unit="celsius"/>
+      <humidity value="80" unit="%"/>
+      <pressure value="1013" unit="hPa"/>
+      <clouds value="100" name="overcast clouds"/>
+    </time>
+    <time from="2030-01-05 12:00:00" to="2030-01-05 15:00:00">
+      <symbol number="800" name="clear sky" var="01d"/>
+      <precipitation/>
+      <windDirection deg="320" code="NW" name="Northwest"/>
+      <windSpeed mps="2.6" name="Light breeze"/>
+      <temperature value="18.1" min="10.5" max="18.6" unit="celsius"/>
+      <humidity value="64" unit="%"/>
+      <pressure value="1019" unit="hPa"/>
+      <clouds value="0" name="sky clear"/>
+    </time>
+  </forecast>
+</weatherdata>

@@ -25,6 +25,18 @@ Item {
         launchermodular.settings.cityName !== ""
         && launchermodular.settings.apiOpenWeatherMap !== ""
 
+    // The guided tour shows Home before the user has configured anything.
+    // While the tour runs and the widget has no city/key of its own, the two
+    // models read sample files bundled next to the icons (plain
+    // OpenWeatherMap XML), so the step about the widgets shows a live
+    // looking weather instead of the configure prompt. A configured widget
+    // keeps querying its real service, tour or not, and nothing about the
+    // demo is stored: leaving the tour brings the prompt back.
+    readonly property bool weatherDemo: launchermodular.tutorialRequested && !weatherItem.weatherConfigured
+    // The delegates spell the city from the settings, empty during the demo.
+    readonly property string cityLabel:
+        weatherDemo ? i18n.tr("Paris") : launchermodular.settings.cityName.split(",")[0]
+
     Timer {
         interval: 0
         running: true
@@ -41,7 +53,7 @@ Item {
 
         Text{
             id: configure
-            visible: if (launchermodular.settings.cityName && launchermodular.settings.apiOpenWeatherMap) { false;}else{ true;}
+            visible: if (weatherItem.weatherDemo) { false; }else if (launchermodular.settings.cityName && launchermodular.settings.apiOpenWeatherMap) { false;}else{ true;}
             text: i18n.tr("Please long press here to configure")
             width: units.gu(16)
             color: launchermodular.settings.textColor
@@ -66,7 +78,7 @@ Item {
             id: modelWeather
             source: weatherItem.weatherReady && weatherItem.weatherConfigured
                     ? "https://api.openweathermap.org/data/2.5/weather?q="+launchermodular.settings.cityName+launchermodular.settings.unitsFormat+"&lang="+Qt.locale().name.split("_")[0]+"&mode=xml&appid="+launchermodular.secretValue(launchermodular.settings.apiOpenWeatherMap)
-                    : ""
+                    : (weatherItem.weatherReady && weatherItem.weatherDemo ? "weather/assets/demo-current.xml" : "")
             query: "/current"
 
             XmlRole { name: "icon"; query: "weather/string(@icon)" }
@@ -125,7 +137,7 @@ Item {
                         anchors.top: parent.bottom
                         anchors.horizontalCenter: parent.horizontalCenter
                         color: "#E95420"
-                        text: if (launchermodular.settings.unitsFormat == "&units=imperial") { "<font color=\""+launchermodular.settings.textColor+"\">"+launchermodular.settings.cityName.split(",")[0]+"</font> "+temp.split(".")[0]+"°F";}else{ "<font color=\""+launchermodular.settings.textColor+"\">"+launchermodular.settings.cityName.split(",")[0]+"</font> "+temp.split(".")[0]+"°C";}
+                        text: if (launchermodular.settings.unitsFormat == "&units=imperial") { "<font color=\""+launchermodular.settings.textColor+"\">"+weatherItem.cityLabel+"</font> "+temp.split(".")[0]+"°F";}else{ "<font color=\""+launchermodular.settings.textColor+"\">"+weatherItem.cityLabel+"</font> "+temp.split(".")[0]+"°C";}
                     }
                 }
 
@@ -176,7 +188,7 @@ Item {
                         anchors.horizontalCenter: parent.horizontalCenter
                         color: "#E95420"
 
-                        text: if (launchermodular.settings.unitsFormat == "&units=imperial") { launchermodular.settings.cityName.split(",")[0]+" "+temp.split(".")[0]+"°F";}else{ launchermodular.settings.cityName.split(",")[0]+" "+temp.split(".")[0]+"°C";}
+                        text: if (launchermodular.settings.unitsFormat == "&units=imperial") { weatherItem.cityLabel+" "+temp.split(".")[0]+"°F";}else{ weatherItem.cityLabel+" "+temp.split(".")[0]+"°C";}
 
                     }
                     Text {
@@ -313,7 +325,7 @@ Item {
         id: modelWeatherNext
         source: weatherItem.weatherReady && weatherItem.weatherConfigured
                 ? "https://api.openweathermap.org/data/2.5/forecast?q="+launchermodular.settings.cityName+launchermodular.settings.unitsFormat+"&lang="+Qt.locale().name.split("_")[0]+"&mode=xml&appid="+launchermodular.secretValue(launchermodular.settings.apiOpenWeatherMap)
-                : ""
+                : (weatherItem.weatherReady && weatherItem.weatherDemo ? "weather/assets/demo-forecast.xml" : "")
         query: "/weatherdata/forecast/time"
 
         XmlRole { name: "iconnext"; query: "symbol/string(@var)" }
