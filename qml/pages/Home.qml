@@ -590,6 +590,16 @@ Item {
                     source: "../widgets/Clock.qml"
                     width: launchermodular.settings.widgetVisibleWeather ? listColumn.width/2 : listColumn.width
                     height: active ? units.gu(24) : 0
+                    // The root of these widgets sizes itself with the id
+                    // `listColumn`, which is not visible from its own file.
+                    // The inline instance of the old Home overrode that with
+                    // an explicit width; a Loader sizes only its own hole, so
+                    // give the loaded item the width of the Loader. Without
+                    // it the clock collapses to zero width and its dial,
+                    // horizontally centred on nothing, sticks to the left
+                    // instead of centring in the free space.
+                    onLoaded: if (item)
+                        item.width = Qt.binding(function() { return clockWidget.width })
                 }
                 Loader {
                     id: weatherWidget
@@ -597,6 +607,8 @@ Item {
                     source: "../widgets/Weather.qml"
                     width: active ? listColumn.width/2 : 0
                     height: active ? units.gu(24) : 0
+                    onLoaded: if (item)
+                        item.width = Qt.binding(function() { return weatherWidget.width })
                 }
 
             }
