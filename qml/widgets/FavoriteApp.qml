@@ -11,10 +11,13 @@ Column {
     id: widgetFavoriteApps
     visible: if(searchField.text.length > 0){false}else{true}
 
+    // `count` is a number: compared strictly with the string "0" it never
+    // matched, so the header and the grid reserved their rows even without
+    // a single favorite. Compare with the number.
     Item {
         id: titleFavoriteApp
-        height: if(launchermodular.favoriteAppsModel.count !== "0"){ units.gu(5) } else {units.gu(0)}
-        visible: if(launchermodular.favoriteAppsModel.count !== "0"){ true } else { false }
+        height: if(launchermodular.favoriteAppsModel.count !== 0){ units.gu(5) } else {units.gu(0)}
+        visible: if(launchermodular.favoriteAppsModel.count !== 0){ true } else { false }
         width: parent.width
         anchors {
             left: parent.left
@@ -60,7 +63,13 @@ Column {
         id: appFavoriteView
 
         property var typegrid: "horizontal"
-        property var heightgrid: (launchermodular.favoriteAppsModel.count !== "0") ? units.gu(13)*launchermodular.settings.iconSize : units.gu(0)
+        // One row has the same pitch in both orientations (see cellHeight):
+        // unfolding with the chevron only changes how many rows are shown,
+        // never the height of a single row. The old fold reserved
+        // gu(13)×iconSize while the unfolded cell was gu(10)×iconSize+gu(5),
+        // so the widget grew by the difference and pushed the application
+        // list down even when all favorites already fitted on one row.
+        property var heightgrid: (launchermodular.favoriteAppsModel.count !== 0) ? units.gu(13)*launchermodular.settings.iconSize : units.gu(0)
 
         model: launchermodular.favoriteAppsModel
 
@@ -71,7 +80,11 @@ Column {
             rightMargin: units.gu(2)
         }
 
-        cellHeight: iconbasesize+units.gu(5)
+        // Row pitch, shared by the folded and unfolded orientations: the
+        // icon tile (gu(10)×iconSize) plus the room of its label. The label
+        // (gu(1) margin, at most two wrapped lines) fits within the gu(3)
+        // left under the 13×iconSize pitch down to iconSize ≈ 0.5.
+        cellHeight: units.gu(13)*launchermodular.settings.iconSize
         property real iconbasesize: units.gu(10)*launchermodular.settings.iconSize
         cellWidth: Math.floor(width/Math.floor(width/iconbasesize))
 
@@ -79,7 +92,9 @@ Column {
         flow: appFavoriteView.typegrid == "horizontal" ? GridView.FlowTopToBottom : Flickable.AutoFlickDirection;
 
         width:  appFavoriteView.typegrid == "horizontal" ? contentHeight : widgetFavoriteApps.width;
-        height: appFavoriteView.typegrid == "horizontal" ? appFavoriteView.heightgrid : appFavoriteView.contentHeight;
+        // Math.max(0, …): an empty GridView reports contentHeight -1, which
+        // must not become a negative height when the widget is unfolded.
+        height: appFavoriteView.typegrid == "horizontal" ? appFavoriteView.heightgrid : Math.max(0, appFavoriteView.contentHeight);
 
         delegate: Item{
             width: appFavoriteView.cellWidth
