@@ -227,10 +227,16 @@ Item {
             var cache = JSON.parse(raw)
             if (!cache || cache.key !== fingerprint() || !cache.entries)
                 return
+            // The page opens on the folder the account was configured with, not
+            // on wherever the last visit had navigated: a snapshot of another
+            // folder is ignored, and the listing of the start folder is asked
+            // for (device report, 27 December: the configured start folder was
+            // not shown).
+            if (cache.path !== nextcloudFolders.accountBasePath)
+                return
             for (var i = 0; i < cache.entries.length; i++)
                 folderModel.append(cache.entries[i])
-            if (cache.path && cache.path.length > 0)
-                nextcloudFolders.currentPath = cache.path
+            nextcloudFolders.currentPath = nextcloudFolders.accountBasePath
             nextcloudFolders.cachedAt = cache.stamp > 0 ? cache.stamp : 0
         } catch (error) {
             // A malformed snapshot is ignored; the next listing replaces it.
@@ -639,8 +645,16 @@ Item {
 
     ActivityIndicator {
         anchors.centerIn: parent
-        running: loading
-        visible: loading
+
+        // A scheduled pass does not cover the folder on screen with a spinner:
+        // it has nothing to announce. A refresh the user asked for does - and
+        // so does the time it waits behind another source, or the button looked
+        // dead on the device (27 December report).
+        readonly property bool asked:
+            launchermodular.dataSync.activity(nextcloudFolders.syncKey) === "forced"
+
+        running: loading || asked
+        visible: loading || asked
     }
 
     ListView {

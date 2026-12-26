@@ -30,6 +30,10 @@ Item {
 
     property var model: RssModel.itemModel
     property var refreshing: cachedHttpRequestInstance.waitingForResults
+    // A refresh the user asked for (the pull or the header button) and whose
+    // answer has not come back yet. Only that one is allowed to spin over the
+    // articles: a scheduled pass is silent (see pullToRefresh below).
+    property bool userRefresh: false
     property var currentSearch: null
     property var currentSection: null
     property var channelsList: []
@@ -138,6 +142,21 @@ Item {
             launchermodular.dataSync.now(_mainFeed.syncKey)
             launchermodular.settings.rssFeedChanged = false
         }
+    }
+
+    // The answer of the engine for this page's key: it is what stops the
+    // indicator of a refresh the user asked for. Binding the indicator to
+    // activity() alone would already stop it, but a run dropped by the engine
+    // (the page was swiped away while waiting) would leave the flag set, and
+    // the next scheduled pass would then look like a request of the user.
+    Connections {
+        target: launchermodular.dataSync
+
+        // Style “onSignal:” and not “function onSignal()”: the project targets
+        // Qt 5.12, where the function form is not available (see the same
+        // choice in the Connections above).
+        onSynced: if (key === _mainFeed.syncKey)
+            _mainFeed.userRefresh = false
     }
 
     // Showing the page reads the stored feeds; it does not fetch them. The
@@ -419,13 +438,20 @@ Item {
 
             // Do not tie the pull-to-refresh spinner to an empty model: with
             // no article the indicator never stopped, even after an error.
+            //
+            // Tie it instead to the request the user just made, and only while
+            // the engine still owes it an answer. Measured on the device: with
+            // any request, the indicator spun over the articles every time the
+            // page came back into view, because the engine re-reads the feeds
+            // from its local copy - a pass with nothing to show.
             refreshing:
-                listSortingTimer.running ||
-                _mainFeed.refreshing
+                _mainFeed.userRefresh
+                && launchermodular.dataSync.activity(_mainFeed.syncKey) !== "none"
 
             onRefresh: {
                 // The pull is a request of the user: forced, so the stored
                 // answers do not stand in for the network.
+                _mainFeed.userRefresh = true
                 launchermodular.dataSync.now(_mainFeed.syncKey)
             }
         }

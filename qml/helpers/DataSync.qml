@@ -81,6 +81,9 @@ QtObject {
 
     property bool busy: false
     property string running: ""
+    // The key `running`, while the run going on was asked for by the user. Set
+    // by start(), cleared by done(); read by activity().
+    property string runningForced: ""
 
     // Minutes → milliseconds; 0 means "never" (manual refresh only).
     readonly property int periodMs:
@@ -195,11 +198,29 @@ QtObject {
         if (key === engine.running) {
             engine.busy = false
             engine.running = ""
+            engine.runningForced = ""
             watchdog.stop()
             // The next one a little later, never in the same breath.
             gapTimer.restart()
         }
         engine.synced(key, success, message || "")
+    }
+
+    // Whether a run of this key is going on or only waiting, and whether the
+    // user asked for it: "none", "auto" or "forced".
+    //
+    // A page shows its loading indicator on "forced" and nothing else: a
+    // scheduled pass that lands while the articles or a folder are already on
+    // screen has nothing to announce, and spinning over content is what was
+    // read as a hang on the device (news page, 27 December). Conversely a
+    // button that shows nothing while its run is queued behind another source
+    // looks dead (files page, same day) — which is why the waiting state counts.
+    function activity(key) {
+        if (engine.running === key)
+            return engine.runningForced === key ? "forced" : "auto"
+        if (engine.queued.indexOf(key) !== -1)
+            return engine.forced.indexOf(key) !== -1 ? "forced" : "auto"
+        return "none"
     }
 
     // Milliseconds since the last successful fetch, -1 when there was none.
@@ -265,6 +286,7 @@ QtObject {
             return
         engine.busy = true
         engine.running = key
+        engine.runningForced = forced === true ? key : ""
         watchdog.restart()
         var finished = false
         var finir = function (success, message) {
