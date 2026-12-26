@@ -311,3 +311,33 @@ version unique du nom de base (`dbname`) pour abandonner l'index orphelin laiss�
 par les builds précédents (le bruit disparaît, les copies locales sont perdues
 une fois) ; (c) accepter le bruit, qui ne coûte qu'une ligne par document déjà
 parti dans le journal.
+
+## 27 décembre (matin) — deuxième passe de l'appareil : trois points de plus
+
+Le mainteneur a repris les sept points un à un. Ce qui a marché : page Flux
+retrouvée après trois pages d'écart (1), page Nextcloud files (2), bouton de
+rechargement des flux (4), page TvHeadend ouverte (5), accueil (7). Ce qui a
+donné lieu à une correction : T24 (indicateur qui tourne sur du contenu déjà
+là, et bouton qui ne montre rien), T25 (dossier de départ masqué par la copie
+durable), T26 (fond des pages composé sur blanc). Reste mesuré sans correction :
+`u1db: Failed to get document` sur la page Kodi vide de configuration, qui est
+le point 6 — le store est partagé, la cause est structurelle et antérieure
+(voir la note du 27 décembre plus haut) ; trois suites possibles y sont listées.
+
+**Sur le point 1, être précis sur ce qui est demandé au serveur** : au retour
+sur la page Flux, le moteur relit les flux, mais `CachedHttpRequest` rend la
+copie locale et ne part pas en réseau tant que la copie a moins que
+`période × 0.9` (`qml/helpers/CachedHttpRequest.qml:24-27`, `recachingFactor`).
+Ce qui gênait était donc l'indicateur, pas une requête. Le relever sur
+l'appareil avec un serveur qui note les requêtes reste la seule preuve directe ;
+sur le bureau c'est impossible (`Lomiri.Connectivity` y annonce `Offline`).
+
+**Sur le point T26, ce qui est un fait et ce qui est une déduction.** Fait lu
+dans le code : `Rectangle { id: background }` (`qml/Main.qml:1224`) n'a pas de
+`color`, donc blanc par défaut ; `components/SettingsPage.qml:52` pose
+`color: "#000000"` en écrivant « same base as Home » ; `backgroundTextColor`
+calcule la luminance à partir du seul voile, en supposant le fond sombre
+(`Main.qml:569-574`). Déduction : c'est ce qui fait différer le rendu réglages /
+pages quand on baisse l'opacité du fond d'écran. Le correctif n'est **pas encore
+vu sur l'appareil** — il assombrit les pages pour tout le monde, donc le
+contrôle §4 (trois fonds, texte clair et sombre) n'est pas optionnel.

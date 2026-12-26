@@ -1228,6 +1228,16 @@ MainView {
                     top: topBorder.bottom
                     bottom: launchermodular.settings.fullScreen ? bottomBarLayout.bottom : bottomBarLayout.top
                 }
+                // A Rectangle with no colour is white, and this one is what the
+                // wallpaper and the colour veil are composited over. The
+                // settings screens (components/SettingsPage.qml) and the
+                // preview card of the Home settings both lay the same three
+                // layers over black, and backgroundTextColor computes the ink
+                // from a dark background - so every reading of the sliders
+                // differed between the settings and the pages, and a light veil
+                // at low opacity could put white text on a page washed to white
+                // (maintainer report, 27 December).
+                color: "#000000"
 
                 Image {
                     id: backgroundblur

@@ -198,3 +198,37 @@ n'est considéré corrigé avant d'être vérifié sur l'appareil.
   ancien, sans effet visible depuis la correction de mise en page du même
   bloc). Ligne supprimée. Scan des autres `verticalAlignment` du projet : tous
   sur des `Text`/`Label`, donc valides.
+
+## 7. Deuxième passe sur l'appareil (27 décembre, matin)
+
+- [x] **T24 — Indicateur de chargement = demande de l'utilisateur.** Le retour
+  sur la page Flux faisait tourner l'indicateur au-dessus des articles : le
+  moteur relit les flux depuis la copie locale (aucune requête réseau dans la
+  fenêtre de la période) mais `pullToRefresh.refreshing` était branché sur
+  « une réponse est en cours », sans distinguer qui l'a demandée. Corrigé par
+  `DataSync.activity(key)` (`"none"` / `"auto"` / `"forced"`, qui compte aussi
+  l'attente dans la file) : la page Flux ne montre son indicateur que sur
+  `"forced"`, la page Nextcloud files affiche son `ActivityIndicator` dès
+  l'appui sur le bouton, y compris pendant le temps d'attente derrière une
+  autre source (le bouton semblait mort).
+  Validation : indicateur discret au retour sur Flux, visible à chaque appui
+  sur recharger sur les deux pages (T15).
+- [x] **T25 — Le dossier de départ est respecté.** La copie durable restaurait
+  « là où la dernière visite s'était arrêtée », ce qui masquait le chemin de
+  base configuré. Une copie d'un autre dossier que le chemin de base est
+  maintenant ignorée : la page repart du dossier configuré et le redemande.
+  Validation : mettre un chemin de base non vide, naviguer dans un
+  sous-dossier, détruire et retrouver la page (T15).
+- [x] **T26 — Le fond des pages se compose sur noir.** `Rectangle { id:
+  background }` dans `Main.qml` n'avait pas de `color` : un `Rectangle` sans
+  couleur est **blanc**, et c'est lui qui est sous le fond d'écran, son flou et
+  le voile. Les écrans de réglages (`components/SettingsPage.qml`) et la carte
+  de prévisualisation posent les trois mêmes couches sur noir, et
+  `backgroundTextColor` calcule l'encre à partir d'un fond sombre. Un
+  `Wallpaper opacity` abaissé ou un voile léger ne donnait donc pas le même
+  rendu entre les réglages et les pages, et pouvait mettre du texte blanc sur
+  une page délavée en blanc. Corrigé par `color: "#000000"`.
+  Validation : `docs/UI_VALIDATION.md` §4, trois fonds et opacité à 0.3 — même
+  rendu entre la carte des réglages et les pages, texte lisible dans les deux
+  couleurs d'encre. Ce point **change l'apparence pour tout le monde** : c'est
+  l'intention documentée, pas une préférence nouvelle.

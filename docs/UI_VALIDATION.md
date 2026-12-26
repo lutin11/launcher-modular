@@ -308,3 +308,20 @@ jamais coché par défaut.
   **l'assombrissement du titre de page** (`(60, 60)` rendu gris) **et** la
   couleur du panneau au centre, jamais par un pixel de texte : le titre du modal
   se déplace avec le panneau.
+
+- [ ] **Indicateur de chargement et moteur** (`qml/helpers/DataSync.qml`) :
+      - [ ] Une **passe planifiée** (l'échéance arrive pendant que la page est
+            ouverte, ou sa lecture depuis la copie locale au retour sur la page)
+            ne fait **pas** tourner d'indicateur au-dessus d'un contenu déjà
+            affiché.
+      - [ ] Un **rechargement demandé** (bouton de l'en-tête, tirevers) montre
+            un indicateur **dès l'appui**, y compris quand la source attend
+            derrière une autre (`activity(key)` vaut `"forced"` dès la mise en
+            file) ; il s'arrête quand la réponse est revenue, y compris en cas
+            d'échec.
+- [ ] **Même rendu entre les réglages et les pages** : régler
+      « Wallpaper opacity », le flou et l'opacité du voile dans les réglages de
+      la page d'accueil doit donner, **sur les pages**, ce que montre la carte
+      de réglages (les trois couches sont composées sur noir dans
+      `Main.qml`, `components/SettingsPage.qml` et la carte). Vérifier le texte
+      lisible dans les deux encres, fond d'écran à opacité 0.3 et voile à 0.2.
