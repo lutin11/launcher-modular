@@ -180,13 +180,105 @@ page peut donc brancher un rechargement sur `onVisibleChanged` (Flux RSS,
 TVHeadend). L'entrée se lit avec `view.currentEntry` ou `view.entryAt(i)` — jamais
 `itemAtIndex()`, apparu avec Qt 5.13 alors que la cible 20.04 est en 5.12.
 
+Arrivé sur un clone, le pager ne peut pas y rester : `settleViewIndex()` le replace
+sur l'entrée réelle que le clone duplique, saut rendu invisible par
+`goToDisplay(i, true)`. La cible dépend de *comment* le clone a été atteint. Un
+balayage qui s'arrête là (`view.moving` ou `view.dragging` au moment du changement
+d'index, mémorisé dans `cloneReachedBySwipe`) exprime la page que le clone
+représente : la cible est `realToDisplay(displayToReal(currentIndex))`. L'index où
+la `ListView` se gare pendant la (re)construction de la liste des pages ne veut
+rien dire : la cible reste la page mémorisée, `lastRealIndex` (c'est le comportement
+qui empêche le lanceur de s'ouvrir sur la dernière page sous 20.04). Se fier à
+`lastRealIndex` dans les deux cas cassait le premier balayage après un lancement :
+la garde `ignoreCloneIndex` reste armée tant qu'aucune page réelle n'a été courante
+une fois, donc un démarrage sans changement d'index refusait de mémoriser le clone
+et le saut ramenait sur la première page — le geste paraissait avalé. Deuxième
+piège du même saut : l'entrée visée n'est pas voisine du clone (ses voisines sont
+aux deux bouts de la liste), son `Loader` dort donc ; `settleTargetEntry` la réveille
+et le saut attend, sur un petit nombre d'essais, que le delegate ait un contenu.
+Sans cette attente le saut posait la vue sur un delegate vide et le fond de la
+fenêtre restait affiché le temps que la page se construise : quelques millisecondes
+sur le bureau, quelques dizaines de plus sur un téléphone, donc visible.
+
+Deux règles commandent encore ce saut, toutes deux mesurées sur un OnePlus N10 où
+elles produisaient une page vide :
+
+- **Le saut se fait au repos.** `settleViewIndex()` s'arrête tant que
+  `view.moving` ou `view.dragging` : écrire `contentX` pendant la décélération
+  d'un flick, c'est écrire avant une animation qui tient encore la valeur et qui
+  finit sa course ailleurs. `onMovementEnded` rejoue la fonction quand le
+  mouvement est fini ; rester un instant sur le clone ne se voit pas, il montre
+  la même page que sa destination.
+- **La position d'arrivée se lit sur le delegate** (`entryAt(index).x`, dans
+  `goToDisplay(i, true)`), jamais calculée en `index × largeur`. Le produit n'est
+  juste que si la rangée commence à 0 sans espace : après un redimensionnement de
+  la fenêtre (le téléphone donne sa taille réelle à l'app juste après le
+  lancement, 945×1468 → 1080×2183), la `ListView` décale toute sa mise en place —
+  13 entrées de 1080 y donnaient `contentWidth=16200` avec l'entrée visée en
+  `x=3240`, alors que le saut écrivait 1080 : la vue se garait dans les 2160 px
+  vides devant la première page, donc sur le fond de la fenêtre.
+
+La page que le pager doit retrouver est mémorisée **par son identité, pas par son
+numéro** : `rememberReal(real)` garde `lastRealIndex` *et* `lastRealUid`,
+`rememberedRealIndex()` résout ce uid dans `pageModel` et retombe sur le numéro si
+le uid est inconnu (liste enregistrée avant les uid, ou page viennent supprimée).
+Sans le uid, retirer une page n'importe où avant la page courante décale tous les
+numéros suivants : le lanceur avançait d'une page et l'engrenage de la page
+proposait la configuration de cette autre page (mesuré sur le bureau, sur Horloge :
+supprimer Calendar laissait le lanceur sur Images). Le même uid est ce que la
+gestion des pages utilise pour ses lignes et pour la configuration par page.
+
+Autre piège mesuré sur le modèle de pages (`ListModel` exposé par une propriété,
+Qt 5.15) : `launchermodular.pageModel.move(a, b, 1)` ne fait **rien**, alors que
+`var pages = launchermodular.pageModel; pages.move(a, b, 1)` déplace l'entrée (et
+qu'un simple `get()` préalable débloque aussi l'appel en chaîne). Les deux chemins
+de réordonnancement lisent donc le modèle dans une variable. Un `move` ne change
+pas `count` : ni le pager ni la barre du bas ne reliraient le modèle après un
+déplacement. D'où `pageModelRevision`, incrémenté par `pageReordered()` (l'unique
+point d'entrée appelé après un `move`) et **lu dans les liaisons qui transforment
+une position en page** (`sourceComponent` du delegate du pager, `keepAlive`,
+l'icône et le nom accessible de la barre) : ces lectures n'ont aucun effet sur la
+valeur, elles créent la dépendance qui force la relecture. `pageReordered()`
+appelle ensuite `clampViewIndex()`, donc l'encrage par uid : l'utilisateur reste
+sur la page qu'il lisait, qui a bougé avec lui.
+
+Les pages et leurs réglages ne doivent pas lire leurs données par position :
+`launchermodular.pageDataFor(pageUid, pageIndex)` résout d'abord l'uid (la
+position n'est qu'un repli pour une entrée sans uid, enregistrée avant leur
+existence). Une page lue par `pageModel.get(pageIndex).data` garde un numéro périmé
+après un déplacement ou une suppression ailleurs dans la liste, et deux pages du
+même type (deux Notes, deux Nextcloud) ne peuvent pas se distinguer autrement.
+
 La barre basse place les icônes des pages dans un viewport découpé entre le
-bord gauche de la barre et le bouton de menu (`iconsViewport`) : l'icône de la
-page affichée se déplace à chaque changement de page sans que les autres
-bougent, bute contre le bord droit (puis gauche) de la fenêtre, et la rangée
-glisse alors sous elle pour la maintenir plaquée (`keepCurrentVisible()`, qui
-borne `scrollX` entre `cur*pitch` et `cur*pitch + largeur icône − largeur
-viewport`).
+bord gauche de la barre et le bouton de menu (`iconsViewport`). Tant que la
+rangée tient dans la fenêtre, elle flotte centrée sur l'écran (`centerOffset`,
+calculé sur `bottomBarLayout.width` et non sur la fenêtre) et un glissement
+horizontal sur la barre change de page. Quand elle déborde, la barre devient un
+carrousel circulaire : la rangée est dessinée deux fois (`Repeater`,
+`pageCount × 2`) et sa translation `carouselX` est maintenue dans
+`(-période, 0]` (`period = pageCount × pitch`, `wrapped()`), si bien que tourner
+dans un sens ou l'autre ne montre jamais de trou. **Seul un doigt déplace la
+rangée** : un glissement horizontal **sur la barre** défile les icônes sans
+jamais changer la page (`shiftBy()`), et un glissement **sur une page** entraîne
+la rangée d'un pas par page (`onDragStarted` mémorise la position de départ,
+`pageProgress = view.contentX / view.width` la suit, `movementEnded` cale), donc
+les pages et leurs icônes voyagent ensemble et l'icône courante garde sa place.
+Choisir une page ne déplace rien : le toucher d'une icône (`realIndexAt()` mesuré
+au `onReleased` du `MouseArea` de la barre, pas dans les delegates) comme la
+navigation clavier changent la page sans toucher à `carouselX` — le chemin du
+toucher le signale par `selectionFromTap` pour que la restauration de visibilité
+s'efface. En fin de défilement la rangée se cale sur l'icône la plus proche
+(`snap()`). Elle n'est jamais recentrée sur la page courante : elle ne voyage
+que juste assez pour ramener une icône courante sortie du champ
+(`keepCurrentVisible()`, qui borne `scrollX` tant que la rangée tient et vise
+sinon la position alignée sur un pas la plus proche, distance mesurée modulo la
+période). La copie de carrousel n'est pas atteignable au clavier ni à
+l'accessibilité : une page doit se trouver une fois.
+
+Attention à la portée dans un `Connections` écrit `function onX() { … }` : la
+fonction est évaluée dans la portée de la racine du composant, pas de l'objet
+qui la contient ; les propriétés voisines doivent être nommées par leur id, sous
+peine d'un `ReferenceError` visible uniquement à l'exécution (`qmllint` se tait).
 
 L'en-tête partagé des pages lit le contrat optionnel `headerTitle` /
 `headerActions` de la page affichée (`currentPageActions`). Le delegate de ce
@@ -601,6 +693,15 @@ Pas de dépendance C++ vers un autre plugin.
 - En-tête partagé : le delegate de `headerActions` déclenche l'action lue dans
   `currentPageActions[index]`, jamais dans `modelData` — la conversion du
   modèle en `QVariantMap` réduit les fonctions à `undefined` (§6.1).
+- Pager : la page courante est mémorisée par le `uid` du modèle (`lastRealUid`),
+  le numéro seul est un repli ; position d'arrivée d'un saut lue sur le delegate
+  et saut exécuté au repos (§6.1). Changer l'un de ces trois points redonne les
+  pages blanches et l'engrenage décalé (`KNOWN_ISSUES.md` items 12 et 13).
+- Réordonnancer des pages passe par `launchermodular.pageReordered()` après le
+  `ListModel.move` : il incrémente `pageModelRevision` (lu par les liaisons qui
+  transforment une position en page) et réancre le pager sur la page lue. Les
+  données d'une page se lisent par `pageDataFor(pageUid, pageIndex)`, jamais par
+  `pageModel.get(pageIndex).data` (§6.1, item 14).
 - Boutons de durée du dialogue d'événement : le créneau par défaut d'une
   création et la règle « en édition, toujours personnalisé » vivent dans
   `Duration.js` (`DEFAULT_MINUTES`, `initialChoice`), pas dans la page.
@@ -624,3 +725,7 @@ Liste complète, détails et priorités : `KNOWN_ISSUES.md`.
   d'import arm64 de `main.cpp` est corrigé : `__ARCH_TRIPLET__`.)
 - Maintenabilité : fichiers QML monolithiques, logique métier dans les vues,
   aucun test, fichiers parasites suivis dans le dépôt.
+- Ergonomie tactile : sur une page dont toute la surface est déroulable (Home,
+  liste de Musique), un balayage qui dérive verticalement est gardé par cette
+  surface et ne change pas de page ; « tirer pour rafraîchir » de Home repose
+  sur la même élasticité, d'où le conflit (§2.11 de `KNOWN_ISSUES.md`).

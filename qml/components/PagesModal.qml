@@ -83,13 +83,26 @@ Rectangle {
         refreshAvailable()
     }
 
-    // Move a page one slot up (-1) or down (+1): ListModel.move swaps two
-    // adjacent entries and keeps the order of the rest.
+    // Move a page one slot up (-1) or down (+1): ListModel.move swaps the two
+    // entries and keeps the order of the rest.
+    //
+    // The model is read into a variable instead of being called as
+    // `launchermodular.pageModel.move(...)`: measured on Qt 5.15, a move()
+    // invoked straight on the `pageModel` property of another object returns
+    // without changing anything, while the same call made on the same model
+    // held in a variable - or after a single get() on that property - does move
+    // the page. The chevrons of this dialog were therefore inert: the click
+    // reached the function, the model never changed (measured with a trace,
+    // move(4, 3, 1) left Home, Calendar, Music, Picture, Clock).
     function movePage(index, delta) {
         var target = index + delta
-        if (target < 0 || target >= launchermodular.pageModel.count)
+        var pages = launchermodular.pageModel
+        if (target < 0 || target >= pages.count)
             return
-        launchermodular.pageModel.move(index, target, 1)
+        pages.move(index, target, 1)
+        // Le deplacement est fait pour l'utilisateur qui regarde une autre
+        // page : la vue doit suivre l'identite de sa page, pas un numero.
+        launchermodular.pageReordered()
     }
 
     // The icons stored in the page model are relative to qml/ (the folder of

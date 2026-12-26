@@ -40,10 +40,12 @@ Item {
         return Qt.rgba(pageInk.r, pageInk.g, pageInk.b, a)
     }
 
-    // Account of this page, stored in the page data (pageIndex injected by
-    // Main.qml). The global settings are the fallback for pages created
-    // before per-page configuration existed.
+    // Account of this page, stored in the page data (injected by Main.qml).
+    // The global settings are the fallback for pages created before per-page
+    // configuration existed. The uid is what identifies the page: its position
+    // moves when another page is reordered or removed.
     property int pageIndex: -1
+    property string pageUid: ""
     // Accounts of this page: [{url, user, password, href, name}]
     property var accounts: []
     // Account receiving a new event when several are configured.
@@ -114,11 +116,11 @@ Item {
     }
 
     function pageConfig() {
-        if (pageIndex >= 0 && pageIndex < launchermodular.pageModel.count) {
-            var data = launchermodular.pageModel.get(pageIndex).data
-            if (data && typeof data === "object")
-                return data
-        }
+        // La donnee est cherchée par uid : la position de cette page bouge
+        // quand une autre est deplacee ou retiree, son identite non.
+        var data = launchermodular.pageDataFor(pageUid, pageIndex)
+        if (data && typeof data === "object")
+            return data
         return ({})
     }
 

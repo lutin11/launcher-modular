@@ -91,11 +91,11 @@ Item {
             if (stored && typeof stored === "object")
                 return stored
         }
-        if (pageIndex >= 0 && pageIndex < launchermodular.pageModel.count) {
-            var data = launchermodular.pageModel.get(pageIndex).data
-            if (data && typeof data === "object")
-                return data
-        }
+        // La donnee est cherchée par uid : la position de cette page bouge
+        // quand une autre est deplacee ou retiree, son identite non.
+        var data = launchermodular.pageDataFor(pageUid, pageIndex)
+        if (data && typeof data === "object")
+            return data
         return ({})
     }
 

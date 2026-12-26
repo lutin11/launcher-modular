@@ -337,14 +337,18 @@ Page {
                                          && selectedIndex < launchermodular.pageModel.count - 1
 
     // ListModel.move() shifts the other entries, which swaps two adjacent
-    // pages and keeps the order of the rest.
+    // pages and keeps the order of the rest. The model is read into a variable
+    // first: called straight on `launchermodular.pageModel`, move() does
+    // nothing on Qt 5.15 (see the same note in components/PagesModal.qml).
     function moveSelectedPage(delta) {
         if (!hasSelectedPage)
             return
+        var pages = launchermodular.pageModel
         var target = selectedIndex + delta
-        if (target < 0 || target >= launchermodular.pageModel.count)
+        if (target < 0 || target >= pages.count)
             return
-        launchermodular.pageModel.move(selectedIndex, target, 1)
+        pages.move(selectedIndex, target, 1)
+        launchermodular.pageReordered()
         selectedIndex = target
         pageFavoriteView.positionViewAtIndex(target, ListView.Contain)
     }

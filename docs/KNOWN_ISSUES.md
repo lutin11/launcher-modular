@@ -265,6 +265,159 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
     app; double click gear pushes one page; trash deletes exactly its row;
     long press on a row toggles the drag mode). Not verified on a device.
 
+11. **A page swipe that drifts vertically is swallowed by a scrollable page**
+    (measured December 2026 on desktop, Qt 5.15.13, reported from a OnePlus
+    N10): `homeFlickable` (`qml/pages/Home.qml`) fills the page and its
+    vertical bounds can be dragged (rubber band, which is what `PullToRefresh`
+    uses). While it holds the press it keeps any drag with enough vertical
+    movement, and the pager (`view` in `Main.qml`) only receives drags that are
+    perfectly horizontal: Qt gives the innermost Flickable first refusal and
+    offers no hint in Qt 5 — `Flickable.possibleFlickOrientations` exists from
+    Qt 6 only, and the target image has no pointer handlers (`Qt.labs.handlers`
+    is absent, verified in `clickable/amd64-ut24.04-1.x`, Qt 5.15.13).
+    Synthetic drags of 340 px on desktop: a 60 px vertical drift still changes
+    the page, 120 px and 200 px do not (Home rubber-bands ~50 px down instead).
+    The Music page behaves the same (`searchMusicView`, a full-page ListView).
+    Pages whose list sizes itself to its content (`Calendar.qml` uses
+    `height: contentHeight`) are not affected. Measured candidate:
+    `flickableDirection: Flickable.AutoFlickIfNeeded` on `homeFlickable` makes
+    the 120 px and 200 px drifts change the page again (3/3) and keeps vertical
+    scrolling when the content is taller than the view, but disables
+    pull-to-refresh while the content fits the screen (no overshoot at all);
+    removing `PullToRefresh` alone changes nothing for the swipe. The choice is
+    a gesture-priority decision for the maintainer, and any variant still has
+    to be verified on a device. Until then the reachable alternatives are the
+    bottom bar (tap an icon) and a swipe on the bar itself.
+
+12. **First wrap-around swipe after a launch returned to the first page, and the
+    wrap could show an empty page — fixed December 2026, validated on the N10**
+    (reported from a OnePlus N10: a left swipe on Home slid to the neighbour and
+    came back to Home on release; a swipe from the last page towards Home
+    sometimes showed an empty page). Two defects in the invisible jump that moves
+    the pager off a clone entry (`settleViewIndex` / `clampViewIndex` in
+    `qml/Main.qml`):
+    - the jump always targeted `lastRealIndex`, but `ignoreCloneIndex` stays armed
+      until a real page has been current once, so on a launch without any page
+      change the clone reached by the first swipe was never remembered and the
+      jump went back to page 0 — the swipe looked swallowed. Measured on desktop
+      with the 12-page test profile: first left swipe `TRCLAMP … lastReal=0
+      ignoreClone=true` → back to index 1; the second identical swipe reached
+      index 12. The jump now follows the clone it landed on when a swipe got
+      there, and keeps using the remembered page when the ListView parked its
+      index on its own (rebuilding the page list).
+    - the destination delegate is not a neighbour of the clone it duplicates, so
+      its `Loader` was asleep and the jump landed on an empty delegate (measured
+      `contenu=VIDE`) until the page finished building — the window background on
+      screen for as long as that takes, which a phone makes visible. The entry is
+      now woken up before the jump and the jump waits for it (bounded retries).
+    Two more causes came out of an instrumented build on the same phone, where a
+    half-screen swipe showed Home for a moment and then the window background:
+    - the jump wrote the position while the pager was still decelerating. A short
+      swipe leaves a flick running: `goToDisplay()` cancelled it, wrote its
+      position, and the flick finished its course somewhere else. The jump is now
+      done at rest (`settleViewIndex` returns while `moving` or `dragging`, and
+      `onMovementEnded` runs it again).
+    - the jump computed the position as `index * width`. That assumes the row
+      starts at 0 with no gap, which the device broke: the log measured
+      `contentWidth=16200` for 13 entries of 1080 and the target entry at
+      `x=3240`, so the jump parked the view in 2160 px of empty content in front
+      of the first page — the window background, i.e. the blank page (the phone
+      gives the window its real size just after the launch, from 945×1468 to
+      1080×2183). The position is now read on the delegate (`entryAt(index).x`).
+    Verified on desktop: launch still opens on Home; 12 swipes left and 12 swipes
+    right walk every page and both ends of the cycle land where they should; every
+    settle reports a destination that has content; short flicks (200 px in 4 steps,
+    the case that failed) cross both clones eight times running with `contentX`
+    equal to the delegate position, at rest; five window sizes from 360×640 to
+    768×1024 behave the same. Verified on the OnePlus N10: TvGuide to Home with a
+    half-screen swipe keeps Home. Not verified on other devices or resolutions
+    than the N10 and the desktop window sizes above.
+
+13. **Removing a page moved the launcher one page ahead, so the page settings
+    gear offered another page — fixed December 2026, awaiting a device test**
+    The pager remembers the page the user is reading (`lastRealIndex`) to put it
+    back after the page model changes, by its **number**. Removing a page anywhere
+    before it shifts every later index by one, so the remembered number named the
+    next page. Measured on desktop with a 5-page profile, on Clock: deleting
+    Calendar left the launcher on Pictures (`engrenage … pages=3 page=Picture.qml`
+    with `lastReal=2` unchanged), and everything derived from the index followed —
+    the header gear opened the configuration of that other page, and the orange
+    icon of the bottom bar pointed at a third one while the modal was still open.
+    The page list also stores a stable `uid` per page (that is how the modal knows
+    which row is which after a reorder): the anchor now keeps that `uid` and
+    resolves the number from it (`rememberReal` / `rememberedRealIndex` in
+    `qml/Main.qml`), so removing a page leaves the user on the page they were
+    reading. Deleting the page being read still lands on the page that takes its
+    place, which is the point: the page is gone.
+    Verified on desktop: on Clock, deleting Calendar keeps Clock (gear still
+    `pages/clock/Settings.qml`, orange icon on Clock); deleting Clock itself lands
+    on Pictures with the gear on Pictures; deleting Calendar while on Pictures
+    keeps Pictures and the header gear opens « Picture settings »; the wrap-around
+    cycle is unaffected. Not verified on a device.
+
+14. **The "Manage pages" reorder chevrons did nothing, and a reorder left every
+    view on the old order — both fixed December 2026, awaiting a device test**
+    `PagesModal.movePage()` called `launchermodular.pageModel.move(index, target, 1)`
+    and nothing happened. Measured on desktop with a trace in the click handler:
+    the click reached the function with the right indices (`de=4 vers=3`), the
+    model order read back was unchanged. Three calls made in the same dialog, on
+    the same model, with the same indices:
+
+    | call form | result |
+    |---|---|
+    | `launchermodular.pageModel.move(4, 3, 1)` | no-op |
+    | `var m = launchermodular.pageModel; m.move(4, 3, 1)` | moves |
+    | `launchermodular.pageModel.get(4)` then `…move(4, 3, 1)` | moves |
+
+    A `move()` invoked straight on a `ListModel` read through a property of
+    another object therefore returns without touching the list, while the same
+    call on a reference held in a variable works (a scratch `ListModel` of the
+    same component, reached by its id, moved in every form). Both reorder paths
+    now read the model into a local variable first (`PagesModal.movePage`,
+    `Pagemanagement.moveSelectedPage`); the chevrons move pages and the dialog
+    re-renders them (verified on desktop: `Home, Music, Picture, Clock` →
+    `Home, Picture, Music, Clock`). Not verified on a device.
+    - **Fixed with a revision counter**: `pageModelRevision`, incremented by
+      `pageReordered()` — the one function both reorder paths call after
+      `ListModel.move`. It is read by the bindings which turn a position into a
+      page (the pager delegate `sourceComponent` and its `keepAlive`, the icon
+      and the accessible name of the bottom bar): the reads change no value,
+      they create the dependency that forces the re-read. `pageReordered()` then
+      calls `clampViewIndex()`, so the anchor by uid applies to a reorder too.
+      Verified on desktop with five pages, on Clock: moving Picture up made the
+      bottom bar draw `Home, Calendar, Music, Picture, Clock` (it had drawn
+      `Home, Calendar, Music, Clock, Picture`) while the page shown stayed Clock
+      and the highlighted icon followed Clock to its new fifth slot. The plain
+      swipe cycle, both wrap-around jumps included, was then re-checked with the
+      counter in place: six swipes, all correct on the first attempt. Swiping
+      *right after* a reorder could not be certified: the desktop session became
+      too slow for the harness (a chevron click was swallowed, later gestures
+      landed seconds after they were sent — see `UI_VALIDATION.md` §9), and the
+      moves it did produce were consistent with the new order without proving it.
+      Not verified on a device. The swapped entries are rebuilt, so reordering a
+      playing music page is expected to interrupt playback — by construction, not
+      measured.
+
+15. **Pages read their own configuration by position — fixed December 2026,
+    not reproduced**
+    `Kodi`, `NextcloudCalendar`, `NextcloudFolders`, `Notes`, `TvGuide`,
+    `TvHeadend`, their settings editors and `NoteEditor` read their data with
+    `pageModel.get(pageIndex).data`. A position goes stale: removing a page
+    before it, or moving one across it, points the number at another entry, and
+    two pages of the same type (two Notes folders, two Nextcloud accounts)
+    cannot be told apart at all. `NextcloudCalendar.qml` did not even declare
+    `pageUid`, so the identity Main.qml injects never reached it. Not reproduced
+    — it needs two pages of the same type with different accounts, which the
+    test profile does not have; the defect is read off the code, and the fix is
+    the same for all of them. They now call
+    `launchermodular.pageDataFor(pageUid, pageIndex)`, which resolves the uid
+    and falls back to the number only for an entry without one (a list saved
+    before pages had a uid). The write paths of the same pages already preferred
+    `setPageConfig(pageUid, ...)`, so only reads were affected; the remaining
+    `setProperty(pageIndex, "data", …)` calls run either for an entry with no uid
+    at all, or in the first-start migration, which walks the list on purpose.
+    Not verified on a device.
+
 ## 3. Portability and framework compliance
 
 1. **Hard-coded import path in `main.cpp`**:

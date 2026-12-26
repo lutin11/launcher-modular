@@ -173,7 +173,7 @@ Item {
                 key: "navigation",
                 elements: "main.bottomBar",
                 title: i18n.tr("Moving between pages"),
-                text: i18n.tr("The bar at the bottom shows one icon per page of the launcher. Touch an icon to jump to that page, or swipe left and right, on this bar or on the page itself, to go from one page to the next.")
+                text: i18n.tr("The bar at the bottom shows one icon per page of the launcher: touch an icon to jump to that page. Swipe left and right on a page to go from one page to the next — the row of icons turns with them. When all the icons fit, a swipe on this bar does the same; when the screen cannot show them all, a swipe on this bar turns the icons in a circle, to bring a cut-off icon under your finger.")
             },
             {
                 key: "configBar",

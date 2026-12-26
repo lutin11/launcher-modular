@@ -65,6 +65,22 @@ jamais coché par défaut.
 - [ ] **Régression des gestes existants** : swipe horizontal entre pages,
       swipe montant du tiroir de réglages, défilement vertical des listes
       continuent de fonctionner là où un nouvel élément a été ajouté.
+- [x] **Effet visible d'une action qui change un modèle ordonné** (décembre 2026,
+      suppression et réordonnancement de pages) : vérifier **trois choses** — le
+      modèle (ordre lu dans les traces ou le `ListModel`), la vue qui affiche cet
+      ordre (liste du dialogue), et ce que deviennent les vues **dérivées** de la
+      position (page affichée, engrenage d'en-tête, icône surlignée de la barre).
+      Mesuré sur bureau à 457×760, cinq pages : supprimer Calendar pendant que
+      Pictures est affichée garde Pictures et l'engrenage ouvre « Picture
+      settings » ; la flèche montante de « Picture » donne `Home, Calendar, Music,
+      Picture, Clock` dans le dialogue **et** dans la barre du bas, la page
+      affichée reste Horloge et le surlignage suit l'horloge à sa nouvelle
+      cinquième place (`pageModelRevision`, `KNOWN_ISSUES.md` items 14 et 15). Le
+      même contrôle se fait sans traces : l'icône courante de la barre est orange
+      (§9). **Non certifié** : la série de balayages *juste après* un
+      réordonnancement, la session desktop étant devenue trop lente pour le pilote
+      (§9) ; les mouvements obtenus étaient conformes au nouvel ordre sans le
+      prouver.
 
 ## 3. États
 
@@ -187,3 +203,76 @@ jamais coché par défaut.
 - Une icône de page absente ne journalise **rien d'autre** que
   `Cannot open: file:///…` : la présence de cette ligne est le test de
   l'état « vide » d'une icône, et son absence valide le repli.
+- **Fenêtre réduite = fausses régressions** : quand le gestionnaire de fenêtres
+  a réduit la fenêtre de l'application, les entrées XTEST n'atteignent plus
+  l'application (le pointeur est ailleurs) et la capture montre une image figée
+  — on croit voir un geste qui ne réagit pas. Vérifier l'état de la fenêtre et
+  la remonter avec `tools/debug/xraise.py` (`raise_all()`) avant toute capture
+  ou mesure ; `xgrab.py` imprime `map_state` (1 = visible).
+- Les entrées XTEST (`xraw.py`) peuvent cesser d'être livrées alors que
+  l'application tourne : `xact.py` (`sclick`, `sdrag`, via `XSendEvent`) sert de
+  repli. Dans les deux cas, la **source de vérité d'un geste est le journal**
+  (`console.log` temporaires sur l'état piloté) ; les captures ne servent qu'à
+  juger l'apparence.
+- **Ne pas capturer pendant un geste** : une pause de quelques centaines de
+  millisecondes bouton encore presse (pour « voir » la page voisine) donne une
+  capture identique à la précédente, y compris quand le glissement a bien eu
+  lieu — rien n'est repeint tant que l'application tient la prise du pointeur.
+  Un diff de 0 entre deux captures de geste ne prouve donc rien ; mesurer le
+  geste dans le journal, et capturer une fois reposé. Même reposée, une capture
+  peut revenir **identique octet pour octet** alors que la page a changé (fenêtre
+  non repeinte) : vu sur le profil à 2 pages, où le journal donnait l'alternance
+  correcte Home/Todo pendant qu'une capture prétendait le contraire. Toute
+  conclusion de navigation se prend donc dans le journal.
+- **Un diff de pixels n'est pas un oracle de navigation** : les pages contiennent
+  un contenu vivant (horloge, météo, flux), si bien que « de retour sur Home » se
+  lit avec un écart de quelques centaines à quelques milliers de pixels. Pour
+  répondre à « quelle page est affichée », lire l'index dans le journal ; garder
+  la comparaison d'images pour l'apparence (alignement, chevauchement, fond).
+- Un glissement synthétique marqué d'une longue pause a mi-course n'est pas
+  toujours reconnu comme un mouvement lancé (« flick ») : pour mesurer un
+  comportement de navigation, utiliser un glissement continu (`xact.sdrag`) et
+  multiplier les essais plutôt que d'allonger la pause.
+- **Lire la page courante sans traces** : dans la barre du bas, l'entrée courante
+  est orange (`#E95420`) et les autres grises. Une lecture de pixels sur la bande
+  `y ≈ 742-748` donne donc l'index courant, ce qui valide une navigation sans
+  remettre de `console.log` (les traces temporaires sont sorties du projet). Le
+  même signal fait reconnaître un **geste perdu** : si l'icône surlignée n'a pas
+  changé après un glissement, le refaire au lieu de conclure. Le geste est avalé
+  quand l'application est occupée (ouverture ou fermeture du modal, reconstruction
+  d'une page après un réordonnancement).
+- **Ne jamais répéter un clic de confirmation à l'aveugle** : dans « Gérer les
+  pages », retirer une page **fait remonter la liste « Available pages »** de la
+  hauteur d'une ligne. Un second clic aux coordonnées du bouton « Supprimer »,
+  pour « être sûr » qu'il a agi, tombe alors sur une ligne de cette liste — et
+  **toute la ligne ajoute une page** (sa `MouseArea` couvre la ligne, pas
+  seulement le « + ») : mesuré le 26/12, retirer Picture avait ajouté
+  NextcloudCalendar. Le contrôle correct est « le bouton rouge a disparu »,
+  vérifié **une seule fois**, puis on passe à la suite.
+- **Latence des entrées synthétiques** : l'application peut mettre **plusieurs
+  secondes** à réagir à un clic envoyé par `xact`/`xraw` (mesuré le 26/12 : le clic
+  sur l'icône Home de la barre ne se voyait qu'après plus de deux secondes, et une
+  attente fixe de 1 à 2 s lisait un état **d'avant** le geste). Une attente fixe
+  fait donc passer un succès pour un échec. Règle : après chaque action, **attendre
+  l'effet attendu par balayage** (sonder l'état toutes les ~1 s jusqu'à un
+  délai maximal) et **imprimer le délai observé** — un geste qui finit par réussir
+  après 6 s n'est pas un geste perdu, mais ce n'est pas non plus un comportement
+  normal à taire.
+- **Taille de fenêtre = premier contrôle de toute mesure** : la fenêtre de test
+  est conduite à `457×760`. Le gestionnaire de fenêtres la fait parfois passer en
+  plein écran (double clic sur sa barre de titre), en cours de route et sans
+  prévenir : toutes les coordonnées de gestes sont alors fausses et les captures
+  prennent `1920×1080`. Vérifier la taille de la **capture** avant de conclure
+  quoi que ce soit d'un geste (`xact.size()`, ou `im.size`), et réparer avec
+  `tools/debug/xstate.py remove fullscreen`, un redimensionnement, puis
+  `xraw.refresh_offset()`. Une passe dont les captures ne font pas la taille
+  attendue n'a **aucun** résultat, dans un sens comme dans l'autre.
+- **Le panneau modal est centré verticalement** : ses coordonnées dépendent du
+  **nombre de lignes affichées**, donc du nombre de pages disponibles. Des
+  ordonnées relevées à la main (lignes à 133, 172, 212, 252, 292 avec onze pages
+  disponibles) font cliquer à côté dès qu'on ajoute ou retire une page. Mesurer
+  le bord haut du panneau (colonne `x = 425`, première couleur grise `r ≈ g ≈ b`)
+  et en déduire les lignes ; de même, détecter l'ouverture du modal par
+  **l'assombrissement du titre de page** (`(60, 60)` rendu gris) **et** la
+  couleur du panneau au centre, jamais par un pixel de texte : le titre du modal
+  se déplace avec le panneau.

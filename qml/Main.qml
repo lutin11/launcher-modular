@@ -94,7 +94,26 @@ MainView {
     // Stable identifier of a page, used to store its configuration in
     // settings.pageConfigsJson. Generated once and kept with the page.
     function newPageUid() {
-        return "p" + Date.now().toString(36) + Math.floor(Math.random() * 1679616).toString(36);
+        // "p" + horodatage en base 36 + alea (jusqu'a 4 caracteres en base 36).
+        // Deux pages creees dans la meme milliseconde n'ont que l'alea pour les
+        // distinguer, et l'alea peut se repeter : un uid designant la
+        // configuration d'une page, deux pages identiques en partageraient les
+        // reglages. On recommence donc tant que l'uid est deja pris.
+        var uid;
+        do {
+            uid = "p" + Date.now().toString(36)
+                    + Math.floor(Math.random() * 1679616).toString(36);
+        } while (pageUidExists(uid));
+        return uid;
+    }
+
+    function pageUidExists(uid) {
+        for (var i = 0; i < pageModel.count; i++) {
+            var page = pageModel.get(i)
+            if (page && page.uid === uid)
+                return true
+        }
+        return false;
     }
 
     // Credentials at rest. SecureStore encrypts the strings before they enter
@@ -317,6 +336,43 @@ MainView {
     }
 
     readonly property int pageCount: launchermodular.pageModel.count
+
+    // Incremented every time the page list changes order. A `ListModel.move()`
+    // changes neither the count nor a role read by position, so nothing tells
+    // the views built on a position to read the model again: after a reorder
+    // the pager and the bottom bar kept showing the order they had been built
+    // with (docs/KNOWN_ISSUES.md item 14). The bindings which turn a position
+    // into a page read this counter, which is what makes them re-evaluate.
+    property int pageModelRevision: 0
+
+    // The page list just changed order: make every view read it again, and put
+    // the pager back on the page being read (its position moved with it). The
+    // single entry point of the two reorder paths, right after `move`.
+    function pageReordered() {
+        pageModelRevision++
+        clampViewIndex()
+    }
+
+    // Configuration of a page, found by its uid. The position is only a
+    // fallback for an entry which has none (a list saved before pages had a
+    // uid): a page which was moved, or which outlived a deletion elsewhere in
+    // the list, must keep its own data instead of reading what took its old
+    // slot. Pages which declare `pageUid` should use this instead of
+    // `pageModel.get(pageIndex).data`.
+    function pageDataFor(uid, fallbackIndex) {
+        if (uid && uid !== "") {
+            for (var i = 0; i < pageModel.count; i++) {
+                var page = pageModel.get(i)
+                if (page && page.uid === uid)
+                    return page.data
+            }
+            // The page is gone: nothing to read, and no other page's data.
+            return null
+        }
+        if (fallbackIndex >= 0 && fallbackIndex < pageModel.count)
+            return pageModel.get(fallbackIndex).data
+        return null
+    }
 
     // Height reserved at the top of every page but Home for the shared header
     // (see pageHeader below). Single source of truth: pages use this property
@@ -620,15 +676,50 @@ MainView {
     // The pager resets its currentIndex when its content model changes
     // (a page added or removed), and the very first fill of the model leaves it
     // on index 0. Remember the real page the user is on and put it back once
-    // the layout has settled, so the circular jump and the bottom-bar indicator
+    // the layout has settled, so the circular jump and the bottom-bar icons
     // always point at a real page. Without this the index could become out of
     // range (no orange icon, no swipe).
     property int lastRealIndex: 0
+    // Which page that number stands for. Removing or adding a page in "Manage
+    // pages" shifts every index from the change on, so the remembered number
+    // no longer names the page being read: the launcher moved one page ahead
+    // and the header gear offered the configuration of that other page (seen
+    // on desktop: on Clock, deleting Calendar landed the launcher on Pictures).
+    // The uid of a page survives the shuffle, so the index is resolved from it
+    // and the user keeps the page they were on.
+    property string lastRealUid: ""
     property bool pageCountChanging: false
     // Set with the model: until a real page is current again, index 0 is the
     // parking place of the ListView, not the end of the list (see
     // rememberRealIndex).
     property bool ignoreCloneIndex: false
+
+    // Where the remembered page is now. Its identity decides; its number is the
+    // fallback for what the identity cannot answer: a page list saved before
+    // pages had a uid, or the page itself, just removed by the user.
+    function rememberedRealIndex() {
+        var found = -1;
+        if (lastRealUid !== "") {
+            for (var i = 0; i < pageModel.count; i++) {
+                var page = pageModel.get(i)
+                if (page && page.uid === lastRealUid) {
+                    found = i
+                    break
+                }
+            }
+        }
+        if (found < 0)
+            found = lastRealIndex
+        return Math.max(0, Math.min(pageCount - 1, found))
+    }
+
+    // Keeps the two faces of the anchor in step: the number the view works
+    // with, and the uid which says what that number means.
+    function rememberReal(real) {
+        lastRealIndex = real
+        var page = real >= 0 && real < pageModel.count ? pageModel.get(real) : null
+        lastRealUid = (page && page.uid) ? page.uid : ""
+    }
 
     function rememberRealIndex() {
         if (!view || pageCount <= 0 || pageCountChanging)
@@ -651,7 +742,7 @@ MainView {
             return;
         var real = displayToReal(index);
         if (real >= 0 && real < pageCount) {
-            lastRealIndex = real;
+            rememberReal(real);
             ignoreCloneIndex = false;
         }
     }
@@ -659,9 +750,73 @@ MainView {
     function clampViewIndex() {
         if (!view || pageCount <= 0)
             return;
-        lastRealIndex = Math.max(0, Math.min(pageCount - 1, lastRealIndex));
-        var target = realToDisplay(lastRealIndex);
+        // Called after the page list changed: look the remembered page up by
+        // its identity, so removing a page anywhere in the list leaves the user
+        // on the page they were reading instead of one page further.
+        rememberReal(rememberedRealIndex());
         // The jump from a clone to the page it duplicates must be invisible.
+        view.goToDisplay(realToDisplay(lastRealIndex), true);
+    }
+
+    // Settling after an index change. Which page the jump goes to depends on
+    // how the clone was reached: a swipe that ends on a clone means the user
+    // wants the page the clone stands for, while the index the ListView parks
+    // on while the page list is (re)built says nothing and goes back to the
+    // remembered page. `ignoreCloneIndex` cannot tell the two apart: it stays
+    // armed until a real page has been current once, so a launch without any
+    // page change also swallowed the first swipe onto a clone (the view slid
+    // to the clone and jumped back to the first page on release).
+    property bool cloneReachedBySwipe: false
+    property int settleTargetEntry: -1
+    property int settleAttempt: 0
+
+    function settleViewIndex() {
+        if (!view || pageCount <= 0)
+            return;
+        var index = view.currentIndex;
+        var onClone = pageCount > 1 && (index === 0 || index === pageCount + 1);
+        if (onClone && (view.moving || view.dragging)) {
+            // Le saut se fait au repos. Ecrire contentX pendant la deceleration
+            // du flick, c'est ecrire avant une animation qui tient encore la
+            // valeur et qui continue apres nous : la vue finit sa course n'importe
+            // ou, donc sur le fond de la fenetre (constate sur telephone avec un
+            // balayage court, le balayage long passant sans deceleration).
+            // Rester un instant sur le clone ne se voit pas : il montre la meme
+            // page que sa destination. C'est movementEnded qui rejoue la fonction
+            // quand le mouvement est fini.
+            return;
+        }
+        if (!onClone) {
+            if (index < 0 || index >= pageCount + 2) {
+                // The model shrank under the view: go back to a real page.
+                cloneReachedBySwipe = false;
+                clampViewIndex();
+            }
+            settleTargetEntry = -1;
+            settleAttempt = 0;
+            return;
+        }
+        var real = cloneReachedBySwipe ? displayToReal(index) : rememberedRealIndex();
+        var target = realToDisplay(real);
+        var entry = view.entryAt(target);
+        if ((!entry || !entry.item) && settleAttempt < 5) {
+            // The real page an end clone stands for is not a neighbour of that
+            // clone (its neighbours are the pages at the other end of the
+            // list), so its Loader is asleep: wake it up and settle once it
+            // has been created. Jumping before that showed the window
+            // background until the page was built, which a phone makes long
+            // enough to see. The clone keeps being painted meanwhile, and the
+            // destination page is built hidden.
+            settleTargetEntry = target;
+            settleAttempt += 1;
+            Qt.callLater(settleViewIndex);
+            return;
+        }
+        settleTargetEntry = -1;
+        settleAttempt = 0;
+        cloneReachedBySwipe = false;
+        rememberReal(real);
+        ignoreCloneIndex = false;
         view.goToDisplay(target, true);
     }
 
@@ -1444,15 +1599,34 @@ MainView {
                             cancelFlick()
                             highlightMoveDuration = immediate ? 0 : 200
                             currentIndex = index
-                            if (immediate)
-                                // The exact resting position: every delegate
-                                // is exactly as wide as the view.
-                                contentX = index * width
-                            else
+                            if (immediate) {
+                                // The resting position of that entry, read on
+                                // the delegate itself. `index * width` is only
+                                // right while the row starts at 0 with no gap:
+                                // when the window is resized (the device gives
+                                // the app its real size just after the launch),
+                                // the ListView shifts its whole layout, and
+                                // writing `index * width` parked the view in the
+                                // empty space in front of the first page — the
+                                // window background, i.e. a blank page (measured
+                                // on a OnePlus N10: entry at x=3240, jump wrote
+                                // 1080, contentWidth 16200 for 13 pages).
+                                var resting = entryAt(index)
+                                if (resting)
+                                    contentX = resting.x
+                                else
+                                    positionViewAtIndex(index, ListView.Beginning)
+                            } else {
                                 positionViewAtIndex(index, ListView.Beginning)
+                            }
                         }
 
                         Component.onCompleted: currentIndex = launchermodular.pageCount > 1 ? 1 : 0
+
+                        // The jump is deferred while the pager is moving (see
+                        // settleViewIndex): this is where it gets replayed once
+                        // the flick has really stopped.
+                        onMovementEnded: Qt.callLater(launchermodular.settleViewIndex)
 
                         // Once settled on a clone, jump to the real page it
                         // duplicates: the content is identical, so the switch
@@ -1463,14 +1637,20 @@ MainView {
                             launchermodular.refreshContextGear()
                             if (launchermodular.pageCount <= 1)
                                 return
+                            // Only a moving view can have been dragged onto a
+                            // clone; the index the ListView sets on its own
+                            // (model rebuilt, jump from the bar) is not a wish.
+                            var onClone = currentIndex === 0
+                                    || currentIndex === launchermodular.pageCount + 1
+                            launchermodular.cloneReachedBySwipe = onClone
+                                    && (view.moving || view.dragging)
                             // Defer the jump: changing currentIndex while the
                             // content model is being updated left the view on
                             // an out-of-range index.
                             if (currentIndex < 0
                                     || currentIndex >= launchermodular.pageCount + 2
-                                    || currentIndex === 0
-                                    || currentIndex === launchermodular.pageCount + 1)
-                                Qt.callLater(launchermodular.clampViewIndex)
+                                    || onClone)
+                                Qt.callLater(launchermodular.settleViewIndex)
                         }
 
                         // Two extra entries for the circular paging. Unlike
@@ -1516,7 +1696,12 @@ MainView {
                                 // drew their widgets twice. Music keeps the
                                 // running Audio object alive.
                                 readonly property bool keepAlive: {
-                                    if (realIndex < 0 || realIndex >= launchermodular.pageModel.count)
+                                    // La garde (Home, Music) depend de la page assise a
+                                    // cette entree. Un deplacement change cette page sans
+                                    // toucher realIndex : pageModelRevision est lu ici
+                                    // pour que la liaison se refasse quand l'ordre bouge.
+                                    if (launchermodular.pageModelRevision < 0
+                                            || realIndex < 0 || realIndex >= launchermodular.pageModel.count)
                                         return false
                                     var name = launchermodular.pageModel.get(realIndex).name
                                     if (name === "Music.qml")
@@ -1534,6 +1719,10 @@ MainView {
                                             && index === launchermodular.realToDisplay(homeIndex)
                                 }
                                 active: displayDistance <= 1 || keepAlive
+                                        || index === launchermodular.settleTargetEntry
+                                onStatusChanged: if (status === Loader.Error)
+                                    console.warn("Page failed to load:", index,
+                                                 realIndex, error)
                                 // No `asynchronous` here: incubating a Loader
                                 // on a worker thread deadlocks the GUI thread
                                 // on at least one phone platform, which makes
@@ -1603,7 +1792,13 @@ MainView {
                                 // Loader does not instantiate it, and paging
                                 // back does not parse the page again.
                                 sourceComponent: {
-                                    if (realIndex < 0 || realIndex >= launchermodular.pageModel.count)
+                                    // pageModelRevision n'influence pas le resultat :
+                                    // il est lu pour la dependance. Un deplacement de
+                                    // page ne change ni realIndex ni un role, donc sans
+                                    // cette lecture l'entree garderait la page chargee
+                                    // avant le deplacement (KNOWN_ISSUES.md item 14).
+                                    if (launchermodular.pageModelRevision < 0
+                                            || realIndex < 0 || realIndex >= launchermodular.pageModel.count)
                                         return null
                                     var page = launchermodular.pageModel.get(realIndex)
                                     var key = page.directory + page.name
@@ -1650,9 +1845,20 @@ MainView {
                     anchors.fill: parent
                     property real startMouseX
                     property real startMouseY
+                    // Press origin, untouched by the scroll: the tap that
+                    // selects a page is measured from there.
+                    property real pressMouseX
+                    property real pressMouseY
+                    // Set when the gesture already meant something else (open
+                    // the panel, change page, scroll the icons): the release of
+                    // such a gesture must not also read as a tap.
+                    property bool gestureHandled
                     onPressed: {
                        startMouseX = mouseX
                        startMouseY = mouseY
+                       pressMouseX = mouseX
+                       pressMouseY = mouseY
+                       gestureHandled = false
                     }
                     onPositionChanged: {
                         // Only while the button is held: a MouseArea also
@@ -1666,32 +1872,87 @@ MainView {
                         if (dy > units.gu(2) && dy > Math.abs(dx)) {
                             // upward swipe: open the settings bar
                             bottomBarSettings.open()
+                        } else if (iconsViewport.overflowing) {
+                            // The row of icons is wider than the window: a
+                            // horizontal swipe scrolls the icons themselves,
+                            // circularly (see iconsViewport), and never
+                            // changes the page: the page is chosen by
+                            // tapping an icon, measured onReleased.
+                            if (dx !== 0) {
+                                iconsViewport.dragging = true
+                                iconsViewport.shiftBy(dx)
+                            }
+                            startMouseX = mouseX
                         } else if (dx > units.gu(4)) {
+                            gestureHandled = true
                             var nextReal = (launchermodular.displayToReal(view.currentIndex) + 1) % launchermodular.pageCount
                             view.goToDisplay(launchermodular.realToDisplay(nextReal))
                             startMouseX += units.gu(4)
                         } else if (-dx > units.gu(4)) {
+                            gestureHandled = true
                             var previousReal = (launchermodular.displayToReal(view.currentIndex) - 1 + launchermodular.pageCount) % launchermodular.pageCount
                             view.goToDisplay(launchermodular.realToDisplay(previousReal))
                             startMouseX -= units.gu(4)
                         }
                     }
 
-                    onExited: {indicator.spacing = units.gu(2)}
+                    onReleased: {
+                        var wasScrolling = iconsViewport.dragging
+                        if (wasScrolling) {
+                            // End of a carousel scroll: park the row on the
+                            // nearest icon, without touching the selection.
+                            iconsViewport.dragging = false
+                            iconsViewport.snap()
+                        }
+                        // A press that did not travel and started on the row
+                        // of icons selects that page. This was the delegate
+                        // MouseArea's job; measuring it here keeps taps and
+                        // scrolls apart (the delegates no longer intercept the
+                        // press, so they never see a release of a scroll).
+                        if (!gestureHandled && !wasScrolling
+                                && Math.abs(mouseX - pressMouseX) <= units.gu(1)
+                                && Math.abs(mouseY - pressMouseY) <= units.gu(1)
+                                && mouseX < iconsViewport.width) {
+                            var tappedReal = iconsViewport.realIndexAt(pressMouseX)
+                            if (tappedReal >= 0
+                                    && tappedReal !== launchermodular.displayToReal(view.currentIndex)) {
+                                // The row must not stir: say the selection came
+                                // from a tap, so the visibility restore keeps
+                                // the icons where they are.
+                                iconsViewport.selectionFromTap = true
+                                view.goToDisplay(launchermodular.realToDisplay(tappedReal))
+                                iconsViewport.selectionFromTap = false
+                            }
+                        }
+                    }
+
+                    // A gesture taken away by something else (a popup, a lost
+                    // grab) must leave the carousel parked, not mid-scroll: a
+                    // stuck `dragging` would swallow the next tap.
+                    onCanceled: {
+                        if (iconsViewport.dragging) {
+                            iconsViewport.dragging = false
+                            iconsViewport.snap()
+                        }
+                    }
                 }
 
                 // Window through which the page icons are seen: from the left
                 // edge of the bar to the opaque three-dots button. While the
                 // row of icons fits in the window, it floats centred on the
-                // whole bar; once it is wider than the window it sits on the
-                // left edge, Home first. The row is no longer recentred on the
-                // current page: the icons stay put and the current icon
-                // travels along the row; the row only starts sliding once
-                // that icon reaches the right edge (when advancing) or the
-                // left edge (when going back), where it then stays pinned.
-                // The icon of the current page is therefore always fully
-                // visible. (Audit U10 note: the delegates remain keyboard and
-                // screen-reader reachable.)
+                // whole bar. Once it is wider, the bar turns into a circular
+                // carousel: the row is drawn twice and its shift is kept by
+                // whole periods, so turning never exposes a gap. Only a finger
+                // moves it — a horizontal swipe on the bar scrolls the icons
+                // and never changes the page (the page is chosen by tapping an
+                // icon), and a swipe on a page carries the row one step per
+                // page while the finger holds it, so that the pages and their
+                // icons travel together and the current icon keeps its place.
+                // Choosing a page leaves the icons where they are. The row is
+                // never recentred: it only travels just enough to bring back a
+                // current icon that left the window. (Audit U10 note: the
+                // delegates remain keyboard and screen-reader reachable;
+                // the carousel's duplicate row is deliberately not.)
                 Item {
                     id: iconsViewport
                     anchors.left: parent.left
@@ -1699,113 +1960,315 @@ MainView {
                     anchors.bottom: parent.bottom
                     anchors.right: pagesMenuButton.left
                     clip: true
-                    onWidthChanged: indicator.keepCurrentVisible()
 
-                    PageIndicator {
-                        id: indicator
-                        // Real pages only: view.count includes the two clones of
-                        // the circular paging, which have no page model entry
-                        // and were displayed with the fallback (smiley) icon.
-                        count: launchermodular.pageCount
-                        currentIndex: launchermodular.displayToReal(view.currentIndex)
-                        interactive: false //= dont intercept press
-                        padding: 0
+                    // Geometry shared by the row, its carousel and the taps.
+                    readonly property real iconWidth: units.gu(3)
+                    readonly property real iconGap: units.gu(2)
+                    // One icon plus the space after it.
+                    readonly property real pitch: iconWidth + iconGap
+                    // Full width of the row of icons (the trailing spacing
+                    // after the last icon is not part of it).
+                    readonly property real rowWidth: launchermodular.pageCount > 0
+                                                     ? launchermodular.pageCount * pitch - iconGap : 0
+                    // Width after which the row repeats itself identically.
+                    readonly property real period: launchermodular.pageCount * pitch
+                    readonly property bool overflowing: launchermodular.pageCount > 1
+                                                       && rowWidth > width
+                    // Centring shift while the row fits the window. It is
+                    // centred on the whole bar (the screen), not on the
+                    // window left of the three-dots button, so the icons
+                    // sit in the middle of the display. The min() keeps
+                    // the row's right edge out of the opaque button: as
+                    // the row grows past what can be screen-centred, that
+                    // edge parks against the button, then the shift falls
+                    // to 0 (Home on the left edge) once the row is wider
+                    // than the window — all without a jump.
+                    readonly property real centerOffset:
+                        Math.max(0, Math.min((bottomBarLayout.width - rowWidth) / 2,
+                                             width - rowWidth))
+                    // Legacy shift while the row fits (see keepCurrentVisible).
+                    property real scrollX: 0
+                    // Shift of the row while overflowing, kept inside
+                    // (-period, 0]; the duplicate row covers the wrap, so no
+                    // gap is ever shown. Nothing moves it but something under
+                    // a finger — a swipe on the bar, or the pager itself
+                    // travelling — never the choice of a page: tapping an icon
+                    // leaves every icon exactly where it is.
+                    property real carouselX: 0
+                    // Where the pager is, in pages. The leading clone of the
+                    // circular paging holds index 0, so 1 is the first real
+                    // page.
+                    readonly property real pageProgress: view && view.width > 0
+                                                       ? view.contentX / view.width : 0
+                    // True while a finger scrolls the carousel: the animated
+                    // shift must then follow without lag or spring-back.
+                    property bool dragging: false
+
+                    // Same position expressed inside (-period, 0]: the picture
+                    // repeats every period, so any shift is equivalent to one
+                    // of that interval.
+                    function wrapped(v) {
+                        if (period <= 0)
+                            return 0
+                        var inside = v % period
+                        if (inside > 0)
+                            inside = inside - period
+                        return inside === 0 ? 0 : inside
+                    }
+
+                    // Scroll the carousel by a finger delta (bar pixels).
+                    function shiftBy(dx) {
+                        if (period <= 0)
+                            return
+                        carouselX = wrapped(carouselX + dx)
+                    }
+
+                    // Place the row at a shift (used when a current icon has
+                    // to be brought back into sight).
+                    function scrollTo(v) {
+                        carouselX = wrapped(v)
+                    }
+
+                    // Park the row on the nearest icon at the end of a
+                    // scroll (the shift never moves more than half a pitch,
+                    // so the wrap point is never swept across the screen).
+                    function snap() {
+                        if (period <= 0)
+                            return
+                        // Rounding can land on -period, the same picture as 0:
+                        // wrapped() keeps the shift inside (-period, 0].
+                        scrollTo(wrapped(Math.round(carouselX / pitch) * pitch))
+                    }
+
+                    // Watch the pager the same way `rememberRealIndex` does:
+                    // while the page list is (re)built the ListView parks its
+                    // index on 0, the clone of the last page, which is not the
+                    // page on screen. Acting on that transient would scroll the
+                    // row to the last page at startup.
+                    readonly property bool pagerSettled: launchermodular.pagesReady
+                                                         && !launchermodular.pageCountChanging
+                                                         && !launchermodular.ignoreCloneIndex
+                    // Bring the current icon back fully into the window with
+                    // the smallest travel — never changes the selection.
+                    // While the row fits, clamps the legacy shift (the icons
+                    // do not move at all when the row fits the window).
+                    function keepCurrentVisible() {
+                        if (!pagerSettled)
+                            return
+                        var current = launchermodular.displayToReal(view.currentIndex)
+                        if (current < 0)
+                            return
+                        if (!overflowing) {
+                            var min = current * pitch + iconWidth - width
+                            var max = current * pitch
+                            scrollX = Math.min(Math.max(scrollX, min), max)
+                            return
+                        }
+                        var left = -current * pitch
+                        var right = left + (width - iconWidth)
+                        var c = carouselX
+                        // The current page is drawn twice, one period apart (the
+                        // row and its copy): it is on screen when the shift puts
+                        // either copy inside the window.
+                        if ((c >= left && c <= right)
+                                || (c >= left - period && c <= right - period))
+                            return
+                        // The current copy is out of the window: travel to the
+                        // nearest position that brings it fully inside *and*
+                        // leaves the row aligned on an icon — the icons never
+                        // rest between two steps, edge of the window included.
+                        // Such positions are the multiples of `pitch` between
+                        // `left` and `right`, for each of the two copies; the
+                        // window is wider than one pitch, so each range holds
+                        // several of them. Distance is measured the short way
+                        // round, the positions being periodic.
+                        var aligned = [
+                            Math.min(Math.max(Math.round(c / pitch) * pitch,
+                                              Math.ceil(left / pitch) * pitch),
+                                     Math.floor(right / pitch) * pitch),
+                            Math.min(Math.max(Math.round(c / pitch) * pitch,
+                                              Math.ceil((left - period) / pitch) * pitch),
+                                     Math.floor((right - period) / pitch) * pitch)
+                        ]
+                        var best = c
+                        var bestDistance = -1
+                        for (var i = 0; i < aligned.length; i++) {
+                            var candidate = wrapped(aligned[i])
+                            var distance = Math.min(Math.abs(candidate - c),
+                                                    period - Math.abs(candidate - c))
+                            if (bestDistance < 0 || distance < bestDistance) {
+                                bestDistance = distance
+                                best = candidate
+                            }
+                        }
+                        scrollTo(best)
+                    }
+
+                    // Real page index of the icon under a bar x coordinate
+                    // of a press, or -1 (outside the drawn rows). The whole
+                    // step belongs to the icon — gap included — so the touch
+                    // target is `pitch` wide, not the gu(3) glyph.
+                    function realIndexAt(barX) {
+                        if (launchermodular.pageCount <= 0)
+                            return -1
+                        var shift = overflowing ? carouselX : centerOffset
+                        var cell = Math.floor((barX - shift) / pitch)
+                        if (cell < 0 || cell >= launchermodular.pageCount * (overflowing ? 2 : 1))
+                            return -1
+                        return cell % launchermodular.pageCount
+                    }
+
+                    // Watch the current page from here: the pager is declared
+                    // earlier in this file, and one of its signal handlers
+                    // cannot name this id before it exists.
+                    //
+                    // Tapping an icon is exempt from the travel below: the
+                    // icons were under the finger, they stay there — even the
+                    // one that is only partly inside the window. Restoring
+                    // visibility is left to the gestures that move the pager
+                    // themselves, to the keyboard, and to a change of width.
+                    readonly property int currentReal: launchermodular.displayToReal(view.currentIndex)
+                    property bool selectionFromTap: false
+                    onCurrentRealChanged: {
+                        if (selectionFromTap) {
+                            selectionFromTap = false
+                            return
+                        }
+                        keepCurrentVisible()
+                    }
+                    onPagerSettledChanged: {
+                        if (pagerSettled)
+                            keepCurrentVisible()
+                    }
+
+                    // The row turns with a page the finger drags: while the
+                    // pager travels under a finger it carries the icons one
+                    // step per page, so the current icon keeps its place. The
+                    // travel is measured from where the row stood when the
+                    // finger took the pager, which keeps following through the
+                    // inertial slide after the release, and cancels exactly
+                    // when a swipe gives up and returns to its page. Choosing
+                    // a page any other way — tapping an icon, a key, a jump to
+                    // a clone — moves the pager alone and leaves every icon
+                    // where it is.
+                    property bool followingPager: false
+                    property real gestureBaseX: 0
+                    property real gestureBaseProgress: 0
+
+                    // A Connections handler written as `function onX()` is a
+                    // plain function scoped to the component root, not to the
+                    // object it is written in: everything of this window has
+                    // to be named through its id, or the reference fails.
+                    Connections {
+                        target: view
+                        function onDragStarted() {
+                            if (!iconsViewport.pagerSettled || !iconsViewport.overflowing)
+                                return
+                            iconsViewport.followingPager = true
+                            iconsViewport.gestureBaseX = iconsViewport.carouselX
+                            iconsViewport.gestureBaseProgress = iconsViewport.pageProgress
+                        }
+                        function onMovementEnded() {
+                            if (!iconsViewport.followingPager)
+                                return
+                            iconsViewport.followingPager = false
+                            // The pager has come to rest: park the row on an
+                            // icon, the icons never rest between two steps.
+                            iconsViewport.snap()
+                        }
+                    }
+
+                    onPageProgressChanged: {
+                        if (!followingPager)
+                            return
+                        // A jump from a clone to the page it duplicates is
+                        // `pageCount` pages away, a whole period: wrapped()
+                        // turns it into no movement at all, as it must be.
+                        carouselX = wrapped(gestureBaseX
+                                            - (pageProgress - gestureBaseProgress) * pitch)
+                    }
+
+                    onWidthChanged: keepCurrentVisible()
+                    onRowWidthChanged: keepCurrentVisible()
+                    onOverflowingChanged: keepCurrentVisible()
+
+                    Row {
+                        id: iconsRow
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: units.gu(2)
-
-                        // The indicator of QtQuick Controls 2 lays its delegates
-                        // out in a Row, one pitch apart (delegate width plus
-                        // spacing, padding zeroed above). scrollX is the shift of
-                        // that row: it is kept inside the band of values under
-                        // which the current delegate remains fully visible, and
-                        // is otherwise left untouched, which yields exactly the
-                        // travel-then-slide behaviour described above.
-                        readonly property real delegateWidth: units.gu(3)
-                        readonly property real pitch: delegateWidth + spacing
-                        // Full width of the row of delegates (the trailing
-                        // spacing after the last icon is not part of it).
-                        readonly property real rowWidth: count > 0 ? count * pitch - spacing : 0
-                        // Centring shift while the row fits the window. It is
-                        // centred on the whole bar (the screen), not on the
-                        // window left of the three-dots button, so the icons
-                        // sit in the middle of the display. The min() keeps
-                        // the row's right edge out of the opaque button: as
-                        // the row grows past what can be screen-centred, that
-                        // edge parks against the button, then the shift falls
-                        // to 0 (Home on the left edge) once the row is wider
-                        // than the window — all without a jump.
-                        readonly property real centerOffset:
-                            Math.max(0, Math.min((bottomBarLayout.width - rowWidth) / 2,
-                                                 iconsViewport.width - rowWidth))
-                        property real scrollX: 0
-                        function keepCurrentVisible() {
-                            var min = currentIndex * pitch + delegateWidth - iconsViewport.width
-                            var max = currentIndex * pitch
-                            scrollX = Math.min(Math.max(scrollX, min), max)
-                        }
-                        onCurrentIndexChanged: keepCurrentVisible()
-                        onCountChanged: keepCurrentVisible()
-                        Component.onCompleted: keepCurrentVisible()
-
-                        transform: Translate {
-                            x: indicator.centerOffset - indicator.scrollX
-                            Behavior on x {
-                                NumberAnimation { duration: 150 }
-                            }
-                        }
-
-                        delegate: Rectangle {
-                            height: units.gu(4)
-                            width: indicator.delegateWidth
-                            color: "transparent"
-                            // Keyboard: Tab reaches the page icons, Enter or
-                            // Space selects the page.
-                            activeFocusOnTab: true
-                            Accessible.role: Accessible.PageTab
-                            Accessible.name: (index >= 0 && index < launchermodular.pageModel.count)
-                                             ? launchermodular.pageModel.get(index).name.split(".")[0]
-                                             : ""
-                            Keys.onReturnPressed: launchermodular.gotoRealPage(index)
-                            Keys.onSpacePressed: launchermodular.gotoRealPage(index)
-                            FocusFrame {
-                                target: parent
-                                radiusGu: 0.5
-                            }
-                            Icon {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                anchors.verticalCenter: parent.verticalCenter
-                                source: (index >= 0 && index < launchermodular.pageModel.count)
-                                        ? launchermodular.pageIcon(launchermodular.pageModel.get(index))
-                                        : launchermodular.defaultPageIcon
-                                height: units.gu(2)
-                                width: units.gu(2)
-                                color: index === launchermodular.displayToReal(view.currentIndex) ? "#E95420" : "#FFFFFF"
-                                id: iconBottomBar
-                                antialiasing: true
-                                visible: false
-                            }
-                            ColorOverlay{
-                                anchors.fill: iconBottomBar
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                anchors.verticalCenter: parent.verticalCenter
-                                source: iconBottomBar
-                                color: index === launchermodular.displayToReal(view.currentIndex) ? "#E95420" : "#FFFFFF"
-                                antialiasing: true
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                propagateComposedEvents: true
-                                onPressed: {
-                                    mouse.accepted = false
-                                    if(index !== launchermodular.displayToReal(view.currentIndex)) {
-                                        view.goToDisplay(launchermodular.realToDisplay(index));
-                                        iconBottomBar.source = (index >= 0 && index < launchermodular.pageModel.count)
-                                           ? launchermodular.pageIcon(launchermodular.pageModel.get(index))
-                                           : launchermodular.defaultPageIcon
-                                    }
+                        spacing: iconsViewport.iconGap
+                        // The icons, laid out one pitch apart (padding zero
+                        // like the PageIndicator this replaces). While the
+                        // row overflows the window, a second copy of it is
+                        // drawn right after, so the wrapped carousel shift
+                        // never shows an empty stretch.
+                        Repeater {
+                            model: launchermodular.pageCount
+                                   * (iconsViewport.overflowing ? 2 : 1)
+                            delegate: Rectangle {
+                                // Page this cell shows: the duplicate half
+                                // of the carousel repeats the first one.
+                                readonly property int realIndex:
+                                    index % launchermodular.pageCount
+                                height: units.gu(4)
+                                width: iconsViewport.iconWidth
+                                color: "transparent"
+                                // Keyboard: Tab reaches the page icons, Enter or
+                                // Space selects the page. The duplicate half of
+                                // the carousel is not reachable: a page must be
+                                // found once, not twice.
+                                activeFocusOnTab: index < launchermodular.pageCount
+                                Accessible.role: Accessible.PageTab
+                                Accessible.ignored: index >= launchermodular.pageCount
+                                // L'entree du modele que cette cellule dessine.
+                                // pageModelRevision est lu pour la dependance : un
+                                // deplacement de page ne change ni realIndex ni un
+                                // role, donc sans cette lecture l'icone resterait
+                                // celle d'avant le deplacement (item 14).
+                                readonly property var pageEntry:
+                                    launchermodular.pageModelRevision >= 0
+                                    && realIndex >= 0 && realIndex < launchermodular.pageModel.count
+                                    ? launchermodular.pageModel.get(realIndex) : null
+                                Accessible.name: pageEntry
+                                                 ? pageEntry.name.split(".")[0] : ""
+                                Keys.onReturnPressed: launchermodular.gotoRealPage(realIndex)
+                                Keys.onSpacePressed: launchermodular.gotoRealPage(realIndex)
+                                FocusFrame {
+                                    target: parent
+                                    radiusGu: 0.5
                                 }
+                                Icon {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    source: pageEntry ? launchermodular.pageIcon(pageEntry)
+                                                      : launchermodular.defaultPageIcon
+                                    height: units.gu(2)
+                                    width: units.gu(2)
+                                    color: realIndex === launchermodular.displayToReal(view.currentIndex) ? "#E95420" : "#FFFFFF"
+                                    id: iconBottomBar
+                                    antialiasing: true
+                                    visible: false
+                                }
+                                ColorOverlay{
+                                    anchors.fill: iconBottomBar
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    source: iconBottomBar
+                                    color: realIndex === launchermodular.displayToReal(view.currentIndex) ? "#E95420" : "#FFFFFF"
+                                    antialiasing: true
+                                }
+                            }
+                        }
+                        transform: Translate {
+                            x: iconsViewport.overflowing
+                               ? iconsViewport.carouselX
+                               : iconsViewport.centerOffset - iconsViewport.scrollX
+                            Behavior on x {
+                                // Disabled while a finger scrolls the row, and
+                                // while the pager itself moves: in both cases
+                                // the row must follow without lag.
+                                enabled: !iconsViewport.dragging && !view.moving
+                                NumberAnimation { duration: 150 }
                             }
                         }
                     }
