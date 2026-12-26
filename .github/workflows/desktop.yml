@@ -34,9 +34,14 @@ jobs:
   appimage:
     runs-on: ubuntu-24.04
     env:
-      # go-appimage publishes continuous builds with the build number in the
-      # file name; pin it so CI does not break on a renamed asset.
-      APPIMAGETOOL_VERSION: "954"
+      # go-appimage names its assets with the build number, and its "continuous"
+      # release is *replaced* by the next build: pinning a number from there
+      # breaks CI the day upstream publishes (measured 2026-12-26: the pinned
+      # 954 returned 404 the day after 955 was published). Pin a release tag
+      # instead — its assets are kept — which here is tag 832 shipping the
+      # asset numbered 823 (go-appimage numbers the two independently).
+      APPIMAGETOOL_TAG: "832"
+      APPIMAGETOOL_VERSION: "823"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -49,7 +54,12 @@ jobs:
           curl -sfL -o .ci-tools/linuxdeploy-plugin-qt-x86_64.AppImage \
             https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
           curl -sfL -o .ci-tools/appimagetool-x86_64.AppImage \
-            "https://github.com/probonopd/go-appimage/releases/download/continuous/appimagetool-${APPIMAGETOOL_VERSION}-x86_64.AppImage"
+            "https://github.com/probonopd/go-appimage/releases/download/${APPIMAGETOOL_TAG}/appimagetool-${APPIMAGETOOL_VERSION}-x86_64.AppImage"
+          # A tool that downloaded nothing would fail later, inside the
+          # container, with a message that says nothing about this download.
+          for tool in .ci-tools/*.AppImage; do
+            test -s "$tool" || { echo "$tool is empty"; exit 1; }
+          done
 
       - name: Build AppImage in the Clickable container
         env:
