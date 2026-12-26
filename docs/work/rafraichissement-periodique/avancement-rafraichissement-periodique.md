@@ -269,3 +269,45 @@ modification à part, à décider.
 État des vérifications à ce moment : `qmllint` propre sur les 15 fichiers
 touchés ; le scan de doublons propre ; build arm64 vert ; installés et lancés
 sur le N10. **Aucun des points T17 à T23 n'est encore vérifié sur l'appareil.**
+
+## 27 décembre — commit 548a286, et ce que le journal de l'appareil dit vraiment
+
+`548a286` sur `develop` (local, **non poussé**) : 24 fichiers — le moteur et ses
+13 fichiers branchés, 3 fichiers de documentation générale, les 4 fichiers du
+dossier de chantier. Volontairement **hors** commit : `po/*.po` (64 fichiers
+réécrits par `clickable` à chaque build, voir plus haut), `tools/debug/*`
+(outillage de conduite bureau, temporaire) et `docs/work/barre-pages-carrousel/`
+(dossier de la fonctionnalité livrée avant celle-ci, à caser séparément).
+
+Le mainteneur a validé la passe sur l'appareil par un « c'est bon », **sans
+détailler les sept points** demandés. Ils ne sont donc **pas** portés comme
+vérifiés un à un dans `tasks-…md` : T15 reste ouverte tant que le détail n'est
+pas noté (contenu revenu après destruction de la page, chargement déclenché par
+un enregistrement, page TvHeadend ouverte, bouton forcé).
+
+**Mesure contradictoire à garder en tête** : la capture de journal de 5 minutes
+(`clickable logs`, qui rejoue l'historique journald — d'où les anciens pid)
+montre, sur la version corrigée installée (pid 111157, puis 114466 et 115684
+après deux redémarrages, **aucune trace de plante**), **8 + 10 + 10 lignes**
+`u1db: Failed to get document [object Object]: No document`, dont les plus
+récentes à 00:10:49 et 00:13:11–16. Le fichier installé contient bien les deux
+garde-fous (`retrieveFromCache` qui marche sur `results`, nettoyage refusé quand
+la fenêtre est à 0).
+
+Lecture : le message est émis **par le module U1db lui-même**, avant de rendre
+`undefined` — le code QML ne peut pas le taire, seulement l'éviter en ne
+demandant pas un document que le store ne tient plus. Les deux appels connues
+sont gardés, donc la conséquence est du bruit de journal, pas une perte : la
+page Flux garde ses articles et aucune erreur fonctionnelle n'apparaît autour.
+L'hypothèse restante est structurelle et **antérieure** à cette fonctionnalité :
+plusieurs instances de `CachedHttpRequest` se partagent un même store nommé
+(le clonage de page à l'enroulement peut dupliquer la page Flux, et deux
+instances de l'application qui se croisent partagent la base), donc deux
+minuteries de nettoyage qui se voient l'une l'autre.
+
+Trois suites possibles, à décider séparément : (a) une seule instance partagée du
+gestionnaire (le plus propre, touche à la structure de la page Flux) ; (b) une
+version unique du nom de base (`dbname`) pour abandonner l'index orphelin laissé
+par les builds précédents (le bruit disparaît, les copies locales sont perdues
+une fois) ; (c) accepter le bruit, qui ne coûte qu'une ligne par document déjà
+parti dans le journal.
