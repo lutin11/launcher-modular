@@ -1386,9 +1386,19 @@ MainView {
                         // The keyboard arrows belong to the launcher (see the
                         // Keys handler of the PageStack).
                         keyNavigationWraps: false
-                        // Instantiate the neighbours just before they enter
-                        // the screen, see displayDistance below.
-                        cacheBuffer: width
+                        // The delegate holding the Music page must never be
+                        // destroyed: its Audio object is what keeps a playing
+                        // track alive across page changes, and the ListView
+                        // destroys every delegate leaving the cached range
+                        // (a `persistItems` property would do this for one
+                        // delegate only, but it exists from Qt 6.3 while the
+                        // project targets Qt 5.15). The cache therefore spans
+                        // the whole list, which keeps every delegate alive as
+                        // an almost empty shell: the page content below is
+                        // still built lazily by the Loader, only the current
+                        // page, its neighbours and the kept-alive pages have
+                        // an instantiated item.
+                        cacheBuffer: width * (launchermodular.pageCount + 2)
                         // Full height: the shared header floats above the
                         // pages (transparent background), and every page but
                         // Home reserves its height at the top of its root.

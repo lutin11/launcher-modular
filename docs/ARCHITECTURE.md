@@ -69,7 +69,12 @@ qml/Main.qml   (MainView Lomiri) -- nœud central
   - ListModel : pageModel, customIconModel, favoriteAppsModel
   - Pager circulaire (`ListView` + deux clones aux extrémités) : charge les
     pages (Qt.createComponent + Loader) ; `entryAt()` remplace
-    `itemAtIndex()`, absent avant Qt 5.13 (cible 20.04)
+    `itemAtIndex()`, absent avant Qt 5.13 (cible 20.04).
+    `cacheBuffer` couvre toutes les delegates (coquilles vides : la `Loader`
+    interne `active: displayDistance <= 1 || keepAlive` commande seule le
+    contenu réel) — une delegate détruite remettrait le modèle à 0 et
+    couperait l'audio. La page « Music.qml » pose `keepAlive` pour que la
+    lecture survive aux sauts de pages
   - barre basse (icônes des pages + bouton 3 points ouvrant la modale de
     gestion des pages `components/PagesModal.qml`) + panneau de réglages du
     bord bas (item, pas un Drawer) : Pagemanagement, Autostart,
