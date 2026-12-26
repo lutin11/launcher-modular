@@ -389,8 +389,8 @@ msgstr ""
 "Вашим вибором) у будь-якій пізнішій версії. Ця програма розповсюджується в "
 "надії, що вона буде корисною, але БЕЗ ЖОДНИХ ГАРАНТІЙ; навіть без непрямої "
 "гарантії КОМЕРЦІЙНОЇ ПРИДАТНОСТІ або ПРИДАТНОСТІ ДЛЯ ПЕВНОЇ МЕТИ. Докладніше "
-"про це читайте у розділі <a href=\"https://www.gnu.org/licenses/gpl-3.0.en."
-"html\">GNU General Public License</a>."
+"про це читайте у розділі <a href=\"https://www.gnu.org/licenses/"
+"gpl-3.0.en.html\">GNU General Public License</a>."
 
 #: qml/ChangeLogs.qml:434
 msgid "SOURCE"
