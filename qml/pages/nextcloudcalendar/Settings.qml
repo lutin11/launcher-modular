@@ -36,12 +36,12 @@ Page {
                 return stored
         }
         // Legacy: pages created before the uid stored their account here.
-        if (pageIndex >= 0 && pageIndex < launchermodular.pageModel.count) {
-            var data = launchermodular.pageModel.get(pageIndex).data
-            data = launchermodular.revealSecrets(data, "data")
-            if (data && typeof data === "object")
-                return data
-        }
+        // Le repli « avant les uid » est resolu par identite : une page
+        // deplacee ou decalee doit relire ses donnees a elle.
+        var data = launchermodular.pageDataFor(pageUid, pageIndex)
+        data = launchermodular.revealSecrets(data, "data")
+        if (data && typeof data === "object")
+            return data
         return ({})
     }
 

@@ -48,11 +48,11 @@ SettingsPage {
             if (stored && typeof stored === "object")
                 return stored
         }
-        if (pageIndex >= 0 && pageIndex < launchermodular.pageModel.count) {
-            var data = launchermodular.pageModel.get(pageIndex).data
-            if (data && typeof data === "object")
-                return data
-        }
+        // Le repli « avant les uid » est resolu par identite : une page
+        // deplacee ou decalee doit relire ses donnees a elle.
+        var data = launchermodular.pageDataFor(pageUid, pageIndex)
+        if (data && typeof data === "object")
+            return data
         return ({})
     }
 
