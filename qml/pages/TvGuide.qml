@@ -33,7 +33,7 @@ Item {
     readonly property string headerTitle: i18n.tr("TV guide")
     readonly property var headerActions: [
         { icon: "reload", name: i18n.tr("Reload"), activeColor: "#E95420",
-          action: function() { tvGuide.load() } }
+          action: function() { launchermodular.dataSync.now(tvGuide.syncKey) } }
     ]
 
     property string country: ""
@@ -197,7 +197,16 @@ Item {
         if (XmltvHelper.hasCache(xmltvUrl, 0))
             requestWindow()
 
-        if (!XmltvHelper.hasCache(xmltvUrl, 6 * 3600))
+        // Was a hard-coded six hours: the guide now follows the period of every
+        // remote source (settings.dataRefreshMinutes). A period of "never" is
+        // expressed as an age nothing reaches, so an existing file is kept and
+        // only the reload button below fetches a new one. With no file at all,
+        // the page would stay empty: it downloads in that case whatever the
+        // period says.
+        var maxAge = launchermodular.dataSync.periodMs === 0
+                ? 2147483647
+                : Math.floor(launchermodular.dataSync.periodMs / 1000)
+        if (tvGuide.forced || !XmltvHelper.hasCache(xmltvUrl, maxAge))
             downloadXmltv()
     }
 
@@ -632,8 +641,65 @@ Item {
         }
     }
 
-    Component.onCompleted: load()
-    onPageUidChanged: load()
+    // Scheduling contract (qml/helpers/DataSync.qml): one key per page, since
+    // each guide page has its own XMLTV address, and the uid is what tells two
+    // guide pages apart. "loading" is what says a fetch is going on, so the
+    // answer to the engine follows it wherever the flow ends (no guide
+    // configured, download failure, models filled).
+    readonly property string syncKey: launchermodular.dataSync.tvGuideKey(pageUid)
+    property string subscribedKey: ""
+    property bool forced: false
+    property var syncFinir: null
+
+    function finishSync() {
+        var finir = tvGuide.syncFinir
+        tvGuide.syncFinir = null
+        if (!finir)
+            return
+        finir(!tvGuide.statusIsError, tvGuide.statusIsError ? tvGuide.statusText : "")
+    }
+
+    onLoadingChanged: {
+        if (loading)
+            return
+        // A forced run only forces its own pass.
+        forced = false
+        finishSync()
+    }
+
+    function subscribe() {
+        // Same reason as in NextcloudFolders.qml: Main.qml injects the uid just
+        // after the page exists, and a subscription made before that belongs to
+        // a key the final page does not hold.
+        if (tvGuide.pageUid.length === 0)
+            return
+        if (tvGuide.subscribedKey.length > 0 && tvGuide.subscribedKey !== tvGuide.syncKey)
+            launchermodular.dataSync.unregister(tvGuide.subscribedKey, tvGuide)
+        launchermodular.dataSync.register(tvGuide.syncKey, tvGuide,
+                                          function (finir, isForced) {
+                                              tvGuide.forced = isForced === true
+                                              tvGuide.syncFinir = finir
+                                              if (!tvGuide.loading)
+                                                  tvGuide.finishSync()
+                                          }, 0)
+        tvGuide.subscribedKey = tvGuide.syncKey
+    }
+
+    Component.onCompleted: {
+        load()
+        subscribe()
+    }
+
+    Component.onDestruction:
+        launchermodular.dataSync.unregister(tvGuide.subscribedKey.length > 0
+                                            ? tvGuide.subscribedKey : tvGuide.syncKey,
+                                            tvGuide)
+
+    // The uid arrives after the page is created: the key changes with it.
+    onPageUidChanged: {
+        load()
+        subscribe()
+    }
 
     function programX(start) {
         return Math.max(0, (start - windowStart) / (windowEnd - windowStart) * timeWidth)

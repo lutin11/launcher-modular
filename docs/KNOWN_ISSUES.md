@@ -417,6 +417,36 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
     `setProperty(pageIndex, "data", …)` calls run either for an entry with no uid
     at all, or in the first-start migration, which walks the list on purpose.
     Not verified on a device.
+16. **The refresh engine removes the number of fetches, not the cost of one**
+    (December 2026, `qml/helpers/DataSync.qml`). Before it, turning to a calendar
+    page or a news page started a fetch, so a slow response handling was paid on
+    almost every gesture. It now happens on the period — but the handling itself
+    is unchanged and still runs in JavaScript on the GUI thread
+    (`qml/pages/nextcloudcalendar/CalDav.js:248-268` over a body accepted up to
+    8 MB, `qml/pages/Rss.qml` `onResponseDataUpdated`, `NotesModel.qml:416-447`).
+    If the stutter the maintainer reported is that parsing, it is now once an
+    hour instead of twenty times a day, and it can still land in the middle of a
+    swipe. **Not measured**: the test profile has no Nextcloud account and the
+    project has no automated tests, so only a device with a real account tells.
+    Related, and deliberately left as it is:
+    - No durable cache for the feed articles and the TV guides: after a restart
+      each is fetched once again, staggered by the engine gap (5 s apart), which
+      is the price of showing something. The calendar keeps a stamped snapshot
+      (`nextcloudCalendarCacheJson` + `cachedAt`) and so does the last listed
+      Nextcloud folder (`nextcloudFoldersCacheJson`, with the path it shows), so
+      a restart inside the refresh window stays silent for those two.
+    - `qml/helpers/CachedHttpRequest.qml` cleans documents older than
+      `cachingTimeMiliSec × 1.25`, which the page now sets to the period. With
+      the period on “Never” that window is 0 and the stored feed responses are
+      dropped: acceptable while nothing fetches on its own, but a “Never” user
+      who presses Reload pays the network every time.
+    - Live previews of Kodi and TvHeadend keep their 3-second image stream: that
+      is a preview of what is playing, not content to synchronise, and the
+      engine has no place in it.
+    - `qml/Jslibs/Processing/FeedsUpdateWorker.js` is read by nothing: the feeds
+      are fetched by `CachedHttpRequest` and parsed by `FeedItemsParser.js`. A
+      `grep` over the sources finds no reference. Candidate for removal, not
+      touched here because it is unrelated to the feature.
 
 ## 3. Portability and framework compliance
 

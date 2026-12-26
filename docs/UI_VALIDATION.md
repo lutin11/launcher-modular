@@ -84,6 +84,38 @@ jamais coché par défaut.
 
 ## 3. États
 
+- [ ] **Données à distance (`qml/helpers/DataSync.qml`)** — contrôles de la
+      période unique de rafraîchissement, à refaire après tout branchement d'une
+      source :
+      - [ ] Aller **cinq fois** sur une page synchronisée (agenda, flux,
+            dossiers) sans bouton : **aucune requête** ne part après la
+            première, et la page affiche ce qu'elle avait (pas de vidage, pas
+            de spinner permanent).
+      - [ ] Le **bouton de rechargement** de l'en-tête et le **tirevers** vers
+            le bas fonctionnent dans tous les cas, y compris période réglée sur
+            « Jamais » et juste après une synchro automatique (ils forcent : pas
+            la copie de tout à l'heure).
+      - [ ] **Échec visible** : couper le réseau (ou mettre une URL fausse),
+            déclencher un rechargement manuel → le message de la page est lu,
+            l'application ne tourne pas en boucle de retries, et le même
+            rechargement n'est pas retenté dans la minute.
+      - [ ] **Aller par-dessus deux pages puis revenir** (la page est détruite et
+            reconstruite, voir `keepAlive` dans `Main.qml`) : le contenu est
+            revenu sans requête nouvelle pour les sources qui gardent une copie
+            (agenda, dernier dossier listé) ou depuis le cache local (flux), et
+            la page n'est jamais restée vide en attendant l'heure suivante.
+      - [ ] **Enregistrer la configuration d'une page** (compte Nextcloud, adresse
+            XMLTV, flux) déclenche le chargement **sans** toucher au bouton de
+            rechargement, et l'état affiché correspond au nouveau compte.
+      - [ ] **Toutes les pages s'ouvrent** : aucune ne tombe sur « This page is
+            not available » (un gestionnaire écrit deux fois dans un fichier de
+            page fait échouer `Qt.createComponent` sans que `qmllint` le signale).
+      - [ ] Un **aller-retour dans les réglages** de la page d'accueil section
+            « Données à distance » : la valeur choisie est retrouvée après
+            relance, et l'état « dernière mise à jour / échec » par source est
+            lisible sans chevaucher le sélecteur.
+      - [ ] Après une **suppression puis recréation** de la page réglée sur
+            l'heure, la section des réglages ne reste pas sur une valeur fantôme.
 - [ ] **Vide** : page sans contenu (aucune page ajoutée, aucune image, aucun
       favori) reste présentable et utilisable.
 - [ ] **Chargement** : les contenus distants (RSS, Nextcloud, photos) ont un

@@ -1,0 +1,271 @@
+# Journal d'avancement — Rafraîchissement périodique
+
+## 26 décembre 2026 — demande et décisions
+
+Demande de l'utilisateur, en deux phrases :
+
+> Le passage de page à page ne devrait pas bloquer.
+> La synchronisation ne doit pas être systématique mais au déclenchement du
+> rafraîchissement doit se faire soit après une période 1h00 ou manuellement.
+
+Réponses aux questions posées :
+
+| # | Question | Réponse |
+|---|---|---|
+| 1 | Périmètre | **Tout ce qui demande une synchronisation** |
+| 2 | 1 h fixe ou réglable | **1 h par défaut, paramétrable dans les réglages de Home** |
+| 3 | Redémarrage | **Conserver un cache pour un redémarrage plus rapide** |
+| 4 | Après un échec | **Message affiché, on attend 1 h**, sauf rafraîchissement manuel |
+| 5 | Simultanéité | **Ne pas déclencher toutes les mises à jour en même temps**, mais après un laps de temps |
+
+## Constat fait avant conception (lu dans le code)
+
+- `qml/pages/NextcloudCalendar.qml:111-116` : `onVisibleChanged` →
+  `NextcloudCalendarModel.refresh(60, 180)`, soit 8 mois d'événements par
+  compte, **à chaque arrivée sur la page**.
+- `qml/pages/NextcloudFolders.qml:61-67` : re-PROPFIND du dossier courant à
+  chaque arrivée.
+- `qml/pages/Rss.qml:139-160` : rechargement à chaque arrivée, déjà tempéré par
+  `CachedHttpRequest` et un réglage `rssRefreshMinutes` (15 min) + minuteur.
+- `qml/widgets/Event.qml` : lit le modèle d'agenda partagé.
+- Le réseau lui-même est **asynchrone** (`NetworkHelper`, minuterie 30 s) : ce
+  n'est pas l'appel qui gèle, c'est le **traitement de la réponse en
+  JavaScript sur le fil graphique** (`CalDav.js:248`, regex sur un corps
+  accepté jusqu'à 8 Mo).
+- **Honnêteté** : ce gel n'a pas été mesuré. Le profil de test n'a aucun compte
+  Nextcloud, et le projet n'a pas de tests automatisés. L'hypothèse est forte
+  (elle est lue dans le code) mais pas établie ; seul un appareil avec un vrai
+  compte tranche.
+
+## 26 décembre 2026 — build desktop cassé (signalé par l'utilisateur)
+
+`Run mkdir -p .ci-tools desktop-artifacts` sortait en erreur 22 : `curl -sfL`
+échouait sur `appimagetool-954-x86_64.AppImage`, épinglé dans la release
+`continuous` de `probonopd/go-appimage`. Vérifié le 26/12 :
+
+- `…/continuous/appimagetool-954-x86_64.AppImage` → **404** ;
+- la release `continuous` a été **remplacée** par le build 955 le 22/12 ;
+- `…/832/appimagetool-823-x86_64.AppImage` → **200** (les actifs d'une release
+  numérotée sont conservés).
+
+Correction apportée à `.github/workflows/desktop.yml` : tag de release épinglé
+(`APPIMAGETOOL_TAG: "832"`, `APPIMAGETOOL_VERSION: "823"`) + contrôle que
+chaque `.AppImage` téléchargé n'est pas vide, pour que l'échec pointe la
+téléchargement et non la suite de la construction. Les deux autres outils
+(`linuxdeploy`, `linuxdeploy-plugin-qt`) restent sur `continuous` : leurs
+actifs portent un nom fixe, vérifiés en 200.
+
+Note : `.github/workflows/` est dans la liste des fichiers à ne pas toucher
+sans lien avec la tâche — ici la tâche est ce build, le lien est direct.
+**Aucune vérification possible en local** : le workflow s'exécute sur GitHub,
+et les tests locaux sont des `curl -I`.
+
+## 26 décembre 2026 — code du moteur et des branchements (compile, pas encore
+### testé)
+
+`qml/helpers/DataSync.qml` est écrit et branché ; les sources listées au §3 du
+design sont inscrites. `qmllint` passe sur les quatorze fichiers touchés :
+
+```
+docker run --rm -v "$PWD":/src -w /src clickable/amd64-ut24.04-1.x-arm64-…:latest \
+  qmllint qml/helpers/DataSync.qml qml/Main.qml qml/pages/Rss.qml \
+          qml/pages/rss/Settings.qml qml/pages/home/Settings.qml \
+          qml/pages/NextcloudFolders.qml qml/pages/TvGuide.qml \
+          qml/pages/TvHeadend.qml qml/widgets/Weather.qml qml/widgets/Event.qml \
+          qml/pages/NextcloudCalendar.qml qml/pages/nextcloudcalendar/Settings.qml \
+          qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml
+```
+
+Sortie vide. **Cela ne prouve que « ça compile au sens linter »** : aucun
+lancement desktop ni appareil n'a encore été fait avec le moteur.
+
+Écarts assumés par rapport aux tâches, découverts à l'écriture :
+
+- **Agenda** : le modèle `NextcloudCalendarModel` n'a pas de signal de fin, il
+  abaisse seulement `syncing`. La fin est donc connue du modèle, qui a reçu
+  `refreshWith(finir, …)` et une file `finishers` : la page et le widget
+  Événement partagent le même modèle, et dupliquer une surveillance de `syncing`
+  dans deux fichiers en aurait cassé une des deux à la première synchro lancée
+  par l'autre.
+- **Horodatage du cache d'agenda** : `NextcloudCalendarModel` gardait un cache
+  (`nextcloudCalendarCacheJson`) **sans date**. Une date y est ajoutée
+  (`cachedAt`, écrit par `persistCache()`, relu par `restoreCache()`) ; sans
+  elle, chaque redémarrage ait été une synchro, ce que la demande
+  « conserver un cache pour un redémarrage plus rapide » refuse.
+- **Flux** : un lot n'a pas de fin — une douzaine de GET répondent un par un. La
+  réponse unique attendue par le moteur est fabriquée par un compteur
+  (`pendingFeeds`), decrementé aussi sur `requestError` : un flux mort sans
+  compteur aurait retenu la file jusqu'à la minuterie de garde.
+- **Fourchette « forcée »** : le moteur dit à son handler si la demande vient de
+  l'utilisateur (`forced`). Sans ce drapeau, « Recharger » aurait répondu avec
+  la copie en cache de la page précédente, la fenêtre de cache étant maintenant
+  égale à la période.
+- **Échec d'une source** : aucune bannière système n'a été ajoutée —
+  `Notifications` n'est utilisé nulle part dans l'application et `AGENTS.md`
+  règle 7 interdit une importation non vérifiée sur la cible. Le message passe
+  par les libellés d'erreur déjà présents sur chaque page et par l'état «
+  dernière mise à jour / échec » de la section « Données à distance » des
+  réglages de la page d'accueil.
+- **Mutations TvHeadend** (programmer / supprimer un enregistrement) : elles
+  rechargent la vue localement et **immédiatement** plutôt que par le moteur,
+  qui peut être occupé ailleurs et répondrait cinq secondes plus tard. Un
+  retour d'action directe n'est pas une synchro planifiée.
+- **Météo** : la première réponse vient du chargement naturel des deux
+  `XmlListModel` à la création du widget ; l'inscription se fait donc avec un
+  horodatage « maintenant » pour que le moteur n'ajoute pas une deuxième requête
+  derrière.
+
+## 26 décembre 2026 — premier lancement desktop avec le moteur
+
+Deux lancements, `clickable desktop` sur `DISPLAY=:1`, fenêtre 457×760, le
+profil de test (Home, Calendar, Music, Rss, Todo ; un seul flux RSS,
+`http://127.0.0.1:8043/feed.xml` ; météo non configurée, `apiOpenWeatherMap`
+vide).
+
+**Le premier lancement a trouvé un défaut bloquant, le second l'a confirmé
+corrigé** :
+
+```
+qml/Main.qml:999:5: Type Helpers.DataSync unavailable
+qml/helpers/DataSync.qml:267:5: Cannot assign to non-existent default property
+        Timer {
+```
+
+`QtObject` **n'a pas de propriété par défaut** : trois `Timer` enfants n'ont
+aucun endroit où se mettre, tout le type devient indisponible et aucune page
+n'a de planificateur. `qmllint` ne le dit pas. Corrigé en nommant les trois
+minuteries (`property Timer pumpTimer: Timer { … }`, etc.). Leçon à retenir :
+**un `QtObject` déclaré dans `Main.qml` ne se prouve qu'au lancement**.
+
+Après correction, journal complet du second lancement : plus aucune ligne
+`unavailable` / `Cannot assign`, et pour seules remarques les avertissements
+déjà connus du projet (`Implicitly defined onFoo`, image PNG non décodable du
+profil, D-Bus absent sur le bureau). Les pages et widgets créés au démarrage,
+dont le widget Événement et `NextcloudCalendarModel`, se sont inscrits sans
+erreur.
+
+**Ce que le bureau ne peut pas prouver** : le profil de test n'a pas de compte
+Nextcloud, et surtout `Lomiri.Connectivity` annonce `Offline` sur le bureau —
+`updateFeed()` sort alors sans envoyer de requête (comportement antérieur à
+cette fonctionnalité, documenté dans `qml/helpers/CachedHttpRequest.qml:107-111`).
+Un aller-retour répété sur la page Flux, mesuré avec un serveur de flux local
+qui note chaque requête (`/home/david/tmp/opencode/feed_mock.py`), donne donc
+**zéro requête avant comme après** : la mesure ne dit rien du moteur, seulement
+que le bureau est hors ligne pour l'application. **La preuve du « un aller-retour
+= zéro requête, un bouton = une requête » ne peut se faire que sur l'appareil.**
+
+Effet de bord vérifié, lui : le fichier de profil du bureau
+(`~/.clickable/home/.config/launchermodular.lut11/launchermodular.lut11.conf`)
+contient désormais `dataRefreshMinutes=60` — le réglage est bien écrit par
+`Qt.labs.settings`. Les clés `rssAutoRefresh=true` et `rssRefreshMinutes=15` y
+restent : `Qt.labs.settings` ne supprime pas ce qui n'est plus déclaré, et plus
+rien ne les lit, donc pas de migration à écrire.
+
+Note d'environnement : `clickable desktop` (comme le build arm64) **réécrit
+`po/*.po`** à chaque construction (`Updating po/…`, reformatage et dates). Le
+« churn » des 62 fichiers `.po` vu dans `git status` vient de là, pas des
+modifications de code ; il reviendra à chaque build tant que rien n'est décidé
+(`git checkout -- po/` avant une commit, ou les ignorer).
+
+## 26 décembre 2026 — trois défauts signalés sur l'appareil, corrigés
+
+L'utilisateur a installé la version avec le moteur sur le N10 et signalé :
+
+1. **« News feeds perd ses données (page vide) une fois que la page n'est plus
+   affichée »** (mesuré en faisant un tour de toutes les pages). **Défaut de
+   mon moteur** : l'état « déjà récupéré à telle heure » vivait dans le moteur,
+   qui survit aux pages ; la page Flux détruite emportait ses articles (ils ne
+   sont qu'en mémoire), et le moteur croyait la clé fraîche pour l'heure → la
+   page recréée restait vide. Corrigé : **ce que le moteur sait d'une source est
+   ce que ses abonnés détiennent** — à la dernière désinscription, l'état de la
+   clé est supprimé, et le réinscrit décide avec l'horodatage qu'il apporte (le
+   cache d'agenda avec sa date n'est pas redemandé, une liste de dossiers en
+   mémoire l'est). Une réponse qui arrive alors que plus personne n'est abonné
+   n'est plus enregistrée non plus.
+2. **« Nextcloud files, pas de chargement »** et **« après l'ajout d'une
+   configuration, le chargement devrait avoir lieu »**. **Défaut de mon
+   branchement** : la clé était construite à partir du compte lu dans la page,
+   or `pageUid` est injecté par `Main.qml` **après** `Component.onCompleted`
+   (`Main.qml:1773`) — la page s'inscrivait donc sous une clé vide avec
+   `configured()` faux, répondait « rien à faire », et le moteur notait une
+   tentative : plus rien ne partait, et le bouton visait une clé que plus
+   personne ne tenait. Corrigé : clé assise sur l'**uid de page**
+   (`dataSync.foldersKey(uid)`), réinscription quand l'uid arrive, `loadAccount()`
+   au début du handler (un compte modifié en réglages est relu), arrivée sur une
+   page **vide** = demande immédiate (une page de dossiers vide n'est jamais une
+   réponse), et `saveConfig()` des réglages de page déclenche `now()`. Même
+   correction de clé pour `TvGuide` et `TvHeadend`.
+3. **`Weather.qml:268: Unable to assign [undefined] to QString`** (ligne
+   `text: {` du vent). **Défaut ancien, que mon rafraîchissement rend visible**
+   : OpenWeatherMap **omet tout le bloc `<wind>` quand l'air est calme**, donc le
+   rôle `windspeed` est absent ; de plus les paliers laissent des trous (0,21 à
+   0,29). Sans valeur de retour, la liaison renvoie `undefined`. Corrigé par un
+   test d'entrée (`if (!(windspeed >= 0)) return ""`) et une valeur de repli en
+   fin de liaison : pas de vent, pas de phrase, plus de message dans le journal.
+4. **`u1db: Failed to get document [object Object]: No document`** (vu en
+   passant sur la page Kodi, mais produit par le `CachedHttpRequest` de la page
+   Flux, seul utilisateur du store). **Provoqué par mon astuce de
+   rafraîchissement forcé** : passer `cachingTimeMiliSec` à 0 le temps d'un envoi
+   re-programmait la minuterie de nettoyage du store, qui alors supprimait
+   **toutes** les réponses (fenêtre × 1,25 = 0), y compris celles en train
+   d'écrire — d'où l'index qui liste un document disparu. Corrigé dans
+   `qml/helpers/CachedHttpRequest.qml` : une fenêtre à 0 veut dire « rien n'est
+   frais », pas « tout supprimer », et un document déjà parti n'est pas une
+   erreur.
+
+Vérifications de cette passe : `qmllint` propre sur les huit fichiers touchés ;
+`clickable build --arch arm64` sort en 0 et produit le `.click`. **Rien de ce
+qui précède n'est encore vérifié sur l'appareil** : la correction du point 1,
+surtout, ne se prouve qu'en refaisant le tour des pages avec un vrai flux.
+
+## 27 décembre — passe T15 interrompue par cinq défauts, tous corrigés
+
+Le mainteneur a installé la version avec le moteur et fait un tour des pages.
+Cinq remontes, dont **quatre proviennent de mes changements** ; le détail des
+causes est dans `tasks-…md` (T17 à T23). Résumé de ce qui compte pour la suite :
+
+* **Le moteur survivait aux pages, pas les pages au moteur** : une clé « déjà
+  récupérée » sans abonné voulait dire « page recréée mais fraîche ». Désormais
+  l'état d'une clé vit avec ses abonnés, et ce qui survit au fichier est rendu
+  en `stamp` à la réinscription. C'est aussi ce qui règle le deuxième défaut
+  signalé (« un chargement à chaque changement de page ») pour les dossiers
+  Nextcloud, qui n'avaient aucune copie durable.
+* **`pageUid` arrive après `Component.onCompleted`** (`Main.qml:1773`) : trois
+  pages (dossiers, guide TV, TvHeadend) avaient une clé assise sur l'uid et
+  s'inscrivaient donc d'abord sous une clé vide. Corrigé par une réinscription
+  à l'arrivée de l'uid, et `subscribe()` refuse de s'exécuter avant (sinon la
+  page se planifie sous une clé que la page finale ne tient pas, et part avec
+  le compte global). C'est un point du contrat de page qui n'était écrit
+  nulle part : il est maintenant dans `docs/ARCHITECTURE.md` §8.1.
+* **Un gestionnaire écrit deux fois tue une page** : `onPageUidChanged` en
+  double dans `TvHeadend.qml` → `Failed to load component … Property value set
+  multiple times` → « This page is not available ». `qmllint` ne le dit pas. Un
+  scan ad hoc (propriétés, `Component.on*`, `onXxxChanged` à la profondeur du
+  composant racine) a été passé sur les 15 fichiers touchés : plus de doublon.
+  À refaire avant toute validation.
+* Deux corrections de fichiers anciens, rendues visibles par le
+  rafraîchissement : le bloc `<wind>` absent d'OpenWeatherMap
+  (`Weather.qml:268`) et le `Row` sans `verticalAlignment` (`ChangeLogs.qml`).
+* **Le store `CachedHttpRequest`** (utilisé par la page Flux seule) perdait ses
+  documents pendant un rafraîchissement forcé, et lisait `documents` là où le
+  test portait sur `results` : d'où les lignes
+  `u1db: Failed to get document [object Object]: No document` vues en passant
+  sur la page Kodi — ces lignes venaient de la page Flux, pas de Kodi.
+
+Question du mainteneur sur les lignes `Receive contactId` / `Contact map to
+return` vues en allant à la page Nextcloud files : elles viennent de
+`plugins/ContactHelper/contacthelper.cpp:13,18,35` (`qDebug`, sans filtre),
+appelé par les widgets « Derniers messages » et « Derniers appels » de la page
+d'accueil (`qml/widgets/Lastmessage.qml`, `qml/widgets/Lastcall.qml`), qui
+résolvent l'expéditeur de chaque ligne d'historique. Deux lignes par salve =
+les deux widgets. Elles sont déclenchées par `refreshHomePage()`
+(`qml/pages/Home.qml:340-361`, appelé par le tirevers, après une désinstallation
+et après l'édition d'une icône) ou par `onCountChanged` du modèle d'historique
+(`qml/widgets/Lastmessage.qml:173`) — pas par la page Nextcloud, qui ne lit pas
+les contacts. Ce bavardage est antérieur à cette fonctionnalité ; le rendre
+muet (retirer les `qDebug` ou ne les garder que derrière `DEBUG_MODE`) est une
+modification à part, à décider.
+
+État des vérifications à ce moment : `qmllint` propre sur les 15 fichiers
+touchés ; le scan de doublons propre ; build arm64 vert ; installés et lancés
+sur le N10. **Aucun des points T17 à T23 n'est encore vérifié sur l'appareil.**

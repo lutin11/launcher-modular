@@ -347,8 +347,9 @@ Item {
         home.refreshVisibleApps()
         refreshFavorites()
         if (launchermodular.settings.widgetVisibleWeather && weatherWidget.item) {
-            weatherWidget.item.modelWeather.reload()
-            weatherWidget.item.modelWeatherNext.reload()
+            // The pull is a request of the user: it goes through the engine, so
+            // the weather and its stamp move together.
+            launchermodular.dataSync.now(launchermodular.dataSync.weatherKey)
         }
         if (launchermodular.settings.widgetVisibleLastmessage && widgetLastMessage.item) {
             widgetLastMessage.item.updateFilteredModelFunction();

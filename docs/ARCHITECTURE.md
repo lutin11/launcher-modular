@@ -488,6 +488,30 @@ des dépendances **dures** du démarrage.
 Les `ListModel` racine sont sauvegardés dans `Component.onDestruction` de
 `Main.qml` : un arrêt brutal perd les dernières modifications.
 
+### 8.1 Rafraîchissement des données à distance (`qml/helpers/DataSync.qml`)
+
+Une source lue sur un serveur (agenda Nextcloud, dossiers, flux, météo, guides
+TV) n'est **jamais** demandée parce qu'une page apparaît : le moteur
+`launchermodular.dataSync` décide, sur une période unique
+(`settings.dataRefreshMinutes`, 60 min par défaut, réglée dans les réglages de
+la page d'accueil, `0` = « Jamais »). Detail :
+`docs/work/rafraichissement-periodique/`.
+
+| Élément | Contrat |
+|---|---|
+| Clé | Identifiant d'une source : `nextcloud-calendar`, `rss`, `weather` (partagés par plusieurs fichiers, exposés en constantes), ou `nextcloud-folders:<uid page>`, `tvguide:<uid page>`, `tvheadend:<uid page>` (une page). Les clés de page sont construites par le moteur (`foldersKey(uid)`, etc.) car les réglages de page doivent redemander la même clé après une enregistration. L'`uid` étant injecté par `Main.qml` **après** `Component.onCompleted`, ces pages se réinscrivent quand il arrive. |
+| `register(key, owner, refresh, stamp)` | Une page ou un widget réclame la clé à sa création, la rend à sa destruction. `stamp` est l'horodatage d'une synchro déjà survécue à un redémarrage (cache d'agenda, copie de dossier), ou `0`. |
+| `now(key)` | Bouton de rechargement, tirevers, création d'un événement, ajout d'un flux, enregistrement d'une configuration de page : part tout de suite, et le handler est prévenu `forced` pour ne pas répondre avec sa copie locale. |
+| Un seul à la fois | `busy`/`running` : une source par tour, espacées de `gapMs` (5 s) ; `pollMs` (30 s) réveille la recherche ; `watchdogMs` (40 s) libère une source qui ne rappelle jamais. |
+| Échec | L'échéance est comptée sur la **tentative**, pas sur la réussite : une source injoignable attend la période comme une source fraîche, au lieu de rejouer à chaque geste. Le message est gardé par clé (`error(key)`) et montré par les libellés d'erreur des pages et par l'état des réglages de la page d'accueil. |
+| Ce que le moteur sait | Ce que ses abonnés détiennent, et rien de plus : à la dernière désinscription, l'état de la clé est supprimé (mesuré sur l'appareil : sans cela, la page Flux recréée après un tour des pages restait vide une heure). Ce qui survit au fichier est enregistré en `stamp` à la réinscription — l'agenda (`settings.nextcloudCalendarCacheJson`) et la liste de dossiers (`settings.nextcloudFoldersCacheJson`, avec le chemin affiché). |
+| Ce qu'il ne fait pas | Les aperçus Kodi/TvHeadend en flux continu (3 s), les contacts (`ContactHelper`, local et bloquant), les notes (déjà purement manuelles : une synchro automatique enverrait des données que personne n'a demandées). |
+
+Le moteur est un `QtObject` déclaré dans `Main.qml` et non un singleton QML :
+un singleton ne voit pas l'export `launchermodular`, donc pas les réglages.
+Le réseau, lui, reste asynchrone (`NetworkHelper`) ; le moteur n'ajoute aucune
+attente sur le fil graphique.
+
 ## 9. Internationalisation
 
 - Code : `i18n.tr(...)`. Domaine gettext : `launchermodular.lut11`.

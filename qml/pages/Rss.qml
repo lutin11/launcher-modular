@@ -25,7 +25,7 @@ Item {
         { icon: "reload", name: i18n.tr("Reload"),
           enabled: !_mainFeed.refreshing,
           activeColor: _mainFeed.refreshing ? "#80AEA79F" : "#E95420",
-          action: function() { _mainFeed.updateFeed() } }
+          action: function() { launchermodular.dataSync.now(_mainFeed.syncKey) } }
     ]
 
     property var model: RssModel.itemModel
@@ -76,6 +76,9 @@ Item {
             _mainFeed.releaseModel(models[i])
 
         _mainFeed.openModels = []
+        // The key goes back to the engine: a page of the same file still alive
+        // (a second news page) keeps it through its own subscription.
+        launchermodular.dataSync.unregister(_mainFeed.syncKey, _mainFeed)
     }
 
     // Derived state, not an imperative flag: the former assignment scheme left
@@ -86,15 +89,16 @@ Item {
     readonly property bool isFeeds: model ? model.count > 0 : false
     property bool completed: false
 
-    // Refresh policy, set in qml/pages/rss/Settings.qml: the switch decides
-    // between a timed reload and a reload the user asks for, the interval says
-    // how often. Read from appSettings rather than copied, so that changing
-    // either in the settings page is taken into account by a page that is
-    // already alive.
-    readonly property bool autoRefreshEnabled: appSettings.rssAutoRefresh === true
-    readonly property int refreshMinutes:
-        appSettings.rssRefreshMinutes > 0 ? appSettings.rssRefreshMinutes : 15
-    readonly property int refreshIntervalMs: refreshMinutes * 60000
+    // Refresh policy: qml/helpers/DataSync.qml decides when the feeds are
+    // fetched (settings.dataRefreshMinutes, one hour by default); the reload
+    // button and the pull ask for it on the spot. The page used to carry its
+    // own switch and interval and to reload on every visit.
+    readonly property string syncKey: launchermodular.dataSync.newsKey
+    // What the pass in progress still expects, and what it reported: the engine
+    // needs one answer for the batch, while a request answers per feed.
+    property int pendingFeeds: 0
+    property int failedFeeds: 0
+    property var syncFinir: null
 
     function feedCount() {
         return RssModel.itemModel ? RssModel.itemModel.count : 0
@@ -106,12 +110,11 @@ Item {
         // are loaded once even if the page is not the one shown at startup.
         RssModel.buildModel()
         completed = true
-        if (feedCount() > 0)
-            _mainFeed.updateFeed()
-        // The feeds are read asynchronously: with none counted yet the timer
-        // stays off here and is armed by the sorting timer, once the articles
-        // of the first pass have arrived.
-        scheduleAutoRefresh()
+        // The articles come from the engine from here on. No stamp: the list of
+        // articles lives in memory only, so after a restart there is nothing to
+        // show and the first pass is worth making.
+        launchermodular.dataSync.register(_mainFeed.syncKey, _mainFeed,
+                                          _mainFeed.fetchFeeds, 0)
     }
 
     // Returning from the page settings must show the new feeds without the
@@ -127,37 +130,24 @@ Item {
         // in the log) and feeds saved in the settings page waited for a
         // manual reload.
         onRssFeedChangedChanged: {
-            if (!launchermodular.settings.rssFeedChanged || !visible || !completed)
+            if (!launchermodular.settings.rssFeedChanged || !completed)
                 return
             if (DEBUG_MODE) console.log("reload after feed change")
             RssModel.buildModel()
-            _mainFeed.updateFeed()
+            // A feed the user just added is not something to fetch in an hour.
+            launchermodular.dataSync.now(_mainFeed.syncKey)
             launchermodular.settings.rssFeedChanged = false
         }
     }
 
+    // Showing the page reads the stored feeds; it does not fetch them. The
+    // maintainer had asked for the opposite (the page kept showing the articles
+    // of the previous visit), which the engine now answers on its period and
+    // the reload button answers at once: with a dozen feeds, reloading on every
+    // visit was a dozen requests for a gesture made twenty times a day.
     onVisibleChanged: {
-        if (!visible || !completed) {
-            // Hidden: nothing to fetch in the background.
-            if (!visible)
-                autoRefreshTimer.stop()
-            return
-        }
-        // A page shown for the first time may have been created before the
-        // feeds were stored: read them again, then load them once.
-        if (feedCount() === 0)
+        if (visible && completed && feedCount() === 0)
             RssModel.buildModel()
-        // Coming back on screen reloads the news: the maintainer reported the
-        // page kept showing the articles of the previous visit. The reload
-        // stays cheap — inside the refresh window CachedHttpRequest answers
-        // from the stored response instead of the network — and it is the same
-        // entry point as the reload button, with its own guards.
-        if (feedCount() > 0 && !_mainFeed.refreshing && !listSortingTimer.running) {
-            if (DEBUG_MODE) console.log("reload")
-            _mainFeed.updateFeed()
-            launchermodular.settings.rssFeedChanged = false
-        }
-        scheduleAutoRefresh()
     }
 
     Component {
@@ -203,51 +193,9 @@ Item {
 
         onTriggered: {
             if (DEBUG_MODE) console.log("Timer Sorting..")
-
             feedList.model.sort()
-            // The articles of this pass have arrived: the next automatic
-            // reload is counted from now.
-            _mainFeed.scheduleAutoRefresh()
         }
     }
-
-    // Timed reload, when the "Auto refresh" switch is on. Only while the page
-    // is shown: a page of the launcher that is not on screen has nothing to
-    // refresh, and the SwipeView may not even keep it alive; a reload that
-    // nobody sees would only cost data and battery. Switching the setting off
-    // stops the timer, and the reload button or the pull remain the only ways
-    // to fetch.
-    //
-    // A single-shot timer driven by scheduleAutoRefresh() rather than a
-    // repeating one with a bound "running": the countdown has to restart on
-    // every fetch, manual included, and start()/restart() on a property that
-    // carries a binding would silently break it.
-    Timer {
-        id: autoRefreshTimer
-
-        interval: _mainFeed.refreshIntervalMs
-        repeat: false
-
-        onTriggered: {
-            _mainFeed.updateFeed()
-            // Counted from here even when updateFeed() declined to fetch (an
-            // offline page, a pass already running): the next attempt is one
-            // interval away, and nothing is retried in a loop.
-            _mainFeed.scheduleAutoRefresh()
-        }
-    }
-
-    // (Re)arms the timed reload, or stops it when the page must not refresh by
-    // itself any more.
-    function scheduleAutoRefresh() {
-        if (autoRefreshEnabled && visible && feedCount() > 0)
-            autoRefreshTimer.restart()
-        else
-            autoRefreshTimer.stop()
-    }
-
-    onAutoRefreshEnabledChanged: scheduleAutoRefresh()
-    onRefreshMinutesChanged: scheduleAutoRefresh()
 
     CachedHttpRequest {
         id: cachedHttpRequestInstance
@@ -258,15 +206,14 @@ Item {
         onlyReturnFreshCache:
             Connectivity.status !== NetworkingStatus.Offline
 
-        // Auto refresh on: the window is the interval itself, so a feed is
-        // fetched at most once per interval however often the page is shown.
-        // Off: 0, and CachedHttpRequest then never finds a response fresh, so
-        // every manual reload really goes to the network — an offline page
-        // still falls back on the stored articles (onlyReturnFreshCache).
+        // The window is the refresh period, so a feed is fetched at most once
+        // per period however many pages and gestures ask for it. A refresh the
+        // user asks for puts the window to 0 around its own loop (updateFeed),
+        // so that "Reload" really goes to the network. An offline page still
+        // falls back on the stored response (onlyReturnFreshCache).
         // The former value, appSettings.feedCacheTimeout, was never declared in
         // Main.qml and read as NaN (docs/KNOWN_ISSUES.md §2.4).
-        cachingTimeMiliSec:
-            _mainFeed.autoRefreshEnabled ? _mainFeed.refreshIntervalMs : 0
+        cachingTimeMiliSec: launchermodular.dataSync.periodMs
 
         recachingFactor: 0.25
         cachedResponseIsEnough: true
@@ -274,14 +221,18 @@ Item {
 
     //--------------------------------- Functions ----------------------------------
 
-    function updateFeed() {
+    // Fetches every feed once. Returns whether requests actually went out.
+    // "ignoreCache" is what distinguishes a refresh the user asked for from one
+    // the engine scheduled: the first must reach the server, the second takes
+    // the stored answer when it is inside the period.
+    function updateFeed(ignoreCache) {
         if (!RssModel.itemModel ||
             feedCount() === 0 ||
             _mainFeed.refreshing ||
             listSortingTimer.running) {
             // Nothing to fetch: the empty state follows the feed count
             // through the isFeeds binding, never an assignment here.
-            return
+            return false
         }
 
         if (Connectivity.status === NetworkingStatus.Offline) {
@@ -290,19 +241,21 @@ Item {
             // Keep the cached articles (FeedsModel is a ListModel: count,
             // not length).
             if (feedList.model && feedList.model.count > 0)
-                return
+                return false
         }
 
         if (DEBUG_MODE) console.log("updating the feeds..")
 
-        // A reload the user asked for re-phases the countdown too: the next
-        // automatic pass is one interval away. An early return above leaves the
-        // countdown as it was, which is what an offline or busy page should do;
-        // autoRefreshTimer arms itself again when it fires.
-        scheduleAutoRefresh()
-
         feedList.model.clear()
         channelsList = []
+        // The engine wants one answer for the batch, and a dozen parallel GETs
+        // have no other notion of an end than counting them.
+        _mainFeed.pendingFeeds = RssModel.itemModel.count
+        _mainFeed.failedFeeds = 0
+
+        var window = cachedHttpRequestInstance.cachingTimeMiliSec
+        if (ignoreCache === true)
+            cachedHttpRequestInstance.cachingTimeMiliSec = 0
 
         for (let i = 0;
              i < RssModel.itemModel.count;
@@ -317,6 +270,58 @@ Item {
                 }
             )
         }
+
+        // send() reads the window as it is called, and the answers arrive later:
+        // restoring it right after the loop is enough, and keeps the scheduled
+        // passes cheap.
+        if (ignoreCache === true)
+            cachedHttpRequestInstance.cachingTimeMiliSec = window
+        return true
+    }
+
+    // Handler of the key for the engine. "forced" is a Reload the user asked
+    // for: the stored answers must not stand in for the network.
+    function fetchFeeds(finir, forced) {
+        if (!RssModel.itemModel || feedCount() === 0) {
+            // No feed configured: nothing to ask, and no reason to retry.
+            finir(true, "")
+            return
+        }
+        if (_mainFeed.syncFinir) {
+            // A pass is already running (a pull-to-refresh started before the
+            // engine woke up): it will answer for both.
+            return
+        }
+        _mainFeed.syncFinir = finir
+        if (!_mainFeed.updateFeed(forced === true)
+                && !_mainFeed.refreshing && !listSortingTimer.running
+                && _mainFeed.pendingFeeds === 0)
+            _mainFeed.finishSync(Connectivity.status === NetworkingStatus.Offline)
+    }
+
+    // One answer for the whole batch.
+    function finishSync(offline) {
+        var finir = _mainFeed.syncFinir
+        _mainFeed.syncFinir = null
+        if (!finir)
+            return
+        var failed = _mainFeed.failedFeeds
+        finir(failed === 0 && !offline,
+              offline ? i18n.tr("No network connection")
+                      : (failed > 0
+                         ? i18n.tr("%1 feed(s) could not be loaded").arg(failed)
+                         : ""))
+    }
+
+    // One request of the batch answered, well or badly.
+    function feedAnswered(failed) {
+        if (_mainFeed.pendingFeeds === 0)
+            return
+        if (failed)
+            _mainFeed.failedFeeds += 1
+        _mainFeed.pendingFeeds -= 1
+        if (_mainFeed.pendingFeeds === 0)
+            _mainFeed.finishSync(false)
     }
 
     function detectFeedType(xml) {
@@ -419,7 +424,9 @@ Item {
                 _mainFeed.refreshing
 
             onRefresh: {
-                _mainFeed.updateFeed()
+                // The pull is a request of the user: forced, so the stored
+                // answers do not stand in for the network.
+                launchermodular.dataSync.now(_mainFeed.syncKey)
             }
         }
 
@@ -445,7 +452,15 @@ Item {
     Connections {
         target: cachedHttpRequestInstance
 
+        // A feed that did not answer (offline, refused, undecodable) is still an
+        // answer as far as the batch is concerned: without this a single dead
+        // feed would hold the engine until its watchdog released it.
+        onRequestError: _mainFeed.feedAnswered(true)
+
         onResponseDataUpdated: {
+            // Counted before any early return: a response the page ignores is
+            // one request the engine still expects.
+            _mainFeed.feedAnswered(false)
             try {
                 if (!response) {
                     if (DEBUG_MODE) {

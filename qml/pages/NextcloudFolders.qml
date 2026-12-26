@@ -37,11 +37,20 @@ Item {
     readonly property var headerActions: [
         { icon: "reload", name: i18n.tr("Reload"),
           action: function() {
-              nextcloudFolders.loading = false
-              nextcloudFolders.selectedFiles = []
-              nextcloudFolders.fetchFolder(nextcloudFolders.currentPath)
+              launchermodular.dataSync.now(nextcloudFolders.syncKey)
           } }
     ]
+
+    // Scheduling contract (qml/helpers/DataSync.qml): the key carries the page,
+    // not the account. The account is read from the page data, which only
+    // arrives after Component.onCompleted (Main.qml injects pageUid once the
+    // page exists), so a key built from it would be registered as empty and the
+    // reload button would then look for a key nobody holds (measured on the
+    // device: the files page never loaded).
+    readonly property string syncKey: launchermodular.dataSync.foldersKey(pageUid)
+    // The key the page is actually subscribed under, so that it can leave the
+    // previous one when its uid shows up.
+    property string subscribedKey: ""
 
     property string accountUrl: ""
     property string accountUser: ""
@@ -58,17 +67,112 @@ Item {
 
     readonly property string downloadCacheDir: MySettings.getHomeLocation() + "/.cache/launchermodular.lut11/nextcloud-downloads/"
 
+    // A listing kept on disk (settings.nextcloudFoldersCacheJson), exactly like
+    // the calendar keeps its snapshot: a page rebuilt after a swipe, or after a
+    // restart, shows its folder at once and hands the age of that copy to the
+    // refresh engine. Without it every arrival sent a PROPFIND, which is what
+    // page-to-page navigation was supposed to stop (measured on the device).
+    property real cachedAt: 0
+    // One ask per page instance: an empty folder, or a folder that answered an
+    // error, stays as it is until the engine's next pass or the reload button,
+    // instead of being asked again on every arrival.
+    property bool listingRequested: false
+    // What the snapshot is a copy of, checked before it is used (see
+    // fingerprint()).
+    property string seenFingerprint: ""
+
+    // A listing belongs to one account and one folder, so the snapshot and the
+    // check on it are keyed by them. A function rather than a bound property:
+    // it is read inside loadAccount(), right after those fields are written.
+    function fingerprint() {
+        return nextcloudFolders.accountUrl + "|" + nextcloudFolders.accountUser
+                + "|" + nextcloudFolders.accountBasePath
+    }
+
+    // Showing the page reads the account and shows the folder as it was last
+    // listed; it does not query the server - except when there is nothing to
+    // show at all: an empty files page is never an answer, and the listing may
+    // never have been made (no snapshot, or a snapshot of another account).
     onVisibleChanged: {
-        if (visible) {
-            loadAccount()
-            if (configured() && currentPath.length > 0)
-                fetchFolder(currentPath)
-        }
+        if (!visible)
+            return
+        loadAccount()
+        askListingIfNeeded()
+    }
+
+    // One fetch per page instance when the page has nothing to display. A
+    // scheduled pass counts as that fetch, so a folder which really is empty,
+    // or a server that refused, is not asked again on the next arrival.
+    function askListingIfNeeded() {
+        if (nextcloudFolders.listingRequested || folderModel.count > 0)
+            return
+        // Nothing to ask for while the page is not scheduled yet: now() would
+        // answer nothing and the flag below would then block the real ask.
+        if (!configured() || nextcloudFolders.subscribedKey !== nextcloudFolders.syncKey)
+            return
+        nextcloudFolders.listingRequested = true
+        launchermodular.dataSync.now(nextcloudFolders.syncKey)
+    }
+
+    // The key carries the uid, so the subscription moves when the uid shows up.
+    function subscribe() {
+        // Main.qml injects the uid just after the page exists (it gives one to
+        // every page, generating it at load when missing). Subscribing before
+        // that would schedule the page under a key the final page does not hold
+        // and fetch with whatever account is readable then - the global one -
+        // instead of this page's own.
+        if (nextcloudFolders.pageUid.length === 0)
+            return
+        if (nextcloudFolders.subscribedKey.length > 0
+                && nextcloudFolders.subscribedKey !== nextcloudFolders.syncKey)
+            launchermodular.dataSync.unregister(nextcloudFolders.subscribedKey,
+                                                nextcloudFolders)
+        launchermodular.dataSync.register(nextcloudFolders.syncKey,
+                                          nextcloudFolders,
+                                          nextcloudFolders.fetchListing,
+                                          nextcloudFolders.cachedAt)
+        nextcloudFolders.subscribedKey = nextcloudFolders.syncKey
     }
 
     Component.onCompleted: {
         Terminalaccess.makePath(downloadCacheDir)
         loadAccount()
+        restoreCache()
+        subscribe()
+    }
+
+    onPageUidChanged: {
+        loadAccount()
+        restoreCache()
+        subscribe()
+        askListingIfNeeded()
+    }
+
+    Component.onDestruction:
+        launchermodular.dataSync.unregister(nextcloudFolders.subscribedKey.length > 0
+                                            ? nextcloudFolders.subscribedKey
+                                            : nextcloudFolders.syncKey,
+                                            nextcloudFolders)
+
+    // Handler of the key: the folder on screen, or the root when the page has
+    // not been navigated yet.
+    function fetchListing(finir) {
+        // The account may have been edited in the page settings since the last
+        // run; reading it again is a settings lookup, not a request.
+        nextcloudFolders.loadAccount()
+        // A scheduled pass is the one ask this page instance makes (see
+        // askListingIfNeeded).
+        nextcloudFolders.listingRequested = true
+        if (!configured()) {
+            finir(true, "")
+            return
+        }
+        // A request that never answered would otherwise leave the page spinning
+        // (the reload button cleared this before fetching).
+        nextcloudFolders.loading = false
+        nextcloudFolders.selectedFiles = []
+        nextcloudFolders.fetchFolder(nextcloudFolders.currentPath.length > 0
+                                     ? nextcloudFolders.currentPath : "/", finir)
     }
 
     function pageConfig() {
@@ -101,6 +205,56 @@ Item {
         } else if (currentPath.length === 0) {
             currentPath = base
         }
+        // A different account, or the same account at another address: whatever
+        // is on screen and whatever the engine believes belong to the old one.
+        var mine = fingerprint()
+        if (mine !== nextcloudFolders.seenFingerprint) {
+            nextcloudFolders.seenFingerprint = mine
+            nextcloudFolders.cachedAt = 0
+            nextcloudFolders.listingRequested = false
+            // Whatever is on screen was listed from another account, and the
+            // page must not keep it as an answer of this one.
+            folderModel.clear()
+        }
+    }
+
+    // Fills the page from the snapshot, when it is a copy of this account.
+    function restoreCache() {
+        var raw = launchermodular.settings.nextcloudFoldersCacheJson
+        if (!raw || raw.length === 0)
+            return
+        try {
+            var cache = JSON.parse(raw)
+            if (!cache || cache.key !== fingerprint() || !cache.entries)
+                return
+            for (var i = 0; i < cache.entries.length; i++)
+                folderModel.append(cache.entries[i])
+            if (cache.path && cache.path.length > 0)
+                nextcloudFolders.currentPath = cache.path
+            nextcloudFolders.cachedAt = cache.stamp > 0 ? cache.stamp : 0
+        } catch (error) {
+            // A malformed snapshot is ignored; the next listing replaces it.
+        }
+    }
+
+    // The folder on screen, kept for the next time this page exists. One
+    // snapshot for the launcher: the last folder listed wins, and a page with
+    // another account simply does not recognise it and fetches. A very large
+    // folder is not copied into the settings file at all - the page will fetch
+    // again, which costs less than a megabyte of configuration.
+    function persistCache(path, entries) {
+        if (entries.length > 400) {
+            launchermodular.settings.nextcloudFoldersCacheJson = ""
+            nextcloudFolders.cachedAt = 0
+            return
+        }
+        nextcloudFolders.cachedAt = Date.now()
+        launchermodular.settings.nextcloudFoldersCacheJson = JSON.stringify({
+            key: fingerprint(),
+            path: path,
+            stamp: nextcloudFolders.cachedAt,
+            entries: entries
+        })
     }
 
     function configured() {
@@ -181,7 +335,9 @@ Item {
         return entries
     }
 
-    function fetchFolder(path) {
+    // "finir" is the optional answer the refresh engine waits for; a plain call
+    // (navigating into a folder) passes none.
+    function fetchFolder(path, finir) {
         loading = true
         // A failure must not outlive the request that raised it: the folder
         // list stays hidden while errorMessage is set, so one aborted request
@@ -214,12 +370,21 @@ Item {
                     folderModel.append(entries[i])
                 }
                 nextcloudFolders.currentPath = path
+                nextcloudFolders.persistCache(path, entries)
+                if (finir)
+                    finir(true, "")
             } else if (xhr.status === 401) {
                 nextcloudFolders.errorMessage = i18n.tr("Authentication failed. Check username/app password.")
+                if (finir)
+                    finir(false, nextcloudFolders.errorMessage)
             } else if (xhr.status === 0) {
                 nextcloudFolders.errorMessage = i18n.tr("Network error. Check server URL and connectivity.")
+                if (finir)
+                    finir(false, nextcloudFolders.errorMessage)
             } else {
                 nextcloudFolders.errorMessage = i18n.tr("Error %1 while loading folder.").arg(xhr.status)
+                if (finir)
+                    finir(false, nextcloudFolders.errorMessage)
             }
         }
 

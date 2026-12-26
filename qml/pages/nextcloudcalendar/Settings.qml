@@ -247,6 +247,15 @@ Page {
         editingAccount = false
     }
 
+    // The accounts changed: hand them to the model and ask for the events that
+    // go with them. A calendar page no longer fetches when it is shown
+    // (qml/helpers/DataSync.qml), so without this the user would edit an
+    // account and keep seeing the events of the previous one.
+    function applyAccounts() {
+        NextcloudCalendarModel.configureAccounts(expandedAccounts())
+        launchermodular.dataSync.now(launchermodular.dataSync.calendarKey)
+    }
+
     function saveAndList() {
         if (serverUrlField.text.trim().length === 0 || usernameField.text.trim().length === 0
                 || appPasswordField.text.length === 0) {
@@ -257,7 +266,7 @@ Page {
         storeFields()
         notifyAccounts()
         persist()
-        NextcloudCalendarModel.configureAccounts(expandedAccounts())
+        applyAccounts()
         // The account is valid: fold the edition back to the account list, the
         // calendars are then listed in the background.
         editingAccount = false
@@ -270,7 +279,7 @@ Page {
         storeFields()
         notifyAccounts()
         persist()
-        NextcloudCalendarModel.configureAccounts(expandedAccounts())
+        applyAccounts()
         NextcloudCalendarModel.lastError = ""
         statusText = i18n.tr("Loading the calendars…")
         statusIsError = false
@@ -328,7 +337,7 @@ Page {
                                   calendars: calendars }
         accounts = copy
         persist()
-        NextcloudCalendarModel.configureAccounts(expandedAccounts())
+        applyAccounts()
         statusText = calendars.length > 0
                 ? i18n.tr("%1 calendar(s) selected").arg(calendars.length)
                 : i18n.tr("No calendar selected")
@@ -358,7 +367,7 @@ Page {
         accounts = copy
         selectedAccount = Math.min(selectedAccount, accounts.length - 1)
         persist()
-        NextcloudCalendarModel.configureAccounts(expandedAccounts())
+        applyAccounts()
         loadFields()
         editingAccount = !hasConfiguredAccount()
         statusText = ""
@@ -889,7 +898,8 @@ Page {
                     anchors.horizontalCenter: parent.horizontalCenter
                     height: units.gu(4.5)
                     text: i18n.tr("Synchronise now")
-                    onClicked: NextcloudCalendarModel.refresh(60, 180)
+                    onClicked: launchermodular.dataSync.now(
+                                   launchermodular.dataSync.calendarKey)
                 }
 
                 Label {

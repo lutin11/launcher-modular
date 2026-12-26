@@ -26,6 +26,10 @@ QtObject {
     // does not see the launchermodular id of Main.qml, so the page owns the
     // persistence and sets/reads this property.
     property string cacheJson: ""
+    // Time of the snapshot above, read back from it. A page gives it to the
+    // refresh engine on registration, so restarting the launcher inside the
+    // refresh window does not query the server again.
+    property real cachedAt: 0
 
     // uid, etag, href, summary, description, location, start, end, allDay, account
     property ListModel events: ListModel {}
@@ -102,6 +106,12 @@ QtObject {
             var cache = JSON.parse(raw)
             if (cache.key !== cacheKey() || !cache.events)
                 return
+            // When the snapshot was taken: a page hands it to the refresh
+            // engine, which would otherwise treat every launch as a first run
+            // and fetch again. Absent from a snapshot written by an older
+            // release, which leaves the cache usable and the engine merely
+            // stricter (it fetches once).
+            cachedAt = cache.stamp > 0 ? cache.stamp : 0
             events.clear()
             for (var index = 0; index < cache.events.length; index++)
                 events.append(cache.events[index])
@@ -129,7 +139,7 @@ QtObject {
                 account: event.account
             })
         }
-        cacheJson = JSON.stringify({ key: cacheKey(), events: list })
+        cacheJson = JSON.stringify({ key: cacheKey(), stamp: Date.now(), events: list })
     }
 
     function setAccountHref(index, href, name) {
@@ -197,6 +207,34 @@ QtObject {
         syncAccount(0, daysBack, daysForward)
     }
 
+    // Callbacks waiting for the run in progress. The model holds one run at a
+    // time, whoever started it (a page, the events widget, the refresh engine),
+    // and only lowers "syncing" when it is over: whoever asked needs to know
+    // whether it succeeded, which "syncing" alone does not say.
+    property var finishers: []
+
+    // refresh(), plus "answer me when this run ends". A run already in progress
+    // absorbs the request instead of starting a second one, and an empty
+    // configuration answers at once: there is nothing to fetch, and a caller
+    // left waiting would hold up every other source of the engine.
+    function refreshWith(finir, daysBack, daysForward) {
+        if (finir)
+            finishers.push(finir)
+        if (accounts.length === 0) {
+            finishSync()
+            return
+        }
+        refresh(daysBack, daysForward)
+    }
+
+    // Releases everyone waiting, with what the run reported.
+    function finishSync() {
+        var waiting = finishers
+        finishers = []
+        for (var index = 0; index < waiting.length; index++)
+            waiting[index](lastError.length === 0, lastError)
+    }
+
     function syncAccount(index, daysBack, daysForward) {
         if (index >= accounts.length) {
             // A refresh that received no event because of a network/server
@@ -205,6 +243,7 @@ QtObject {
                 fill(collected)
             collected = []
             syncing = false
+            finishSync()
             return
         }
         var account = accounts[index]

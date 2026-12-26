@@ -114,8 +114,16 @@ Item {
         function retrieveFromCache(requestURL, id) {
             getPreviousResponses.query = [requestURL];
             if (getPreviousResponses.results.length > 0) {
-                for (let i in getPreviousResponses.documents) {
-                    const prvResponse = cachedReqDbInstance.getDoc(getPreviousResponses.documents[i]);
+                // The loop walks the same list the emptiness test used: the two
+                // u1db lists are not refreshed as one, and reading a document
+                // the store no longer holds (it is shared under one name, and a
+                // former build emptied it while cleaning) logged
+                // “u1db: Failed to get document [object Object]: No document”
+                // on every request.
+                for (let i in getPreviousResponses.results) {
+                    const prvResponse = cachedReqDbInstance.getDoc(getPreviousResponses.results[i]);
+                    if (!prvResponse)
+                        continue;
                     const age = Date.now() - prvResponse.timestamp;
                     const response = prvResponse.isResultJSON ? JSON.parse(prvResponse.response) : prvResponse.response;
 
@@ -140,12 +148,26 @@ Item {
         function cleanOldCachedDocs() {
             if (Connectivity.status == NetworkingStatus.Offline) return;
 
+            // A window of 0 means "nothing is fresh", not "throw everything
+            // away": the news page sets it to 0 for as long as a reload the
+            // user asked for is going out (qml/pages/Rss.qml), and this timer
+            // reads the same property. Wiping the store there deletes the
+            // responses that are being written, and the next read of a
+            // document the index still lists fails with
+            // “u1db: Failed to get document [object Object]: No document”.
+            if (cachingTimeMiliSec <= 0) return;
+
             getPreviousResponses.query = ["*"];
             if (DEBUG_MODE) console.log("CachedHttpRequest: Cleaning old documents...");
 
             getPreviousResponses.results.forEach(docId => {
                 const prvResponse = cachedReqDbInstance.getDoc(docId);
-                const age = prvResponse ? Date.now() - prvResponse.timestamp : 0;
+                // The index can still list a document another instance of this
+                // helper (the store is shared under one name) has just deleted:
+                // nothing to clean, and reading `.request` on it would only add
+                // an error to the log.
+                if (!prvResponse) return;
+                const age = Date.now() - prvResponse.timestamp;
 
                 if (age > cachingTimeMiliSec * 1.25) {
                     if (DEBUG_MODE) console.log("CachedHttpRequest: Removing stale document for:", prvResponse.request);

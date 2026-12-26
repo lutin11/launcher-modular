@@ -47,6 +47,65 @@ SettingsPage {
     // applications with an icon" is on. Same rule as Home.qml hasUsableIcon.
     property var pickerAppIndexes: []
 
+    // Periods offered for the data that comes from a server; 0 means "only when
+    // I ask" (docs/work/rafraichissement-periodique/). 60 minutes is the default
+    // declared in the Settings block of Main.qml; a stored value that is not
+    // proposed (an older release, an edited profile) falls back on it.
+    readonly property var refreshModel: [
+        { value: 15, name: i18n.tr("15 minutes") },
+        { value: 30, name: i18n.tr("30 minutes") },
+        { value: 60, name: i18n.tr("1 hour") },
+        { value: 180, name: i18n.tr("3 hours") },
+        { value: 360, name: i18n.tr("6 hours") },
+        { value: 0, name: i18n.tr("Never") }
+    ]
+    property int refreshIndex: 2
+
+    function refreshIndexOf(minutes) {
+        for (var index = 0; index < refreshModel.length; index++) {
+            if (refreshModel[index].value === minutes)
+                return index
+        }
+        return 2
+    }
+
+    // How long ago the launcher last heard from a server, in words.
+    function ago(ms) {
+        if (ms < 0)
+            return i18n.tr("never")
+        var minutes = Math.round(ms / 60000)
+        if (minutes < 1)
+            return i18n.tr("less than a minute ago")
+        if (minutes < 60)
+            return i18n.tr("%1 minutes ago").arg(minutes)
+        return i18n.tr("%1 hours ago").arg(Math.round(minutes / 60))
+    }
+
+    // What the refresh engine holds for the sources configured here, so that an
+    // old piece of data is explained instead of looked at with doubt. Read by
+    // function, never bound: the state of the engine is a map in a "var"
+    // property, which notifies no binding (AGENTS.md rule 4).
+    function refreshStatusText() {
+        var engine = launchermodular.dataSync
+        var sources = [
+            { key: engine.calendarKey, label: i18n.tr("Calendar") },
+            { key: engine.newsKey, label: i18n.tr("News") },
+            { key: engine.weatherKey, label: i18n.tr("Weather") }
+        ]
+        var lines = []
+        for (var index = 0; index < sources.length; index++) {
+            var failure = engine.error(sources[index].key)
+            var age = engine.age(sources[index].key)
+            if (failure.length === 0 && age < 0)
+                continue
+            lines.push(sources[index].label + ": "
+                       + (failure.length > 0 ? failure : ago(age)))
+        }
+        if (lines.length === 0)
+            return i18n.tr("Nothing has been fetched since the launcher started.")
+        return lines.join("\n")
+    }
+
     function hasUsableIconPath(iconPath) {
         return !!iconPath && iconPath.charAt(0) === "/"
                 && (iconPath.endsWith(".png") || iconPath.endsWith(".svg"))
@@ -1040,7 +1099,67 @@ SettingsPage {
         }
     }
 
+    // When the launcher asks a server by itself. One period for everything that
+    // comes from a server, chosen here rather than page by page, because the
+    // cost is the same for the device whichever page asked
+    // (docs/work/rafraichissement-periodique/).
+    SettingsSection {
+        title: i18n.tr("Remote data")
+        description: i18n.tr("Calendar, files, news and weather come from a server. "
+                             + "Turning to a page never asks for anything: this says "
+                             + "how often the launcher asks by itself.")
+
+        SettingsCard {
+            Column {
+                width: parent.width
+                spacing: units.gu(1)
+
+                Label {
+                    text: i18n.tr("Update at most every")
+                    color: "#FFFFFF"
+                    font.pixelSize: units.gu(1.4)
+                }
+
+                ListItemHeader.ItemSelector {
+                    id: refreshList
+
+                    width: parent.width
+                    model: pageSettingsHome.refreshModel
+                    selectedIndex: pageSettingsHome.refreshIndex
+                    activeFocusOnTab: true
+                    Accessible.name: i18n.tr("Update period")
+                    Accessible.description: i18n.tr("How often the launcher asks a server for new data by itself.")
+
+                    delegate: OptionSelectorDelegate {
+                        property var item: model.modelData ? model.modelData : model
+                        text: item.name
+                    }
+
+                    onSelectedIndexChanged: {
+                        pageSettingsHome.refreshIndex = selectedIndex
+                        launchermodular.settings.dataRefreshMinutes =
+                            pageSettingsHome.refreshModel[selectedIndex].value
+                        refreshStatus.text = pageSettingsHome.refreshStatusText()
+                    }
+                }
+
+                Label {
+                    id: refreshStatus
+
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    color: "#AEA79F"
+                    font.pixelSize: units.gu(1.3)
+                    text: pageSettingsHome.refreshStatusText()
+                }
+            }
+        }
+    }
+
     Component.onCompleted: {
+        pageSettingsHome.refreshIndex =
+            pageSettingsHome.refreshIndexOf(
+                launchermodular.settings.dataRefreshMinutes)
         AppHandler.permaFilter()
         AppHandler.permaFilter("NoDisplay", "^(?!true$).*$")
         if (Platform.isTouch) {

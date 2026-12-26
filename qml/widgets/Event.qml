@@ -193,11 +193,23 @@ Item {
                           href: launchermodular.settings.nextcloudCalendarHref || "", name: "" })
         }
         var list = expandAccounts(stored)
-        if (list.length > 0) {
+        if (list.length > 0)
             NextcloudCalendarModel.configureAccounts(list)
-            NextcloudCalendarModel.refresh(60, 180)
-        }
+        // The widget does not fetch on its own account: it claims the key the
+        // calendar pages share, so that the agenda shows something even when no
+        // calendar page has ever been opened.
+        launchermodular.dataSync.register(launchermodular.dataSync.calendarKey,
+                                          widgetEvent, widgetEvent.fetchEvents,
+                                          NextcloudCalendarModel.cachedAt)
     }
+
+    function fetchEvents(finir) {
+        NextcloudCalendarModel.refreshWith(finir, 60, 180)
+    }
+
+    Component.onDestruction:
+        launchermodular.dataSync.unregister(launchermodular.dataSync.calendarKey,
+                                            widgetEvent)
 
     Component.onCompleted: loadNextcloudAccounts()
 

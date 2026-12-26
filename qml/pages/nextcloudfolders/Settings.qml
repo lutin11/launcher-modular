@@ -82,6 +82,12 @@ Page {
             launchermodular.setNextcloudPassword(appPasswordField.text)
             launchermodular.settings.nextcloudBasePath = basePathField.text.length > 0 ? basePathField.text : "/"
         }
+        // A configuration the user just wrote has to show its result: the page
+        // no longer queries the server because it appeared (the engine decides),
+        // so the save says so. The key is the one the page holds, which is why
+        // the engine builds it rather than it being spelled out in two files.
+        if (pageUid.length > 0)
+            launchermodular.dataSync.now(launchermodular.dataSync.foldersKey(pageUid))
     }
 
     Component.onCompleted: loadConfig()

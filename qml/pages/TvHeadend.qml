@@ -29,7 +29,7 @@ Item {
     readonly property string headerTitle: i18n.tr("TVHeadend")
     readonly property var headerActions: [
         { icon: "reload", name: i18n.tr("Reload"), activeColor: "#E95420",
-          action: function() { tvheadend.load() } }
+          action: function() { launchermodular.dataSync.now(tvheadend.syncKey) } }
     ]
 
     property string serverUrl: ""
@@ -381,6 +381,10 @@ Item {
                     ? i18n.tr("Recording deleted")
                     : i18n.tr("Cannot delete the recording (HTTP %1).").arg(status)
             statusIsError = status < 200 || status >= 300
+            // Both answers of this block are a direct feedback of what the user
+            // just did, on the view they are looking at: they reload locally and
+            // immediately rather than through the engine, which may be busy with
+            // another source and would answer five seconds later.
             if (!statusIsError)
                 loadRecordings()
         })
@@ -438,8 +442,62 @@ Item {
         }
     }
 
-    Component.onCompleted: load()
-    onPageUidChanged: load()
+    // Scheduling contract (qml/helpers/DataSync.qml): the page used to load
+    // once at startup and never again, so a guide opened in the morning stayed
+    // there all day. "loading" ends when the answer arrived, which is where the
+    // engine is told about it. The key carries the uid, which only shows up
+    // after the page is created.
+    readonly property string syncKey: launchermodular.dataSync.tvHeadendKey(pageUid)
+    property string subscribedKey: ""
+    property var syncFinir: null
+
+    function finishSync() {
+        var finir = tvheadend.syncFinir
+        tvheadend.syncFinir = null
+        if (!finir)
+            return
+        finir(!tvheadend.statusIsError,
+              tvheadend.statusIsError ? tvheadend.statusText : "")
+    }
+
+    onLoadingChanged: {
+        if (!loading)
+            finishSync()
+    }
+
+    function subscribe() {
+        // Same reason as in NextcloudFolders.qml: the uid Main.qml injects
+        // arrives after the page is created, and a subscription made before
+        // that belongs to a key the final page does not hold.
+        if (tvheadend.pageUid.length === 0)
+            return
+        if (tvheadend.subscribedKey.length > 0
+                && tvheadend.subscribedKey !== tvheadend.syncKey)
+            launchermodular.dataSync.unregister(tvheadend.subscribedKey, tvheadend)
+        launchermodular.dataSync.register(tvheadend.syncKey, tvheadend,
+                                          function (finir) {
+                                              tvheadend.syncFinir = finir
+                                              if (!tvheadend.loading)
+                                                  tvheadend.finishSync()
+                                          }, 0)
+        tvheadend.subscribedKey = tvheadend.syncKey
+    }
+
+    Component.onCompleted: {
+        load()
+        subscribe()
+    }
+
+    Component.onDestruction:
+        launchermodular.dataSync.unregister(tvheadend.subscribedKey.length > 0
+                                            ? tvheadend.subscribedKey
+                                            : tvheadend.syncKey, tvheadend)
+    // The uid Main.qml injects arrives after the page is created, and the
+    // scheduling key carries it: the subscription moves with it.
+    onPageUidChanged: {
+        load()
+        subscribe()
+    }
     // « Save » in the page settings must apply without the refresh button:
     // setPageConfig bumps the revision (Main.qml) and the page re-reads its
     // configuration, like Kodi.qml does.

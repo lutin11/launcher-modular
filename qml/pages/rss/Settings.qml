@@ -1,7 +1,6 @@
 import QtQuick 2.12
 import QtQuick.Layouts 1.12
 import Lomiri.Components 1.3
-import Lomiri.Components.ListItems 1.3 as ListItemHeader
 import MySettings 1.0
 import NetworkHelper 1.0
 import "../../components"
@@ -23,26 +22,7 @@ SettingsPage {
 
     headerTitle: i18n.tr("News feeds settings")
 
-    // Values offered next to the "Auto refresh" switch. 15 minutes is the
-    // default declared in the Settings block of Main.qml; a stored value that
-    // is not proposed (an older release, an edited profile) falls back on it.
-    readonly property var refreshOptions: [
-        { value: 5, label: i18n.tr("5 minutes") },
-        { value: 15, label: i18n.tr("15 minutes") },
-        { value: 30, label: i18n.tr("30 minutes") },
-        { value: 60, label: i18n.tr("1 hour") }
-    ]
-    property int refreshOptionIndex: 1
-
-    Component.onCompleted: {
-        RssModel.dbInit()
-
-        var stored = launchermodular.settings.rssRefreshMinutes
-        var index = refreshOptions.findIndex(function(option) {
-            return option.value === stored
-        })
-        refreshOptionIndex = index === -1 ? 1 : index
-    }
+    Component.onCompleted: RssModel.dbInit()
 
     SettingsSection {
         title: i18n.tr("Feeds")
@@ -234,103 +214,6 @@ SettingsPage {
                                 launchermodular.settings.rssFeedChanged = true
                             }
                         }
-                    }
-                }
-            }
-        }
-    }
-
-    SettingsSection {
-        title: i18n.tr("Refresh")
-        description: i18n.tr("How the page gets new articles.")
-
-        SettingsCard {
-            RowLayout {
-                // gu(4.5) is the touch height; the two lines of text decide
-                // when they are longer than the switch.
-                width: parent.width
-                height: Math.max(units.gu(4.5), autoRefreshText.height)
-                spacing: units.gu(1)
-
-                Column {
-                    id: autoRefreshText
-
-                    Layout.fillWidth: true
-                    Layout.alignment: Qt.AlignVCenter
-                    spacing: 0
-
-                    Label {
-                        width: parent.width
-                        text: i18n.tr("Auto refresh")
-                        color: "#FFFFFF"
-                        wrapMode: Text.WordWrap
-                    }
-
-                    // The state is written, not only switched: the sentence says
-                    // what will happen, in the list of controls as well as on
-                    // the screen.
-                    Label {
-                        width: parent.width
-                        text: autoRefreshSwitch.checked
-                            ? i18n.tr("New articles are loaded on a timer.")
-                            : i18n.tr("Articles are loaded only when you reload the page.")
-                        color: "#AEA79F"
-                        font.pixelSize: units.gu(1.4)
-                        wrapMode: Text.WordWrap
-                    }
-                }
-
-                Switch {
-                    id: autoRefreshSwitch
-
-                    checked: launchermodular.settings.rssAutoRefresh
-                    Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
-                    Accessible.name: i18n.tr("Auto refresh")
-                    Accessible.description: i18n.tr("Loads new articles every so often. "
-                                                    + "When off, only the reload button of the "
-                                                    + "news feeds page fetches anything.")
-                    activeFocusOnTab: true
-
-                    onClicked: launchermodular.settings.rssAutoRefresh = checked
-                }
-            }
-
-            Column {
-                width: parent.width
-                spacing: units.gu(0.5)
-                // Dimmed and disabled, never hidden: the setting stays
-                // discoverable, and the reason is given next to it.
-                opacity: autoRefreshSwitch.checked ? 1.0 : 0.4
-
-                Label {
-                    width: parent.width
-                    text: i18n.tr("Every")
-                    color: autoRefreshSwitch.checked ? "#FFFFFF" : "#AEA79F"
-                    wrapMode: Text.WordWrap
-                }
-
-                ListItemHeader.ItemSelector {
-                    id: intervalSelector
-
-                    width: parent.width
-                    enabled: autoRefreshSwitch.checked
-                    model: rssSettings.refreshOptions
-                    selectedIndex: rssSettings.refreshOptionIndex
-                    Accessible.name: i18n.tr("Refresh interval")
-                    Accessible.description: intervalSelector.enabled
-                        ? i18n.tr("How often the news feeds page loads new articles.")
-                        : i18n.tr("Available when Auto refresh is on.")
-                    activeFocusOnTab: intervalSelector.enabled
-
-                    delegate: OptionSelectorDelegate {
-                        property var item: model.modelData ? model.modelData : model
-                        text: item.label
-                    }
-
-                    onSelectedIndexChanged: {
-                        rssSettings.refreshOptionIndex = selectedIndex
-                        launchermodular.settings.rssRefreshMinutes =
-                            rssSettings.refreshOptions[selectedIndex].value
                     }
                 }
             }

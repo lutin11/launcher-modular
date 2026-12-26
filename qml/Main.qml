@@ -19,6 +19,7 @@ import Terminalaccess 1.0
 import "components"
 import "helpers/PageRequirements.js" as PageRequirements
 import "helpers/UrlGuard.js" as UrlGuard
+import "helpers" as Helpers
 
 MainView {
     id: launchermodular
@@ -950,12 +951,6 @@ MainView {
         property bool widgetVisibleLastmessage: true
         property bool widgetVisibleEvent: true
         property int itemsToLoadPerChannel: 7
-        // News feeds: the page reloads its feeds on a timer while this switch
-        // is on (qml/pages/Rss.qml), and only when the reload button is
-        // pressed when it is off. The interval is configured next to the
-        // switch (qml/pages/rss/Settings.qml).
-        property bool rssAutoRefresh: true
-        property int rssRefreshMinutes: 15
         property var selectedCalendarIds: []
         property var selectedCalendarPageIds: []
 
@@ -976,6 +971,12 @@ MainView {
         // Last events fetched from Nextcloud, so a calendar page can display
         // its previous content while the network refresh runs.
         property string nextcloudCalendarCacheJson: ''
+        // Snapshot of the last Nextcloud folder that was listed, same idea as
+        // the calendar snapshot above: a files page rebuilt after a swipe, or
+        // after a restart, shows its folder at once and tells the refresh
+        // engine how old the copy is instead of sending a PROPFIND on every
+        // arrival. Written by qml/pages/NextcloudFolders.qml.
+        property string nextcloudFoldersCacheJson: ''
         // Written by the feed settings when a feed is added or removed, read
         // by the news feeds page, which reloads once and clears it.
         property bool rssFeedChanged: false
@@ -989,8 +990,23 @@ MainView {
         // Set when the Notes page is first set up, so the "Le Markdown" sample
         // note is created once and never recreated after the user deletes it.
         property bool launcher_notes_sample: false
+        // How often the launcher asks a server for new data at most (agenda
+        // Nextcloud, dossiers, actualites, meteo, guides TV): the engine is
+        // qml/helpers/DataSync.qml, the choice is on the home page settings
+        // (qml/pages/home/Settings.qml), and 0 means "never" - only the reload
+        // buttons of the pages then fetch anything. Showing a page never does.
+        property int dataRefreshMinutes: 60
 
     }//settings
+
+    // Scheduling of every server fetch, so that turning to a page cannot wait
+    // for a network round trip (docs/work/rafraichissement-periodique/).
+    readonly property var dataSync: dataRefresher
+    Helpers.DataSync {
+        id: dataRefresher
+
+        settings: launchermodular.settings
+    }
 
     Timer {
         id: clockUpdater

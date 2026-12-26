@@ -44,6 +44,68 @@ Item {
         onTriggered: weatherItem.weatherReady = true
     }
 
+    // Scheduling contract (qml/helpers/DataSync.qml). The stamp is "now" rather
+    // than 0 on purpose: the models load themselves a moment after the widget is
+    // built (the timer above), so the engine would only add a second request
+    // behind them. From there, the weather follows the period.
+    readonly property string syncKey: launchermodular.dataSync.weatherKey
+    property var syncFinir: null
+    property int pendingModels: 0
+    property int failedModels: 0
+
+    function fetchWeather(finir) {
+        if (!weatherItem.weatherConfigured) {
+            // No city or no key: nothing to ask, and nothing to retry.
+            finir(true, "")
+            return
+        }
+        weatherItem.syncFinir = finir
+        weatherItem.pendingModels = 2
+        weatherItem.failedModels = 0
+        modelWeather.reload()
+        modelWeatherNext.reload()
+    }
+
+    // One of the two models answered. The signal also fires for the load that
+    // starts when the widget is built: counting only begins when the engine
+    // asks, which is what the "pendingModels" guard is for.
+    function modelAnswered(failed) {
+        if (weatherItem.pendingModels === 0)
+            return
+        if (failed)
+            weatherItem.failedModels += 1
+        weatherItem.pendingModels -= 1
+        if (weatherItem.pendingModels > 0)
+            return
+        var finir = weatherItem.syncFinir
+        weatherItem.syncFinir = null
+        if (finir)
+            finir(weatherItem.failedModels === 0,
+                  weatherItem.failedModels > 0
+                  ? i18n.tr("The weather service did not answer") : "")
+    }
+
+    Component.onCompleted:
+        launchermodular.dataSync.register(weatherItem.syncKey, weatherItem,
+                                          weatherItem.fetchWeather, Date.now())
+
+    Component.onDestruction:
+        launchermodular.dataSync.unregister(weatherItem.syncKey, weatherItem)
+
+    Connections {
+        target: modelWeather
+
+        onStatusChanged:
+            weatherItem.modelAnswered(modelWeather.status === XmlListModel.Error)
+    }
+
+    Connections {
+        target: modelWeatherNext
+
+        onStatusChanged:
+            weatherItem.modelAnswered(modelWeatherNext.status === XmlListModel.Error)
+    }
+
     Rectangle {
         id: weather
         anchors.horizontalCenter: parent.horizontalCenter
@@ -67,13 +129,11 @@ Item {
             running:  if ( modelWeather.status == XmlListModel.Loading && configure.visible == false) { true;}else{ false;}
         }
 
-        Timer {
-            interval: 1200000; running: true; repeat: true
-            onTriggered: {
-              modelWeather.reload()
-            }
-        }
-
+        // Was a repeating timer of 20 minutes, running whether the widget was
+        // on screen or not. The weather now follows the period of every remote
+        // source (qml/helpers/DataSync.qml, settings.dataRefreshMinutes), and
+        // the first answer still comes from the models loading themselves when
+        // the widget is built.
         XmlListModel {
             id: modelWeather
             source: weatherItem.weatherReady && weatherItem.weatherConfigured
@@ -206,6 +266,15 @@ Item {
                         anchors.horizontalCenter: parent.horizontalCenter
 
                         text: {
+                            // OpenWeatherMap omits the whole <wind> element when
+                            // the air is calm, so the role can be missing; and
+                            // the steps below leave gaps (0.21 to 0.29 for
+                            // instance). Without an answer the binding returns
+                            // undefined, which Qt reports as
+                            // “Unable to assign [undefined] to QString”, and the
+                            // line stays empty anyway: no wind, no sentence.
+                            if (!(windspeed >= 0))
+                                return "";
                             if (launchermodular.settings.unitsFormat == "&units=imperial"){
                                 if (windspeed >= 0 && windspeed <= 0.2) {
                                     return i18n.tr("Calm")+" "+windspeed+" mph";
@@ -263,6 +332,7 @@ Item {
                                     return i18n.tr("Hurricane")+" "+windspeed+" km/h";
                                 }
                             }
+                            return ""
                         }
                     }
                     Text {

@@ -23,7 +23,7 @@ Item {
         { icon: "reload", name: i18n.tr("Reload"),
           action: function() {
               calendarPage.refreshDayModel()
-              NextcloudCalendarModel.refresh(60, 180)
+              launchermodular.dataSync.now(calendarPage.syncKey)
           } }
     ]
 
@@ -101,18 +101,38 @@ Item {
         i18n.tr("Fri"), i18n.tr("Sat"), i18n.tr("Sun")
     ]
 
+    // Scheduling contract (qml/helpers/DataSync.qml): every calendar page reads
+    // the same shared model, so they share one key, and the page owns the
+    // subscription because the model is a singleton and cannot see the engine.
+    readonly property string syncKey: launchermodular.dataSync.calendarKey
+
+    function fetchEvents(finir) {
+        // The model answers when its run ends, and merges a request that comes
+        // while one is already going.
+        NextcloudCalendarModel.refreshWith(finir, 60, 180)
+    }
+
     Component.onCompleted: {
         loadAccounts()
         refreshDayModel()
         rebuildWeekModels()
-        NextcloudCalendarModel.refresh(60, 180)
+        // The events come from the engine, not from this page: turning to a
+        // calendar page must not query the server. The stamp of the snapshot
+        // keeps a restart inside the refresh window silent.
+        launchermodular.dataSync.register(calendarPage.syncKey, calendarPage,
+                                          calendarPage.fetchEvents,
+                                          NextcloudCalendarModel.cachedAt)
     }
 
+    Component.onDestruction:
+        launchermodular.dataSync.unregister(calendarPage.syncKey, calendarPage)
+
+    // Showing the page reads what is known (settings, then the snapshot of the
+    // last successful fetch); it does not fetch. What a fetch would add is not
+    // worth a round trip on a gesture made twenty times a day.
     onVisibleChanged: {
-        if (visible) {
+        if (visible)
             loadAccounts()
-            NextcloudCalendarModel.refresh(60, 180)
-        }
     }
 
     function pageConfig() {
@@ -606,7 +626,9 @@ Item {
                 return
             }
             if (eventDialogObject) PopupUtils.close(eventDialogObject)
-            NextcloudCalendarModel.refresh(60, 180)
+            // The change was just made on the server: ask for it now, through
+            // the engine so the refresh window starts here.
+            launchermodular.dataSync.now(calendarPage.syncKey)
         }
         if (editingIndex >= 0)
             NextcloudCalendarModel.updateEvent(editingIndex, fields, done)
@@ -1476,7 +1498,7 @@ Item {
                         }
                         PopupUtils.close(confirmDeleteItem)
                         if (eventDialogObject) PopupUtils.close(eventDialogObject)
-                        NextcloudCalendarModel.refresh(60, 180)
+                        launchermodular.dataSync.now(calendarPage.syncKey)
                     })
                 }
             }

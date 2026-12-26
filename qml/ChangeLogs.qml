@@ -363,7 +363,12 @@ Page {
                             Row {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 spacing: units.gu(1)
-                                verticalAlignment: Row.AlignVCenter
+                                // No verticalAlignment: a Row has no such
+                                // property (Qt logs
+                                // “Cannot assign to non-existent property
+                                // ‘verticalAlignment’”, which is what this line
+                                // used to be), and its children are laid out on
+                                // one line of the Row's own height.
 
                                 LomiriShape {
                                     id: thumbupLeft
