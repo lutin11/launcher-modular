@@ -7,8 +7,10 @@ import Lomiri.Components.ListItems 1.3 as ListItemHeader
 import Lomiri.Components.Themes 1.3
 import QtQuick.Layouts 1.12
 import SecureStore 1.0
+import NetworkHelper 1.0
 import "../../components"
 import "../../helpers/UrlGuard.js" as UrlGuard
+import "../../helpers/HttpAuth.js" as HttpAuth
 
 // Settings of one "Nextcloud folders" page.
 //
@@ -92,9 +94,34 @@ Page {
 
     Component.onCompleted: loadConfig()
 
+    // Callbacks of the NetworkHelper requests, by tag (same pattern as the
+    // folder page and qml/pages/notes/NextcloudNotes.qml). The tag is
+    // prefixed per instance so this test cannot collide with a request the
+    // folder page or another settings page has in flight.
+    property var callbacks: ({})
+    property int requestCounter: 0
+    property string instanceTag: Math.random().toString(36).substring(2, 8)
+
+    // Written in the "onSignal:" style, not "function onSignal()": the
+    // inline syntax exists only from Qt 5.15 and connects silently with no
+    // effect under Qt 5.12 (ubuntu-sdk-20.04). The connection is a child of
+    // this page: popped, it dies with it, and a test still in flight stops
+    // there instead of writing through a destroyed id (the Qt 5.12 crash
+    // "Value is null and could not be converted to an object" the old
+    // XMLHttpRequest guard was there for).
+    property var network: Connections {
+        target: NetworkHelper
+        onRequestFinished: {
+            var callback = pageSettingsNextcloudFolders.callbacks[tag]
+            if (callback) {
+                delete pageSettingsNextcloudFolders.callbacks[tag]
+                callback(status, body)
+            }
+        }
+    }
+
     function davUrl() {
-        var base = serverUrlField.text.replace(/\/+$/, "")
-        return base + "/remote.php/dav/files/" + encodeURIComponent(usernameField.text) + "/"
+        return HttpAuth.davUrl(serverUrlField.text, usernameField.text, "/")
     }
 
     function testConnexion() {
@@ -102,41 +129,44 @@ Page {
         testSucced = ""
         errorMessage = ""
 
-        var xhr = new XMLHttpRequest()
-        xhr.open("PROPFIND", davUrl())
-        xhr.setRequestHeader("Depth", "1")
-        xhr.setRequestHeader("Content-Type", "application/xml; charset=utf-8")
-        xhr.setRequestHeader("Authorization", "Basic " + Qt.btoa(usernameField.text + ":" + appPasswordField.text))
-
-        xhr.onreadystatechange = function() {
-            if (xhr.readyState !== XMLHttpRequest.DONE) return
-            // The settings page is pushed on the pageStack and destroyed on
-            // pop: a test still in flight when the user leaves must stop here
-            // (Qt 5.12: "TypeError: Value is null and could not be converted
-            // to an object" writing through a destroyed id).
-            if (!pageSettingsNextcloudFolders) return
-            pageSettingsNextcloudFolders.loading = false
-
-            if (xhr.status === 207) {
-                pageSettingsNextcloudFolders.testSucced = i18n.tr("Success !")
-            } else if (xhr.status === 401) {
-                pageSettingsNextcloudFolders.errorMessage = i18n.tr("Authentication failed. Check username/app password.")
-            } else if (xhr.status === 0) {
-                pageSettingsNextcloudFolders.errorMessage = i18n.tr("Network error. Check server URL and connectivity.")
-            } else {
-                pageSettingsNextcloudFolders.errorMessage = i18n.tr("Error %1 while loading folder.").arg(xhr.status)
-            }
-            if (pageSettingsNextcloudFolders.errorMessage !== "") {
-                pageSettingsNextcloudFolders.testSucced = i18n.tr("Failed")
-                if (DEBUG_MODE) console.log(pageSettingsNextcloudFolders.errorMessage)
-            }
-        }
-
         var body = '<?xml version="1.0" encoding="utf-8" ?>' +
             '<d:propfind xmlns:d="DAV:">' +
             '<d:prop><d:resourcetype/><d:displayname/></d:prop>' +
             '</d:propfind>'
-        xhr.send(body)
+        // PROPFIND through NetworkHelper instead of XMLHttpRequest: bounded
+        // by the plugin's 30 s deadline, and an unreachable server or a
+        // timeout comes back as status 0. The plugin keeps the Basic header
+        // off the wire and answers the server's challenge with it (see
+        // plugins/NetworkHelper/networkhelper.cpp).
+        pageSettingsNextcloudFolders.requestCounter++
+        var tag = "nextcloud-folders-settings-" + pageSettingsNextcloudFolders.instanceTag
+                + ":PROPFIND:" + pageSettingsNextcloudFolders.requestCounter
+        pageSettingsNextcloudFolders.callbacks[tag] = function(status, text) {
+            pageSettingsNextcloudFolders.loading = false
+
+            if (status === 207 && text && text.indexOf("response") !== -1) {
+                pageSettingsNextcloudFolders.testSucced = i18n.tr("Success !")
+            } else if (status === 207) {
+                // 207 with no body, or one that is not a WebDAV multistatus:
+                // the server answered, but not with something readable.
+                pageSettingsNextcloudFolders.errorMessage = i18n.tr("The server sent an unreadable answer.")
+            } else if (status === 401) {
+                pageSettingsNextcloudFolders.errorMessage = i18n.tr("Authentication failed. Check username/app password.")
+            } else if (status === 0) {
+                pageSettingsNextcloudFolders.errorMessage = i18n.tr("Network error. Check server URL and connectivity.")
+            } else {
+                pageSettingsNextcloudFolders.errorMessage = i18n.tr("Error %1 while loading folder.").arg(status)
+            }
+            if (pageSettingsNextcloudFolders.errorMessage !== "") {
+                pageSettingsNextcloudFolders.testSucced = i18n.tr("Failed")
+                // Only the message is logged, never the credentials the
+                // test was sent with (AGENTS.md, known sensitive points).
+                if (DEBUG_MODE) console.log(pageSettingsNextcloudFolders.errorMessage)
+            }
+        }
+        NetworkHelper.sendRequest(tag, "PROPFIND", pageSettingsNextcloudFolders.davUrl(), body,
+                                  HttpAuth.authLine(usernameField.text, appPasswordField.text)
+                                  + "\nDepth: 1\nContent-Type: application/xml; charset=utf-8")
     }
 
     header: PageHeader {

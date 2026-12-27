@@ -5,7 +5,9 @@ import Lomiri.Content 1.3
 import MySettings 1.0
 import Lomiri.DownloadManager 1.2
 import Terminalaccess 1.0
+import NetworkHelper 1.0
 import "../components"
+import "../helpers/HttpAuth.js" as HttpAuth
 
 Item {
     id: nextcloudFolders
@@ -321,9 +323,7 @@ Item {
      * /remote.php/dav/files/<username>/<chemin>
      */
     function davUrl(path) {
-        var base = accountUrl.replace(/\/+$/, "")
-        var cleanPath = path.split("/").map(encodeURIComponent).join("/")
-        return base + "/remote.php/dav/files/" + encodeURIComponent(accountUser) + cleanPath
+        return HttpAuth.davUrl(accountUrl, accountUser, path)
     }
 
     function decodeXmlEntities(s) {
@@ -335,8 +335,7 @@ Item {
     }
 
     function expectedSelfPath(path) {
-        var cleanPath = path.split("/").map(encodeURIComponent).join("/")
-        return "/remote.php/dav/files/" + encodeURIComponent(accountUser) + cleanPath
+        return HttpAuth.davPath(accountUser, path)
     }
 
     /**
@@ -390,6 +389,52 @@ Item {
         return entries
     }
 
+    // Callbacks of the NetworkHelper requests, by tag: the pattern of the
+    // two other Nextcloud callers of the plugin (qml/pages/notes/
+    // NextcloudNotes.qml, qml/pages/nextcloudcalendar/
+    // NextcloudCalendarModel.qml). The tag is prefixed per instance:
+    // NetworkHelper is shared with the RSS, Kodi and CalDAV code, and two
+    // "Nextcloud folders" pages must not collide either.
+    property var callbacks: ({})
+    property int requestCounter: 0
+    property string instanceTag: Math.random().toString(36).substring(2, 8)
+
+    // Written in the "onSignal:" style, not "function onSignal()": the
+    // inline syntax exists only from Qt 5.15 and connects silently with no
+    // effect under Qt 5.12 (ubuntu-sdk-20.04). The connection dies with the
+    // page, so a reply landing after the pager destroyed it finds no
+    // callback and stops there — the guard the XMLHttpRequest callback
+    // needed ("Value is null and could not be converted to an object",
+    // Qt 5.12) is not needed anymore.
+    property var network: Connections {
+        target: NetworkHelper
+        onRequestFinished: {
+            var callback = nextcloudFolders.callbacks[tag]
+            if (callback) {
+                delete nextcloudFolders.callbacks[tag]
+                callback(status, body)
+            }
+        }
+    }
+
+    // One WebDAV request through NetworkHelper instead of XMLHttpRequest:
+    // the verb is sent as is (sendCustomRequest), the answer is bounded by
+    // the plugin's 30 s deadline and its 8 MB body cap, and a network
+    // failure or a timeout comes back as status 0. The Basic header is kept
+    // off the wire by the plugin and used to answer the server's challenge
+    // (plugins/NetworkHelper/networkhelper.cpp).
+    function request(method, url, body, extraHeaders, callback) {
+        nextcloudFolders.requestCounter++
+        var tag = "nextcloud-folders-" + nextcloudFolders.instanceTag
+                + ":" + method + ":" + nextcloudFolders.requestCounter
+        nextcloudFolders.callbacks[tag] = callback
+        var headers = HttpAuth.authLine(nextcloudFolders.accountUser,
+                                         nextcloudFolders.accountPassword)
+        if (extraHeaders)
+            headers += "\n" + extraHeaders
+        NetworkHelper.sendRequest(tag, method, url, body ? body : "", headers)
+    }
+
     // "finir" is the optional answer the refresh engine waits for; a plain call
     // (navigating into a folder) passes none.
     function fetchFolder(path, finir) {
@@ -399,27 +444,16 @@ Item {
         // kept showing "Network error" over a folder that loaded fine later.
         nextcloudFolders.errorMessage = ""
 
-        var xhr = new XMLHttpRequest()
-        xhr.open("PROPFIND", davUrl(path))
-        xhr.setRequestHeader("Depth", "1")
-        xhr.setRequestHeader("Content-Type", "application/xml; charset=utf-8")
-        xhr.setRequestHeader("Authorization", "Basic " + Qt.btoa(accountUser + ":" + accountPassword))
-
-        xhr.onreadystatechange = function() {
-            if (xhr.readyState !== XMLHttpRequest.DONE) return
-            // Root properties are addressed through the id inside this
-            // callback: an unqualified write can land on the read-only QML
-            // global object ("Invalid write to global property", seen in
-            // the field at this line).
-            // The id itself is null once the page has been destroyed, which
-            // the pager does to pages that are no longer neighbours: a reply
-            // landing after that belongs to nobody (Qt 5.12 report: "Value
-            // is null and could not be converted to an object").
-            if (!nextcloudFolders) return
+        var body = '<?xml version="1.0" encoding="utf-8" ?>' +
+                   '<d:propfind xmlns:d="DAV:">' +
+                   '<d:prop><d:resourcetype/><d:displayname/><d:getlastmodified/></d:prop>' +
+                   '</d:propfind>'
+        nextcloudFolders.request("PROPFIND", nextcloudFolders.davUrl(path), body,
+                                 "Depth: 1\nContent-Type: application/xml; charset=utf-8",
+                                 function(status, text) {
             nextcloudFolders.loading = false
-
-            if (xhr.status === 207) {
-                var entries = parseWebDavEntries(xhr.responseText, path)
+            if (status === 207 && text && text.indexOf("response") !== -1) {
+                var entries = nextcloudFolders.parseWebDavEntries(text, path)
                 folderModel.clear()
                 for (var i = 0; i < entries.length; i++) {
                     folderModel.append(entries[i])
@@ -428,26 +462,29 @@ Item {
                 nextcloudFolders.persistCache(path, entries)
                 if (finir)
                     finir(true, "")
-            } else if (xhr.status === 401) {
+            } else if (status === 207) {
+                // A 207 with no body, or one that is not a WebDAV
+                // multistatus: not an empty folder — an incoherent server.
+                // Saying so beats showing "this folder is empty" forever.
+                nextcloudFolders.errorMessage = i18n.tr("The server sent an unreadable answer.")
+                if (finir)
+                    finir(false, nextcloudFolders.errorMessage)
+            } else if (status === 401) {
                 nextcloudFolders.errorMessage = i18n.tr("Authentication failed. Check username/app password.")
                 if (finir)
                     finir(false, nextcloudFolders.errorMessage)
-            } else if (xhr.status === 0) {
+            } else if (status === 0) {
+                // Unreachable server, bad URL, or the plugin's 30 s deadline:
+                // one visible failure for the user, whatever the cause.
                 nextcloudFolders.errorMessage = i18n.tr("Network error. Check server URL and connectivity.")
                 if (finir)
                     finir(false, nextcloudFolders.errorMessage)
             } else {
-                nextcloudFolders.errorMessage = i18n.tr("Error %1 while loading folder.").arg(xhr.status)
+                nextcloudFolders.errorMessage = i18n.tr("Error %1 while loading folder.").arg(status)
                 if (finir)
                     finir(false, nextcloudFolders.errorMessage)
             }
-        }
-
-        var body = '<?xml version="1.0" encoding="utf-8" ?>' +
-                   '<d:propfind xmlns:d="DAV:">' +
-                   '<d:prop><d:resourcetype/><d:displayname/><d:getlastmodified/></d:prop>' +
-                   '</d:propfind>'
-        xhr.send(body)
+        })
     }
 
     function openFolder(path) {
@@ -529,10 +566,21 @@ Item {
         }
         loading = true
         var file = queue[index]
+        // This one stays on XMLHttpRequest on purpose, unlike the listing:
+        // NetworkHelper.sendRequest hands the body back as a UTF-8 QString
+        // (plugins/NetworkHelper/networkhelper.cpp:113), which rewrites
+        // every byte a binary file holds that is not valid UTF-8, and its
+        // 8 MB body cap would refuse the larger files this page downloads.
+        // A binary download needs the "arraybuffer" response the QML xhr
+        // provides. What the two ways now share is the auth header (HttpAuth).
+        // Known limit of this remaining xhr: no bounded deadline, unlike
+        // NetworkHelper — to fold it too, the plugin would need a binary
+        // mode (out of this task's scope, reported).
         var xhr = new XMLHttpRequest()
         xhr.open("GET", davUrl(file.path))
         xhr.responseType = "arraybuffer"
-        xhr.setRequestHeader("Authorization", "Basic " + Qt.btoa(accountUser + ":" + accountPassword))
+        xhr.setRequestHeader("Authorization",
+                             HttpAuth.basicAuthHeader(accountUser, accountPassword))
 
         xhr.onreadystatechange = function() {
             if (xhr.readyState !== XMLHttpRequest.DONE) return
