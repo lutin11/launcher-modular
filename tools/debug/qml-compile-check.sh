@@ -19,7 +19,14 @@ set -e
 
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 BUILD="$REPO/build/x86_64-linux-gnu/app/install"
-IMAGE=clickable/amd64-ut24.04-1.x-amd64
+# Which image resolves the imports. The two maintained frameworks ship
+# different Qt versions (5.12.8 on ubuntu-sdk-20.04, 5.15.13 on
+# ubuntu-touch-24.04-1.x), and a module can exist on one and not the other -
+# which is the whole point of running the probe twice. So the image is
+# selectable, and the build tree has to come from the same framework:
+#   CLICKABLE_FRAMEWORK=ubuntu-sdk-20.04 clickable build
+#   QML_PROBE_IMAGE=clickable/amd64-20.04-amd64 sh tools/debug/qml-compile-check.sh
+IMAGE=${QML_PROBE_IMAGE:-clickable/amd64-ut24.04-1.x-amd64}
 # Files per container. One container for the whole tree looks cheaper but is
 # not: a page which blocks while loading (a worker, a model, a request started
 # by its Component) then hides which file it was, and the batch never ends.

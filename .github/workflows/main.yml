@@ -28,3 +28,58 @@ jobs:
           name: Launcher-modular_${{ matrix.framework }}_${{ matrix.arch }}
           path: build/*/app/*.click
           if-no-files-found: error
+
+  # Compiling is not testing. A green build job proves neither that the QML
+  # modules the app imports exist at runtime, nor that the helpers behave: the
+  # QML imports are resolved at runtime only, and nothing else runs the tests
+  # the repository already has. This job runs the three devices built here, on
+  # both maintained frameworks.
+  #
+  # amd64 only on purpose: these devices check behaviour, not code generation,
+  # and the build job above already compiles arm64 and armhf.
+  verify:
+    name: Verify (${{ matrix.framework }})
+    strategy:
+      # Both frameworks are maintained, so a failure on the older one is a real
+      # result to read, not something to stop the other job for.
+      fail-fast: false
+      matrix:
+        include:
+          # The image has to match the framework: Qt 5.15.13 on
+          # ubuntu-touch-24.04-1.x, Qt 5.12.8 on ubuntu-sdk-20.04, and a module
+          # can exist on one and not the other.
+          - framework: ubuntu-touch-24.04-1.x
+            image: clickable/amd64-ut24.04-1.x-amd64
+          - framework: ubuntu-sdk-20.04
+            image: clickable/amd64-20.04-amd64
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install clickable
+        run: python3 -m pip install clickable-ut --upgrade
+
+      # 1. Pure JavaScript used by the QML at runtime (UrlGuard, CachePolicy,
+      # CalDav, Duration, HttpAuth). No Docker, no build tree: the cheapest
+      # device, so it runs first.
+      - name: JavaScript tests of the runtime helpers
+        run: node tools/tests/run.mjs
+
+      - name: Build the app tree (the QML probe reads what this installed)
+        run: CLICKABLE_FRAMEWORK=${{ matrix.framework }} clickable build --libs --app --arch amd64
+
+      # 2. The only device that resolves the app's QML imports before a device:
+      # it compiles every file of the installed tree inside the image of the
+      # framework being verified. Reads build/x86_64-linux-gnu/app/install, so
+      # it has to follow a build of the same framework, on amd64.
+      - name: Compile every QML file with the app's imports resolved
+        run: QML_PROBE_IMAGE=${{ matrix.image }} sh tools/debug/qml-compile-check.sh
+
+      # 3. The C++ helper suites, against the Qt of the framework (the script
+      # prints the version it ran with). clickable run expects a terminal;
+      # script -qec gives it a pty, which is how the suite is run by hand too.
+      - name: C++ QtTest suites (XmltvHelper)
+        run: script -qec "CLICKABLE_FRAMEWORK=${{ matrix.framework }} clickable run tests/run.sh" /dev/null
