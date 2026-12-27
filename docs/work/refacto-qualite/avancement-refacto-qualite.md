@@ -350,3 +350,182 @@ l'interopérabilité desktop pour un gain purement esthétique.
 Ce qui reste une hypothèse, faute d'appareil : la **taille réelle** du profil,
 des blobs et du cache. Tâche 5bis.2, et aucune décision de seuil ne la
 précède.
+
+### 27 décembre (fin de journée) — deux lots d'agents intégrés, un défaut
+fonctionnel trouvé sous le nez de tout le monde
+
+Deux lots menés en parallèle par des agents, avec liste fermée de fichiers, sans
+Git ni Docker (méthode §13.2 du design) : **durcissement du cache HTTP** et
+**pliage des `XMLHttpRequest` bruts de Nextcloud folders** (tâche 3.8.a). Le
+lot « lumière » avait été rendu plus tôt dans la journée : minuteurs des guides
+TV conditionnés à `visible`, boutons « Reload » désactivés pendant un
+chargement, et lightbox de `Picture.qml` rendue asynchrone avec
+`sourceSize` à la résolution réelle de l'écran.
+
+**Le défaut : sur les deux pages TV, « Reload » ne rechargeait rien.** Le
+handler d'abonnement au moteur faisait `syncFinir = finir; if (!loading)
+finishSync()`. Autrement dit : quand aucune requête n'était déjà en vol — le cas
+normal — il **clôturait la course sans rien demander**, et `done()` enregistrait
+`attempt: Date.now()`. Trois conséquences, toutes silencieuses : le bouton ne
+téléchargeait pas, la passe périodique non plus, et le moteur croyait à un
+succès, donc attendait une période entière avant de réessayer. Corrigé sur
+`TvGuide.qml` et `TvHeadend.qml` (tâche 3.7bis) : le handler appelle
+désormais `load()`, **adopte** une passe déjà en vol au lieu d'en lancer une
+seconde, et répond lui-même quand rien n'est configuré (sinon la file attend le
+watchdog). Les cinq autres abonnés (`Rss`, `NextcloudFolders`, `Weather`,
+`Event`, `NextcloudCalendar`) ont été relus un par un : eux appellent bien leur
+chargement.
+
+**Deux défauts trouvés dans le travail des agents** (preuve que le §13.2 est
+utile) :
+
+- l'en-tête d'authentification était passé **sans son nom de champ** :
+  `basicAuthHeader()` renvoie `"Basic …"`, que `NetworkHelper` découpe en lignes
+  `Nom: valeur` et **jette** faute de deux-points. La demande partait
+  **anonymement**, Nextcloud répondait 401, et rien ne disait que l'en-tête
+  n'avait jamais été envoyé. Corrigé par `HttpAuth.authLine()`, avec un test de
+  non-régression qui **rejoue le parseur du plugin** et vérifie que le nom
+  survit. Le GET binaire garde `basicAuthHeader()`, lui, parce que
+  `setRequestHeader` attend une valeur sans nom : les deux formes sont
+  maintenant expliquées sur place ;
+- le garde anti-doublon proposé sur les pages TV laissait une course du moteur
+  **sans réponse** ; c'est l'adoption de la passe en vol qui remplace ça.
+
+Et un défaut **dans ma propre première correction** : elle lançait `load()` sans
+regarder si `Component.onCompleted` avait déjà démarré le téléchargement — soit
+un second guide de plusieurs centaines de mégaoctets en mémoire, exactement ce
+que le chantier cherche à éviter. Corrige dans la foulée.
+
+### Vérifications réellement exécutées (et ce que vaut chacune)
+
+| Dispositif | Résultat | Portée réelle |
+|---|---|---|
+| `node tools/tests/run.mjs` | **61/61** | 19 tests `CachePolicy` + 14 `HttpAuth` (dont les deux nouveaux de non-régression) + 28 préexistants. Hôte, pas de Docker |
+| `clickable build` `ubuntu-touch-24.04-1.x` | exit 0 | Compile, amd64. Ne dit rien du comportement |
+| `clickable build` `ubuntu-sdk-20.04` | exit 0 | Idem, Qt 5.12.8 |
+| `qml-compile-check.sh` sur 24.04 | **87 fichiers compilent, 0 erreur**, 3 hors portée (`pragma Singleton`) | Imports de l'app résolus : c'est le seul dispositif qui attrape un module QML manquant avant l'appareil |
+| `qml-compile-check.sh` sur 20.04 | **0 erreur** | Même sonde, `QML_PROBE_IMAGE=clickable/amd64-20.04-amd64` — la valeur pour la cible basse est désormais mesurée, pas supposée |
+| `tests/run.sh` (QtTest C++) | **2/2 sur les deux frameworks**, d'après les logs `v_qttest_*.log` | Exécuté **avant** la correction de `tests/run.sh` ci-dessous |
+| Embarquement des nouveaux `.js` | `CachePolicy.js` et `HttpAuth.js` présents dans `build/x86_64-linux-gnu/app/install/qml/helpers/` | Le `install(DIRECTORY qml …)` de `CMakeLists.txt` les prend ; l'appareil reste à confirmer |
+
+**Un faux vert dans mon propre outil de compte rendu** : le script qui récapitulait
+les lots affichait `0 PASS, 0 FAIL` pour les suites QtTest alors que `exit=0`.
+`ctest` écrit « Passed », pas « PASS » : le compteur était faux, pas les tests.
+Lu dans le log, `1/2` et `2/2` sont bien passés sur les deux cibles. Retenue :
+**un code de sortie ne prouve pas ce qu'un compteur annonce** — relire la ligne
+de résultat.
+
+### `tests/run.sh` corrigé, et son statut exact
+
+`BUILD` portait le suffixe `$(basename "$CLICKABLE_FRAMEWORK" || echo local)` :
+Clickable n'exporte pas cette variable dans le conteneur, `basename ""` **réussit
+en renvoyant vide**, et le repli `|| echo local` ne se déclenche jamais. Les deux
+cibles écrivaient donc dans `/tmp/xmltvhelper-tests-`, le même répertoire. Sans
+conséquence mesurée (les deux logs montrent une compilation complète : le
+système de fichiers du conteneur est éphémère), mais le piège est réel hors
+conteneur. Corrigé : suffixe `${CLICKABLE_FRAMEWORK:-local}`, plus une ligne qui
+affiche le framework et `qmake -query QT_VERSION`.
+
+**Corrige en deux temps, et le second temps est le bon.** La première version du
+correctif (`${CLICKABLE_FRAMEWORK:-local}`) **n'atteignait pas son but** :
+Clickable n'exporte pas cette variable dans le conteneur, donc les deux cibles
+écrivaient toujours dans `…-tests-local`. La ligne que le script imprime pour le
+dire l'a montré (`framework=non renseigné`). Le répertoire porte maintenant la
+**version de Qt**, lue dans l'outil même de la chaîne (`qmake -query
+QT_VERSION`) : elle est juste sur l'hôte et dans le conteneur.
+
+Exécuté sur les deux frameworks après cette seconde version :
+
+```
+Tests XmltvHelper - Qt=5.15.13   Répertoire: /tmp/xmltvhelper-tests-qt5.15.13   2/2 Passed
+Tests XmltvHelper - Qt=5.12.8    Répertoire: /tmp/xmltvhelper-tests-qt5.12.8    2/2 Passed
+```
+
+C'est la première fois que le dépôt **prouve** quelle version de Qt a exécuté ses
+suites : avant cette ligne, un vert ne le disait pas.
+
+### CI : job `verify` rédigé (D4), pas encore exécuté
+
+`.github/workflows/main.yml` reçoit un second job, `build` restant inchangé (les
+six combinaisons arch × framework et `Upload Artifacts` sont intacts). `verify`
+tourne sur les deux frameworks en `fail-fast: false`, amd64 seulement — arm64 et
+armhf sont déjà compilés par `build` — et dans l'ordre : `node tools/tests/run.mjs`,
+`clickable build --libs --app --arch amd64`, `qml-compile-check.sh` avec
+`QML_PROBE_IMAGE` de la cible, `tests/run.sh` sous `script -qec`. La sonde a été
+rendue configurable (`IMAGE=${QML_PROBE_IMAGE:-…}`) pour que l'on puisse
+résoudre les imports avec le Qt de la cible vérifiée.
+Vérifié : YAML parse par `yaml.safe_load`, les deux jobs et leurs étapes sont
+bien structurés. **Non vérifié : le job n'a jamais tourné sur GitHub Actions**
+(image 20.04 trouvable par le runner, présence de `script`, durée de la sonde
+dans le délai d'un runner).
+
+**Durées mesurées le 27 décembre**, dans le même ordre, sur les deux cibles —
+elles répondent à la question du délai :
+
+| Étape | Durée |
+|---|---|
+| `node tools/tests/run.mjs` | **1 s** |
+| `clickable build` | **19 s** et **16 s** — mais **incrémenteaux** : un premier build d'un runner vierge est payant, c'est lui qu'il faudra lire dans le premier run |
+| `qml-compile-check.sh` (90 fichiers, 9 conteneurs) | **5 s** |
+| `tests/run.sh` | **6 s** |
+
+Le coût du job `verify` est donc celui d'un build de plus par framework, pas de
+la sonde. **Ce qui reste inconnu** : l'image de la cible 20.04 est-elle trouvable
+par le runner, et `script` est-il présent. `AGENTS.md` continue donc d'affirmer
+que la CI ne lance pas ces dispositifs ; on ne corrigera cette phrase qu'avec un
+job vert.
+
+### Autre geste de la journée, à ne pas perdre
+
+`clickable build` réécrit les 64 fichiers de `po/` (date du POT et numéros de
+ligne des références). Ils ont été **restaures** (`git checkout -- po/`) : ces
+fichiers appartiennent à Weblate (`AGENTS.md`, règle 10). Le geste est à refaire
+après chaque build avant un commit.
+
+### Trois dérives documentaires créées par les lots, corrigées à la source
+
+Un lot qui change un contrat rend faux l'endroit où ce contrat était écrit.
+Relu et repris :
+
+- `docs/ARCHITECTURE.md` (§ moteur de rafraîchissement, ligne « Copie locale
+  HTTP ») décrivait la **mise à 0 de la fenêtre** pendant la boucle de la page
+  Flux : remplacé par `bypassCache` par requête, avec le plafond de 4 Mio et la
+  référence à `CachePolicy.js` ;
+- même tableau, « Ce qu'il ne fait pas » affirmait que les minuteurs « maintenant »
+  des deux guides « tournent sans condition de visibilité » : c'est l'inverse
+  depuis le lot lumière, et les lignes de code citées (`TvGuide.qml:744`,
+  `TvHeadend.qml:526`) avaient bougé — la phrase renvoie maintenant aux
+  propriétés `running:` ;
+- `docs/KNOWN_ISSUES.md` item 5 faisait suivre la fenêtre de cache de
+  `rssAutoRefresh`/`rssRefreshMinutes` : c'était vrai sur la branche `ergonomie`,
+  plus depuis l'alignement sur le moteur — `cachingTimeMiliSec` est écrit **une
+  fois** dans `Main.qml` à `dataRefresher.periodMs` (période globale
+  `dataRefreshMinutes`) et **aucune page ne le touche**. L'item sur l'éviction à
+  `× 1,25` mentionne maintenant `EVICT_GRACE_FACTOR` et le plafond de corps.
+
+Retenue pour les prochains lots : **la liste des fichiers à relire fait partie
+du lot**, pas des suites.
+
+### Une correction de revue qui annule une partie d'un lot livré
+
+La lightbox de `Picture.qml` avait reçu deux choses : le décodage **asynchrone**
+avec `sourceSize` à la résolution physique (viewfinder pleine page), et le même
+facteur appliqué aux **vignettes de la grille**. La seconde partie est
+**annulée**, et c'est écrit pour qu'on ne la « ré-uniformise » pas mécaniquement :
+
+- la grille garde environ **trente vignettes vivantes** (`cellWidth ≈
+  iconbasesize`, `cacheBuffer: height * 2`) ;
+- `devicePixelRatio` ≈ 2,6 sur le téléphone multiplie le bitmap décodé par
+  ≈ 6,8 : une vignette 180×180 passe d'environ **130 Ko à 875 Ko**, soit
+  **+22 Mo pour la seule page Photos** ;
+- l'axe « empreinte mémoire » est premier dans ce chantier, et la netteté d'une
+  vignette est un gain cosmétique : le prix est inversé.
+
+Restent en place dans la lightbox : `asynchronous: true`, le décodage physique de
+l'image **unique** affichée en pleine page, l'`ActivityIndicator` et le message
+d'erreur (chaîne **déjà traduite**, « Picture unavailable », aucun texte
+nouveau). Le motif « résolution physique » est correct pour Home.qml — quelques
+icônes — et pour l'image affichée — une seule ; il ne l'est pas pour une grille.
+**Ce qui rouvrirait le point** : la mesure de `VmRSS` de cette page sur l'appareil
+(base §7), puis, si la netteté doit y passer, un facteur borné plutôt que
+`devicePixelRatio` brut.

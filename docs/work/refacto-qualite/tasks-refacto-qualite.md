@@ -114,16 +114,42 @@ choix et peuvent avancer seules.
   après sa destruction. → vérif : journal d'une tournée complète sans
   `plus aucun abonne` pour une clé jamais souscrite, sans passe pour une
   page fermée (dépend du solde 10.1).
+- [x] 3.7bis **Defaut fonctionnel corrige le 27 decembre**, trouve en relisant les
+  handlers d'abonnement : sur `TvGuide.qml` et `TvHeadend.qml`, le handler du
+  moteur **cloturait la course sans rien telecharger** quand aucune requete
+  n'etait en vol. Consequences : le bouton « Reload » ne telechargeait rien, et
+  la passe periodique enregistrait un **succes mensonger** (`done()` note
+  `attempt: Date.now()`), donc le guide affiche gardait son age et la passe
+  suivante attendait une periode entiere. Le handler demande desormais le
+  telechargement, **adopte** une passe deja en vol (jamais un second
+  telechargement d'un guide de plusieurs centaines de megaoctets), et repond
+  lui-meme quand rien n'est configure (pas d'URL XMLTV, pas de serveur) au lieu
+  de tenir la file jusqu'au watchdog. Les autres sites ont ete relus (`Rss.qml`,
+  `NextcloudFolders.qml`, `Weather.qml`, `Event.qml`, `NextcloudCalendar.qml`) :
+  ils appellent bien leur chargement. A confirmer sur l'appareil : l'age de la
+  derniere passe visible apres un « Reload ».
 - [ ] 3.8 **Aucune non-uniformisation sans justification écrite.** La règle
   du mainteneur (27 décembre) : dès que c'est possible, on uniformise ; si ce
   n'est pas possible, la raison est consignée avec **ce qui la lèverait**. Le
   tableau complet est au §9.1 du design. Il en resulte quatre taches
   supplementaires, qui n'existaient pas dans la version precedente (classees
   « hors moteur » sans justification) :
-  - [ ] 3.8.a Plier les 3 usages d'`XMLHttpRequest` brut vers
+  - [x] 3.8.a Plier les 3 usages d'`XMLHttpRequest` brut vers
     `NetworkHelper` (`NextcloudFolders.qml:403` et `:533`,
     `nextcloudfolders/Settings.qml:109`) : la troisieme voie n'a ni cache, ni
     delai borne, ni erreurs normalisees. Coût : S.
+    **Fait le 27 decembre, plie a 2 sur 3.** Les deux PROPFIND (liste de
+    dossiers, « Save and test ») passent desormais par
+    `NetworkHelper.sendRequest`, avec les erreurs normalisees (reseau ou delai,
+    401, 4xx/5xx, **et reponse 207 illegible**, ce qui manquait : un HTML
+    d'erreur rendu en 207 affichait un dossier vide sans dire d'erreur). Le
+    GET binaire (`downloadNextFile`) **garde son `XMLHttpRequest`, raison
+    ecrite au §13.1 du design** : `sendRequest` rend le corps en `QString`
+    UTF-8 et plafonne a 8 Mio, un binaire passerait corrompu ou refuse. Ce qui
+    leverait l'exception : un mode binaire dans le plugin. Nouvelle
+    centralisation : `qml/helpers/HttpAuth.js` (en-tete Basic et URL WebDAV,
+    14 tests Node) — **un en-tete passe sans son nom de champ est jete en
+    silence par le plugin**, d'ou `authLine()` et son test de non-regression.
   - [ ] 3.8.b Uniformiser le pattern LocalStorage (4 implementations :
     `rss/RssModel.qml:6`, `todo/TodoModel.qml:6`, `notes/NotesModel.qml:9`,
     `music/PlaylistManager.qml:18`) dans un helper partage (ouverture,
@@ -367,6 +393,22 @@ qu'elle remplace (lancer l'application depuis la grille).
   créer. → vérif : un job rouge quand un module manque, vert sinon, sur les
   deux cibles. `.github/workflows/` est **gelé** par `AGENTS.md` :
   **proposition soumise au mainteneur, rien n'est modifié sans son accord**.
+  **Redige le 27 decembre (decision D4 = accord explicite pour etendre)** : un job
+  `verify` s'ajoute au job `build`, lequel reste intact (`Upload Artifacts`
+  compris), sur les deux frameworks en `fail-fast: false`, amd64 seulement — le
+  job `build` couvre deja arm64 et armhf. Etapes : `node tools/tests/run.mjs`,
+  `clickable build --libs --app --arch amd64`, puis `qml-compile-check.sh` avec
+  `QML_PROBE_IMAGE` de la cible (la sonde lit l'arbre installe : **elle doit
+  suivre un build du meme framework**), puis `tests/run.sh` sous `script -qec`
+  (Clickable attend un terminal). La sonde a ete rendue configurable pour cela.
+  **Ce qui n'est pas prouve** : le YAML est valide (`yaml.safe_load`) mais **le
+  job n'a jamais tourne sur GitHub Actions**. Durees mesurees le 27 decembre dans
+  cet ordre (node 1 s, sonde **5 s pour 90 fichiers**, QtTest 6 s ; build 16-19 s
+  mais **incrementaux** — un runner vierge paie le premier build) : le surcout du
+  job est un build de plus par cible, pas la sonde. **Inconnues qui restent** :
+  l'image 20.04 est-elle trouvable par le runner, `script` est-il present.
+  **Tant que ce n'est pas fait, `AGENTS.md` garde sa phrase disant que la CI ne
+  lance pas ces dispositifs** : la regle ne devient fausse qu'avec un job vert.
 - [ ] 7.2 Alias `QControls` dans les **29 fichiers** qui importent
   `QtQuick.Controls 2.x` sans alias à côté de `Lomiri.Components 1.3`,
   fichier par fichier, avec contrôle visuel de chaque page (le rendu de

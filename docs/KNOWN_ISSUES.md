@@ -118,14 +118,19 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
    therefore evaluates to `NaN`, `age < NaN` is always false, and the cached
    response is never considered fresh: every visit to the page downloads all
    the feeds again. That also multiplies the exposure to item 8. Fixed on the
-   same branch: the cache window is no longer a setting nothing can write, it
-   follows the refresh policy of the page — `rssAutoRefresh` and
-   `rssRefreshMinutes`, declared in the same `Settings` block and configured
-   in `qml/pages/rss/Settings.qml` (see `docs/SETTINGS_UI.md`). With the switch
-   off the window is 0, so a reload the user asks for always goes to the
-   network, while an offline page still falls back on the stored articles.
+   same branch: the window stopped being a setting nothing could write. It has
+   moved twice since, and the current contract is the engine's (December 2026,
+   `docs/work/rafraichissement-periodique/`): `cachingTimeMiliSec` is set once,
+   in `qml/Main.qml`, to `dataRefresher.periodMs` — one global period
+   (`settings.dataRefreshMinutes`) — and no page writes it any more. A reload
+   the user asks for says so per request (`send(..., { bypassCache: true })`).
+   With the period off (« Never ») nothing is fresh, so every request goes to
+   the network, while an offline page still falls back on the stored answer
+   (`onlyReturnFreshCache`, `qml/Main.qml`). The decisions themselves live in
+   `qml/helpers/CachePolicy.js`, covered by Node tests.
    Verified on desktop (branch build, local RSS server, 2026-12-04): the timed
-   reload fires at the configured interval (60 s with `rssRefreshMinutes=1`) and
+   reload fires at the configured interval (60 s with the period at 1 minute, under
+   the setting name of that date) and
    fetches once per shot. Note for whoever tests this on a desktop:
    `updateFeed()` keeps the older guard « `Connectivity.status === Offline` →
    keep the cached articles », and `Lomiri.Connectivity` reports `Offline` inside
@@ -436,7 +441,11 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
       Nextcloud folder (`nextcloudFoldersCacheJson`, with the path it shows), so
       a restart inside the refresh window stays silent for those two.
     - `qml/helpers/CachedHttpRequest.qml` cleans documents older than
-      `cachingTimeMiliSec × 1.25`, which is the refresh period. With the period
+      `cachingTimeMiliSec × 1.25`, which is the refresh period. The factor and
+      every other freshness decision now live in `qml/helpers/CachePolicy.js`
+      (`EVICT_GRACE_FACTOR`, `MAX_STORED_BODY_BYTES`): a body over 4 MiB is
+      handed to the page and **not stored**, so a stored feed can never come
+      back as a megabyte-scale `JSON.parse` on the GUI thread. With the period
       on “Never” there is nothing to keep fresh and nothing to clean: the sweep
       is now stopped (`running: cachingTimeMiliSec > 0`), which also keeps a
       repeating timer whose window is 0 from firing as fast as the event loop

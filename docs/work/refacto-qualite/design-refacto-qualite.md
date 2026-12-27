@@ -442,6 +442,7 @@ constatation, pas une décision). Deux axes sont distincts et doivent l'être :
 | Notes Nextcloud (sync montante) | **non, justifié** | rien | — | une synchro automatique **enverrait des données que l'utilisateur n'a pas demandées** : c'est une question de consentement, pas de technique. La descendante (lister les notes) pourrait passer par le moteur si une page en affiche sans action ; la montante reste déclenchée par l'utilisateur |
 | `AppHandler.reload` (inventaire des applications) | **oui** | piloté par le moteur + copie persistée, comme l'agenda et les dossiers | M | était classé à tort « non » : rien ne le distingue des autres sources, sauf qu'il est local et donc éligible à une copie. Bénéfice direct sur le temps d'ouverture de l'accueil |
 | `Lastcall.qml:95` `Qt.callLater` | **sans objet** | rien | — | ce n'est pas un mécanisme de chargement mais une correction de l'ordre d'exécution au sein d'un modèle déjà traité ci-dessus |
+| Résolution de décodage des images (`sourceSize` × `Screen.devicePixelRatio`) | **oui, sauf en grille** | motif unique ailleurs (accueil, visionneuse pleine page) | fait | **la grille de `Picture.qml` reste à la taille logique, raison chiffrée** : ~30 vignettes vivantes (`cacheBuffer: height * 2`), un facteur ≈ 2,6 multiplie le bitmap par ≈ 6,8, soit ≈ +22 Mo pour cette page — l'inverse de l'axe mémoire. Ce qui la lèverait : la mesure de `VmRSS` de la page sur l'appareil (base §7), puis un facteur borné plutôt que `devicePixelRatio` brut |
 
 Règle de tenue : si un mécanisme quitte cette liste, la ligne est barrée avec
 sa date ; si un nouveau mécanisme apparaît, il entre ici avec sa case
@@ -536,25 +537,119 @@ d'écran, verrouillage)
 |---|---|
 | **Notifications** (historique) | **classe C** : aucun module ni service vérifié sur les deux cibles ; `docs/UX_ROADMAP.md` §1.H exige un spike `qdbus` sur l'appareil avant toute conception. Proposer cette page aujourd'hui serait une promesse non tenue |
 | **Messages** (fil de conversation complet) | **classe C** : aucun module Telepathy/messaging dans le dépôt ni dans l'inventaire vérifié. `Lastmessage.qml` lit un *historique de threads*, pas un fil complet, et écrire un message utilise déjà `message:///` |
-| **Appareil photo** | déjà couvert : la grille d'applications lance l'app photo en un appui (`AppHandler`), et `Lomiri.Content` (présent, `Folders.qml:10`) permet déjà l'import d'une prise de vue vers le lanceur. Une page serait une duplication |
+| **Appareil photo** (page seule) | la grille d'applications lance l'app photo en un appui (`AppHandler`), et `Lomiri.Content` (présent, `Folders.qml:10`) permet déjà l'import d'une prise de vue. **Décision D3.3 du 27 décembre : la fonction rejoint la page « Outils »** (§11.4), elle n'est plus écartée |
 | **Horloge / minuteur / chronomètre** | déjà couvert : page `Clock.qml` (avec réglages) et widget `Alarm.qml` |
 | **Calculatrice** | déjà couvert : widget `Calculator.qml` (+ `CalculatorHelper`) |
 | **Notes rapides** | déjà couvert : page `Notes.qml` + éditeur + synchro Nextcloud |
 | **Podcasts** | classe A techniquement (le parsing de flux et `QtMultimedia 5.12` existent), **écartée sur le fond** : c'est un produit à part (abonnement, épisodes, reprise de lecture, stockage), hors du rôle d'un launcher, et non demandé par les utilisateurs de ce projet. À ressortir seulement sur demande |
-| **Météo en page** | la donnée existe (widget `Weather.qml`, moteur `weatherKey`) mais une page n'apporte rien face au widget + à l'app météo ; gagnerait seulement si une page agrégée (§10.3) voyait le jour |
+| **Météo en page** | la donnée existe (widget `Weather.qml`, moteur `weatherKey`) mais une page **seule** n'apporte rien face au widget ; c'est dans la page « Aujourd'hui » (§11.3) qu'elle prend place, avec ses créneaux de 3 h |
 | **Paiement, santé, réseaux sociaux** | hors sujet pour un launcher, et hors contraintes (secret, OAuth, exécution) |
 
-### 11.3 La seule proposition qui vaudrait d'être étudiée plus tard
+### 11.3 Page « Aujourd'hui » — **acceptée le 27 décembre (D3.4)**
 
-Une **page « aujourd'hui »** qui agrégerait ce que le lanceur sait déjà sans
-aucun accès nouveau : agenda du jour (moteur `nextcloud-calendar` +
-`OrganizerModel`), météo (`weatherKey`), deux ou trois derniers appels et
-messages, et raccourcis d'applications favoris. C'est la forme la plus
-proche de ce que cherchent les utilisateurs d'un écran d'accueil, elle
-n'introduit **ni module, ni permission, ni donnée** nouvelle, et elle
-réutilise la mécanique d'états et de rafraîchissement du chantier. Elle n'est
-pas au programme des lots 1 à 7 : elle est notée ici pour que la décision
-soit prise sur pièce, pas sur une intuition.
+Agrège ce que le lanceur sait déjà, **sans aucun accès nouveau** : agenda du
+jour (moteur `nextcloud-calendar` + `OrganizerModel`), météo, deux ou trois
+derniers appels et messages, raccourcis d'applications favorites.
+
+**Exigence ajoutée par le mainteneur : la météo par heure sur une journée.**
+Ce que la donnée permet réellement, vérifié dans le code :
+
+- `qml/widgets/Weather.qml` fait **déjà** deux requêtes : l'actuel
+  (`/data/2.5/weather`, `:140`) et **le prévisionnel**
+  (`/data/2.5/forecast`, `:397`), soit **un point toutes les 3 heures sur
+  5 jours** ;
+- le rôle `timefrom` (`:399`-`:402`) lit déjà l'heure de chaque créneau, et le
+  delegate `nextWeather` (`:427`) filtre sur « 12:00 » et « pas aujourd'hui » :
+  **la donnée horaire arrive donc déjà et est aujourd'hui exclue de
+  l'affichage** ;
+- réponse ~30 Ko de XML (mesuré sur l'exemple embarqué
+  `weather/assets/demo-forecast.xml`, ~700 o par entrée), déjà téléchargée
+  aujourd'hui, jamais stockée sur disque.
+
+**Conséquence, à dire clairement** : « heure par heure » au sens strict
+(24 points) **n'est pas possible avec la clé dont disposent les utilisateurs
+actuels**. Il faudrait `/data/3.0/onecall`, endpoint distinct, souscription
+séparée, **clé à faire ressaisir** — donc une régression pour tous les comptes
+existants. La voie retenue (**option A**) est d'afficher les **8 créneaux de
+3 h du jour courant** depuis le modèle déjà appelé : zéro régression, aucune
+clé à ressaisir, aucune nouvelle voie réseau, 2‑3 fichiers.
+
+**Deux pièges d'architecture, relevés dans le code :**
+
+1. **ne pas enregistrer un second abonné à `weatherKey`** : le moteur ne
+   réveille que **le dernier abonné** d'une clé
+   (`qml/helpers/DataSync.qml:340`-`:343`, `subscriber()` renvoie
+   `list[list.length - 1]`). Si la page « Aujourd'hui » s'abonne comme le
+   widget, l'un des deux ne sera plus jamais rafraîchi. **Il faut une source
+   unique partagée**, les autres vues écoutant le signal `synced`
+   (`DataSync.qml:28`) — c'est déjà le rôle du signal, émis pour tous.
+   La même remarque vaut pour `calendarKey`, partagé entre les pages agenda et
+   le widget `Event.qml` ;
+2. le **fuseau** des attributs `from` (UTC ou heure locale de la ville) n'est
+   pas établi par le code : à observer sur l'appareil avant d'afficher une
+   échelle horaire, sous peine d'un décalage visible de plusieurs heures.
+
+### 11.4 Page « Outils » — **acceptée le 27 décembre (D3.3)**
+
+Le mainteneur a demandé une page d'outils regroupant **lampe, appareil photo,
+scanner de QR codes et lecteur de codes‑barres**. Faisabilité par fonction,
+vérifiée dans les deux images Clickable (`ubuntu-touch-24.04-1.x`, Qt 5.15.13 ;
+`ubuntu-sdk-20.04`, Qt 5.12.8) :
+
+| Fonction | Classe | Preuve | Ce qui bloque | Coût |
+|---|---|---|---|---|
+| Lampe de poche | **A** | type QML `QtMultimedia/Torch 5.0` avec `enabled` (`plugins.qmltypes` des deux images) | backend LED du device non prouvé | ~20 lignes |
+| Appareil photo (lancer l'app système) | **A** | mécanisme `application:///…desktop` déjà utilisé (`qml/pages/Calendar.qml:199`) | nom exact du `.desktop` caméra, à lire sur l'appareil | 1 bouton |
+| Appareil photo (intégré) | **A** (module ×2) | exports `Camera`, `CameraViewfinder`, `CameraCapture` ; le dépôt importe déjà `QtMultimedia` (`music/MusicPlayer.qml:4`) | pipeline caméra du device ; **cycle de vie** ; confidentialité | 2‑3 fichiers |
+| Scanner QR | **B** | `libqzxing-dev` **3.3.0** dans les deux images, en‑têtes compris (`/usr/include/qzxing/QZXing.h`) | `libqzxing.so.3` présent sur l'appareil, ou à embarquer | 5‑8 fichiers |
+| Codes‑barres | **B** | QZXing décode aussi les formats 1D | idem QR | marginal avec le QR |
+
+**Écarté, écrit net** : `Lomiri.Camera` et `QtMultimediaWidgets` en QML
+(absents des deux images) ; **zbar** (pas d'en‑têtes de développement sur
+aucune cible) ; **zxing‑cpp** (absent de la cible 20.04) ; une lampe par
+**DBus** (aucun fichier d'interface `FlashLight`/`torch` dans les deux images) ;
+et toute **commande shell** pour la lampe — `Terminalaccess` est un unique
+`QProcess` partagé et bloquant, sa liste blanche est une surface fermée
+(`AGENTS.md`).
+
+**Dépendance nouvelle, instructive** : QZXing 3.3.0 est **empaqueté par la pile
+Debian/UBports** dans les deux images (`Maintainer: Debian Qt/KDE Maintainers`,
+version `3.3.0+dfsg-…ubports…`), sous **Apache‑2.0** (avec deux fichiers en
+BSD‑3 clauses), d'après `/usr/share/doc/libqzxing-dev/copyright`. Compatible
+GPL‑3.0 pour une distribution. Il faudrait `libqzxing-dev` dans
+`dependencies_target` de `clickable.yaml` (4 dépendances aujourd'hui).
+
+**Le vrai risque de cette page n'est pas le décodage, c'est le cycle de vie.**
+Le pager garde les pages **voisines vivantes** (`Main.qml:1781`,
+`active: displayDistance <= 1 || keepAlive`) tandis que `visible` n'est vrai
+que pour la page courante (`Main.qml:1801`). Une page caméra pilotée par le
+seul `Loader` laisserait **un flux caméra ouvert hors écran** : plusieurs
+dizaines de mégaoctets, du CPU, et — l'application étant `unconfined`, donc sans
+invite système — une caméra active **sans signe visible pour l'utilisateur**.
+Obligation pour cette page : `camera.active` (et tout viewfinder) piloté par
+`visible` **et** par l'état applicatif, capture uniquement sur appui.
+
+**Découpage retenu** : P1 (lampe + lancement de l'app caméra, classe A) d'abord,
+après les deux contrôles sur l'appareil ; P2 (viewfinder intégré) seulement si
+le test device du pipeline caméra est vert ; P3 (scanner QR/codes‑barres,
+plugin C++ + tests QtTest) traité comme un chantier à part.
+
+### 11.5 Ce que la batterie doit à l'appareil (rappel de D3.2)
+
+Le **stockage** est acquis : `QStorageInfo` (QtCore seul) compile **et
+s'exécute** dans les deux images, sans DBus ni permission ; à exposer dans
+`Platform` (`~80 lignes`). La **batterie** n'a **aucune voie confirmée** sur
+les deux cibles : aucun XML d'interface `UPower`, aucun paquet `upower`, aucun
+module QML batterie dans les deux images, et le module `QOfono` n'existe qu'en
+24.04 (et n'expose pas de batterie). Avant tout code : `ls
+/sys/class/power_supply/` et `busctl tree org.freedesktop.UPower` sur un
+appareil **24.04 et** un appareil **20.04**. La lecture directe de
+`/sys/class/power_supply/*` est la voie la plus susceptible de survivre aux
+deux frameworks. Enfin : **jamais d'appel DBus bloquant** — les précédents du
+dépôt (`plugins/MySettings/accountsservice.cpp:80`, `:114`, `:136`) sont des
+`call()` synchrones, exactement le défaut connu de `Terminalaccess` ; `Platform`
+a une charte « aucun appel bloquant » (`platform.h:13`-`17`) à tenir avec
+`asyncCall` + `QDBusPendingCallWatcher`.
 
 ## 12. Ce que les revues ont contredit (corrections de documentation)
 
@@ -570,6 +665,66 @@ soit prise sur pièce, pas sur une intuition.
 
 ## 13. Décisions actées
 
-Aucune décision de conception prise par le mainteneur dans ce chantier pour
-l'instant. Chaque décision est notée ici en une ligne datée, avec son
-contexte dans `avancement-refacto-qualite.md`.
+Prises par le mainteneur le 27 décembre. Les options comparées (avantages,
+inconvénients, coûts) sont dans `avancement-refacto-qualite.md`, entrée du
+27 décembre.
+
+| # | Décision | Effet dans ce chantier |
+|---|---|---|
+| D1 | Persistance : **option B, trois aires** (configuration / données / code), par tranches réversibles | lots 5bis.3 à 5bis.7 ; 5bis.9 (« tout SQLite ») reste écartée |
+| D2 | Transport : **`NetworkHelper` comme primitive** (option A), **à condition de garder un cache** en surveillant la mémoire | tâche 3.8.a pliée ; cache durci (§13.1) |
+| D3.1 | Page **Téléphone** : acceptée | lot 6bis.1, classe A |
+| D3.2 | Page **Batterie et stockage** : acceptée | lot 6bis.2 — faisabilité au §11.4 |
+| D3.3 | Les raccourcis du tiroir deviennent une **page « Outils »** : lampe, appareil photo, scanner QR, codes-barres | §11.4, lot 6bis.3 |
+| D3.4 | Page **« Aujourd'hui »** : acceptée, **avec la météo par heure sur une journée** | §11.5, lot 6bis.5 |
+| D4 | CI : accord explicite pour **étendre** `.github/workflows` (dérogation au gel de `AGENTS.md`) | lot 7.1 |
+| D5 | Corriger `AGENTS.md` sur les secrets | fait, commit du 27 décembre |
+| D6 | Moteur de rafraîchissement : **A puis B partiel** | lot 3 (quand rafraîchir) puis lots 4 et 5 (avec quel code) |
+| D7 | T35 et T36 **validés sur l'appareil** par le mainteneur | chantier `rafraichissement-periodique` soldé sur ces deux points |
+
+### 13.1 Ce que la décision D2 a donné (mémoire du cache)
+
+La question posée (« le cache est‑il en RAM ou sur disque ? ») a une réponse
+mesurée : **sur disque**. `qml/helpers/CachedHttpRequest.qml` stocke chaque
+réponse dans un store **u1db** (`cached-requests-db`, sous la donnée de
+l'application), une document par URL (`docId = Qt.md5(url)`), fenêtre déjà
+alignée sur la période du moteur (`Main.qml:1040`). Ce qui vit en RAM n'existe
+que le temps d'un affichage : le corps relu est `JSON.parse`, tenu par la page
+qui l'affiche, puis libéré.
+
+Trois conséquences, toutes corrigées :
+
+- **le vrai danger mémoire n'est pas le stockage mais la relecture** :
+  `retrieveFromCache()` lit le store et parse le corps **sur le thread GUI**.
+  D'où un plafond de corps (`CachePolicy.MAX_STORED_BODY_BYTES`, 4 Mio) : au‑
+  dessus la réponse est donnée à la page mais **pas stockée**, pour ne pas
+  payer un parse de dizaines de mégaoctets à chaque affichage ;
+- **la fenêtre était une propriété globale** : la page Flux la passait à 0
+  pendant un rechargement manuel, ce qui désactivait le cache **de toutes les
+  autres pages vivantes** et relançait un balayage du store. La fenêtre est
+  devenue un argument par requête (`send(..., { bypassCache: true })`) ;
+- **les décisions de fraîcheur n'étaient pas testables** : elles vivent
+  désormais dans `qml/helpers/CachePolicy.js` (module pur, 19 tests Node).
+
+Ce qui reste **non uniformisable à ce jour**, avec la raison : le
+téléchargement de fichiers binaires (`NextcloudFolders.qml`,
+`downloadNextFile`) garde son `XMLHttpRequest` — `NetworkHelper.sendRequest`
+rend le corps en `QString` UTF‑8 (`plugins/NetworkHelper/networkhelper.cpp:113`)
+et plafonne à 8 Mio : un binaire passerait corrompu ou refusé. Le lever
+demande un mode binaire dans le plugin (C++, à proposer séparément).
+
+### 13.2 Règle de travail retenue pour les lots délégués
+
+Le mainteneur a demandé l'autonomie, avec délégation. La règle appliquée :
+
+- un agent reçoit **une liste fermée de fichiers**, sans chevauchement avec un
+  autre agent en parallèle ;
+- **aucun agent ne touche Git ni Docker** : l'arbre de build est unique et
+  partagé, et les validations (build, sonde QML, harnais) se font ici, une fois
+  tous les lots réunis ;
+- **la validation reste ici** : un rapport d'agent n'est pas une preuve. Deux
+  défauts trouvés sur le terrain : la correction d'en‑tête d'authentification
+  était passée sans son nom de champ (`"Basic …"` sans `Authorization:`), donc
+  silencieusement jetée par le parseur du plugin ; et le garde d'anti‑doublon
+  proposé sur les pages TV aurait laissé une course du moteur sans réponse.
+  Les deux sont corrigés ici, avec test de non‑régression pour le premier.
