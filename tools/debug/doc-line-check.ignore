@@ -1,0 +1,20 @@
+# Citations de lignes que tools/debug/doc-line-check.sh ne verifie plus.
+#
+# Ce fichier n'est pas un silence : chaque ligne dit POURQUOI la verification ne
+# s'applique pas. Une exemption sans raison est une faute de documentation, pas
+# une configuration. Un controle (grep) doit pouvoir repondre a la question :
+# « qu'avons-nous decide de ne pas verifier, et au nom de quoi ».
+#
+# Format : une citation exacte telle qu'imprimee par la recherche, puis « # » et
+# la raison. Les lignes commenceant par « # » sont des commentaires.
+
+# Chantier « rafraichissement periodique » : clos le 26 decembre 2026. Ses
+# documents sont le journal de ce qui a ete decide et verifie CE JOUR-LA ; ils
+# ont ete ecrits contre l'etat du code de ce jour, et corriger leurs numeros de
+# lignes ferait croire qu'ils decrivent l'etat courant. Les quatre citations
+# ci-dessous designent donc un instant passe, pas une contrevérite presente.
+contacthelper.cpp:66       # ContactHelper::getContacts, methode renomme depuis (getContactById, plugins/ContactHelper/contacthelper.cpp:12)
+NotesModel.qml:281         # creation de la table notes, aujourd'hui qml/pages/notes/NotesModel.qml:15
+NotesModel.qml:416-447     # balayage des lignes cote GUI, aujourd'hui qml/pages/notes/NotesModel.qml:31-51
+RssModel.qml:543           # le parsing des articles est dans qml/Jslibs/Processing/FeedItemsParser.js depuis (appele par qml/pages/Rss.qml:196)
+qml/pages/rss/Settings.qml:309-345   # le choix de periode est devenu global : qml/pages/home/Settings.qml:55-60 et :1140 (dataRefreshMinutes)

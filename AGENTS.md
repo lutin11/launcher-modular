@@ -284,7 +284,7 @@ images; nothing else is required on the host).
   CI proves neither correct behavior nor the presence of QML modules at runtime.
   Always distinguish "compiles", "tested by `tests/run.sh`", "tested on
   desktop", and "tested on device".
-- **Five more verification devices exist and must be used too:**
+- **Six more verification devices exist and must be used too:**
   - `tools/tests/run.mjs` runs the pure-JavaScript tests of the QML the app
     loads at runtime (`node tools/tests/run.mjs`, e.g. `CalDav.js`,
     `Duration.js`); it needs Node, not Docker, and CI does not run it either.
@@ -309,6 +309,18 @@ images; nothing else is required on the host).
     back, what a wrong id costs (silent `rowsAffected = 0`), and the absence of
     rollback when a transaction body throws. Needs Docker, no build tree, no
     network; it opens its own database in the container.
+  - `tools/debug/doc-line-check.sh` (`sh tools/debug/doc-line-check.sh`) checks
+    that every `file:line` reference in `docs/`, `AGENTS.md`, `SECU.md` and
+    `README.md` points at a line that exists — partial names are resolved by
+    path suffix, then by basename, and an ambiguous reference is reported but
+    never guessed — and exits 1 otherwise. `--print` dumps
+    `document -> file:line | line content` for the human review that is the only
+    thing able to judge **meaning**. Waivers live in
+    `tools/debug/doc-line-check.ignore` and each one carries its written
+    **reason** (closed-chantier journals, which describe the code of the day they
+    were written). It reads the working tree — no Docker, no build tree — and
+    cannot see a reference written without a file name. Shown able to fail on a
+    control file on 2026-12-27.
   - The `verify` job of `.github/workflows/main.yml` is written to run the
     guard, the JavaScript tests, the QML probe and the QtTest suites on both
     frameworks, but **it has never run on GitHub Actions**: until it is green,
