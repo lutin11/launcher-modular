@@ -1,6 +1,7 @@
 #!/bin/sh
-# Build and run the XmltvHelper tests inside the Clickable container
-# (Qt + zlib + cmake are already in the image). From the project root:
+# Build and run the QtTest suites (XmltvHelper, then ContactHelper) inside the
+# Clickable container (Qt + zlib + cmake are already in the image). From the
+# project root:
 #
 #   CLICKABLE_FRAMEWORK=ubuntu-touch-24.04-1.x clickable run tests/run.sh
 #   CLICKABLE_FRAMEWORK=ubuntu-sdk-20.04 clickable run tests/run.sh
@@ -36,4 +37,21 @@ cmake -S "$HERE/xmltvhelper" -B "$BUILD" \
       -DTESTS_FIXTURE_DIR="$HERE/xmltvhelper/fixtures"
 cmake --build "$BUILD" -j"$(nproc)"
 cd "$BUILD"
+ctest --output-on-failure
+
+# Deuxième suite : le garde-fou de journalisation de ContactHelper (SECU.md
+# §S11). Le binaire est enregistré deux fois dans ctest, avec et sans
+# LAUNCHERMODULAR_DEBUG, parce que le plugin lit la variable une seule fois
+# (une `static`) : un processus ne peut démontrer qu'un des deux états.
+# Le répertoire de build porte la version de Qt, pour la même raison que
+# ci-dessus.
+BUILD_CONTACT="${TMPDIR:-/tmp}/contacthelper-tests-qt${QT_VERSION}"
+echo
+echo "Tests ContactHelper - Qt=$QT_VERSION"
+echo "Répertoire de build: $BUILD_CONTACT"
+
+cmake -S "$HERE/contacthelper" -B "$BUILD_CONTACT" \
+      -DCMAKE_BUILD_TYPE=Release
+cmake --build "$BUILD_CONTACT" -j"$(nproc)"
+cd "$BUILD_CONTACT"
 ctest --output-on-failure

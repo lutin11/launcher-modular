@@ -146,6 +146,26 @@ Nouveau facteur commun `qml/helpers/UrlGuard.js` :
   builds personnels ; **le réactiver avant toute publication** reste à la
   charge du mainteneur (non modifié ici).
 
+### S11. Faible — les contacts écrits dans le journal système — CORRIGÉ
+- `ContactHelper::getContactById()` écrivait en `qDebug()` l'identifiant du
+  contact demandé, puis la carte « prénom + nom » trouvée, à **chaque appel**.
+  Une publication déposait donc les noms des correspondants de l'utilisateur
+  dans les journaux système — et dans tout rapport de bug envoyé avec. Les
+  traces sont maintenant conditionnées à un build debug (`QT_DEBUG`) ou à
+  `LAUNCHERMODULAR_DEBUG=1`, avec le même garde et la même variable que
+  `Terminalaccess` (§S8) : `verboseLogs()` dans
+  `plugins/ContactHelper/contacthelper.cpp`.
+- Test : `tests/contacthelper/`, ajouté aux suites de `tests/run.sh` et vert
+  sur les deux frameworks. Le même binaire est lancé deux fois par ctest —
+  sans variable le journal doit rester muet, avec la variable la trace doit
+  exister — parce que le garde lit la variable **une seule fois** (une
+  `static`) : un processus ne peut démontrer qu'un des deux états. Le test a
+  été **prouvé capable d'échouer** : garde retiré, `contacthelper-silence`
+  échoue et la suite sort en erreur.
+- Ce que le test ne couvre pas : le contenu réel d'un contact (aucun
+  gestionnaire « galera » dans l'image Clickable) et l'affichage des widgets
+  qui utilisent ce plugin — cela reste à valider sur téléphone.
+
 ## Données personnelles
 
 - Locaux : `Lomiri.History` (Lastcall/Lastmessage), `QtContacts`
