@@ -681,6 +681,7 @@ inconvénients, coûts) sont dans `avancement-refacto-qualite.md`, entrée du
 | D5 | Corriger `AGENTS.md` sur les secrets | fait, commit du 27 décembre |
 | D6 | Moteur de rafraîchissement : **A puis B partiel** | lot 3 (quand rafraîchir) puis lots 4 et 5 (avec quel code) |
 | D7 | T35 et T36 **validés sur l'appareil** par le mainteneur | chantier `rafraichissement-periodique` soldé sur ces deux points |
+| D8 | Cibles : **rester compatible `ubuntu-sdk-20.04`** (Qt 5.12) | §13.3 ; la contrainte est tenue par un dispositif, plus par la seule documentation |
 
 ### 13.1 Ce que la décision D2 a donné (mémoire du cache)
 
@@ -728,3 +729,46 @@ Le mainteneur a demandé l'autonomie, avec délégation. La règle appliquée :
   silencieusement jetée par le parseur du plugin ; et le garde d'anti‑doublon
   proposé sur les pages TV aurait laissé une course du moteur sans réponse.
   Les deux sont corrigés ici, avec test de non‑régression pour le premier.
+
+### 13.3 Décision D8 : rester compatible `ubuntu-sdk-20.04`
+
+Question posée le 27 décembre : pourquoi deux versions de Qt, une seule
+n'est-elle pas possible ? Ce que le dépôt répond, vérifié en source :
+
+- `clickable.yaml` ne fixe **aucun** framework ; `manifest.json.in` déclare
+  `"framework": "@CLICK_FRAMEWORK@"`, **un seul** par paquet ;
+- l'application **n'embarque pas Qt** : elle prend celui de l'Ubuntu Touch
+  installé sur l'appareil. `qmake -query QT_VERSION` dans les deux images de la
+  chaîne : **5.12.8** sur `ubuntu-sdk-20.04`, **5.15.13** sur
+  `ubuntu-touch-24.04-1.x`.
+
+« Deux Qt » veut donc dire deux populations d'appareils, pas une dépendance à
+deux têtes. **D8 : on reste compatible 20.04.** Ce que cette décision
+immobilise a été compté le 27 décembre plutôt que supposé :
+
+| Ce que le socle 5.12 interdit | Usage réel dans le dépôt |
+|---|---|
+| handlers inline `function onX()` dans `Connections` | **2**, dans `qml/Main.qml` (la rangée d'icônes qui suit un doigt sur le pager) — **corrigés le 27 décembre** : la fonction se compilait et ne se connectait jamais, sur cette cible seule |
+| `ListView.itemAtIndex()` (Qt ≥ 5.13) | **0** usage — deux commentaires expliquent comment s'en passer |
+| `required property` (Qt ≥ 5.15) | **0** |
+| plafond réel des imports en usage | `QtQuick 2.12`, `QtQuick.Window 2.10`, `QtMultimedia 5.12`, `Lomiri.Components 1.3` |
+
+Autrement dit : écrire pour 5.12 n'impose **aucune réécriture**, cela interdit
+des API récentes. Coût machine mesuré de la double cible : build 16-19 s (sur
+arbre incrémental), sonde QML 5 s, QtTest 6 s par cible. Le coût vraiment payé
+est humain — ne pas prendre ce qui est plus récent, et double validation sur
+appareil.
+
+**Ce qui la lèvera**, sans qu'il faille l'arracher : la convergence est écrite
+côté système, 20.04 est Qt 5 et ne passera pas à Qt 6. Trois données manquent
+pour rouvrir le débat, aucune n'est dans le dépôt : base installée par
+framework, ports restés sans 24.04, et le compteur du tableau ci-dessus.
+
+Le piège qui a fait écrire un dispositif et non une phrase : la forme inline
+**ne produit aucun message** sous 5.12 (mesuré — c'est le seul défaut du
+chantier qui soit invisible partout sauf sur l'appareil concerné).
+`tools/debug/connections-syntax-check.sh` tient donc la règle, sans Docker ni
+arbre de build, et en première étape du job CI `verify`. Le prix assumé est
+l'avertissement de dépréciation que la forme classique reçoit sur 24.04 ; sa
+sortie est écrite dans `docs/QT6.md` (43 handlers dans 25 fichiers à reprendre
+au port Qt 6).

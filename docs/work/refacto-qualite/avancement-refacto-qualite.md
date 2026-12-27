@@ -529,3 +529,75 @@ icônes — et pour l'image affichée — une seule ; il ne l'est pas pour une g
 **Ce qui rouvrirait le point** : la mesure de `VmRSS` de cette page sur l'appareil
 (base §7), puis, si la netteté doit y passer, un facteur borné plutôt que
 `devicePixelRatio` brut.
+
+
+### Une hypothèse de défaut vérifiée puis abandonnée (moteur de rafraîchissement)
+
+En préparant la page « Aujourd'hui », j'avais repéré que `subscriber()`
+(`qml/helpers/DataSync.qml:340`) ne réveille que **le dernier** abonné d'une
+clé, et j'en concluais un défaut : deux vues météo vivantes en même temps, et
+l'une des deux ne se rafraîchirait plus. **Vérifié fichier par fichier, et
+faux** : les widgets sont des `Loader` uniques de l'unique page d'accueil
+(`qml/pages/Home.qml:608`), `PagesModal.qml:63` **refuse un second Home**, et
+`RssModel` est un `pragma Singleton` (`qml/pages/rss/RssModel.qml:1`). Je
+n'ai donc rien « corrigé » : le risque n'était pas dans le code.
+
+Ce qui a été écrit à la place, c'est **l'invariant qui rend licite de ne
+réveiller qu'un abonné** : le `refresh` d'une clé doit écrire dans un état lu
+par toutes les vues de cette clé. Consigné dans le commentaire de
+`subscribers` (la liste clé par clé, avec `weatherKey` marquée comme la seule
+qui dépende d'un fait d'architecture — un `Loader` unique — et donc la première
+à casser si un second widget arrive), et dans le tableau du moteur de
+`docs/ARCHITECTURE.md`. La voie pour une vue qui garde ses données pour elle y
+est écrite : **écouter `synced(key)`**, pas réclamer la clé — le signal est émis
+pour la clé, donc entendu par toutes les connexions à `dataSync`, pas seulement
+par celle qui a téléchargé. C'est ce qui débloque « Aujourd'hui » et Téléphone.
+
+En `DEBUG_MODE`, la souscription journalise maintenant le nombre d'abonnés dès
+qu'il dépasse 1 : c'est le signal mesurable qu'un arrivant ne lit pas le même
+état, et le seul moyen de le voir sans relire les fichiers.
+
+### Décision D8 : rester compatible `ubuntu-sdk-20.04` — et le défaut qu'elle a fait trouver
+
+Le mainteneur a demandé pourquoi deux Qt, puis tranché : **on reste compatible
+20.04**. La réponse à la question n'est pas un choix du projet —
+`clickable.yaml` ne fixe aucun framework, `manifest.json.in` en déclare un seul
+par paquet, et l'application n'embarque pas Qt : il y a deux Qt parce qu'il y a
+deux populations d'appareils. Consigné au §13.3 du design, avec le comptage de
+ce que la décision immobilise (réponse mesurée, pas supposée).
+
+Ce comptage a trouvé un défaut, et c'est le seul du chantier qui soit
+**invisible sur la cible où il se produit** : `qml/Main.qml`, deux gestionnaires
+écrits `function onDragStarted()` / `function onMovementEnded()` dans un
+`Connections`. Cette forme n'existe qu'à partir de Qt 5.15. Mesuré dans les
+deux images de la chaîne, avec une sonde qui émet un signal devant deux
+`Connections`, un écrit dans chaque forme :
+
+| | Qt 5.12.8 (20.04) | Qt 5.15.13 (24.04) |
+|---|---|---|
+| `function onSignale() { … }` | **ne se connecte pas**, aucun message | se connecte |
+| `onSignale: { … }` | se connecte | se connecte + **avertissement de dépréciation** |
+
+Sur 20.04, la rangée d'icônes ne suivait donc pas le doigt qui glisse le pager,
+sans un mot dans les journaux. Réécrite en forme classique, qui se connecte sur
+les deux (mesuré ci-dessus). Le prix assumé est l'avertissement sur 24.04 ; sa
+sortie est écrite dans `docs/QT6.md` : **43 gestionnaires dans 25 fichiers** à
+reprendre au port Qt 6 (comptage par accolades, 27 décembre).
+
+La règle n'était pas neuve — `docs/ARCHITECTURE.md` la donnait déjà. Ce qui
+manquait était un **dispositif** : la documentation n'avait empêché aucun des
+deux cas. `tools/debug/connections-syntax-check.sh` la tient maintenant, sans
+Docker ni arbre de build, et il est la **première étape** du job CI `verify`.
+
+Un geste de méthode à garder : ma première sonde affichait « aucune sortie » —
+`Connections` enfant d'un `QtObject`, qui n'a pas de propriété par défaut, donc
+le fichier ne compilait pas. **Rien affiché n'était pas un succès** ; sans le
+`echo sortie=$?` ajouté pour comprendre, ce silence se lisait comme une absence
+de défaut — exactement l'erreur que ce chantier signale ailleurs.
+
+Vérifié : builds `ubuntu-touch-24.04-1.x` et `ubuntu-sdk-20.04` (exit 0), sonde
+QML sur les deux images, garde `connections-syntax-check.sh` (0 cas), YAML du
+workflow relu par `yaml.safe_load`. **Non vérifié, appareil seul** : le
+mouvement lui-même — la rangée qui suit un doigt sur le pager, puis se range à
+l'arrêt du glissement. C'est le défaut que je corrige, donc c'est là que la
+preuve manque le plus.

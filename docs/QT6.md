@@ -38,6 +38,7 @@ APIs or on a Qt 6-incompatible build system.
 | XML models | `QtQuick.XmlListModel 2.12` (7 imports: the RSS components, the Weather widget) | Moved to `QtQml.XmlListModel` | Change the import and test the models |
 | PIM | `QtOrganizer 5.0`, `QtContacts 5.0` (Calendar page, contacts widgets, ContactHelper plugin) | No Qt 6 PIM module yet | Keep those pages optional (`PageRequirements.js`); `ContactHelper` is skipped when `QT_VERSION_MAJOR` is 6 |
 | System info | `QtSystemInfo 5.0` (screen saver in the music player) | Not in Qt 6 | Replace with the platform service (Lomiri) when porting |
+| `Connections` handlers | `onSignale: { ... }` in **43 handlers across 25 files** (measured 2026-12-27 by brace counting) | Qt 5.15 already prints "Implicitly defined onFoo properties in Connections are deprecated" (measured in the 24.04 image). The 20.04 target is what forces the deprecated form today (`docs/ARCHITECTURE.md` §2) | Rewrite the 43 as `function onSignale()`, and delete the guard `tools/debug/connections-syntax-check.sh` with them. Whether Qt 6 warns or refuses is **not verified** — read it on the first Qt 6 build, do not assume |
 
 `QtQuick.Controls 2.x` is imported **unaliased in 29 files** that also import
 `Lomiri.Components 1.3` (measured 2026-12-27: 37 mixed files, 8 already aliased

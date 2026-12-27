@@ -409,6 +409,29 @@ qu'elle remplace (lancer l'application depuis la grille).
   l'image 20.04 est-elle trouvable par le runner, `script` est-il present.
   **Tant que ce n'est pas fait, `AGENTS.md` garde sa phrase disant que la CI ne
   lance pas ces dispositifs** : la regle ne devient fausse qu'avec un job vert.
+  **Une quatrieme etape ajoutee le 27 decembre (voir 7.1bis)** : le garde de
+  syntaxe des gestionnaires `Connections`, lance avant meme d'installer
+  Clickable.
+- [x] 7.1bis **Garde de la regle « gestionnaires `Connections` en forme
+  classique »**, ajoute le 27 decembre avec la decision **D8 (rester compatible
+  `ubuntu-sdk-20.04`, Qt 5.12)**. La regle etait deja ecrite dans
+  `docs/ARCHITECTURE.md` et **n'avait empeche aucun cas** : deux gestionnaires
+  de `qml/Main.qml` (la rangee d'icones qui suit le glissement du pager) etaient
+  ecrits `function onDragStarted()`, forme qui n'existe qu'a partir de Qt 5.15.
+  **Mesure dans les deux images** avec une sonde emettant un signal devant deux
+  `Connections`, un ecrit dans chaque forme : sous **Qt 5.12.8** la forme inline
+  **ne se connecte pas et n'affiche rien** ; sous **Qt 5.15.13** elle se
+  connecte, et la forme classique recoit un avertissement de deprecation. Donc
+  faux fonctionnement silencieux sur 20.04 seule — corrige en forme classique,
+  qui se connecte sur les deux (mesure). Prix assume : l'avertissement sur
+  24.04, avec sa sortie ecrite dans `docs/QT6.md` (**43 gestionnaires dans 25
+  fichiers** a reprendre au port Qt 6, comptage du 27 decembre). Le garde,
+  `sh tools/debug/connections-syntax-check.sh`, lit l'arbre de travail : ni
+  Docker ni arbre de build, donc en debut de relecture — et premiere etape du
+  job `verify`. → verifie : builds des deux cibles (exit 0), sonde QML sur les
+  deux images, le garde lui-meme (0 cas). **Non verifie, appareil seul** : le
+  mouvement corrige (la rangee suit un doigt sur le pager puis se range a
+  l'arret).
 - [ ] 7.2 Alias `QControls` dans les **29 fichiers** qui importent
   `QtQuick.Controls 2.x` sans alias à côté de `Lomiri.Components 1.3`,
   fichier par fichier, avec contrôle visuel de chaque page (le rendu de

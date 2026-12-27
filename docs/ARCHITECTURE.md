@@ -51,6 +51,24 @@ connecte rien, silencieusement (symptôme : les callbacks réseau ne reviennent
 jamais, par exemple le calendrier Nextcloud qui ne se synchronise pas en
 20.04 alors que tout fonctionne en 24.04).
 
+Ce n'est plus une règle reprise de la documentation Qt : elle est **mesurée
+dans les deux images de la chaîne de build** (27 décembre 2026), avec une sonde
+qui émet un signal devant deux `Connections`, un écrit dans chaque forme.
+
+| Forme écrite | Qt 5.12.8 (`ubuntu-sdk-20.04`) | Qt 5.15.13 (`ubuntu-touch-24.04-1.x`) |
+|---|---|---|
+| `function onSignale() { … }` | **ne se connecte pas**, et ne le dit pas | se connecte |
+| `onSignale: { … }` | se connecte | se connecte, **avec un avertissement de dépréciation** |
+
+Le prix de rester compatible 20.04 est donc cet avertissement sur la cible
+haute : c'est ce qu'accepte la décision D8 (§13 de
+`docs/work/refacto-qualite/design-refacto-qualite.md`), parce qu'une fonction
+qui ne fait rien sur une cible sans aucun journal est plus chère qu'un
+avertissement sur l'autre. Qt 6 retire cette forme implicite dans
+`Connections` : voir `docs/QT6.md`. La règle est tenue par
+`sh tools/debug/connections-syntax-check.sh` — ni Docker ni arbre de build,
+donc en début de relecture, et en première étape du job CI `verify`.
+
 ## 3. Architecture d'exécution
 
 ```
@@ -501,6 +519,7 @@ la page d'accueil, `0` = « Jamais »). Detail :
 |---|---|
 | Clé | Identifiant d'une source : `nextcloud-calendar`, `rss`, `weather` (partagés par plusieurs fichiers, exposés en constantes), ou `nextcloud-folders:<uid page>`, `tvguide:<uid page>`, `tvheadend:<uid page>` (une page). Les clés de page sont construites par le moteur (`foldersKey(uid)`, etc.) car les réglages de page doivent redemander la même clé après une enregistration. L'`uid` étant injecté par `Main.qml` **après** `Component.onCompleted`, ces pages se réinscrivent quand il arrive. |
 | `register(key, owner, refresh, stamp)` | Une page ou un widget réclame la clé à sa création, la rend à sa destruction. `stamp` est l'horodatage d'une synchro déjà survécue à un redémarrage (cache d'agenda, copie de dossier), ou `0`. |
+| Plusieurs vues d'une même clé | `register` garde **tous** les abonnés mais ne réveille que **le dernier** (`subscriber()`, `DataSync.qml:340`). Cela suffit **à condition que le `refresh` d'une clé écrive dans un état lu par toutes les vues de cette clé** — vérifié fichier par fichier le 27 décembre : `calendarKey` → `NextcloudCalendarModel` (modèle partagé par les pages et le widget), `newsKey` → `RssModel` (`pragma Singleton`, `qml/pages/rss/RssModel.qml:1`), `weatherKey` → les deux `XmlDataModel` **propres** au widget (sans danger tant que le widget reste un `Loader` unique de l'unique page d'accueil — `PagesModal.qml:63` refuse un second Home), et les clés `foldersKey`/`tvGuideKey`/`tvHeadendKey` portent l'`uid`, donc un seul abonné par construction. **Une vue qui garde ses données pour elle ne réclame pas la clé : elle écoute `synced(key)`**, émis pour la clé et donc entendu par toutes les connexions à `dataSync`, pas seulement par celle qui a téléchargé. C'est la voie d'une page agrégatrice (« Aujourd'hui ») qui veut l'agenda et la météo sans jamais être celle qui charge. En `DEBUG_MODE`, la souscription journalise le nombre d'abonnés dès qu'il dépasse 1 : c'est le signal mesurable qu'un arrivant ne lit pas le même état. |
 | `now(key)` | Bouton de rechargement, tirevers, création d'un événement, ajout d'un flux, enregistrement d'une configuration de page : part tout de suite, et le handler est prévenu `forced` pour ne pas répondre avec sa copie locale. |
 | Configuration enregistrée | Ce que l'utilisateur vient d'enregistrer doit se voir sans redémarrage, par deux moitiés complémentaires : les réglages de page appellent `now(foldersKey(uid))` (le handler est prévenu `forced`, donc va au serveur), et la page ouverte relit sa configuration quand `launchermodular.pageConfigRevision` bouge (`setPageConfig`, `Main.qml`) — `NextcloudFolders.qml`, `Kodi.qml`, `TvHeadend.qml`, `TvGuide.qml`. Le hook de TvGuide compare d'abord les champs qu'il lit, la révision étant globale à toutes les pages. Une demande de l'utilisateur déjà partie pour une clé n'est pas reprise : `now()` l'ignore quand `running` et `runningForced` portent cette clé, sinon enregistrer une configuration listerait deux fois le même dossier. Mesuré sur l'appareil, 27 décembre : sans le hook, un dossier de départ modifié n'était lu qu'au redémarrage. |
 | Un seul à la fois | `busy`/`running` : une source par tour, espacées de `gapMs` (5 s) ; `pollMs` (30 s) réveille la recherche ; `watchdogMs` (40 s) libère une source qui ne rappelle jamais. |

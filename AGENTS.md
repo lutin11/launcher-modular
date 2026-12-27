@@ -274,14 +274,24 @@ images; nothing else is required on the host).
   CI proves neither correct behavior nor the presence of QML modules at runtime.
   Always distinguish "compiles", "tested by `tests/run.sh`", "tested on
   desktop", and "tested on device".
-- **Two more verification devices exist and must be used too:**
+- **Three more verification devices exist and must be used too:**
   - `tools/tests/run.mjs` runs the pure-JavaScript tests of the QML the app
     loads at runtime (`node tools/tests/run.mjs`, e.g. `CalDav.js`,
     `Duration.js`); it needs Node, not Docker, and CI does not run it either.
   - `tools/debug/qml-compile-check.sh` compiles the QML files of the build
     tree inside the Clickable image, **with the app imports resolved** — the
     only device that catches a missing QML module before a device. It needs a
-    build tree (`clickable build` once) and runs per batch.
+    build tree (`clickable build` once) and runs per batch. Run it once per
+    maintained target (`QML_PROBE_IMAGE`), with a build tree of the same
+    framework.
+  - `tools/debug/connections-syntax-check.sh` (`sh tools/debug/...`) refuses a
+    `Connections` handler written `function onX()`: that form is Qt 5.15+ and
+    **connects to nothing under Qt 5.12 without printing anything** (measured
+    in both images on 2026-12-27). It reads the working tree — no Docker, no
+    build tree — so run it before a review, not after a build.
+  - The `verify` job of `.github/workflows/main.yml` is written to run all
+    three plus the QtTest suites on both frameworks, but **it has never run on
+    GitHub Actions**: until it is green, keep treating CI as not running them.
 - A change to a C++ plugin, and any change to a pure function that has no test
   yet (WebDAV parsing, feed sorting, version comparison, URL building), is
   accompanied by tests **in the matching existing harness** (QtTest for C++,
