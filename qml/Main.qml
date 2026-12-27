@@ -1023,9 +1023,10 @@ MainView {
     // read back at all - every visit went to the network.
     //
     // The configuration lives here because the news page is the only consumer
-    // of the store; the window of freshness follows the refresh period, and a
-    // refresh the user asks for puts it to 0 around its own loop
-    // (qml/pages/Rss.qml, updateFeed).
+    // of the store; the window of freshness follows the refresh period. A
+    // refresh the user asks for does not touch this window: it passes
+    // bypassCache to send() for its own requests (qml/pages/Rss.qml,
+    // updateFeed), so that it cannot leave the other pages without a cache.
     readonly property var feedCache: feedCacheInstance
     Helpers.CachedHttpRequest {
         id: feedCacheInstance

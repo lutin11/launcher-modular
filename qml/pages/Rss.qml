@@ -31,7 +31,9 @@ Item {
     property var model: RssModel.itemModel
     // One helper for the whole launcher (Main.qml), see the comment there: with
     // an instance per page, two news pages alive at once - which an enrolling
-    // swipe does - delete each other's stored answers.
+    // swipe does - delete each other's stored answers. Its window is shared the
+    // same way, so this page never writes it: what it needs per request goes
+    // through the options of send(), see updateFeed.
     readonly property var feedCache: launchermodular.feedCache
     property var refreshing: _mainFeed.feedCache.waitingForResults
     // A refresh the user asked for (the pull or the header button) and whose
@@ -254,10 +256,10 @@ Item {
         _mainFeed.pendingFeeds = RssModel.itemModel.count
         _mainFeed.failedFeeds = 0
 
-        var window = _mainFeed.feedCache.cachingTimeMiliSec
-        if (ignoreCache === true)
-            _mainFeed.feedCache.cachingTimeMiliSec = 0
-
+        // The helper belongs to the launcher (Main.qml), so its window is
+        // global: a forced reload says so per request with bypassCache rather
+        // than writing the property, which used to turn the cache off for every
+        // other page alive while the loop ran.
         for (let i = 0;
              i < RssModel.itemModel.count;
              ++i) {
@@ -268,15 +270,12 @@ Item {
                 url.rss_uri,
                 {
                     "url": url.rss_uri
-                }
+                },
+                null,
+                null,
+                { bypassCache: ignoreCache === true }
             )
         }
-
-        // send() reads the window as it is called, and the answers arrive later:
-        // restoring it right after the loop is enough, and keeps the scheduled
-        // passes cheap.
-        if (ignoreCache === true)
-            _mainFeed.feedCache.cachingTimeMiliSec = window
         return true
     }
 
