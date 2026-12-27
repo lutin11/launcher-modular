@@ -772,3 +772,80 @@ arbre de build, et en première étape du job CI `verify`. Le prix assumé est
 l'avertissement de dépréciation que la forme classique reçoit sur 24.04 ; sa
 sortie est écrite dans `docs/QT6.md` (43 handlers dans 25 fichiers à reprendre
 au port Qt 6).
+
+
+## 14. Empreinte disque du cache XMLTV (3.8.d), et la question D9
+
+Modèle établi **en code**, non mesuré sur appareil : `plugins/XmltvHelper/xmltvhelper.cpp`.
+
+| Fichier | Clé | Ce qui le borne | Taille |
+|---|---|---|---|
+| guide décompressé | `xmltv/<sha1(sourceUrl)>.xml` (`:99`) | le nombre d'URL **vues**, jamais purgé | « hundreds of megabytes » pour un flux national, dit l'en-tête du plugin (`xmltvhelper.h:16`) |
+| copie filtrée par fenêtre | `xmltv/<sha1(url\|début\|fin)>.xml` (`:270`) | le pas réel de la page : `resetWindow()` arrête à l'heure (`TvGuide.qml:151`) et `shiftWindow()` décale d'heures entières → ≈ `24 / heures-par-fenêtre` par jour et par URL ; **jamais supprimées non plus** | petite devant le guide |
+| icônes de chaîne | `xmltv-icons/<sha1(remoteUrl)>.<suffix>` (`:107`) | le nombre d'icônes rencontrées | quelques kilo-octets chacune |
+
+**L'application ne supprime jamais rien.** Les seuls `remove()` du fichier
+portent sur `m_iconPending`, un `QSet` mémoire (`xmltvhelper.cpp:353`, `:402`), et
+l'interface publique (`xmltvhelper.h`) n'expose aucune épuration : changer l'URL
+du guide dans les réglages ne retire pas l'ancien fichier. Premier poste du défaut : un utilisateur qui change de source
+laisse derrière lui un fichier de plusieurs centaines de mégaoctets, pour
+toujours.
+
+**Une limite à ne pas masquer, et qui change l'urgence plus que le défaut** :
+`cacheDir()` est un `QStandardPaths::CacheLocation` (`xmltvhelper.cpp:91`) — un
+répertoire de *cache* au sens de Qt, pas les données de l'application : un système
+peut le purger sous pression de stockage. **Je n'ai pas vérifié qu'Ubuntu Touch le
+fait pour un paquet click**, et c'est une des raisons pour lesquelles la mesure
+`du -sh` sur l'appareil est demandée plutôt qu'une taille affirmée ici. Le défaut
+reste établi du côté de l'application, qui ne retire rien elle-même ; son
+aggravation réelle dépend de ce point.
+
+### Pourquoi 3.8.d n'est pas codée séance tenante
+
+La forme correcte est pourtant nette : `pruneCaches(keepSourceUrls, maxAgeSeconds)`
+supprime dans `xmltv/` ce qui n'est pas dans la liste et ce qui est plus vieux que
+la borne. Deux obstacles matériels, pas de conception :
+
+1. **la liste « à garder » ne peut pas être complète avec les noms actuels** : les
+   copies filtrées sont nommées d'après un `sha1(url|début|fin)`, on ne sait donc
+   pas à quelle URL elles appartiennent. Épurer en gardant l'URL active supprimerait ses propres
+   fenêtres — reconstruites à la demande (1-2 s de relecture du gros fichier, hors
+   thread GUI : payant, pas cassant). Le rangement correct est un **sous-répertoire
+   par URL** : `xmltv/<sha1(url)>/guide.xml` et `…/fenetre-<début>-<fin>.xml`, où
+   l'appartenance est lisible par le chemin ;
+2. **ce rangement déplace les caches existants**. Sans migration, le premier
+   lancement suivant retélécharge le guide — des centaines de mégaoctets, sur
+   données mobiles pour certains. La migration est un `rename()`, donc courte, mais
+   elle ne se valide pas sans un vrai cache sur un vrai appareil : c'est le blocage
+   de la tâche, pas sa conception.
+
+Ajouté au passage qui passe sur l'appareil (avec la base `VmRSS` du lot 2) :
+`du -sh` du répertoire de cache, qui dira l'urgence réelle. Forme retenue dès
+maintenant : sous-répertoire par URL + épuration avec liste de garde + `rename()`
+de migration, tests dans le harnais QtTest existant (`tests/run.sh`).
+
+### D9 — à trancher : la période globale s'applique-t-elle vraiment au guide ?
+
+Depuis `548a286` (chantier `rafraichissement-periodique`), `qml/pages/TvGuide.qml:214`
+aligne l'âge maximum du guide sur `dataSync.periodMs` — une heure par défaut.
+C'était uniformiser, ce que la règle du projet demande. Mais la taille est ici
+l'inverse des autres sources :
+
+- passe horaire = jusqu'à **24 téléchargements complets par jour** pour une page
+  de guide restée à l'écran ou voisine de l'écran (le pager garde les pages
+  adjacentes vivantes — constaté pour les minuteurs des deux guides) ;
+- chaque passe écrit le guide **décompressé** sur le flash : plusieurs centaines
+  de mégaoctets, donc plusieurs gigaoctets écrits par jour pour une seule page ;
+- le contenu d'une grille TV ne bouge pas à l'heure : les grilles sont publiées à
+  l'avance, les changements de dernière minute restent l'exception.
+
+Avant `548a286`, l'âge maximum était de six heures — quatre passes par jour. Le
+bouton « Reload » force un téléchargement : un plancher ne retire donc aucun
+moyen à l'utilisateur.
+
+**Recommandation** : plancher l'âge du guide (`max(periodMs, 6 heures)`), raison
+écrite au point d'appel et ligne au §9.1. Ce n'est pas un retour en arrière :
+l'alignement sur le moteur garde son sens pour la **commande** (le moteur décide
+quand réveiller la page) ; le plancher porte sur la **taille du corps** envoyé au
+serveur. Sans plancher, la période reste applicable, mais le coût doit être connu
+de celui qui la règle sur « 15 minutes ».

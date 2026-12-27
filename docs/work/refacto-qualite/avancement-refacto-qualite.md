@@ -676,3 +676,64 @@ capacités des workers a été exécutée sur les deux images avec rapport reçu
 Non vérifié, appareil seul : le gain ressenti (parse d'un vrai flux sur un vrai
 téléphone), le comportement u1db réel derrière la boucle, et la base mémoire qui
 décidera 3.8.g.
+
+
+### Le cache XMLTV ne se purge jamais (3.8.d analysée, pas codée), et la question D9
+
+La tâche 3.8.d demandait d'aligner la politique d'échéance du cache XMLTV sur
+celle du moteur. Établie en code avant de toucher quoi que ce soit, elle s'est
+révélée plus simple et plus grave que prévu : **il n'y a pas de politique, et
+l'application ne supprime jamais rien**. L'interface publique de `XmltvHelper`
+n'expose aucune épuration, et trois familles s'accumulent sans borne :
+
+| Ce qui s'écrit | Clé | Borné par |
+|---|---|---|
+| guide décompressé | `xmltv/<sha1(sourceUrl)>.xml` | le nombre d'URL **vues** — pas de purge |
+| copie filtrée par fenêtre | `xmltv/<sha1(url\|début\|fin)>.xml` | le pas d'heure réel de la page, sans purge |
+| icônes de chaîne | `xmltv-icons/<sha1(remoteUrl)>.<suffix>` | le nombre d'icônes rencontrées |
+
+Le premier poste n'est pas une optimisation : **changer de source de guide laisse
+derrière soi un fichier de plusieurs centaines de mégaoctets, pour toujours**
+(l'en-tête du plugin documente « hundreds of megabytes » pour un flux national).
+En revanche, la seconde partie de l'énoncé de la tâche — ne pas remonter les
+corps de guides dans le cache HTTP u1db — est déjà respectée : le guide ne passe
+pas par `CachedHttpRequest`.
+
+**Elle n'est pas codée**, et le motif est consigné plutôt que masqué : la forme
+correcte est pourtant claire (`pruneCaches(keepSourceUrls, maxAgeSeconds)`), mais
+avec les noms de fichiers actuels on ne sait pas à quelle URL appartient une
+copie filtrée — une épuration qui garde l'URL active supprimerait ses propres
+fenêtres. Le rangement correct est un sous-répertoire par URL, donc un
+déplacement des caches existants, donc une migration (`rename()`) qui ne se
+valide pas sans un vrai cache sur un vrai appareil. Le blocage est la validation
+de la migration, pas la conception : c'est ajouté au passage sur l'appareil
+(`du -sh` du répertoire de cache, avec la base `VmRSS` du lot 2).
+
+**D9, à trancher : la période globale s'applique-t-elle vraiment au guide ?**
+Depuis `548a286`, l'âge maximum du guide suit `dataSync.periodMs` — une heure par
+défaut. C'était uniformiser, ce que la règle du projet demande, et personne
+n'avait écrit la conséquence : jusqu'à 24 téléchargements **complets** par jour
+pour une page restée à l'écran ou voisine de l'écran (le pager garde les pages
+adjacentes vivantes), chacun écrivant le guide **décompressé** sur le flash —
+plusieurs gigaoctets écrits par jour pour une seule page, alors qu'une grille TV
+est publiée à l'avance. Avant ce commit, l'âge maximum était de six heures.
+Recommandation écrite au §14 du design : plancher à six heures, la période gardant
+la main sur la commande (quand réveiller la page) et le plancher portant sur la
+taille du corps ; le bouton « Reload » continue de forcer. Aucun changement de
+comportement fait ici : c'est une décision du mainteneur, pas un retour en
+arrière à appliquer en passant.
+
+Une nuance est écrite dans le design et pas seulement ici, parce qu'elle borne le
+défaut : `cacheDir()` est un `QStandardPaths::CacheLocation`, donc un répertoire
+de *cache* au sens de Qt, qu'un système peut purger sous pression de stockage.
+**Je n'ai pas vérifié qu'Ubuntu Touch le fait pour un paquet click** — c'est
+justement une des raisons pour lesquelles aucune taille n'est affirmée ici. Ce qui est
+établi sans appareil, c'est que l'application ne retire rien elle-même (les seuls
+`remove()` du fichier portent sur un `QSet` mémoire).
+
+Vérifié : l'accumulation est établie en lisant `xmltvhelper.cpp` (`:99`, `:270`,
+`:107`) et `TvGuide.qml` (`resetWindow:151`, `shiftWindow:159`), l'absence
+d'épuration en lisant `xmltvhelper.h`, l'absence de double stockage en vérifiant
+que le guide n'appelle pas `CachedHttpRequest`. Les tailles citées viennent de
+l'en-tête du plugin, **aucune taille n'a été mesurée sur appareil** — c'est
+précisément ce qui manque.

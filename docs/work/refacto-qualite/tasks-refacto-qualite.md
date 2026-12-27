@@ -162,6 +162,42 @@ choix et peuvent avancer seules.
   - [ ] 3.8.d Aligner la **politique d'echeance** du cache XMLTV sur celle du
     moteur (`xmltvhelper.cpp`, cache fichier propre), sans remonter les corps
     de guides geants dans le cache HTTP u1db (double stockage). Coût : M.
+    **Analyse faite le 27 decembre, code non ecrit — bloque appareil, pas
+    conception** (§14 du design). Ce que l'etablissement en code a donne :
+    - **rien ne supprime jamais rien.** L'interface publique
+      (`plugins/XmltvHelper/xmltvhelper.h`) n'expose aucune epuration ; changer
+      l'URL du guide dans les reglages laisse l'ancien fichier. Premier poste :
+      un fichier de plusieurs centaines de Mo par URL abandonnee, pour toujours
+      (l'en-tete du plugin dit « hundreds of megabytes » pour un flux national) ;
+    - trois familles s'accumulent : le guide (`xmltv/<sha1(url)>.xml`), les
+      copies filtrees par fenetre (`xmltv/<sha1(url|debut|fin)>.xml`, clee par
+      pas d'heure reel de la page — `resetWindow()` arrete a l'heure, donc
+      ≈ `24 / heures-par-fenetre` par jour, la aussi sans purge), les icones
+      (`xmltv-icons/`) ;
+    - **le double stockage u1db n'existe pas** : le guide ne passe pas par
+      `CachedHttpRequest`, la crainte de l'enonce est donc deja ecartee ;
+    - la forme retenue : `pruneCaches(keepSourceUrls, maxAgeSeconds)` +
+      **sous-repertoire par URL** (`xmltv/<sha1(url)>/guide.xml` et
+      `…/fenetre-<debut>-<fin>.xml`), parce qu'avec les noms actuels on ne sait
+      pas a quelle URL appartient une copie filtree — epurger en gardant l'URL
+      active supprimerait ses propres fenetres ; + `rename()` de migration.
+    Ce qui bloque : la migration d'un cache de plusieurs centaines de Mo ne se
+    valide pas sans un vrai cache sur un vrai appareil. Ajoute au passage
+    appareil du lot 2 : `du -sh` du repertoire de cache (il donnera l'urgence).
+    Tests : harnais QtTest existant (`tests/run.sh`), a etendre, pas d'autre.
+  - [ ] 3.8.h **D9 — trancher l'age maximum du guide** (demande au mainteneur,
+    detaillee au §14 du design). Depuis `548a286`, l'age maximum du guide suit la
+    periode globale (`qml/pages/TvGuide.qml:214`, une heure par defaut) :
+    jusqu'a 24 telechargements **complets** par jour pour une page restee a
+    l'ecran ou voisine (le pager garde les pages adjacentes vivantes), chacun
+    ecrivant le guide **decompresse** — plusieurs centaines de Mo, donc plusieurs
+    Gio ecrits sur le flash par jour pour une seule page. Les grilles sont
+    publiees a l'avance. Le bouton « Reload » force deja, lui, un telechargement.
+    **Recommendation** : plancher a six heures (`max(periodMs, 6 h)`), raison
+    ecrite au point d'appel et ligne au §9.1 — la periode garde la main sur la
+    *commande* (quand reveiller la page), le plancher porte sur la *taille du
+    corps*. Ne rien faire est possible si le cout est connu de celui qui regle
+    sur 15 minutes.
   - [x] 3.8.e Verifier si `U1db` s'importe dans un `WorkerScript` : c'est la
     seule contrainte technique qui empeche d'uniformiser le **transport** du
     cache des flux. Si oui, tâche de pliage ; si non, la raison est écrite et
