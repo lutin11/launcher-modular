@@ -204,6 +204,75 @@ choix et peuvent avancer seules.
   pourrait être partagé. **Ne pas toucher `keepAlive` sans preuve** :
   l'`Audio` de la musique meurt sans lui (`Main.qml:1758`).
 
+## 5 bis. Persistance (paramètres, données, secrets)
+
+Étude au §8 du design (constats chiffrés, trois architectures cibles,
+recommandation **B : trois aires** — configuration / données / code). Aucun
+déménagement de donnée n'est engagé avant la tâche 5bis.2.
+
+- [ ] 5bis.1 **Cartographier les écritures** : pour chaque propriété de
+  `settings.*`, qui écrit, à quelle fréquence, et quelle taille elle peut
+  atteindre. Base de départ mesurée : ~94 propriétés déclarées dans le bloc
+  `Settings` de `Main.qml:852`, dont 4 blobs JSON (`:971`, `:974`, `:980`,
+  `:986`) et 3 listes `var` (`:935-937`) ; 31 écritures dans
+  `home/Settings.qml`, 29 dans `clock/Settings.qml`, 29 dans `Main.qml`.
+  → vérif : tableau complet dans le design, avec pour chaque ligne *émetteur*,
+  *frequence*, *taille observee sur l'appareil*.
+- [ ] 5bis.2 **Mesurer sur l'appareil** la taille du fichier de profil, des 4
+  blobs et du store u1db (téléphone rebranché). C'est le préalable à toute
+  décision de seuil : sans le chiffre, « le fichier est trop gros » reste une
+  hypothèse.
+- [ ] 5bis.3 **Sortir les caches du fichier de profil** :
+  `nextcloudCalendarCacheJson` et `nextcloudFoldersCacheJson` vont dans
+  `~/.cache/launchermodular.lut11/` (chemin déjà utilisé et inscriptible,
+  `MusicPlayer.qml:42`), avec date de péremption et seuil d'entrées ; à terme
+  la même question se pose pour `cached-requests-db` (déjà hors du profil, mais
+  sans borne). → vérif : journal prouvant l'affichage hors réseau depuis le
+  nouveau support, profil qui ne grossit plus après une passe de synchro.
+- [ ] 5bis.4 **Versionner les structures persistées** : un numéro de schéma
+  dans le fichier de profil, et une migration explicite au démarrage pour
+  `page`, `customIcon`, `favoriteApps`, `pageConfigsJson`,
+  `nextcloudAccountsJson`. Actuellement seul `migrateCredentials()` existe
+  (`Main.qml:234`), le reste se compatibilise en lecture défensive multi-formes
+  (`Main.qml:257`, `:296`, `:306`). → vérif : **test** (harnais Node
+  `tools/tests/`) sur un profil ancien écrit en fixture, qui doit produire la
+  structure attendue ; un profil inconnu n'est pas écrasé.
+- [ ] 5bis.5 **Uniformiser l'accès aux préférences** : un point d'entrée unique
+  de lecture/écriture, pour que la déclaration obligatoire dans `Main.qml`
+  n'impose plus de toucher trois fichiers à chaque préférence ajoutée. **Sans
+  changer de backend** (`Qt.labs.settings` reste le magasin des deux cibles).
+  → vérif : une préférence nouvelle ajoutée sans modifier `Main.qml` ;
+  `qml-compile-check.sh` vert.
+- [ ] 5bis.6 **Secrets** : vérifier sur **les deux cibles** si le trousseau du
+  bureau (`org.freedesktop.secrets`) est joignable depuis une application
+  click. S'il l'est, proposition de l'utiliser (le secret ne vivrait plus dans
+  le fichier de configuration) ; sinon `SecureStore` est **conservé** avec ses
+  limites documentées. Dans les deux cas : **aucun repli en clair**, la
+  sauvegarde est refusée si le chiffrement est indisponible (comportement
+  actuel, `kodi/Settings.qml:80`, `nextcloudfolders/Settings.qml:62`,
+  `tvheadend/Settings.qml:60`, `weather/Settings.qml:95` — à conserver).
+  → vérif : inventaire DBus dans les deux conteneurs **puis** sur l'appareil ;
+  en cas de migration, test de reprise des secrets déjà chiffrés.
+  Corollaire : `AGENTS.md` dit « Nextcloud credentials are stored in clear
+  text » : **faux aujourd'hui**, correction à proposer (fichier normatif).
+- [ ] 5bis.7 **Vue « mes accès »** : lister les serveurs et identifiants
+  enregistrés (Nextcloud, Kodi, TvHeadend, OpenWeatherMap) et permettre de les
+  supprimer. C'est une exigence de lisibilité pour une application qui stocke
+  des accès, pas une fonctionnalité de confort.
+  → vérif : la suppression d'un accès retire la valeur chiffrée **et** sa
+  configuration de page.
+- [ ] 5bis.8 **Ne pas déplacer dans un magasin** : notes de version, chaînes
+  traduites, catalogue de pages et capacités, valeurs par défaut (§8.4 du
+  design) — ils doivent changer avec la version, être relus en revue et traduits
+  par Weblate. À corriger en méthode, pas en lieu : l'entrée de changelog et
+  l'incrément de version se font à trois endroits (`manifest.json.in`,
+  `appVersion`, `ChangeLogs.qml`) → contrôler la cohérence (CI ou script), pas
+  base de données.
+- [ ] 5bis.9 **Ne pas** migrer toute la persistance sur SQLite (option C du
+  §8.3 du design) : casserait l'interopérabilité desktop et `QSettings`,
+  réécrirait 4 bases et ~94 propriétés, sans bénéfice utilisateur. Écrite ici
+  pour que la décision ne soit pas reprise plus tard par erreur.
+
 ## 6. Navigation et UX
 
 - [ ] 6.1 **Un seul chemin vers les réglages d'une page** : faire passer
@@ -249,7 +318,7 @@ choix et peuvent avancer seules.
 ## mainteneur avant tout code**)
 
 Le dossier complet (cinq conditions de recevabilité, preuves, motifs
-d'écart) est au §10 du design. Rappel de la consigne : **rien qui ne soit
+d'écart) est au §11 du design. Rappel de la consigne : **rien qui ne soit
 réalisable n'est proposé**, et une page doit être meilleure que le geste
 qu'elle remplace (lancer l'application depuis la grille).
 
@@ -314,9 +383,9 @@ qu'elle remplace (lancer l'application depuis la grille).
   `music/MusicPlayer.qml`, type `Audio` interdit ailleurs (l'invariant
   `keepAlive` du pager en dépend).
 - [ ] 7.6 Recenser les 27 usages de `QtGraphicalEffects` par effet et
-  **documenter** le remplacement, sans toucher les imports (étape 7 du §8.4
+  **documenter** le remplacement, sans toucher les imports (étape 7 du §9.4
   du design).
-- [ ] 7.7 **Ne pas anticiper** (liste §8.4 du design) : pas de Qt5Compat ni
+- [ ] 7.7 **Ne pas anticiper** (liste §9.4 du design) : pas de Qt5Compat ni
   de retrait de `QtGraphicalEffects`, pas d'imports sans version, pas de
   réécriture du lecteur de musique, pas de sortie de `Qt.labs.settings`,
   pas de retrait de la cible 20.04.
@@ -387,7 +456,11 @@ lancé par la CI.
 - [ ] 9.3 Rendre `docs/README.md` exhaustif (index, statut, source de vérité
   unique), y compris ce chantier et `barre-pages-carrousel`.
 - [ ] 9.4 Mettre `docs/ARCHITECTURE.md` à jour à la fin de chaque lot qui
-  change une mécanique (§8.1 moteur, persistance, chargement des pages).
+  change une mécanique (§8.1 moteur, §8 persistance, chargement des pages).
+- [ ] 9.9 Appliquer au §8 de `docs/ARCHITECTURE.md` la même relecture qu'au §8
+  du design : il annonce « ≈65 réglages » (mesuré : ~94 propriétés), omet
+  `SecureStore`, les 4 blobs JSON et deux des quatre bases SQLite, et place les
+  playlists dans « Fichiers » alors qu'elles sont en LocalStorage.
 - [ ] 9.5 Tenir `docs/KNOWN_ISSUES.md` : un défaut réparé y est marqué
   corrigé avec sa preuve ; un défaut découvert y entre avec sa cause
   vérifiée.

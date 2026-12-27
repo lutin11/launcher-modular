@@ -315,3 +315,38 @@ Le mainteneur a relevé, à juste titre, deux défauts de ma livraison :
 
 Leçon : les conclusions d'une revue, même recoupées, restent des hypothèses
 tant que je n'ai pas lu le fichier qui les dément. Ici, deux sur vingt.
+
+### Extension du périmètre : la persistance (demandée par le mainteneur)
+
+Le mainteneur a ajouté la façon dont sont stockés les paramètres (fichier de
+configuration, base de données,/code en dur) et demandé une étude sur quatre
+critères : efficacité, modularité, évolution, sécurité. Elle est au §8 du
+design et au lot 5bis des tâches. Ce que l'inventaire a donné, mesuré dans le
+dépôt :
+
+- **~94 propriétés** dans le bloc `Settings` de `Main.qml:852` (la documentation
+  en annonce « ≈65 »), dont **4 blobs JSON** et 3 listes ;
+- **7 voies de stockage** coexistent (profil QSettings, 4 bases SQLite, store
+  u1db, fichiers de cache, secrets chiffrés, code, et le plugin `MySettings`
+  qui **n'est pas** un magasin de réglages mais un wrapper DBus — son nom
+  entretient la confusion) ;
+- **aucun versionnement ni migration** des structures persistées : seul
+  `migrateCredentials()` existe. Partout ailleurs la compatibilité se paie en
+  lecture défensive multi-formes à chaque point de lecture ;
+- les **secrets sont déjà chiffrés** (AES‑256‑GCM, clé `0600`, refus du repli
+  en clair) : **`AGENTS.md` est faux** quand il dit que les identifiants
+  Nextcloud sont en clair. Le vrai défaut est ailleurs — le secret chiffré vit
+  dans le même fichier que tout le reste, et il n'existe aucune vue « mes
+  accès » pour voir et révoquer.
+
+Décision proposée (non encore prise) : **option B, trois aires** —
+configuration (petites préférences + secret, avec numéro de schéma), données
+(tout ce qui est resynchronisable : les deux instantanés JSON quittent le
+fichier de profil pour `~/.cache/…`), code (notes de version, traductions,
+catalogue : ils doivent changer avec la version, donc y rester). L'option
+« tout SQLite » est **écartée** et écrite comme telle : elle casserait
+l'interopérabilité desktop pour un gain purement esthétique.
+
+Ce qui reste une hypothèse, faute d'appareil : la **taille réelle** du profil,
+des blobs et du cache. Tâche 5bis.2, et aucune décision de seuil ne la
+précède.

@@ -2,7 +2,7 @@
 
 **Chantier** : `refacto-qualite` · **Branche** : `feature/refacto`
 **Statut** : cadre posé, contenu technique **en cours**. Les sections 4 à 7
-seront remplies par les trois revues commandées le 27 décembre (voir §8).
+ont été remplies par les trois revues commandées le 27 décembre (voir §12).
 
 ## 1. Ce fichier, et ses voisins
 
@@ -175,7 +175,7 @@ plus sûr au moins sûr :
    `tools/tests/caldav.test.mjs` ; le gabarit `WorkerScript` existe
    (`CachedHttpRequest.qml:46`). Classe A.
 5. **Réseaux sérialisés** : c'est le remède déjà en place (§4), **à ne pas
-   toucher**. Les aperçus Kodi ne sont plus du polling (§10.1).
+   toucher**. Les aperçus Kodi ne sont plus du polling (§12).
 
 Mesurer avec ce qui existe réellement : journal horodaté
 (`clickable logs`), `console.log` sous `DEBUG_MODE` (commutable
@@ -212,7 +212,111 @@ mesure de démarrage.
 | Vignettes de la galerie : `cacheBuffer` réduit, `sourceSize` × devicePixelRatio | unités à dizaines de Mo selon les vignettes décodées | VmRSS stationné sur la galerie avec un jeu de photos fixe |
 | Cache u1db : rendre le volume mesurable (nombre de documents) avant d'agir | dépend de la croissance | `sqlite3` sur l'appareil, puis fenêtre de rétention |
 
-## 8. Imports, plateforme et préparation Qt6 / 26.04
+## 8. Persistance : où va quoi, et ce qu'il faudrait en faire
+
+Demande du mainteneur (27 décembre) : étudier la meilleure façon de sauvegarder
+les paramètres, selon quatre critères — **efficacité, modularité, évolution,
+sécurité (mots de passe)**.
+
+### 8.1 Ce qui existe aujourd'hui (constaté en code, 27 décembre)
+
+Sept voies coexistent. Les compteurs sont mesurés dans le dépôt, pas repris de
+la documentation.
+
+| # | Voie | Contenu réel | Emplacement | Preuve |
+|---|---|---|---|---|
+| 1 | `Qt.labs.settings` (`Settings {}` de `Main.qml`) | **~94 propriétés** (petites valeurs de préférence + 3 listes `var` + 4 blobs JSON) | fichier de profil (QSettings, organisation non définie) | `Main.qml:852` (`property var settings: Settings {`), compte par `grep` |
+| 2 | les 4 **blobs JSON** logés dans la voie 1 | `nextcloudAccountsJson` (`:971`), `nextcloudCalendarCacheJson` (`:974`), `nextcloudFoldersCacheJson` (`:980`), `pageConfigsJson` (`:986`) | même fichier que les préférences | même tableau |
+| 3 | 3 listes `var` | `page` (`:935`), `customIcon` (`:936`), `favoriteApps` (`:937`) — sauvegardées en `Component.onDestruction` | même fichier | `Main.qml:935-937`, `:1231-1242` |
+| 4 | `SecureStore` (plugin C++) | chiffrement **AES‑256‑GCM** des secrets avant qu'ils atteignent la voie 1 ; clé dans un fichier `0600` du répertoire de configuration | même fichier (valeur chiffrée) + fichier de clé | `plugins/SecureStore/securestore.h`, `Main.qml:140-252` |
+| 5 | LocalStorage (SQLite) | **4 bases** : flux et articles RSS, tâches, notes, playlists | `Databases/` sous la donnée de l'app | `rss/RssModel.qml:6`, `todo/TodoModel.qml:6`, `notes/NotesModel.qml:9`, `music/PlaylistManager.qml:18` |
+| 6 | U1db | cache HTTP (`cached-requests-db`), instance unique | racine de la donnée de l'app | `CachedHttpRequest.qml:88-90` |
+| 7 | Fichiers | caches musique et images, octets téléchargés | `~/.cache/launchermodular.lut11/` | `MusicPlayer.qml:42`, `NextcloudFolders.qml:70` |
+| 8 | Dans le **code** | notes de version (`qml/ChangeLogs.qml`, texte via `i18n.tr`, `.po` gérés par Weblate), catalogue des pages et de leurs capacités, valeurs par défaut | paquet | `qml/ChangeLogs.qml`, `qml/helpers/PageRequirements.js` |
+
+À ne pas s'y tromper : le plugin `MySettings` (17 imports) **n'est pas un
+troisième magasin de réglages** — c'est un wrapper DBus (`org.freedesktop.Accounts`,
+interface fond d'écran) qui lit des informations du système
+(`plugins/MySettings/accountsservice.cpp`, `desktopwallpaper.cpp`). Son nom
+entretient la confusion.
+
+### 8.2 Diagnostic par critère
+
+**Efficacité.** Un enregistrement de `QSettings` réécrit le fichier entier, et
+le format `QSettings` est plat : chaque blob JSON est une seule valeur. Les
+deux instantanés qui grossissent (`nextcloudCalendarCacheJson`,
+`nextcloudFoldersCacheJson`) sont donc réécrits **à chaque sauvegarde de
+n'importe quel réglage**, et inversement. L'accès U1db est synchrone sur le
+thread GUI et relit tous les documents à chaque recherche (`KNOWN_ISSUES.md`
+§2.16). Les bases SQLite sont ouvertes en `openDatabaseSync`, donc SQL sur le
+thread GUI à l'ouverture. **Ce qui n'est pas mesuré** : la taille réelle des
+blobs et du cache sur l'appareil (téléphone débranché au moment de l'étude) —
+à faire avant toute décision de seuil.
+
+**Modularité.** C'est le défaut le plus coûteux à long terme. Une préférence
+doit être **déclarée dans le bloc `Settings` de `Main.qml`** pour exister
+(règle projet n°1 : une propriété non déclarée échoue à l'exécution, et
+qmllint ne la voit pas). Résultat : chaque page, chaque widget et chaque réglage
+ajouté touchent `Main.qml`. Mesuré : `home/Settings.qml` écrit 31 fois dans
+`settings.*`, `clock/Settings.qml` 29 fois, `Main.qml` 29 fois. Pire, **deux
+représentations de la même intention coexistent** : le contrat « configuration
+par page » indexée par `uid` (`pageConfigsJson`, `setPageConfig()`
+`Main.qml:303`, `pageConfigRevision` `:82`) **et** des propriétés globales
+typées par page. Les pages tierces (`~/.launchermodular/pages/`) n'ont aucun
+contrat d'écriture propre : elles ne peuvent que passer par le même magasin
+global.
+
+**Évolution.** Il n'y a **aucun mécanisme de version ni de migration** pour les
+structures persistées. Le seul code de migration qui existe concerne les
+identifiants (`migrateCredentials()`, `Main.qml:234`). Partout ailleurs, la
+compatibilité se paie en lecture défensive multi-formes à chaque point de
+lecture (`Main.qml:257`, `:296`, `:306` : `try { JSON.parse … } catch`, et le
+commentaire « readers reveal both forms » `:233`). Avec **deux cibles maintenues
+pendant des années** et une application qui peut être mise à jour indépendamment
+de ses données, c'est le risque principal : un changement de forme de
+`pageConfigsJson` ou `nextcloudAccountsJson` casse silencieusement les profils
+existants.
+
+**Sécurité.** L'état est **meilleur que ne le dit `AGENTS.md`** (« Nextcloud
+credentials are stored in clear text ») : les secrets passent par
+`SecureStore` (AES‑256‑GCM, clé dans un fichier `0600` séparé, `keyReady()`
+**refuse** de stocker en clair si la clé est indisponible — `kodi/Settings.qml:80`,
+`nextcloudfolders/Settings.qml:62`, `tvheadend/Settings.qml:60`,
+`weather/Settings.qml:95`). Limite, documentée dans le plugin : ce n'est pas un
+trousseau du système, un attaquant local qui lit les deux fichiers déchiffre.
+Deux faiblesses structurelles : le secret **chiffré vit dans le même fichier
+que tout le reste** (difficile à exclure d'une sauvegarde, et la copie du
+fichier + la copie de la clé se recouvrent), et **il n'existe aucune vue
+« mes accès »** permettant à l'utilisateur de voir et révoquer les serveurs
+enregistrés.
+
+### 8.3 Trois architectures cibles, évaluées
+
+| Option | Principe | Coût | Ce qu'elle règle | Ce qu'elle ne règle pas |
+|---|---|---|---|---|
+| **A — Ranger sans déménager** | on garde les 7 voies, on écrit la règle « quoi va où », on corrige la doc | XS | la confusion documentaire | rien des problèmes d'efficacité ni de modularité |
+| **B — Trois aires selon la nature de la donnée** | **(1) configuration** = petites préférences durables + secret chiffré, dans `Qt.labs.settings`, avec un **numéro de schéma** et des migrations ; **(2) données** = tout ce qui est recalculable ou resynchronisable (instantanés d'agenda et de dossiers, cache HTTP, bases RSS/tâches/notes/playlists) **hors du fichier de profil**, avec TTL et seuils ; **(3) code** = ce qui est livré avec la version (notes de version, catalogue, valeurs par défaut, traductions) | M, par tranches réversibles | efficacité (le fichier de profil redevient petit), modularité (fin des blobs qui grossissent dans les préférences), évolution (version + migrations), sécurité (le secret n'est plus mêlé aux copies de travail) | le caractère synchrone de `LocalStorage` et d'`u1db` (contrainte de plateforme, pas un choix) |
+| **C — Tout dans SQLite** | une base par application, une couche d'accès unique, abandon de `Qt.labs.settings` | L | l'unité de magasin | casse l'interopérabilité avec le bureau et les outils (`dconf`/`QSettings`), réécrit les 4 bases et les 94 propriétés, risque de régression sur les deux cibles, **aucun bénéfice utilisateur visible** | à écarter : coût maximal, gain esthétique |
+
+**Recommandation : B**, par tranches. Elle respecte ce qui existe (SQLite pour
+les lignes, U1db pour le cache HTTP, `Qt.labs.settings` pour les préférences)
+et s'attaque aux deux vrais défauts : **des caches qui se sont déguisés en
+fichier de configuration**, et **l'absence de versionnement**.
+
+### 8.4 Ce qui doit rester dans le code (et pourquoi ce n'est pas un défaut)
+
+Les notes de version, les chaînes traduites, le catalogue des pages et les
+valeurs par défaut ont vocation à être **livrés avec la version** : ils
+changent avec elle, doivent être relus en revue de code, traduits par
+Weblate, et ne peuvent pas être modifiés par des données utilisateur. Les
+déplacer dans un magasin les rendrait modifiables, non relus, et désynchronisés
+du binaire. Ce qui mérite d'être **revu en méthode**, pas en lieu : l'ajout
+d'entrée de changelog et l'incrément de version se font aujourd'hui à trois
+endroits à la main (`manifest.json.in`, `appVersion`, `ChangeLogs.qml`) —
+d'où les divergences. La bonne réponse est un contrôle (script ou CI), pas une
+base de données.
+
+## 9. Imports, plateforme et préparation Qt6 / 26.04
 
 ### 8.1 Ce qui est vérifié dans les deux images Clickable
 
@@ -262,7 +366,7 @@ aujourd'hui, et elle est déjà outillée.
 
 | # | Étape | Coût | Désendettement | Risque 20.04 |
 |---|---|---|---|---|
-| 1 | Job CI des trois dispositifs (§8.3) | S | **élevé** | nul (CI seule) |
+| 1 | Job CI des trois dispositifs (§9.3) | S | **élevé** | nul (CI seule) |
 | 2 | Alias `QControls` dans les 29 fichiers mixtes, fichier par fichier, avec contrôle visuel par page | M | moyen-élevé | faible |
 | 3 | Harmoniser les versions d'imports (`QtQuick 2.12`, `Window 2.12`, `Popups 1.3`, `Controls 2.12`) | XS-S | faible-moyen | faible (tout résolu sur les deux cibles) |
 | 4 | Croiser l'inventaire d'imports avec `PageRequirements.js` et les booléens `Platform.has*Module` | S | moyen | nul |
@@ -281,12 +385,12 @@ Incertitudes à écrire comme telles : l'avenir sous Qt6 de `U1db` (dépend
 d'UBports, pas de Qt), de `QtQuick.LocalStorage`, des modules `Lomiri.* 0.1`
 (API 0.x non gelée), et la date/forme de `Lomiri.Components 2.x`.
 
-## 9. Préconisations consolidées
+## 10. Préconisations consolidées
 
 Classification : **A** = QML seul ; **B** = plugin C++ ; **C** = non
 réalisable sans preuve.
 
-Les pages candidates sont traitées à part, au §10.
+Les pages candidates sont traitées à part, au §11.
 
 | # | Préconisation | Classe | Coût | Bénéfice utilisateur | Preuve |
 |---|---|---|---|---|---|
@@ -299,10 +403,11 @@ Les pages candidates sont traitées à part, au §10.
 | 7 | Centraliser les besoins recopiés : en-tête d'authentification (10), URL WebDAV (3), parsing PROPFIND (2), triplet de recherche fichiers (3), pattern LocalStorage (4) | A | 5 lots progressifs | cohérence, et un seul endroit à corriger | §4.1 |
 | 8 | Migrer les 5 pages de réglages restantes vers le cadre partagé | A | 5 fichiers | réglages identiques partout | §5.3 |
 | 9 | Chantier « encre » (blancs et gris codés en dur → encre thématique) | A | élevé, 207 occurrences | **mode clair lisible** | §5.3 |
-| 10 | Job CI des trois dispositifs de vérification | A (CI) | S | moins de versions cassées à l'installation | §8.3 |
+| 10 | Job CI des trois dispositifs de vérification | A (CI) | S | moins de versions cassées à l'installation | §9.3 |
 | 11 | Tirage-pour-rafraîchir sur les pages synchronisées | A mais **bloqué appareil** | 4 fichiers | geste unique pour recharger | priorité de gestes `KNOWN_ISSUES.md` §2.11 |
 | 12 | Plier les trois voies HTTP en une seule (voir §9.1) | A | 4 fichiers + 3 | un seul endroit où traiter le hors réseau, le délai et l'erreur | §4.1 |
 | 13 | Inventaire applicatif piloté par le moteur, avec copie persistée | A | 2-3 fichiers | accueil utilisable immédiatement, plus de balayage à chaque création de page | `Home.qml:1057-1072` |
+| 14 | Persistance en **trois aires** (configuration / données / code), caches hors du fichier de profil, schéma versionné, vue « mes accès » | A, puis B pour le trousseau | M par tranches | mises à jour qui ne cassent plus les profils, profil léger, secrets sortis du fichier de travail | §8 |
 
 Le point le plus coûteux et le plus dangereux du dépôt — `Terminalaccess`
 et son `waitForFinished()` sans plafond sur le thread GUI, appelé avec
@@ -342,7 +447,7 @@ Règle de tenue : si un mécanisme quitte cette liste, la ligne est barrée avec
 sa date ; si un nouveau mécanisme apparaît, il entre ici avec sa case
 « uniformisable ? » **remplie**, pas vide.
 
-## 10. Nouvelles pages envisageables, et leur faisabilité
+## 11. Nouvelles pages envisageables, et leur faisabilité
 
 La consigne est de ne proposer **que ce qui est réalisable**. Une page n'est
 tenable que si les cinq conditions suivantes sont réunies ; chacune est
@@ -363,7 +468,7 @@ Classes : **A** = réalisable avec ce qui est déjà dans le dépôt ; **B** =
 impose un nouveau plugin C++ (réalisable, mais c'est un engagement) ; **C** =
 donnée non confirmée accessible → **non proposé**.
 
-### 10.1 Proposées
+### 11.1 Proposées
 
 **P1 — Page Téléphone** (favoris, derniers appels, derniers messages, recomposer)
 
@@ -425,7 +530,7 @@ d'écran, verrouillage)
   ou `org_ofono`, à confirmer) et **C** pour le muet si aucune API confirmée.
 - À découper : livrer d'abord ce qui est prouvé, pas l'ensemble.
 
-### 10.2 Écartées, et pourquoi (donc : non proposé)
+### 11.2 Écartées, et pourquoi (donc : non proposé)
 
 | Idée | Raison de l'écart |
 |---|---|
@@ -439,7 +544,7 @@ d'écran, verrouillage)
 | **Météo en page** | la donnée existe (widget `Weather.qml`, moteur `weatherKey`) mais une page n'apporte rien face au widget + à l'app météo ; gagnerait seulement si une page agrégée (§10.3) voyait le jour |
 | **Paiement, santé, réseaux sociaux** | hors sujet pour un launcher, et hors contraintes (secret, OAuth, exécution) |
 
-### 10.3 La seule proposition qui vaudrait d'être étudiée plus tard
+### 11.3 La seule proposition qui vaudrait d'être étudiée plus tard
 
 Une **page « aujourd'hui »** qui agrégerait ce que le lanceur sait déjà sans
 aucun accès nouveau : agenda du jour (moteur `nextcloud-calendar` +
@@ -451,7 +556,7 @@ réutilise la mécanique d'états et de rafraîchissement du chantier. Elle n'es
 pas au programme des lots 1 à 7 : elle est notée ici pour que la décision
 soit prise sur pièce, pas sur une intuition.
 
-## 11. Ce que les revues ont contredit (corrections de documentation)
+## 12. Ce que les revues ont contredit (corrections de documentation)
 
 | Affirmation | État réel | Correction |
 |---|---|---|
@@ -461,9 +566,9 @@ soit prise sur pièce, pas sur une intuition.
 | `docs/QT6.md:36` : `QtGraphicalEffects` dans « 25 QML files » | **27** fichiers | corrigé |
 | `docs/QT6.md` : « 5 fichiers » pour `XmlListModel` | **7** imports | corrigé |
 | `AGENTS.md` (version antérieure) : « 11 plugins C++ » | **10** plugins (`plugins/CMakeLists.txt` : 10 × `add_subdirectory`) | précision ajoutée |
-| `AGENTS.md` : « le projet n'a aucun test automatisé » | **trois** dispositifs existants (§8.3), dont aucun lancé par la CI | corrigé (tâche 1.5) puis complété le 27 décembre |
+| `AGENTS.md` : « le projet n'a aucun test automatisé » | **trois** dispositifs existants (§9.3), dont aucun lancé par la CI | corrigé (tâche 1.5) puis complété le 27 décembre |
 
-## 12. Décisions actées
+## 13. Décisions actées
 
 Aucune décision de conception prise par le mainteneur dans ce chantier pour
 l'instant. Chaque décision est notée ici en une ligne datée, avec son
