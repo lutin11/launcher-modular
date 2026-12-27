@@ -25,10 +25,17 @@ Item {
         return Qt.rgba(pageInk.r, pageInk.g, pageInk.b, a)
     }
 
-    // Shared header contract (see Main.qml).
+    // Shared header contract (see Main.qml). "loading" is what says a request
+    // is in flight: like Rss.qml, the button is inert and greyed until the
+    // answer arrives, so two presses cannot overlap. loadGuide() and
+    // loadRecordings() set loading back to false on every exit (success,
+    // HTTP/network error, page left mid-request — NetworkHelper still answers
+    // here), so the button never stays locked.
     readonly property string headerTitle: i18n.tr("TVHeadend")
     readonly property var headerActions: [
-        { icon: "reload", name: i18n.tr("Reload"), activeColor: "#E95420",
+        { icon: "reload", name: i18n.tr("Reload"),
+          enabled: !tvheadend.loading,
+          activeColor: tvheadend.loading ? "#80AEA79F" : "#E95420",
           action: function() { launchermodular.dataSync.now(tvheadend.syncKey) } }
     ]
 
@@ -477,6 +484,20 @@ Item {
         launchermodular.dataSync.register(tvheadend.syncKey, tvheadend,
                                           function (finir) {
                                               tvheadend.syncFinir = finir
+                                              // See TvGuide.qml: a run has to be
+                                              // closed by an actual load, not before
+                                              // it. "Reload" used to report a success
+                                              // without asking the server anything.
+                                              if (tvheadend.loading) {
+                                                  // Adopt the pass in flight: it
+                                                  // closes this run when it lands.
+                                                  return
+                                              }
+                                              tvheadend.load()
+                                              // Server not configured: load() did not
+                                              // start a request, so no "loading"
+                                              // transition will close the run and the
+                                              // error state is the answer.
                                               if (!tvheadend.loading)
                                                   tvheadend.finishSync()
                                           }, 0)
@@ -523,10 +544,16 @@ Item {
         return /^https?:\/\//i.test(text) ? text : ""
     }
 
+    // Pure local clock: it moves the "now" line and highlights the running
+    // programmes, it fetches nothing. The pager keeps neighbouring pages
+    // alive (Main.qml), so a timer running "always" wakes for a screen nobody
+    // looks at: bound to visible, it stops with the page and triggeredOnStart
+    // fires again the moment the page reappears, giving back a correct time
+    // on arrival (same hook as Clock.qml's onVisibleChanged).
     Timer {
         id: nowTimer
         interval: 60000
-        running: true
+        running: tvheadend.visible
         repeat: true
         triggeredOnStart: true
         onTriggered: tvheadend.nowTime = Date.now()

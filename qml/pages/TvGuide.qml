@@ -29,10 +29,17 @@ Item {
         return Qt.rgba(pageInk.r, pageInk.g, pageInk.b, a)
     }
 
-    // Shared header contract (see Main.qml).
+    // Shared header contract (see Main.qml). "loading" is what says a fetch is
+    // in flight (see the sync contract below): like Rss.qml, the button is
+    // inert and greyed while a request lasts, so two presses cannot put two
+    // answers on top of each other. Every exit of the flow sets loading back
+    // to false — success, download error, model error, page left mid-request
+    // (NetworkHelper still answers here) — so the button never stays locked.
     readonly property string headerTitle: i18n.tr("TV guide")
     readonly property var headerActions: [
-        { icon: "reload", name: i18n.tr("Reload"), activeColor: "#E95420",
+        { icon: "reload", name: i18n.tr("Reload"),
+          enabled: !tvGuide.loading,
+          activeColor: tvGuide.loading ? "#80AEA79F" : "#E95420",
           action: function() { launchermodular.dataSync.now(tvGuide.syncKey) } }
     ]
 
@@ -678,8 +685,37 @@ Item {
             launchermodular.dataSync.unregister(tvGuide.subscribedKey, tvGuide)
         launchermodular.dataSync.register(tvGuide.syncKey, tvGuide,
                                           function (finir, isForced) {
+                                              // Asking for the guide, not reporting
+                                              // on it. Until now this handler closed
+                                              // the run when no request was going on,
+                                              // which made both the periodic pass and
+                                              // the "Reload" button a lie: the engine
+                                              // recorded a success at that instant, so
+                                              // the guide on screen kept its age and
+                                              // the next pass waited a full period.
+                                              //
+                                              // "forced" is set first: loadXmltv()
+                                              // reads it to decide whether a cached
+                                              // guide may answer (hasCache).
                                               tvGuide.forced = isForced === true
                                               tvGuide.syncFinir = finir
+                                              if (tvGuide.loading) {
+                                                  // A pass is already going on - the
+                                                  // page loaded itself on creation.
+                                                  // Adopt it: it will close this run
+                                                  // through onLoadingChanged, and a
+                                                  // second download of a guide that
+                                                  // can weigh hundreds of megabytes
+                                                  // is exactly what the launcher must
+                                                  // never do.
+                                                  return
+                                              }
+                                              tvGuide.load()
+                                              // Nothing was started (no XMLTV URL
+                                              // configured): no "loading" transition
+                                              // will ever come, so this page answers
+                                              // for itself instead of holding the
+                                              // queue until the watchdog fires.
                                               if (!tvGuide.loading)
                                                   tvGuide.finishSync()
                                           }, 0)
@@ -741,10 +777,16 @@ Item {
         return Qt.formatTime(new Date(windowStart + hour * 3600000), "HH:mm")
     }
 
+    // Pure local clock: it moves the "now" line and highlights the running
+    // programmes, it fetches nothing. The pager keeps neighbouring pages
+    // alive (Main.qml), so a timer running "always" wakes for a screen nobody
+    // looks at: bound to visible, it stops with the page and triggeredOnStart
+    // fires again the moment the page reappears, giving back a correct time
+    // on arrival (same hook as Clock.qml's onVisibleChanged).
     Timer {
         id: nowTimer
         interval: 60000
-        running: true
+        running: tvGuide.visible
         repeat: true
         triggeredOnStart: true
         onTriggered: tvGuide.nowTime = Date.now()
