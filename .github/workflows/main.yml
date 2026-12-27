@@ -59,6 +59,14 @@ jobs:
         with:
           submodules: recursive
 
+      # 0. A Connections handler written `function onX()` connects to nothing on
+      # Qt 5.12 and says nothing (measured in both images of the toolchain,
+      # 27 December). No Docker and no build tree, so it runs before anything is
+      # installed: a cheap check for a defect that otherwise shows up only as a
+      # feature that does nothing on one target.
+      - name: Reject Qt 5.15-only Connections handlers
+        run: sh tools/debug/connections-syntax-check.sh
+
       - name: Install clickable
         run: python3 -m pip install clickable-ut --upgrade
 

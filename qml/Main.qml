@@ -2216,20 +2216,31 @@ MainView {
                     property real gestureBaseX: 0
                     property real gestureBaseProgress: 0
 
-                    // A Connections handler written as `function onX()` is a
-                    // plain function scoped to the component root, not to the
-                    // object it is written in: everything of this window has
-                    // to be named through its id, or the reference fails.
+                    // NOT written `function onDragStarted()`. Measured on 27
+                    // December in the two images of the toolchain, with a probe
+                    // that emits one signal and watches which handler runs:
+                    //   Qt 5.15.13 -> inline fires, classic fires, and the
+                    //                  classic form prints a deprecation warning
+                    //   Qt 5.12.8  -> inline fires NEVER, classic fires, and
+                    //                  nothing is reported anywhere
+                    // So the inline form is a silent no-op on ubuntu-sdk-20.04:
+                    // the row would simply stop following a finger dragged
+                    // across the pager, on the target alone, with no clue in the
+                    // logs. The classic form connects on both versions; the
+                    // warning it earns on 24.04 is the price decision D8 agreed
+                    // to (docs/work/refacto-qualite/design-refacto-qualite.md
+                    // §13). Qt 6 removes that form, which is recorded as a
+                    // blocker in docs/QT6.md.
                     Connections {
                         target: view
-                        function onDragStarted() {
+                        onDragStarted: {
                             if (!iconsViewport.pagerSettled || !iconsViewport.overflowing)
                                 return
                             iconsViewport.followingPager = true
                             iconsViewport.gestureBaseX = iconsViewport.carouselX
                             iconsViewport.gestureBaseProgress = iconsViewport.pageProgress
                         }
-                        function onMovementEnded() {
+                        onMovementEnded: {
                             if (!iconsViewport.followingPager)
                                 return
                             iconsViewport.followingPager = false
