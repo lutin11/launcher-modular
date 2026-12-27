@@ -22,6 +22,17 @@ Item {
     property var lignes: []
     property var db: null
 
+    // Le chemin d'ecriture des modeles passe par un ListModel: RssModel.update,
+    // TodoModel.update et TodoModel.done font « data = itemModel.get(index) »
+    // puis ecrivent dans data. Le modele voit-il la modification ? La reponse
+    // est mesuree ci-dessous (etape 7), pas supposee.
+    property ListModel modele: ListModel {
+        ListElement {
+            nom: "un"
+            nb: 0
+        }
+    }
+
     function note(texte) {
         probe.lignes = probe.lignes.concat([texte])
     }
@@ -161,6 +172,62 @@ Item {
             var r = tx.executeSql("SELECT nom FROM sonde WHERE id=2")
             note("6e. apres la transaction qui casse, nb de lignes id=2 = " + r.rows.length
                  + " (0 = retour arriere, 1 = la premiere ecriture a survecu)")
+        })
+
+        // 7. Le chemin d'ecriture des modeles: RssModel.update, TodoModel.update
+        //    et TodoModel.done font « data = itemModel.get(index) » puis ecrivent
+        //    dans data. Le modele voit-il la modification ? Si non, l'ecran
+        //    garde une valeur que la base ne contient plus (ou l'inverse), et
+        //    seul un rechargement de la page le montre.
+        etape("ListModel.get puis ecriture dans l'objet rendu", function () {
+            var data = probe.modele.get(0)
+            data.nb = 42
+            note("7a. apres ecriture dans l'objet rendu par get(0) : "
+                 + "modele.get(0).nb = " + probe.modele.get(0).nb
+                 + " (42 = la modification est remontee, 0 = elle est perdue)")
+            probe.modele.setProperty(0, "nb", 7)
+            note("7b. apres setProperty(0, nb, 7) : modele.get(0).nb = "
+                 + probe.modele.get(0).nb + " (temoin: la voie qui marche, 7 = attendu)")
+        })
+
+        // 8. Le chemin complet d'un modele, avant et apres: inserer, retenir
+        //    l'identifiant, puis adresser la ligne. Les deux formes sont mesurees
+        //    parce que la premiere est celle du code actuel (RssModel.save,
+        //    TodoModel.save) et que la seconde est celle qui va etre ecrite.
+        //    8c est la raison de ce changement: ce qui se passerait si Qt se
+        //    conformait a la specification WebSQL (insertId = 0 pour une
+        //    instruction qui n'insere pas).
+        etape("8a. forme actuelle: parseInt(result.insertId) sur un SELECT", function () {
+            probe.db.transaction(function (tx) {
+                tx.executeSql("INSERT INTO sonde(nom) VALUES(?)", ["forme-actuelle"])
+                var r = tx.executeSql("SELECT last_insert_rowid()")
+                var id = parseInt(r.insertId)
+                var u = tx.executeSql("UPDATE sonde SET nom=? WHERE id=?", ["adresse", id])
+                note("8a. identifiant retenu = " + id + ", UPDATE rowsAffected = "
+                     + u.rowsAffected + " (1 = la ligne est bien adressable)")
+            })
+        })
+
+        etape("8b. forme explicite: SELECT last_insert_rowid() AS id", function () {
+            probe.db.transaction(function (tx) {
+                tx.executeSql("INSERT INTO sonde(nom) VALUES(?)", ["forme-explicite"])
+                var r = tx.executeSql("SELECT last_insert_rowid() AS id")
+                var id = r.rows.item(0).id
+                var u = tx.executeSql("UPDATE sonde SET nom=? WHERE id=?", ["adresse", id])
+                note("8b. identifiant retenu = " + id + ", UPDATE rowsAffected = "
+                     + u.rowsAffected + " (1 = la ligne est bien adressable)")
+            })
+        })
+
+        etape("8c. consequence d'un identifiant faux (le cas 0)", function () {
+            probe.db.transaction(function (tx) {
+                var u = tx.executeSql("UPDATE sonde SET nom=? WHERE id=?", ["perdu", 0])
+                var d = tx.executeSql("DELETE FROM sonde WHERE id=?", [0])
+                var c = tx.executeSql("SELECT count(*) as nb FROM sonde")
+                note("8c. UPDATE rowsAffected = " + u.rowsAffected + ", DELETE rowsAffected = "
+                     + d.rowsAffected + ", lignes restantes = " + c.rows.item(0).nb
+                     + " -> aucune erreur, et la ligne survit: un identifiant faux ne dit rien")
+            })
         })
 
         rapport()
