@@ -1,5 +1,6 @@
 import QtQuick 2.12
 import QtQuick.Layouts 1.12
+import QtQuick.Window 2.12
 import QtGraphicalEffects 1.12
 import Lomiri.Components 1.3
 import Qt.labs.folderlistmodel 2.12
@@ -43,17 +44,20 @@ Item {
         selectedImageFilePath = imageSource(folderModel.get(selectedImageIndex, "filePath"))
     }
 
+    // Decode off the GUI thread and at the resolution which is really shown
+    // (device pixels), same motif as Home.qml / Weather.qml: a 12 Mpx photo
+    // must neither block the render thread nor occupy its full RGBA size for
+    // a screen-sized frame.
     Image {
         id: img
         source:  selectedImageFilePath;
         visible: selectedImageFilePath !== ""
         fillMode: Image.PreserveAspectFit
         anchors.fill: parent
+        asynchronous: true
 
-        sourceSize {
-            width: parent.width
-            height: parent.height
-        }
+        sourceSize.width: width * Screen.devicePixelRatio
+        sourceSize.height: height * Screen.devicePixelRatio
 
         MouseArea {
             anchors.fill: parent
@@ -64,6 +68,29 @@ Item {
                 WindowController.toggleFullScreen();
             }
         }
+    }
+
+    // Discreet loading state: asynchronous decoding leaves the frame empty
+    // for a moment. Same component as the other pages (NextcloudFolders).
+    ActivityIndicator {
+        anchors.centerIn: parent
+        running: selectedImageFilePath !== "" && img.status === Image.Loading
+        visible: running
+        z: 1
+    }
+
+    // A file can become unreadable between the grid and the viewer (deleted,
+    // truncated): say so instead of an empty frame. Same string as the grid
+    // tile, no new translatable text.
+    Label {
+        anchors.centerIn: parent
+        width: parent.width - units.gu(4)
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.WordWrap
+        color: launchermodular.settings.textColor
+        visible: selectedImageFilePath !== "" && img.status === Image.Error
+        text: i18n.tr("Picture unavailable")
+        z: 1
     }
 
     // Themed navigation icons instead of the private back.svg/next.svg: the
@@ -191,10 +218,20 @@ Item {
                     width: parent.width
                     height: parent.height
                     source: picture.imageSource(filePath)
-                    sourceSize {
-                        width: parent.width
-                        height: parent.height
-                    }
+                    // Decoded at the LOGICAL size, on purpose — this is the one
+                    // place where the motif used by Home.qml and by the viewer
+                    // above must not be copied. The grid keeps about thirty
+                    // tiles alive (cellWidth ≈ iconbasesize, cacheBuffer:
+                    // height * 2), so a factor of devicePixelRatio (≈ 2,6 on a
+                    // phone) multiplies the decoded bitmap by ≈ 6,8: a 180×180
+                    // tile goes from ~130 Ko to ~875 Ko, which is about +22 Mo
+                    // for the page. Blurry thumbnails are the accepted price;
+                    // the viewer, which holds one image, keeps the physical
+                    // size. To revisit only with a measurement: VmRSS of this
+                    // page on the device (baseline, design §7), and a capped
+                    // factor would be the middle ground.
+                    sourceSize.width: width
+                    sourceSize.height: height
                     visible: true
                     fillMode: Image.PreserveAspectCrop
                     smooth: !gview.moving
