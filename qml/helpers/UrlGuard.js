@@ -43,25 +43,66 @@ function isStreamUrl(url) {
 // Whether an http:// URL targets a local or private network host, where
 // sending credentials unencrypted is a much smaller risk than over the
 // Internet (typical Kodi/TVHeadend/Nextcloud-on-LAN setups).
+//
+// What it decides today is the visibility of the « reached over unencrypted
+// http » warning in the three server settings pages: a true here silences the
+// warning. It never gates the credentials themselves — the field saves what the
+// user typed either way. So a wrong true costs a missing warning, and a wrong
+// false costs a warning the user can read past.
 function isLocalHostUrl(url) {
     if (!hasAllowedScheme(url, ["http", "https"]))
         return false
     var rest = String(url).trim().replace(/^[A-Za-z][A-Za-z0-9+.\-]*:\/\//, "")
-    var host = rest.split("/")[0].split("@").pop().split(":")[0].toLowerCase()
+    var authority = rest.split("/")[0].split("@").pop()
+    var host = authority
+    if (host.charAt(0) === "[") {
+        // An IPv6 literal keeps its brackets and its colons ([::1]:8080), so
+        // the port cannot be cut with split(":") here: doing so used to leave
+        // "[" as the whole host and made no IPv6 address local, warning the
+        // user of a loopback server (measured 27 December 2026 by
+        // tools/tests/urlguard.test.mjs).
+        var close = host.indexOf("]")
+        host = close === -1 ? host.substring(1) : host.substring(1, close)
+    } else {
+        host = host.split(":")[0]
+    }
+    host = host.toLowerCase()
     if (host.length === 0)
         return false
-    if (host === "localhost" || host.endsWith(".local") || host === "::1")
+    if (host === "localhost" || host.endsWith(".local"))
         return true
-    if (host.indexOf("127.") === 0 || host.indexOf("10.") === 0
-            || host.indexOf("192.168.") === 0)
+    return host === "::1" || isPrivateIpAddress(host)
+}
+
+// The dotted-quad private ranges, judged on the parsed octets and not on a
+// prefix of the name: indexOf("10.") === 0 also matched the public host names
+// "10.evil.example" and "127.evil.example", which a DNS answer can put anywhere
+// — and those hosts were getting their warning silenced. A name is therefore
+// never taken for an address here: four numeric labels are required.
+//
+// Cost of that rule, written down: a wildcard-DNS name pointing at a private
+// address ("192.168.1.50.nip.io") is a real LAN host and is now refused, so it
+// gets the warning. Telling it from an attacker-chosen name would mean resolving
+// DNS here, which this file must not do: it judges what was typed, offline.
+function isPrivateIpAddress(host) {
+    var labels = host.split(".")
+
+    if (labels.length !== 4)
+        return false
+
+    var octets = []
+    for (var i = 0; i < 4; i++) {
+        if (!/^[0-9]{1,3}$/.test(labels[i]))
+            return false
+        octets.push(parseInt(labels[i], 10))
+    }
+
+    if (octets[0] === 10 || octets[0] === 127)
+        return true
+    if (octets[0] === 192 && octets[1] === 168)
         return true
     // 172.16.0.0/12
-    if (host.indexOf("172.") === 0) {
-        var second = parseInt(host.split(".")[1], 10)
-        if (second >= 16 && second <= 31)
-            return true
-    }
-    return false
+    return octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31
 }
 
 // Path part of an "internal:///" custom icon action: a plain relative QML

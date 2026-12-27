@@ -1027,3 +1027,49 @@ Non vérifié, appareil seul : l'ordre de la page Flux après la suppression du 
 et le téléchargement réel du guide à 24 heures (nécessite une page TvGuide
 configurée et une journée). Le `du -sh` du cache XMLTV (3.8.d), qui dirait si
 vingt-quatre heures est généreux ou nécessaire, attend toujours l'appareil.
+
+### Un garde d'URL sans test trouvait public une adresse privée (10.4)
+
+Préparer la tâche 3.9 (ne pas envoyer une ligne de flux sans URI exploitable)
+voulait réutiliser `UrlGuard.isHttpUrl`. Cette fonction n'avait **aucun test**,
+comme tout le fichier — et la règle du projet est qu'une fonction pure sans test
+en reçoit un dans le harnais existant. `tools/tests/urlguard.test.mjs` ajoute
+donc douze cas, et deux d'entre eux sont **tombés en échec sur le code en place**
+avant toute correction :
+
+- `isLocalHostUrl()` décidait les plages privées avec `indexOf("10.") === 0` et
+  ses voisins. Un nom public comme `10.evil.example` — auquel n'importe quelle
+  zone DNS peut répondre — passait donc pour un hôte de réseau local, et les
+  trois pages de serveur (agenda Nextcloud, fichiers Nextcloud, TvHeadend)
+  **taisiaient** pour lui l'avertissement « ce serveur est atteint en http non
+  chiffré ». L'inverse aussi était faux : le nom d'hôte était découpé avec
+  `split(":")` avant d'être lu, ce qui laissait `[` pour tout l'hôte de
+  `http://[::1]:8080`, donc un serveur de bouclage était **averti**.
+- corrigé en jugeant les quatre plages sur les octets analysés (quatre étiquettes
+  numériques exigées : un nom n'est jamais pris pour une adresse) et en lisant un
+  littéral IPv6 entre ses crochets.
+
+Ce que la correction coûte, écrit au lieu d'être tu : un nom DNS joker placé
+devant une adresse réellement locale (`192.168.1.50.nip.io`, usage d'atelier pour
+les NAS et les caméras) reçoit désormais l'avertissement. Le distinguer d'un nom
+choisi par un attaquant demanderait de résoudre le DNS — dans un garde dont le
+travail est de juger ce qui a été tapé, hors ligne. Le choix est donc assumé et
+le cas est épinglé dans la suite.
+
+Ce que cette fonction **ne fait pas** importe pour la lecture du défaut : elle ne
+pilote aucun envoi d'identifiants, les champs enregistrent ce que l'utilisateur a
+tapé dans les deux cas. Seul l'avertissement bouge — c'est la seule retenue qui
+restait à l'écran, donc sa suppression valait la correction, pas un incident.
+
+Vérifié : `node tools/tests/run.mjs` 96/96 (84 + 12), avec l'échec préalable
+2/12 sur le code d'avant ; `sh tools/debug/doc-line-check.sh` sortie 0 ;
+`python3 tools/debug/doc-line-drift.py qml/helpers/UrlGuard.js` — 0 citation
+repositionnée, aucun document ne cite de ligne de ce fichier ; node relit le
+fichier corrigé, ce qui tient lieu de contrôle de syntaxe pour une
+`.pragma library`.
+
+Non vérifié : l'affichage réel de l'avertissement sur les trois pages (desktop ou
+appareil — c'est un `visible:` de `Label`), et `Qt.openUrlExternally` derrière
+`isHttpUrl`, qui relève du device. Le lot 3.9 attend de son côté le résultat de
+la trace du `data` dans la chaîne de cache, qui dira si le journal
+« Feed URL: unknown URL » vient bien d'une ligne de flux sans URI.

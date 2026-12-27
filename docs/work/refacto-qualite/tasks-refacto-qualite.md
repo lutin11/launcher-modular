@@ -765,3 +765,19 @@ lancé par la CI.
     pas s'enregistrer sans uid : à trancher avec 3.8.c, qui met déjà les
     instances à plat.
   - Coût de la première ouverture de Kodi (T29) : **attend l'appareil**.
+- [x] 10.4 **`UrlGuard.isLocalHostUrl()` jugé sur des préfixes de nom — corrigé
+  le 27 décembre**, trouvé en écrivant sa première suite de tests : la règle
+  `indexOf("10.") === 0` appelait « hôte local » un nom public comme
+  `10.evil.example`, et les trois pages de serveur taisaient pour lui
+  l'avertissement « http non chiffré » ; inversement `http://[::1]:8080` était
+  averti parce que `split(":")` laissait `[` pour tout nom d'hôte. Désormais les
+  quatre plages privées sont jugées sur les octets (quatre étiquettes numériques
+  exigées) et un littéral IPv6 est lu entre ses crochets. Coût écrit noir sur
+  blanc : un nom DNS joker devant une adresse réelle de réseau local
+  (`192.168.1.50.nip.io`) est averti — le distinguer d'un nom choisi par un
+  attaquant demanderait de résoudre le DNS dans un garde qui juge ce qui a été
+  tapé, hors ligne. **Rien ici ne pilote l'envoi des identifiants** : seul
+  l'avertissement bouge. → vérifié : `tools/tests/urlguard.test.mjs` (12 cas,
+  **montrés en échec 2/12 sur le code d'avant**), `node tools/tests/run.mjs`
+  96/96. **Reste sur l'appareil** : voir l'avertissement réapparaître pour un
+  serveur http public et disparaître pour `http://[::1]:8080`.

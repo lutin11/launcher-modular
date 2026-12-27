@@ -99,6 +99,15 @@ Nouveau facteur commun `qml/helpers/UrlGuard.js` :
   (`UrlGuard.BUNDLED_PAGES`) et aux fichiers présents dans
   `~/.launchermodular/pages/` ; plus aucun chemin QML arbitraire (anti
   `../`).
+- `isLocalHostUrl()` ne pilote **que** l'avertissement « ce serveur est atteint
+  en http non chiffré » des trois pages de serveur (agenda Nextcloud, fichiers
+  Nextcloud, TvHeadend) : les champs enregistrent de toute façon ce que
+  l'utilisateur a tapé. Il jugeait les plages privées sur des préfixes de nom, ce
+  qui taisait l'avertissement pour un nom public façon `10.evil.example`, et
+  cassait `[::1]` en deux ; il juge désormais les octets et lit un littéral IPv6
+  entre ses crochets (`docs/KNOWN_ISSUES.md` §4.14, corrigé le 27 décembre). La
+  règle est tenue par `tools/tests/urlguard.test.mjs`, **montrée en échec sur le
+  code d'avant**.
 - Résiduel faible assumé : appels `Qt.openUrlExternally` sur des données
   purement locales (notes, images, widgets contacts/historique), déjà
   créées par l'utilisateur lui-même.

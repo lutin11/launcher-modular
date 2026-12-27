@@ -705,6 +705,26 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      the href lives in the page configuration). → Delete the five, and for the
      six either expose the control again or drop the read.
 
+14. **A public host name shaped like a private address silenced the
+    unencrypted-http warning, and an IPv6 loopback server got it** (found
+    27 December while writing `qml/helpers/UrlGuard.js` its first test suite,
+    fixed the same day): `isLocalHostUrl()` decided the local ranges with
+    `indexOf("10.") === 0` and its siblings, so `http://10.evil.example` — a name
+    any DNS zone can answer for — counted as a LAN host and the three server
+    pages (Nextcloud calendar, Nextcloud files, TvHeadend) hid their « reached
+    over unencrypted http » warning for it. The same function also cut the host
+    with `split(":")` before reading it, which left `[` as the whole host of
+    `http://[::1]:8080`, so a loopback server was warned about instead. Fixed by
+    judging the four private ranges on parsed octets — four numeric labels are
+    required, so a name is never read as an address — and by reading a bracketed
+    IPv6 literal between its brackets. **What the fix costs**: a wildcard-DNS name
+    in front of a real LAN address (`192.168.1.50.nip.io`) is warned about now;
+    telling that from an attacker-chosen name would mean resolving DNS inside a
+    guard whose job is to judge what was typed, offline. Nothing here gates the
+    credentials themselves: the fields save what the user typed either way, and
+    only the warning moves. Covered by `tools/tests/urlguard.test.mjs`, which was
+    **shown failing on the previous code** (2 of 12) before the fix.
+
 ## 5. Prioritized backlog
 
 | # | Action | Severity | Cost |
@@ -727,3 +747,4 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 | 16 | IDEA inspection triage: real fixes only (`===` with explicit `String()` on `FolderListModel.folder` guards, duplicated `var`, unused parameters, obsolete HTML tag in `nextcloudfolders/Settings.qml:167`); the reported `Main.qml` parse errors are false positives (see `UX_ROADMAP.md` §1.I) | Low | Low |
 | 17 | Fix or drop the inert main-feed sort (`FeedsModel` read an undeclared `mainFeedSortField`, see §2.20) — **fixed 2026-12-27**: mechanism deleted (task 5bis.10) | Medium | Very low |
 | 18 | Delete the five dead settings properties, and decide the six frozen ones (see §4.13) | Low | Very low |
+| 19 | Judge the local-network rule on addresses and not on name prefixes (`UrlGuard.isLocalHostUrl`, see §4.14) — **fixed 2026-12-27**, tested by `tools/tests/urlguard.test.mjs` | Low | Very low |
