@@ -370,7 +370,7 @@ n'est considéré corrigé avant d'être vérifié sur l'appareil.
   recharger continue d'aller au serveur ; pas d'article doublé après un
   enroulement.
 
-- [ ] **T34 — Une page qui demande doit d'abord reprendre sa clé.** Deuxième
+- [x] **T34 — Une page qui demande doit d'abord reprendre sa clé.** Deuxième
   volet du rapport du mainteneur, mesuré le 27 décembre après installation du
   hook T32 : après un enregistrement du dossier de départ, la page « Nextcloud
   Fichiers » **affiche bien le dossier demandé** (donc `loadAccount()` et la
@@ -397,11 +397,29 @@ n'est considéré corrigé avant d'être vérifié sur l'appareil.
   ne coûte rien ; le bouton de rechargement passe par là aussi, et
   `askListingIfNeeded()` également. Une page qui a perdu sa clé la reprend au
   lieu de parler dans le vide ; le cas « pas encore d'uid » est journalisé.
-  **Reste à valider sur l'appareil** : enregistrer un nouveau dossier de départ
-  → la liste du dossier s'affiche sans swipe et sans redémarrage ; le journal
-  montre `DataSync: subscription nextcloud-folders:<uid>` juste avant le départ
-  de la passe, et plus `demande ignoree` ; les traces diront aussi qui a rendu la
-  clé la première fois.
+  **Validé sur l'appareil le 27 décembre** (build installé à 10:36, pid 315986) :
+  l'enregistrement d'un nouveau dossier de départ affiche la liste de ce dossier
+  **sans swipe et sans redémarrage**. Le journal porte la chaîne attendue, dans
+  l'ordre : deux demandes manuelles refusées par `deja en cours` (le garde-fou contre le doublon, qui jouait hier encore), puis
+  `rafraichissement de nextcloud-folders:pmy4zzhdk8ze7 (demande de l'utilisateur)`
+  et `NextcloudFolders: repertoire demande /David` — le dossier saisi dans les
+  réglages. Plus aucune ligne `demande ignoree` sur ce chemin.
+
+  Ce que les traces nouvelles ont résolu du même coup : `DataSync: plus aucun
+  abonne pour nextcloud-folders:, cle rendue` vient du **repli de désinscription**
+  de `Component.onDestruction` (`subscribedKey.length > 0 ? subscribedKey : syncKey`).
+  Une page détruite sans uid désinscrit donc une clé qu'elle n'a jamais tenue —
+  le moteur n'a rien à retirer, mais l'avertissement laisse croire à une perte de
+  clé. C'est ce genre de ligne qui a fait chercher une cause imaginaire ; le repli
+  est du code mort dans les trois pages concernées (`subscribe()` refuse sans
+  uid), sa suppression reste à faire, sans lien avec le comportement validé ici.
+
+  Une seconde mesure reste à expliquer : après l'enregistrement, la page a demandé
+  `/David` **et** `/` (deux passes, à quelques secondes d'intervalle). La clé étant
+  la même, le moteur n'a pas pu servir deux dossiers différents : la seconde
+  demande vient donc d'une autre instance de la page, ou d'une passe partie avant
+  que la configuration relue ne s'applique. À creuser, parce qu'une requête
+  inutile par enregistrement est exactement ce que ce chantier doit supprimer.
 
 ## 11. Deux mesures fausses de ma part, et ce qui les remplace (27 décembre)
 

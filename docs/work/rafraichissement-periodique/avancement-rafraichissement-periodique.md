@@ -555,3 +555,35 @@ le prochain essai le dira. En attendant, la correction ne dépend pas du
 diagnostic : `requestListing()` souscrit avant de demander, donc une page visible
 reprend sa clé au lieu de parler dans le vide — ce qui, précisément, était le
 geste que le swipe faisait à la main.
+
+
+## 27 décembre (matin) — la clé reprise : validé ; et le coût d'un démarrage
+
+Le geste du mainteneur refait sur le build installé (10:36, pid 315986) : changer
+le dossier de départ, enregistrer, revenir sur la page → **la liste du nouveau
+dossier s'affiche, sans swipe**. Le journal donne l'enchaînement prévu, y compris
+le garde-fou qui refuse la seconde demande manuelle pendant que la même clé
+tourne (`deja en cours`). T34 est coché.
+
+Les traces d'abonnement ont payé leur jour même : la ligne
+`plus aucun abonne pour nextcloud-folders:, cle rendue` n'est pas la perte d'une
+clé, c'est le **repli de désinscription** d'une page détruite avant d'avoir son
+uid, qui rend une clé qu'elle n'a jamais tenue. Code mort, mais exactement le
+type de ligne qui fait poursuivre une cause imaginaire — la leçon vaut plus que
+la ligne.
+
+Autre mesure, venue d'une remarque du mainteneur (« l'application est très longue
+à se lancer ») : le premier lancement qui suit une installation met environ cent
+secondes entre la charge des polices et la fin de `Component.onCompleted`, et le
+second lancement est nettement plus rapide. Le cache de compilation QML de l'app
+(`~/.cache/launchermodular.lut11/qmlcache`, 172 fichiers) est invalidé à chaque
+installation : **le premier démarrage après un `clickable` paie la recompilation**.
+Toute comparaison de temps de démarrage qui part d'une installation toute faite
+mesure donc la compilation, pas l'application.
+
+Le journal de ce même démarrage montre par ailleurs une charge qui n'a rien à
+voir avec le rafraîchissement : `qml/pages/Folders.qml` construit son index de
+fichiers dans `Component.onCompleted` (mesuré : 1 928 fichiers, 173 dossiers),
+sans condition de visibilité — donc à chaque recréation de la page par le pager.
+Constaté, pas encore corrigé : la page « Fichiers » est hors du périmètre de ce
+chantier.

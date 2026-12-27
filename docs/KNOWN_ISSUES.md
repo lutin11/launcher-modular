@@ -493,6 +493,27 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
       are fetched by `CachedHttpRequest` and parsed by `FeedItemsParser.js`. A
       `grep` over the sources finds no reference. Candidate for removal, not
       touched here because it is unrelated to the feature.
+17. **A cold start pays two costs that have nothing to do with each other**
+    (measured on a OnePlus Nord N10, 27 December, through the journal of a running
+    instance). Report of the maintainer: "the application takes a long time to
+    start", and it varies from one start to another.
+    - **The first start after an installation recompiles the QML.** Roughly one
+      hundred seconds pass between the font loading and the end of
+      `Component.onCompleted`; the following start is clearly faster, as the
+      maintainer confirmed. The byte-code cache of the app
+      (`~/.cache/launchermodular.lut11/qmlcache`, 172 `.qmlc` files) is
+      invalidated whenever the QML files change, i.e. on every install. Any launch
+      time measured just after `clickable` therefore measures compilation, not the
+      application: compare starts that do not follow an installation.
+    - **`qml/pages/Folders.qml` indexes the filesystem in `Component.onCompleted`**
+      (`startSearchIndex()`, line 249), with no condition on visibility. Measured
+      during a start: `### SEARCH INDEX COMPLETE files: 1928 folders: 173`, about
+      three and a half minutes after the process appeared and while the pager was
+      already usable. The page is created by the pager (and recreated whenever the
+      wrap rebuilds it), so the walk runs again on each creation. Not fixed here:
+      the Files page is outside the periodic-refresh feature, and indexing at
+      `onCompleted` may be deliberate — a lazy index (on first visit, or on first
+      use of the search field) is a decision to take with the maintainer.
 
 ## 3. Portability and framework compliance
 
