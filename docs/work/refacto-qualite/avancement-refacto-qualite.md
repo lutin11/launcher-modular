@@ -111,3 +111,129 @@ après avoir préparé l'image, ce qui ressemble à un échec des tests alors
 que rien n'a été exécuté. Le contournement qui marche : allouer un
 pseudo-terminal (`script -qec "…" /dev/null`). À écrire quelque part avant
 que quelqu'un ne conclue « les tests sont cassés » sur ce seul message.
+
+
+### 27 décembre (après-midi) — première base de référence, et premier
+### chiffre qui change la façon de découper le chantier
+
+`tests/run.sh` exécuté sur les deux cibles maintenues : **2 suites, 100 %
+passées** sur `ubuntu-touch-24.04-1.x` comme sur `ubuntu-sdk-20.04`
+(référence `13bd5e6`). Deux remarques de méthode :
+
+- le harnais ne couvre que l'aide XMLTV : il prouve le C++, pas le QML,
+  pas le WebDAV, pas le tri des flux ;
+- `clickable run` **exige un terminal** (sinon `the input device is not a
+  TTY`, après préparation de l'image, ce qui ressemble à un échec de test
+  alors que rien n'a tourné), et le répertoire de build du script porte un
+  suffixe vide dans le conteneur : les deux frameworks écrivent au même
+  endroit. L'isolation des deux exécutions n'est pas prouvée, donc la
+  règle « doit passer sur toutes les cibles » a besoin d'être durcie
+  avant de servir de preuve (tâche 8.6).
+
+L'inventaire des chargements est intégré au design (§4.1 et §4.2). Ce qui
+ressort, et qui découpe le chantier autrement que prévu :
+
+- le problème n'est **pas** « le moteur ne sait pas faire », il est que
+  **3 voies HTTP et 8 familles de chargeurs vivent à côté de lui**, et que
+  les mêmes besoins sont reconstruits à chaque page (en-tête
+  d'authentification **10 fois**, URL WebDAV **3 fois**, parsing PROPFIND
+  **2 fois**, pattern LocalStorage **4 fois**, triplet de recherche de
+  fichiers **3 fois**) ;
+- l'état vide et l'indicateur de chargement **ont déjà** un composant
+  partagé (`EmptyStateMessage`, utilisé 8 fois) — deux pages font leur
+  maison, et `Rss.qml` utilise un style de barre différent : c'est un
+  écart de constance, pas un manque à créer ;
+- 30 minuteurs, dont deux qui tournent **sans condition de visibilité**
+  sur les pages de guide TV : première cible de coût évitable ;
+- le gel le plus dur documenté vient de `Terminalaccess` : un
+  `waitForFinished()` **sans plafond** sur le thread GUI, avec `sudo`
+  appelé depuis la page d'accueil. Ce point touche un sujet sensible
+  (exécution de commandes) : il ne sera pas « refactoré » sans décision
+  explicite du mainteneur.
+
+Aucun de ces points n'est chiffré en coût réel : le lot 2 (mesures) passe
+avant toute optimisation.
+
+### 27 décembre (soir) — les trois revues sont intégrées
+
+Les trois revues commandées le matin (UI/UX, plateforme UBports, inventaire
+des chargements) sont lues, **recoupées dans le code avant d'être écrites**,
+et intégrées au design (§5 à §10) et aux tâches. Méthode appliquée : aucune
+affirmation de revue n'entre dans les tâches sans que je la vérifie moi-même
+— trois d'entre elles m'ont amené à corriger la documentation du dépôt.
+
+**Ce que la revue plateforme a apporté, vérifié par mes soins**
+
+- **tous** les modules importés par `qml/` sont présents dans les deux
+  images Clickable (Qt 5.12.8 et 5.15.13), y compris `QtContacts`,
+  `QtOrganizer`, `U1db`, `Lomiri.History/Contacts/Thumbnailer`,
+  `Lomiri.Content`, `QtGraphicalEffects` ;
+- réserve écrite noir sur blanc : **conteneurs amd64**, pas le rootfs arm64
+  de l'appareil, et **la présence d'un module ne prouve ni le service D-Bus
+  derrière ni le provider contacts/agenda** ;
+- une sonde `qmlscene` module par module **ne vaut rien** (`Lomiri.Thumbnailer`
+  déclenche une activation D-Bus bloquante) et le rendu Lomiri thématisé
+  segfaulte dans le conteneur : **ne jamais promettre de « lancement de
+  fumée » complet** ;
+- l'ombrage `QtQuick.Controls` sans alias touche **29 fichiers** (mesuré :
+  37 fichiers mixtes, 8 aliasés), pas `Main.qml` seul → le port Qt6 est un
+  passage systématique, pas un correctif local.
+
+**La découverte qui change le lot 7 : le dépôt a déjà ce que je voulais
+créer.** En cherchant comment « rendre visible un import manquant avant
+l'appareil », j'ai trouvé **trois** dispositifs existants, **aucun lancé par
+la CI** :
+
+| Dispositif | Couvre | État au 27 décembre |
+|---|---|---|
+| `tests/run.sh` (QtTest) | le C++ de l'aide XMLTV, sur les deux frameworks | 2/2 verts sur 24.04 **et** 20.04 |
+| `tools/tests/run.mjs` (Node) | le JavaScript pur chargé par l'app (`CalDav.js`, `Duration.js`) | **28/28 verts** |
+| `tools/debug/qml-compile-check.sh` | **la compilation du QML avec les imports de l'app résolus**, dans l'image Clickable | non exécuté ce jour (exige un arbre de build) |
+
+Le troisième est précisément la réponse à la question que je posais : il
+attrape un module QML manquant **avant** l'appareil. Le lot 7.1 devient donc
+« brancher l'existant sur la CI », pas « écrire un outil ». `AGENTS.md`, que
+j'avais corrigé le matin sur les seuls tests C++, **restait faux par
+omission** : complété dans la foulée (les deux correctifs sont du même jour,
+sous accord du mainteneur sur le principe).
+
+Conséquence de méthode : quand une revue propose de créer quelque chose, je
+cherche d'abord dans le dépôt. Deux fois sur deux aujourd'hui, ça existait
+(`EmptyStateMessage` pour l'état vide, `qml-compile-check.sh` pour les
+imports, `openPageSettings()` pour le chemin unique vers les réglages).
+
+**6 contradictions documentation/code corrigées** (détail au §10 du design) :
+les « aperçus Kodi en flux continu (3 s) » d'`ARCHITECTURE.md:510` qui
+n'existent plus (`Kodi.qml:116` : « no probe on display », connexion
+uniquement au tap) ; l'item 15 de `KNOWN_ISSUES.md` (mipmaps de l'horloge)
+**déjà corrigé dans le code** ; trois chiffres faux dans `QT6.md` ; le nombre
+de plugins (10, pas 11).
+
+**Ce que les revues ne changeront pas** : le gel du point le plus coûteux du
+dépôt (`Terminalaccess`, `waitForFinished()` sans plafond sur le thread GUI,
+appelé avec `sudo` depuis l'accueil) n'est **pas** une cible de refactoring —
+il touche une décision documentée et sera proposé séparément. Les propositions
+de nouvelles pages classées C (notifications, messages) sont écartées faute
+de module confirmé, et les évidentes (photo, chronomètre, calculatrice) sont
+**déjà couvertes**.
+
+### Appareil — T35/T36 : l'artefact est bon, le geste manque
+
+Le téléphone est rebranché en fin de journée. Installation faite (le
+paquet construit et posé ; `clickable` sort encore en erreur en tuant
+l'ancienne instance, sans effet sur l'installation), app relancée pid
+419007. Contrôle de l'artefact **avant** toute conclusion — c'est l'erreur
+que j'avais commise : `Folders.qml` installé contient bien 3 ×
+`searchIndexStarted`, et `subscribedKey` est présent dans `NextcloudFolders`,
+`TvGuide` et `TvHeadend`.
+
+Premier journal propre : **0 déclenchement d'index de recherche, 0 erreur
+QML, 0 module manquant, 0 désabonnement fantôme**. Ce n'est qu'un démarrage
+sans interaction : la preuve attendue est un geste (ouvrir Fichiers, puis
+taper un nom de fichier). Tant que le geste n'est pas fait, T35/T36 restent
+non cochés.
+
+Note d'outillage : `journalctl --no-pager -o short-iso _PID=<pid>` ne
+remonte que 3 lignes sur cet appareil (le service n'est pas dans journald
+sous ce filtre) — reprendre la méthode des sessions précédentes, filtrer le
+journal complet par le pid.

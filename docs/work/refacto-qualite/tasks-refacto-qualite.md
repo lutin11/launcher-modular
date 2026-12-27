@@ -7,11 +7,14 @@ Règles de suivi :
 - une tâche se coche quand son **critère de vérification** est atteint,
   pas quand le code est écrit ;
 - le critère dit où est la preuve (journal, mesure, capture, diff relu) ;
-- aucune tâche des lots 3 à 7 n'est lancée sans que le lot 2 (mesures)
+- aucune tâche des lots 4 et 5 n'est lancée sans que le lot 2 (mesures)
   ait donné une base de référence ;
-- rappel du projet : **pas de test automatisé, CI = compilation seule**.
-  Chaque livraison sépare *compile* / *testé sur bureau* /
-  *testé sur l'appareil*.
+- rappel du dépôt : **la CI ne fait que compiler**. Chaque livraison
+  sépare *compile* / *passe les harnais existants* / *testé sur bureau* /
+  *testé sur l'appareil* ;
+- **règle du mainteneur (27 décembre)** : toute évolution doit construire
+  et passer sur les deux cibles maintenues, `ubuntu-touch-24.04-1.x`
+  (référence) et `ubuntu-sdk-20.04`.
 
 ## 1. Cadrage et documentation
 
@@ -24,174 +27,300 @@ Règles de suivi :
   `PACKAGING_*.md`).
   → vérif : tableau dans `design-…` avec, par fichier, *à jour* ou la
   liste des affirmations fausses, corrigées à la source.
+  **Première passe faite le 27 décembre** : 6 contradictions trouvées,
+  corrigées (détail au §10 du design).
 - [ ] Consigner la convention « carte du projet » : `AGENTS.md` +
   `docs/ARCHITECTURE.md` tiennent lieu de `PROJECT-CONTEXT.md` ; ne pas
   dupliquer. → vérif : la règle est écrite dans `docs/README.md`.
 - [ ] Mettre `docs/README.md` en conformité (index, statut, source de
-  vérité unique). → vérif : chaque fichier de `docs/` apparaît une fois.
+  vérité unique), y compris les nouveaux chantiers.
 - [x] **Signaler et trancher une contradiction normative** : `AGENTS.md`
-  (§ Build, tests and review) affirme que le projet n'a aucun test
-  automatisé, alors que `tests/run.sh` + `tests/xmltvhelper/` existent et
-  que `docs/README.md` les documente. Proposition de reformulation :
-  « le projet a un harnais de tests C++ limité (`tests/run.sh`, QtTest
-  sur `XmltvHelper`), lancé à la demande dans le conteneur Clickable ;
-  la CI ne les exécute pas et ne vérifie pas les imports QML ».
+  (§ Build, tests and review) affirmait que le projet n'a aucun test
+  automatisé, alors que `tests/run.sh`, `tools/tests/run.mjs` et
+  `tools/debug/qml-compile-check.sh` existent et que `docs/README.md`
+  documente le premier.
   → vérif : accord du mainteneur, puis correctif d'`AGENTS.md` (fichier
-  normatif : modification proposée, jamais implicite). **Tranché le 27 décembre**
-  (accord explicite du mainteneur) : `AGENTS.md` corrigé — le harnais
-  `tests/run.sh` est déclaré, la règle devient « toute évolution doit
-  construire et passer sur les deux cibles maintenues », et les tests
-  d'une fonction pure se font dans ce harnais.
+  normatif : modification proposée, jamais implicite). **Tranché le
+  27 décembre** (accord explicite) : `AGENTS.md` déclare les trois
+  dispositifs, la règle « toute évolution doit construire et passer sur
+  les deux cibles maintenues », et les tests d'une fonction pure se font
+  dans le harnais qui correspond à la langue du code touché.
 
 ## 2. Mesures de référence (avant toute optimisation)
 
-- [ ] Écrire le protocole de mesure dans ce fichier : état de l'appareil
-  (debug désactivé, même build, même charge), définition de « prêt »,
-  nombre de répétitions.
+- [ ] Écrire le protocole de mesure dans ce fichier (rédigé au §7.1 du
+  design) : état de l'appareil (debug désactivé, même build, même charge),
+  définition de « prêt », nombre de répétitions.
 - [ ] Mesurer l'empreinte mémoire au repos : `VmRSS` du processus,
-  30 s après l'affichage de la page d'accueil, 3 lancements.
+  30 s après l'affichage de la page d'accueil, 3 lancements, médiane.
   → vérif : 3 valeurs + médiane notées avec le hash du build.
-- [ ] Mesurer le temps d'affichage utilisable (journal horodaté, du
-  premier message du processus au premier état « page rendue »), hors
-  premier lancement après installation (recompilation QML).
-- [ ] Compter les requêtes réseau d'un scénario fixe (ouvrir l'app,
-  visiter 6 pages, revenir) avec le mode débogage, puis sans.
-  → vérif : compte consigné ; le mode débogage a un surcoût chiffré.
-- [ ] Recenser les frames lentes (`Last frame took`) d'une tournée de
-  pages type.
-- [ ] Établir la même base sur le bureau (`clickable desktop`) pour ce
-  qui s'y transpose, en disant explicitement ce qui ne s'y transpose
-  pas (réseau, confinement, mémoire).
+- [ ] Mesurer le temps d'affichage utilisable (journal horodaté, du premier
+  message du processus au premier état « page rendue »), hors premier
+  lancement après installation (recompilation QML, ~100 s mesurées).
+- [ ] Compter les requêtes réseau d'un scénario fixe (ouvrir l'app, visiter
+  6 pages, revenir) avec le mode débogage, puis sans.
+  → vérif : compte consigné ; le surcoût du mode débogage est chiffré.
+- [ ] Recenser les frames lentes (`Last frame took`) d'une tournée de pages
+  type.
+- [ ] Établir la même base sur le bureau (`clickable desktop`) pour ce qui
+  s'y transpose, en écrivant explicitement ce qui ne s'y transpose pas
+  (réseau, confinement, mémoire, rendu).
 
 ## 3. Uniformisation du chargement des données
 
-Dépend de l'inventaire (§8 du design) et du choix du mainteneur entre
-les options A / B / C du §4 du design.
+Choix du mainteneur à trancher : option A (moteur unique), B (moteur +
+couche d'accès) ou C (descente en C++) du §4 du design. **Recommandation :
+A, puis B partiellement.** Les tâches 3.2 à 3.8 ne dépendent pas de ce
+choix et peuvent avancer seules.
 
-- [ ] Retirer les rafraîchissements qui court-circuitent le moteur
-  (minuteurs de page, rechargements à la création), un par un, avec
-  pour chacun la note : *comportement avant*, *comportement après*,
-  *ce qui reste volontairement hors moteur*.
-- [ ] Généraliser les trois états (chargement / vide avec cause /
-  erreur avec action) à toute page qui affiche des données serveur.
-- [ ] Généraliser « configuration enregistrée → effet immédiat » aux
-  pages qui ne l'ont pas (deux l'ont : Nextcloud Fichiers, guide TV).
-- [ ] Centraliser les besoins recopiés (URL, nettoyage de texte, lecture
-  de configuration de page, affichage d'erreur), dans l'ordre du plus
-  copié au moins copié.
-- [ ] Vérifier qu'aucune page ne garde un abonnement ou un minuteur
-  après sa destruction (fuites). → vérif : journal d'une tournée
-  complète sans `plus aucun abonne` pour une clé jamais souscrite, sans
-  passe pour une page fermée.
+- [ ] 3.1 Retirer les rafraîchissements qui court-circuitent le moteur, un
+  par un, chacun avec sa note *avant* / *après* / *ce qui reste
+  volontairement hors moteur*. État des lieux fait : plus aucune source
+  distante ne rafraîchit en continu depuis que Kodi ne sonde plus à
+  l'affichage (`Kodi.qml:116`) ; les minuteurs « maintenant » des pages de
+  guide TV ne sont pas des synchronisations (traités en 4.2).
+- [ ] 3.2 Centraliser l'en-tête d'authentification Basic (**10
+  constructions** : `NextcloudCalendarModel.qml:187`,
+  `NextcloudFolders.qml:406` et `:535`, `NextcloudNotes.qml:190`,
+  `Kodi.qml:200`, `kodi/Settings.qml:239`, `kodi/TvGrid.qml:70`,
+  `TvHeadend.qml:88`, `tvheadend/Settings.qml:103`,
+  `nextcloudfolders/Settings.qml:109`) dans un seul utilitaire.
+  → vérif : plus aucune construction inline du schéma Basic dans `qml/` ;
+  test Node sur les deux-points, les accents et les caractères échappés.
+- [ ] 3.3 Centraliser la construction d'URL WebDAV (`NextcloudFolders.qml:323`,
+  `NextcloudNotes.qml:181`, `nextcloudfolders/Settings.qml:95`) et le
+  parsing de réponse PROPFIND (`NextcloudFolders.qml:358-391`,
+  `NextcloudNotes.qml` ~281).
+  → vérif : un seul fichier de parsing, **testé par un test Node sur un
+  PROPFIND réel capturé** (jeux : réponse vide, un seul objet, noms avec
+  espaces et accents, réponse tronquée).
+- [ ] 3.4 Factoriser le triplet « FolderListModel + copie du modèle +
+  debounce 200 ms » (`Folders.qml:58/140/241`, `Music.qml:158/165/191`,
+  `Videos.qml:44/51/77`) en un helper partagé.
+  → vérif : les trois pages gardent leur comportement (recherche,
+  miniatures, message vide nommé), contrôlé sur l'appareil.
+- [ ] 3.5 Généraliser les trois états (chargement / vide **avec cause** /
+  erreur **avec action**) aux pages qui n'ont pas les leurs : pas
+  d'indicateur pendant les vignettes (`Picture`), la musique et les
+  fichiers ; pas d'erreur pour un agenda système muet (`Calendar.qml`) ni
+  pour une erreur audio noyée dans `DEBUG_MODE`
+  (`music/MusicPlayer.qml:113`) ; un dossier absent traité comme « vide »
+  (`Videos`, `docs/KNOWN_ISSUES.md` §5.13).
+- [ ] 3.6 Généraliser « configuration enregistrée → effet immédiat » aux
+  pages qui ne l'ont pas (l'ont déjà : Nextcloud Fichiers, Kodi, TvHeadend,
+  guide TV). → vérif : journal montrant l'application sans redémarrage,
+  page par page.
+- [ ] 3.7 Vérifier qu'aucune page ne garde un abonnement ou un minuteur
+  après sa destruction. → vérif : journal d'une tournée complète sans
+  `plus aucun abonne` pour une clé jamais souscrite, sans passe pour une
+  page fermée (dépend du solde 10.1).
+- [ ] 3.8 **Ne pas uniformiser** (décision à maintenir) : `NetworkHelper`
+  asynchrone, le RSS déjà en `WorkerScript`, le filtrage XMLTV déjà hors
+  GUI (`xmltvhelper.cpp:296`), `Lastcall.qml:95` déjà en `Qt.callLater`, et
+  l'exclusion de Kodi, des contacts et des notes du moteur.
 
 ## 4. Fluidité
 
-- [ ] Appliquer les corrections de la revue plateforme, classées A
-  (QML seul) en premier.
-- [ ] Images : taille de chargement adaptée, mipmaps là où un défaut
-  est documenté (`docs/KNOWN_ISSUES.md` §15).
-- [ ] Listes longs volumes : `cacheBuffer`, delegates allégés, ou
-  pagination, là où l'inventaire a trouvé un modèle > 1000 entrées.
-- [ ] Parsing de gros corps de réponse hors du thread GUI, ou borné,
-  là où l'inventaire l'a montré (dont le CalDAV de la page calendrier).
-- [ ] Vérifier l'absence de régression sur la sensation de glissement
-  sur l'appareil (tournée de pages, aller et retour, enroulement).
+- [ ] 4.1 Exécuter le lot 2 avant toute tâche de ce lot.
+- [ ] 4.2 Caler les minuteurs « maintenant » des pages de guide TV sur la
+  visibilité de leur page (`TvGuide.qml:744`, `TvHeadend.qml:526`), sur le
+  modèle de `Clock.qml:50-54`. Coût : 2 fichiers. → vérif : journal prouvant
+  l'arrêt du tic hors page visible, et la ligne « maintenant » toujours
+  juste au retour sur la page.
+- [ ] 4.3 Lightbox de la galerie : `asynchronous: true` et `sourceSize`
+  multiplié par `Screen.devicePixelRatio` (`Picture.qml:46-57`, motif déjà
+  utilisé `Home.qml:827`, `Weather.qml:182`). → vérif : netteté et attente
+  perçue comparées sur l'appareil.
+- [ ] 4.4 Parsing CalDAV hors du thread GUI dans un `WorkerScript`
+  (`CalDav.js`, gabarit `CachedHttpRequest.qml:46`) **ou** borné par pages.
+  → vérif : la page agenda reste manœuvrable pendant une synchro sur le
+  compte réel du mainteneur ; les 28 tests Node restent verts.
+- [ ] 4.5 Borner les rendus synchrones identifiés : vue année du calendrier
+  (504 cellules × scan d'événements, `NextcloudCalendar.qml:1186`), vue mois
+  (`:806-816`), relecture de configuration à chaque visibilité
+  (`:133-231`), tri des flux avec `JSON.parse`/`stringify` par élément
+  (`components/FeedsModel.qml:17-71`).
+  → vérif : mesure avant/après sur un même scénario (même compte, même mois).
+- [ ] 4.6 Alléger les délégués et borner les listes non virtualisées :
+  grille d'accueil (`Home.qml:980-1038`), grilles EPG par `Repeater`
+  (`TvHeadend.qml:601-667`, `kodi/TvGrid.qml`). **Contrainte absolue** :
+  aucun changement des invariants du pager, jamais de
+  `Loader { asynchronous: true }` (deadlock mesuré sur le N10).
+- [ ] 4.7 Contrôler à chaque livraison l'absence de régression de
+  glissement sur l'appareil (tournée de pages, aller-retour, enroulement).
 
 ## 5. Emprise mémoire
 
-- [ ] Réduire ce que la base de référence désigne, dans l'ordre du gain
-  attendu.
-- [ ] Vérifier que les copies locales (cache HTTP, instantanés JSON)
-  restent bornées en taille et nettoyées. → vérif : taille mesurée des
-  fichiers de données après une session type, avant/après.
-- [ ] Contrôler le coût du clonage de pages par le pager (deux
-  instances de la même page coexistent pendant l'enroulement) : ce qui
-  est dupliqué, ce qui pourrait être partagé.
+- [ ] 5.1 Exécuter le protocole §7.1 du design (médiane de 3 `VmRSS` au
+  repos) et consigner la base avec le hash du build. **Préalable du lot.**
+- [ ] 5.2 Réduire ce que la base désigne, dans l'ordre des 5 pistes du
+  §7.2 (index Fichiers, CalDAV hors GUI, instantanés JSON bornés,
+  vignettes, cache u1db d'abord mesuré).
+- [ ] 5.3 Borer les instantanés JSON des réglages
+  (`nextcloudCalendarCacheJson`, `nextcloudFoldersCacheJson`,
+  `pageConfigsJson`) : plafond d'entrées, ou déplacement vers
+  `~/.cache/launchermodular.lut11/` (chemin déjà utilisé et inscriptible,
+  `MusicPlayer.qml:42`).
+  → vérif : taille du fichier de profil mesurée avant/après ; affichage
+  hors réseau inchangé (l'instantané reste la source d'affichage).
+- [ ] 5.4 Vérifier que les copies locales (cache HTTP, instantanés) restent
+  bornées et nettoyées. → vérif : nombre de documents du store u1db et
+  taille des fichiers de données après une session type, avant/après.
+- [ ] 5.5 Mesurer le coût réel du clonage de pages par le pager (deux
+  instances coexistent pendant l'enroulement) : ce qui est dupliqué, ce qui
+  pourrait être partagé. **Ne pas toucher `keepAlive` sans preuve** :
+  l'`Audio` de la musique meurt sans lui (`Main.qml:1758`).
 
-## 6. Navigation et UX (issues de la revue UI/UX)
+## 6. Navigation et UX
 
-- [ ] Traiter les incohérences à impact fort relevées par la revue,
-  une par une, en lisant `docs/UI_VALIDATION.md` avant chaque livraison
-  de parties visibles.
-- [ ] Unifier le vocabulaire des actions d'en-tête (rafraîchir, réglages)
-  sur les 15 pages.
-- [ ] Traiter les titres tronqués qui rendent deux éléments
-  indiscernables (décision du mainteneur : en l'état, laisser — à
-  rouvrir si un autre cas se présente).
-- [ ] Étudier les nouvelles pages proposées **une fois** leur faisabilité
-  prouvée (module déjà utilisé dans le dépôt ou plugin existant).
-  → vérif : chaque proposition retenue cite la ligne du dépôt qui
-  prouve la disponibilité ; les propositions classées C sont listées
-  avec la raison de l'abandon.
+- [ ] 6.1 **Un seul chemin vers les réglages d'une page** : faire passer
+  `Pagemanagement.qml:568`, `PagesSetup.qml:265` et `Rss.qml:414` par
+  `openPageSettings()` / `openCurrentPageSettings()` (`Main.qml:487`,
+  `:531`), qui vérifient `pageHasSettings()` et injectent
+  `pageIndex/pageName/pageUid`. → vérif : une page sans `Settings.qml` ne
+  peut plus être poussée en erreur de compilation ; les réglages ouverts
+  depuis les 6 entrées portent le même contexte.
+- [ ] 6.2 Généraliser le motif « message centré **et** bouton d'action » :
+  ajouter au composant `EmptyStateMessage` (aujourd'hui un simple `Label`)
+  un bouton optionnel, et l'utiliser dans Calendar, NextcloudFolders,
+  TvGuide, NextcloudCalendar, Notes et Picture ; aligner le bouton de Kodi
+  (`Kodi.qml:413-426`, couleur codée en dur, hors motif). Plan déjà écrit :
+  `docs/UX_ROADMAP.md` §1.D.
+- [ ] 6.3 Bouton « Reload » désactivé et grisé pendant un fetch sur TvGuide
+  et TvHeadend, sur le modèle exact de `Rss.qml:25-27`.
+- [ ] 6.4 Harmoniser l'indicateur d'activité sur `ActivityIndicator`
+  (remplacer la `ProgressBar` de `QtQuick.Controls` de `Rss.qml:373-381`)
+  et la couleur d'erreur d'agenda (`#ED3146` → `#E95420`,
+  `NextcloudCalendar.qml:753`).
+- [ ] 6.5 Migrer les 5 pages de réglages restantes vers le cadre partagé
+  (`SettingsPage`/`SettingsSection`/`SettingsCard`) : calendar, clock,
+  notes, nextcloudcalendar, nextcloudfolders. → vérif : `docs/SETTINGS_UI.md`
+  à jour, aucune régression de saisie, contrôlée page par page.
+- [ ] 6.6 Chantier « encre » : remplacer les blancs et gris codés en dur des
+  pages par l'encre thématique (`launchermodular.backgroundTextColor`,
+  `settings.textColor`, `Main.qml:572-577`). **207 occurrences de
+  `#ffffff`/`#FFFFFF` mesurées le 27 décembre** → à dérouler page par page,
+  avec captures avant/après en mode clair, jamais dans un seul commit.
+- [ ] 6.7 Accessibilité des contrôles internes des pages : `Accessible.name`,
+  `activeFocusOnTab`, `FocusFrame` (composant existant, déjà aux actions
+  d'en-tête) sur les flèches de `TvGuide.qml:770-828`, les boutons de mode
+  de `NextcloudCalendar.qml:709+`, les lignes des listes (Music, Videos,
+  Folders, Rss).
+- [ ] 6.8 **Décisions à rendre, pas du code** : le titre tronqué qui rend
+  deux éléments indiscernables (décision du 26 décembre : laisser en
+  l'état), et la priorité de geste swipe diagonal vs tirage pour rafraîchir
+  (`docs/KNOWN_ISSUES.md` §2.11). Le tirage-pour-rafraîchir étendu aux
+  pages synchronisées est **suspendu** à cette seconde décision.
 
-## 7. Préparation plateforme (Qt6 / 26.04)
+## 7. Plateforme (imports, CI, Qt6 / 26.04)
 
-- [ ] Traiter les faux positifs et les imports à risque relevés par la
-  revue plateforme, en commençant par ceux qui cassent à l'exécution.
-- [ ] Rendre visible l'absence d'un module QML **avant** la mise en
-  production (la CI ne vérifie pas les imports).
-- [ ] Petites étapes de désendettement Qt6, réversibles, sans casser
-  la cible 20.04 (Qt5).
+- [ ] 7.1 **Job CI des trois dispositifs existants** sur les deux frameworks
+  de la matrice (`.github/workflows/main.yml:9-10`) : `tests/run.sh`,
+  `node tools/tests/run.mjs`, `tools/debug/qml-compile-check.sh`. Rien à
+  créer. → vérif : un job rouge quand un module manque, vert sinon, sur les
+  deux cibles. `.github/workflows/` est **gelé** par `AGENTS.md` :
+  **proposition soumise au mainteneur, rien n'est modifié sans son accord**.
+- [ ] 7.2 Alias `QControls` dans les **29 fichiers** qui importent
+  `QtQuick.Controls 2.x` sans alias à côté de `Lomiri.Components 1.3`,
+  fichier par fichier, avec contrôle visuel de chaque page (le rendu de
+  `Controls` est parfois celui qui est voulu).
+- [ ] 7.3 Harmoniser les versions d'imports (`QtQuick 2.12`, `Window 2.12`,
+  `Popups 1.3`, `Controls 2.12` ; exceptions constatées : `QtQuick 2.4` de
+  `music/PlaylistManager.qml:1`, `Window 2.10` dans 7 fichiers, `Popups 1.0`
+  dans `widgets/Lastcall.qml:4` et `widgets/Lastmessage.qml:4`,
+  `Controls 2.12` dans `pages/Clock.qml:2`).
+- [ ] 7.4 Croiser l'inventaire d'imports réel avec `PageRequirements.js` et
+  les booléens `Platform.has*Module`, et compléter les trous. → vérif : tout
+  module importé est connu de l'un ou de l'autre.
+- [ ] 7.5 Consigner la couture musique : `QtMultimedia` confiné à
+  `music/MusicPlayer.qml`, type `Audio` interdit ailleurs (l'invariant
+  `keepAlive` du pager en dépend).
+- [ ] 7.6 Recenser les 27 usages de `QtGraphicalEffects` par effet et
+  **documenter** le remplacement, sans toucher les imports (étape 7 du §8.4
+  du design).
+- [ ] 7.7 **Ne pas anticiper** (liste §8.4 du design) : pas de Qt5Compat ni
+  de retrait de `QtGraphicalEffects`, pas d'imports sans version, pas de
+  réécriture du lecteur de musique, pas de sortie de `Qt.labs.settings`,
+  pas de retrait de la cible 20.04.
 
-## 8. Tests
+## 8. Tests (harnais existants, aucune infrastructure nouvelle)
 
-**Constat corrigé le 27 décembre** : contrairement à ce qu'écrit
-`AGENTS.md` (« The project has no automated tests »), le dépôt **a une
-infrastructure de tests** — `tests/run.sh`, deux suites QtTest
-(`tests/xmltvhelper/tst_xmltvhelper.cpp`, `tst_xmltvcore.cpp`) sur des
-flux XMLTV réels (`fixtures/` : `fr-tnt.xml`, `fr-tnt.xml.gz`,
-`fr-tnt.zip`, `ar-pluto.xml`, `jp-japanterebi.xml`), exécutables dans le
-conteneur Clickable des deux frameworks :
+**Constat corrigé le 27 décembre** : contrairement à ce qu'affirmait
+`AGENTS.md`, le dépôt a **trois** dispositifs de vérification — aucun
+lancé par la CI.
 
-```
-CLICKABLE_FRAMEWORK=ubuntu-touch-24.04-1.x clickable run tests/run.sh
-CLICKABLE_FRAMEWORK=ubuntu-sdk-20.04 clickable run tests/run.sh
-```
+| Dispositif | Couvre | Commande |
+|---|---|---|
+| `tests/run.sh` (QtTest, fixtures XMLTV réelles) | le C++ de l'aide XMLTV, sur les deux frameworks | `CLICKABLE_FRAMEWORK=… clickable run tests/run.sh` (exige un TTY) |
+| `tools/tests/run.mjs` (Node) | le JavaScript pur chargé par l'app (`CalDav.js`, `Duration.js`) | `node tools/tests/run.mjs` |
+| `tools/debug/qml-compile-check.sh` | la compilation du QML **avec les imports de l'app résolus**, dans l'image Clickable | `sh tools/debug/qml-compile-check.sh` |
 
-`docs/README.md` (sources de vérité) documente ces tests. La
-contradiction est relevée en tâche 1.5 : **les tests existants sont la
-base de référence du chantier**, il n'y a pas d'infrastructure à créer.
-
-- [ ] Exécuter `tests/run.sh` sur les **deux** frameworks et consigner le
-  résultat (nombre de cas, succès/échecs, hash du build).
-  → vérif : sortie complète archivée dans ce dossier.
-- [ ] Étendre le harnais **existant** (même lancement, mêmes fixtures)
-  aux fonctions pures touchées par les lots 3 à 5 : parsing WebDAV, tri
-  de flux, comparaison de versions, construction d'URL, nettoyage de
-  texte. Pas de seconde infrastructure.
-- [ ] Pour toute fonction pure touchée à l'occasion d'un défaut : test
+- [x] 8.1 Exécuter `tests/run.sh` sur les **deux** frameworks : **fait le
+  27 décembre, base de référence** — `100 % tests passed, 0 tests failed out
+  of 2` sur `ubuntu-touch-24.04-1.x` (`xmltvcore` 0,06 s, `xmltvhelper`
+  1,51 s) **et** sur `ubuntu-sdk-20.04` (0,07 s / 1,52 s), référence de
+  code `13bd5e6`.
+- [x] 8.2 Exécuter `node tools/tests/run.mjs` : **fait le 27 décembre,
+  référence `10f4a95` — 28/28 tests passent** (CalDAV, durées d'événements).
+- [ ] 8.3 Exécuter `tools/debug/qml-compile-check.sh` sur l'arbre complet et
+  consigner le résultat (nécessite un arbre de build : le faire après le
+  prochain `clickable build`).
+- [ ] 8.4 Étendre **les harnais existants** aux fonctions pures touchées par
+  les lots 3 à 5 : parsing WebDAV et PROPFIND, tri de flux, comparaison de
+  versions, construction d'URL, nettoyage de texte (Node pour le JavaScript
+  de runtime, QtTest pour le C++). Pas de seconde infrastructure.
+- [ ] 8.5 Pour toute fonction pure touchée à l'occasion d'un défaut : test
   écrit **avant** la correction, avec jeu de données dédié.
-- [ ] Cas limites à couvrir systématiquement : réponse vide, réponse
-  hors délai, hors réseau, configuration incomplète, page sans `uid`,
-  modèle à 0 et à 5000 entrées.
-- [ ] Ce que les tests C++ ne couvrent pas (comportement QML, rendu,
-  réseau réel, gestes) reste une **grille manuelle** dans
-  `docs/UI_VALIDATION.md` + un contrôle d'inventaire des imports résolu
-  dans le conteneur des deux cibles.
-- [ ] Pour toute fonction pure touchée par un lot : test écrit **avant**
-  la correction quand c'est un défaut, avec jeu de données dédié.
-- [ ] Cas limites à couvrir systématiquement : réponse vide, réponse
-  hors délai, hors réseau, configuration incomplète, page sans `uid`,
-  modèle à 0 et à 5000 entrées.
+- [ ] 8.6 Durcir `tests/run.sh` : le suffixe du répertoire de build
+  (`$(basename "$CLICKABLE_FRAMEWORK")`) est **vide dans le conteneur**,
+  donc les deux frameworks écrivent dans le même `/tmp/xmltvhelper-tests-`
+  et l'isolation des deux exécutions n'est pas prouvée. Dériver le nom de
+  l'environnement réellement visible et afficher la version de Qt.
+  → vérif : deux répertoires distincts, deux versions de Qt affichées.
+- [ ] 8.7 Cas limites à couvrir systématiquement : réponse vide, réponse hors
+  délai, hors réseau, configuration incomplète, page sans `uid`, modèle à 0
+  et à 5000 entrées.
+- [ ] 8.8 Ce que les tests ne couvrent pas (comportement QML, rendu, réseau
+  réel, gestes) reste une **grille manuelle** dans `docs/UI_VALIDATION.md`.
 
-## 9. Documentation utilisateur
+## 9. Documentation
 
-- [ ] Mettre à jour `docs/ARCHITECTURE.md` (§ moteur de rafraîchissement,
-  § persistance, § chargement des pages) à la fin de chaque lot qui
-  change une mécanique.
-- [ ] Mettre à jour la partie utilisateur du `README.md` si un geste
-  change (où l'on rafraîchit, où l'on configure la période).
-- [ ] Tenir `docs/KNOWN_ISSUES.md` : un défaut réparé y est marqué
-  comme tel avec sa preuve ; un défaut découvert y entre avec sa cause
+- [ ] 9.1 Inventaire documentaire (voir 1.4) : première passe faite le
+  27 décembre, 6 contradictions corrigées (§10 du design).
+  → vérif : tableau par fichier, *à jour* ou corrigé à la source.
+- [ ] 9.2 Faire acter par le mainteneur le correctif d'`AGENTS.md` sur les
+  tests (reçu le 27 décembre ; complété le jour même après la découverte de
+  `tools/tests/` et `qml-compile-check.sh`) en commit séparé.
+- [ ] 9.3 Rendre `docs/README.md` exhaustif (index, statut, source de vérité
+  unique), y compris ce chantier et `barre-pages-carrousel`.
+- [ ] 9.4 Mettre `docs/ARCHITECTURE.md` à jour à la fin de chaque lot qui
+  change une mécanique (§8.1 moteur, persistance, chargement des pages).
+- [ ] 9.5 Tenir `docs/KNOWN_ISSUES.md` : un défaut réparé y est marqué
+  corrigé avec sa preuve ; un défaut découvert y entre avec sa cause
   vérifiée.
-- [ ] Rendre `docs/UI_VALIDATION.md` utilisable tel quel pour la
-  validation appareil des lots 4 et 6.
+- [ ] 9.6 Rendre `docs/UI_VALIDATION.md` utilisable tel quel pour la
+  validation appareil des lots 4, 5 et 6.
+- [ ] 9.7 Mettre à jour la partie utilisateur du `README.md` si un geste
+  change.
+- [ ] 9.8 Consigner dans `docs/README.md` la convention « carte du projet » :
+  `AGENTS.md` + `docs/ARCHITECTURE.md` tiennent lieu de
+  `PROJECT-CONTEXT.md` et se tiennent à jour (pas de duplication).
 
 ## 10. Restes du chantier précédent, à solder ici
 
-- [ ] T35 et T36 de `docs/work/rafraichissement-periodique/` : installés,
-  **non validés** sur l'appareil (le téléphone s'est déconnecté pendant
-  l'installation). À valider, puis cocher.
-- [ ] T33 : dernier contrôle (pas d'article dupliqué après un enroulement)
-  — le cas signalé a été expliqué (le flux contient trois émissions
-  distinctes), la mesure directe reste à faire.
+- [ ] 10.1 **T35 et T36** de `docs/work/rafraichissement-periodique/` :
+  **installés et vérifiés dans l'artefact** le 27 décembre (`grep` sur le
+  fichier installé : 3 × `searchIndexStarted` dans `Folders.qml`,
+  `subscribedKey` dans les trois pages concernées) ; **journal d'un
+  démarrage propre : 0 déclenchement d'index de recherche, 0 erreur QML,
+  0 désabonnement fantôme**. Reste le geste sur l'appareil : ouvrir
+  Fichiers (attendu : aucun `### START SEARCH INDEX`), puis taper un nom de
+  fichier (attendu : des résultats, puis la liste affinée quand le balayage
+  finit).
+- [ ] 10.2 T33 : dernier contrôle (pas d'article dupliqué après un
+  enroulement). Le cas signalé a été expliqué (trois émissions distinctes
+  du même flux, `qml/components/FeedItem.qml:10`), la mesure directe reste
+  à faire.
+- [ ] 10.3 Points hérités non expliqués : lignes `Feed URL: unknown URL`,
+  passe périodique vue sous clé `tvheadend:` **sans uid**, coût du premier
+  ouverture de Kodi (T29), `ContactHelper` qui journalise hors `DEBUG_MODE`.

@@ -74,40 +74,254 @@ Recommandation initiale (non encore validée) : **A d'abord, B ensuite
 et partiellement**, jamais C pour l'ensemble. À confirmer avec les
 chiffres de l'inventaire.
 
-## 5. Fluidité (à compléter)
+### 4.1 Chiffres de l'inventaire (lu dans le code, 27 décembre)
 
-Points déjà mesurés et consignés : `docs/KNOWN_ISSUES.md` §17 (coût d'un
-démarrage froid, balayage de fichiers à la création d'une page — corrigé,
-non validé sur l'appareil), §16 (une passe réseau reste chère en
-JavaScript sur le thread GUI). Restes à chiffrer par la revue plateforme.
+Ce qui suit est **constaté dans le code**, avec fichier à l'appui. Aucun
+de ces points n'est **mesuré** en coût réel : les chiffres de coût
+viendront du lot 2 (mesures).
 
-## 6. Emprise mémoire (à compléter)
-
-Protocole de référence à écrire avant toute amélioration : mesure de
-`VmRSS` après 30 s au repos sur la page d'accueil, debug désactivé, même
-build, même appareil, trois lancements. Puis pistes classées par gain
-attendu.
-
-## 7. Préparation Qt6 / plateforme 26.04 (à compléter)
-
-À partir de la critique de `docs/QT6.md` par la revue plateforme :
-petites étapes réversibles, en gardant 20.04 (Qt5) fonctionnel.
-
-## 8. Revues commandées (27 décembre)
-
-| Revue | Attendu | Intégrée dans |
+| Constat | Où | Combien |
 |---|---|---|
-| UI/UX (navigation) | carte de navigation, matrice des incohérences entre les 15 pages, propositions classées A/B/C (C = non réalisable sans preuve) | § ci-dessous + `tasks` lot UX |
-| Plateforme UBports (20.04 / 24.04 / 26.04) | audit des imports et de leur disponibilité, feuille de route Qt6, contraintes cycle de vie/confinement, mesures de performance | § 5 à 7 + `tasks` lot plateforme |
-| Inventaire des chargements | tableau de toutes les voies de données, minuteurs, doublons, points bloquants | § 4 + `tasks` lot uniformisation |
+| Voies HTTP parallèles | `NetworkHelper` (C++, async, timeout 30 s), `XMLHttpRequest` brut (`NextcloudFolders.qml:403` et `:533`, `nextcloudfolders/Settings.qml:106`), `CachedHttpRequest` (WorkerScript + cache u1db) | 3 |
+| En-tête d'authentification Basic reconstruit | `NextcloudCalendarModel.qml:187`, `NextcloudFolders.qml:406` et `:535`, `NextcloudNotes.qml:190`, `Kodi.qml:200`, `kodi/Settings.qml:239`, `kodi/TvGrid.qml:70`, `TvHeadend.qml:88`, `tvheadend/Settings.qml:103`, `nextcloudfolders/Settings.qml:109` | 10 |
+| Construction d'URL WebDAV (`davUrl`) | `NextcloudFolders.qml:323`, `NextcloudNotes.qml:181`, `nextcloudfolders/Settings.qml:95` | 3 |
+| Parsing de réponse PROPFIND | `NextcloudFolders.qml:358-391` (regex/split), `NextcloudNotes.qml` (~281) | 2 |
+| Pattern LocalStorage (open + init + modèle miroir) | `rss/RssModel.qml:6`, `todo/TodoModel.qml:6`, `notes/NotesModel.qml:9`, `music/PlaylistManager.qml:18` | 4, toutes synchrones |
+| Instantanés JSON maison dans les réglages | `NextcloudCalendarModel.qml:101-143`, `NextcloudFolders.qml:300-313` | 2 |
+| Triplet « FolderListModel + copie + debounce 200 ms » | `Folders.qml:58/140/241`, `Music.qml:158/165/191`, `Videos.qml:44/51/77` | 3 copies quasi identiques |
+| Composant d'état vide partagé existant (`EmptyStateMessage`) utilisé / état maison | utilisé dans 8 pages ; états maison dans `Rss.qml:383-395` et `NextcloudFolders.qml:795-800` | 8 / 2 |
+| Indicateur de chargement | `ActivityIndicator` dans 6 endroits, `ProgressBar` indéterminée dans `Rss.qml:373-381` | 2 styles |
+| Minuteurs | 30 `Timer {}` dans le dépôt, dont permanents : horloge globale (`Main.qml:1045`), pompe du moteur (`DataSync.qml:365`), deux minuteurs « maintenant » du guide TV (`TvGuide.qml:744`, `TvHeadend.qml:526`) **sans condition de visibilité**, aperçu des réglages d'horloge (`clock/Settings.qml:87`) | 30 / 4 |
+| Souscrits au moteur / chargeurs hors moteur | 7 clés (`NextcloudCalendar`, `Event`, `Rss`, `Weather`, `NextcloudFolders`, `TvGuide`, `TvHeadend`) contre Kodi et sa grille TV, notes Nextcloud, inventaire applicatif, contacts, historique, alarmes, fichiers, modèles locaux | 7 / 8 familles |
 
-> Les conclusions de ces revues seront recopiées ici **avec leur
-> preuve** (fichier:ligne) et leur statut : *vérifié dans le code*,
-> *déduit*, *à vérifier sur l'appareil*. Une proposition sans preuve de
-> faisabilité n'entre pas dans les tâches.
+Sain et à ne pas « uniformiser » pour rien : `NetworkHelper` est
+entièrement asynchrone avec erreurs remontées ; le filtrage XMLTV est déjà
+hors du thread GUI (`xmltvhelper.cpp:296`, `QtConcurrent`) ; le RSS passe
+déjà par un `WorkerScript` ; `Lastcall.qml:95` utilise `Qt.callLater`.
 
-## 9. Décisions actées
+### 4.2 Ce qui peut geler une page (constaté, non mesuré)
 
-Aucune pour l'instant. Chaque décision prise par le mainteneur est
-notée ici en une ligne avec sa date, et consignée avec son contexte dans
-`avancement-refacto-qualite.md`.
+| Risque | Où | Pourquoi ça gèle |
+|---|---|---|
+| Exécution de commande shell bloquante | `plugins/Terminalaccess/terminalaccess.cpp:66/76/83` (`waitForStarted(5000)`, puis `waitForFinished()` **sans délai maximal**), un seul `QProcess` partagé ; appelants dont `Home.qml:755` et `:902` (`sudo`) | le thread GUI attend la fin du processus, sans plafond |
+| Inventaire applicatif complet | `Home.qml:1057-1072` à la création, `:340-367` au rafraîchissement ; scan C++ `apphandler.cpp:82-85` et recherche d'icônes `:196-225` | synchrone, proportionnel au nombre d'applications |
+| Rendu du calendrier en année | `NextcloudCalendar.qml:1186` (504 cellules, chacune avec un scan d'événements) | le plus gros rendu synchrone identifié |
+| Rendu du mois | `NextcloudCalendar.qml:806-816` (42 cellules × scan complet) | idem, moindre |
+| Relecture de la configuration à chaque visibilité | `NextcloudCalendar.qml:133-231` (boucle sur le modèle de pages, `JSON.parse`, révélation des secrets) | synchrone à chaque arrivée sur la page |
+| Parsing WebDAV / m3u sur le GUI | `NextcloudFolders.qml:358-391`, `TvGuide.qml:277-294` | proportionnel à la taille de la réponse |
+| Tri des flux avec `JSON.parse`/`stringify` par élément | `components/FeedsModel.qml:17-71` | quadratique à gros volume |
+| Ouverture de bases locales | `rss/RssModel.qml`, `todo/TodoModel.qml`, `notes/NotesModel.qml`, `music/PlaylistManager.qml` | SQL synchrone à l'ouverture |
+| Appels de sélection dans des bindings | `NextcloudFolders.qml:725/752/761` | coût répété à chaque rendu de ligne |
+| Listes non virtualisées | `Home.qml:980-1038` (grille de hauteur `contentHeight`, sans `cacheBuffer`), grilles EPG par `Repeater` (`TvHeadend.qml:601-667`, `kodi/TvGrid.qml`) | tous les délégués instanciés d'un coup |
+
+## 5. Navigation telle qu'elle est (revue UI/UX, recoupée)
+
+### 5.1 Aller d'une page à l'autre : un seul chemin, sain
+
+Pager horizontal circulaire (`qml/Main.qml:1596`), barre du bas (cible = un
+pitch entier, `qml/Main.qml:2169-2178`), glissement sur la barre ou sur la
+page, flèches clavier. **Rien à signaler.**
+
+### 5.2 Ouvrir les réglages d'une page : 6 chemins, dont 3 hors contrat
+
+| # | Entrée | Code | Conforme |
+|---|---|---|---|
+| 1 | Engrenage de l'en-tête partagé | `Main.qml:1515-1567` → `openCurrentPageSettings()` `Main.qml:531` | oui |
+| 2 | Engrenage dans la recherche d'accueil | `Home.qml:570` | oui |
+| 3 | Modale « Gérer les pages » | `PagesModal.qml:454-465` → `openPageSettings()` `Main.qml:487` | oui |
+| 4 | Tiroir du bas → Gérer les pages → carte | `Pagemanagement.qml:568` | **non** : pousse `Settings.qml` construit à la volée, sans `pageHasSettings()` ; une page sans fichier de réglages pousse une page en erreur de compilation |
+| 5 | Fin de visite guidée | `PagesSetup.qml:265` | **non** : push direct |
+| 6 | Bouton « Add a feed » de l'état vide Flux | `Rss.qml:414` | **non** : ne passe pas `pageIndex/pageName/pageUid`, contrat de page de réglages violé (sans effet aujourd'hui, effet dès qu'une page s'y fierait) |
+
+Le point d'entrée canonique existe donc déjà (`openPageSettings()`,
+`pageHasSettings()`) : c'est une question de **recasage**, pas de création.
+
+### 5.3 Les trois états sur les 15 pages (lectures recoupées)
+
+| Constat | Où | Impact |
+|---|---|---|
+| État vide : le composant partagé `EmptyStateMessage` existe et sert dans 8 pages, mais Picture, Notes, TvGuide font leur `Label` maison, et NextcloudFolders fait **les deux** (`:661` et `:795-800`) | voir colonne gauche | moyen |
+| Aucun état vide n'a de bouton d'action, sauf Flux (`Rss.qml:406-415`) et Kodi (`Kodi.qml:413-426`, hors motif, couleur codée en dur) | idem | moyen |
+| Indicateur d'activité : `ActivityIndicator` Lomiri dans 6 endroits, `ProgressBar` de `QtQuick.Controls` dans `Rss.qml:373-381` | idem | faible |
+| Couleur d'erreur incohérente : `#ED3146` en agenda contre `#E95420` partout ailleurs | `NextcloudCalendar.qml:753` | faible |
+| Bouton « Reload » absent d'état désactivé pendant un fetch sur TvGuide/TvHeadend (double demande possible),alors que Flux et Notes le font | `TvGuide.qml:34-37`, `TvHeadend.qml:30-33` | moyen |
+| Tirage-pour-rafraîchir sur 3 pages seulement (accueil, Flux, Notes) ; les pages synchronisées n'ont que le bouton | `Home.qml:385`, `Rss.qml:418`, `Notes.qml:274` | moyen, **à valider sur l'appareil** avant (priorité de gestes, `KNOWN_ISSUES.md` §2.11) |
+| 5 pages de réglages hors du cadre partagé (`SettingsPage`/`SettingsSection`/`SettingsCard`) : calendar, clock, notes, nextcloudcalendar, nextcloudfolders | `calendar/Settings.qml:11-24` | moyen |
+| Encre codée en dur, dont le blanc : **207 occurrences** de `#ffffff`/`#FFFFFF` dans `qml/` (mesuré par grep le 27 décembre) — le mode clair est illisible par là | pages entières | **fort**, coût élevé mais mécanique |
+| Accessibilité : en-tête, modale et réglages migrés sont équipés ; **les pages elles-mêmes quasi pas** (TvGuide 0, Music 0, Videos 0, Folders 0, Rss 0 occurrence de `Accessible.*`) | idem | moyen |
+| Rotation/paysage : aucune gestion explicite (aucun `Screen.rotation` dans les pages, rien dans le manifeste) ; la grille TV garde une largeur d'heure fixe | `KNOWN_ISSUES.md` §5.14 | fort en paysage, **[appareil]** |
+
+Sain, à ne pas « uniformiser » pour rien : toutes les pages sont des `Item`
+racine avec en-tête peint par `Main.qml` ; `units.gu()` quasi partout
+(`units.dp()` réservé aux traits fins) ; cibles tactiles ≥ `gu(4)` ;
+aucun `Loader { asynchronous: true }` (interdit, deadlock mesuré).
+
+## 6. Fluidité
+
+Les points bloquants sont listés §4.2. L'ordre d'intervention proposé, du
+plus sûr au moins sûr :
+
+1. **Minuteurs qui tournent hors page visible** : `TvGuide.qml:744` et
+   `TvHeadend.qml:526` (`running: true`, sans condition de visibilité) →
+   les caler sur la visibilité de la page, comme le fait déjà
+   `Clock.qml:50-54`. Classe A, 2 fichiers.
+2. **Index Fichiers paresseux** : corrigé (T36), **non validé sur l'appareil**.
+3. **Decodage d'image** : la lightbox de la galerie (`Picture.qml:46-57`)
+   n'a pas `asynchronous: true` et son `sourceSize` n'est pas multiplié
+   par `Screen.devicePixelRatio` — le motif correct existe déjà
+   (`Home.qml:827`, `Weather.qml:182`). Classe A, 1 fichier.
+4. **Parsing CalDAV hors du thread GUI** : `CalDav.js` est un
+   `.pragma library` de fonctions pures **déjà testées** par
+   `tools/tests/caldav.test.mjs` ; le gabarit `WorkerScript` existe
+   (`CachedHttpRequest.qml:46`). Classe A.
+5. **Réseaux sérialisés** : c'est le remède déjà en place (§4), **à ne pas
+   toucher**. Les aperçus Kodi ne sont plus du polling (§10.1).
+
+Mesurer avec ce qui existe réellement : journal horodaté
+(`clickable logs`), `console.log` sous `DEBUG_MODE` (commutable
+depuis les réglages d'accueil), minuteur d'instrumentation temporaire,
+`/proc/<pid>/status` (VmRSS) sous le même utilisateur, `Platform.diagnostics()`
+pour les capacités. **Jamais juste après une installation** : le cache
+octet-code QML (~172 fichiers, ~100 s mesurées sur le N10) écrase toute
+mesure de démarrage.
+
+## 7. Emprise mémoire
+
+### 7.1 Protocole de base de référence (à exécuter avant toute amélioration)
+
+1. Même appareil (N10 du mainteneur), même paquet `.click`, framework
+   24.04-1.x ; **pas dans les minutes qui suivent une installation** : un
+   premier lancement complet, puis attendre au moins 2 minutes.
+2. `debugLoggingEnabled = false`, profil fixe (mêmes pages actives, fond
+   identique, météo dans le même état), même orientation.
+3. Lancement **normal** (Lomiri), jamais `clickable desktop` pour un chiffre
+   absolu : le bureau sert à comparer deux builds entre eux.
+4. Mesure : `VmRSS` lu dans `/proc/<pid>/status` **30 s après le rendu
+   de la page d'accueil** ; 3 répétitions, médiane, les 3 valeurs consignées
+   avec le hash du build.
+5. Deux points secondaires utiles : RSS après un tour complet des pages puis
+   retour à l'accueil (fuite), et RSS après 10 minutes au repos.
+
+### 7.2 Les 5 pistes, par gain attendu (**estimations non mesurées**)
+
+| Piste | Gains attendu (ordre de grandeur) | Vérification |
+|---|---|---|
+| Index Fichiers paresseux et borné | unités de Mo hors usage + fin d'un balayage disque de plusieurs minutes | VmRSS + journal, avec et sans la page dans le profil |
+| CalDAV dans un `WorkerScript` | pic de dizaines de Mo à chaque synchro, déplacé hors du GUI (corps acceptés jusqu'à 8 Mio, regex JS) | instrumentation autour d'une passe agenda + VmRSS |
+| Borner les instantanés JSON des réglages (agenda, dossiers, `pageConfigsJson`) | centaines de Ko à unités de Mo résidents, et fin de la réécriture du fichier entier à chaque changement | taille du fichier de profil + VmRSS |
+| Vignettes de la galerie : `cacheBuffer` réduit, `sourceSize` × devicePixelRatio | unités à dizaines de Mo selon les vignettes décodées | VmRSS stationné sur la galerie avec un jeu de photos fixe |
+| Cache u1db : rendre le volume mesurable (nombre de documents) avant d'agir | dépend de la croissance | `sqlite3` sur l'appareil, puis fenêtre de rétention |
+
+## 8. Imports, plateforme et préparation Qt6 / 26.04
+
+### 8.1 Ce qui est vérifié dans les deux images Clickable
+
+**Tous** les modules importés par `qml/` sont présents dans les deux
+images locales (Qt 5.12.8 pour 20.04, Qt 5.15.13 pour 24.04-1.x), y compris
+les modules dits « à risque » : `QtContacts`, `QtOrganizer`, `U1db`,
+`Lomiri.History`, `Lomiri.Contacts`, `Lomiri.Thumbnailer`,
+`Lomiri.Content`, `Lomiri.Connectivity`, `QtSystemInfo`,
+`QtSensors`, `QtGraphicalEffects`. Réserve assumée : conteneurs
+**amd64**, pas le rootfs arm64 de l'appareil ; et **la présence du module ne
+prouve ni le service D-Bus derrière** (historique, vignettes, content-hub)
+**ni le provider contacts/agenda**. Le solde se valide par
+`Platform.diagnostics()` sur l'appareil.
+
+Piège vérifié : une sonde `qmlscene` module par module **ne vaut rien**
+(`import Lomiri.Thumbnailer 0.1` déclenche une activation D-Bus bloquante
+et fait timer la sonde alors que le module est installé) ; le rendu thématisé
+Lomiri segfaulte dans le conteneur. **Ne pas promettre de « lancement de
+fumée » complet.**
+
+### 8.2 L'ombrage `QtQuick.Controls` est plus large que documenté
+
+**29 fichiers** importent `QtQuick.Controls 2.x` **sans alias** à côté de
+`Lomiri.Components 1.3` (mesuré : 37 fichiers mixtes, 8 aliasés). `Label`
+apparaît dans 58 fichiers, `Dialog` dans 17. Le risque décrit dans
+`docs/QT6.md` comme propre à `Main.qml` est donc un passage systématique.
+Le bon réflexe existe déjà (`as QControls` dans 8 fichiers, dont
+`Rss.qml:3`).
+
+### 8.3 Rendre visible un import manquant **avant** l'appareil
+
+Trois dispositifs **existent déjà** dans le dépôt et **aucun n'est lancé par
+la CI** :
+
+| Dispositif | Couvre | Lancement |
+|---|---|---|
+| `tests/run.sh` (QtTest) | le C++ de l'aide XMLTV, sur les deux frameworks | `CLICKABLE_FRAMEWORK=… clickable run tests/run.sh` (exige un TTY) |
+| `tools/tests/run.mjs` (Node) | le JavaScript pur chargé par l'app (`CalDav.js`, `Duration.js`) — **28/28 verts le 27 décembre** | `node tools/tests/run.mjs` |
+| `tools/debug/qml-compile-check.sh` | **la compilation du QML avec les imports de l'app résolus**, dans l'image Clickable | `sh tools/debug/qml-compile-check.sh` (arbre de build requis) |
+
+Proposition (à valider) : un job CI qui lance ces trois dispositifs sur les
+deux frameworks de la matrice existante (`.github/workflows/main.yml:9-10`),
+sans rien créer d'autre. C'est la seule classe de panne que rien ne vérifie
+aujourd'hui, et elle est déjà outillée.
+
+### 8.4 Feuille de route Qt6, petites étapes réversibles
+
+| # | Étape | Coût | Désendettement | Risque 20.04 |
+|---|---|---|---|---|
+| 1 | Job CI des trois dispositifs (§8.3) | S | **élevé** | nul (CI seule) |
+| 2 | Alias `QControls` dans les 29 fichiers mixtes, fichier par fichier, avec contrôle visuel par page | M | moyen-élevé | faible |
+| 3 | Harmoniser les versions d'imports (`QtQuick 2.12`, `Window 2.12`, `Popups 1.3`, `Controls 2.12`) | XS-S | faible-moyen | faible (tout résolu sur les deux cibles) |
+| 4 | Croiser l'inventaire d'imports avec `PageRequirements.js` et les booléens `Platform.has*Module` | S | moyen | nul |
+| 5 | Consigner la couture musique : `QtMultimedia` confiné à `music/MusicPlayer.qml` (l'`Audio` impose le `keepAlive` du pager, `Main.qml:1758`) | XS | moyen | nul |
+| 6 | Compile-check Qt 6 des **seuls plugins C++** en job annexe (`-DUSE_QT6=ON` dans une image bureau Qt6) | M | moyen | nul (builds 20.04/24.04 inchangés) |
+| 7 | Recenser les 27 usages de `QtGraphicalEffects` par effet et **documenter** le remplacement 1-pour-1, sans toucher les imports | S | moyen | nul |
+| 8 | Le jour où Lomiri Qt6 sort : importer module par module en gardant le build Qt5 vert | L | — | — |
+
+**Ce qu'il ne faut pas anticiper** : pas de `Qt5Compat`/`MultiEffect` ni de
+retrait de `QtGraphicalEffects` aujourd'hui (les deux cibles sont Qt 5) ; pas
+d'imports sans version ; pas de réécriture du lecteur de musique avant
+Lomiri Qt6 ; pas de migration hors `Qt.labs.settings` ; **pas de retrait de la
+cible 20.04** ; pas de grand réordonnancement d'imports en prétexte Qt6.
+
+Incertitudes à écrire comme telles : l'avenir sous Qt6 de `U1db` (dépend
+d'UBports, pas de Qt), de `QtQuick.LocalStorage`, des modules `Lomiri.* 0.1`
+(API 0.x non gelée), et la date/forme de `Lomiri.Components 2.x`.
+
+## 9. Préconisations consolidées (A = QML seul, B = plugin C++, C = non réalisable sans preuve)
+
+| # | Préconisation | Classe | Coût | Bénéfice utilisateur | Preuve |
+|---|---|---|---|---|---|
+| 1 | Un seul chemin vers les réglages (`openPageSettings()` partout) | A | 3 fichiers | plus de page en erreur ni de réglages sans contexte | §5.2 |
+| 2 | `EmptyStateMessage` generalize (message + bouton d'action) et utilisé par les 3 pages restantes | A | 6-7 fichiers | « rien à afficher » explique et propose | §5.3, composant existant |
+| 3 | Bouton « Reload » désactivé pendant un fetch (TvGuide, TvHeadend) | A | 2 fichiers | pas de double demande | modèle `Rss.qml:25-27` |
+| 4 | Minuteurs de guide calés sur la visibilité | A | 2 fichiers | moins de réveils, batterie | `TvGuide.qml:744`, `TvHeadend.qml:526` |
+| 5 | Lightbox asynchrone + `sourceSize` × pixel ratio | A | 1 fichier | galerie plus réactive et plus nette | `Picture.qml:46-57` |
+| 6 | CalDAV dans un `WorkerScript` | A | 2-3 fichiers | plus de gel pendant la synchro d'agenda | §4.2, gabarit existant |
+| 7 | Centraliser les besoins recopiés : en-tête d'authentification (10), URL WebDAV (3), parsing PROPFIND (2), triplet de recherche fichiers (3) | A | 4 lots progressifs | cohérence, et un seul endroit à corriger | §4.1 |
+| 8 | Migrer les 5 pages de réglages restantes vers le cadre partagé | A | 5 fichiers | réglages identiques partout | §5.3 |
+| 9 | Chantier « encre » (blancs et gris codés en dur → encre thématique) | A | élevé, ~207 occurrences | **mode clair lisible** | §5.3 |
+| 10 | Job CI des trois dispositifs de vérification | A (CI) | S | moins de versions cassées à l'installation | §8.3 |
+| 11 | Tirage-pour-rafraîchir sur les pages synchronisées | A mais **bloqué appareil** | 4 fichiers | geste unique pour recharger | priorité de gestes `KNOWN_ISSUES.md` §2.11 |
+| 12 | Page Téléphone/favoris (assemblage des widgets existants) | A | moyen | l'usage n°1 sur smartphone | `Lastcall.qml`, `FavoriteContact.qml`, `SearchContact.qml` ; filtrage `UrlGuard.js` à étendre explicitement aux schémas `tel`/`message` |
+| 13 | Page Batterie/stockage | **B** | plugin DBus asynchrone | information utile | **à écarter via `Terminalaccess`** : élargirait la surface shell interdite d'extension |
+| 14 | Page Notifications | **C** | — | — | aucun module/service vérifié ; exigerait un plugin DBus et un spike appareil |
+| 15 | Page Messages (fil complet) | **C** | — | — | aucun module dans le dépôt |
+| 16 | Page Podcasts | A techniquement, **défavorable** | élevé | non demandé | parsing et lecture existent, mais coût produit important hors demande d'utilisateurs |
+| 17 | Pages Appareil photo / chronomètre / calculatrice / lampe | — | — | — | **déjà couvertes** (page Clock + widget Alarm, widget Calculator, page Notes, grille d'applications) → YAGNI |
+
+Le point le plus coûteux et le plus dangereux du dépôt — `Terminalaccess`
+et son `waitForFinished()` sans plafond sur le thread GUI, appelé avec
+`sudo` depuis l'accueil — **n'est pas une cible de refactoring** : il
+touche une décision documentée et sera proposé séparément au mainteneur.
+
+## 10. Ce que les revues ont contredit (corrections de documentation)
+
+| Affirmation | État réel | Correction |
+|---|---|---|
+| `docs/ARCHITECTURE.md:510` : « les aperçus Kodi/TvHeadend en flux continu (3 s) » | **n'existe plus** : `Kodi.qml:116` dit « no probe on display », la connexion ne se fait qu'au tap (`openInstance()` → `refreshStatus()`) ; aucun minuteur de 3 s dans `Kodi.qml` ni `TvHeadend.qml` | corrigé dans `ARCHITECTURE.md` |
+| `docs/KNOWN_ISSUES.md` item 15 : horloge pixelisée « sans mipmaps » | **déjà corrigé** : `qml/widgets/Clock.qml:49-50` pose `smooth: true` et `mipmap: true` | marqué corrigé |
+| `docs/QT6.md:42-44` : l'ombrage `QtQuick.Controls` touche `Main.qml` | **29 fichiers** mixtes non aliasés | corrigé |
+| `docs/QT6.md:36` : `QtGraphicalEffects` dans « 25 QML files » | **27** fichiers | corrigé |
+| `docs/QT6.md` : « 5 fichiers » pour `XmlListModel` | **7** imports | corrigé |
+| `AGENTS.md` (version antérieure) : « 11 plugins C++ » | **10** plugins (`plugins/CMakeLists.txt` : 10 × `add_subdirectory`) | précision ajoutée |
+| `AGENTS.md` : « le projet n'a aucun test automatisé » | **trois** dispositifs existants (§8.3), dont aucun lancé par la CI | corrigé (tâche 1.5) puis complété le 27 décembre |
+
+## 11. Décisions actées
+
+Aucune décision de conception prise par le mainteneur dans ce chantier pour
+l'instant. Chaque décision est notée ici en une ligne datée, avec son
+contexte dans `avancement-refacto-qualite.md`.

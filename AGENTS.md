@@ -269,10 +269,19 @@ images; nothing else is required on the host).
   CI proves neither correct behavior nor the presence of QML modules at runtime.
   Always distinguish "compiles", "tested by `tests/run.sh`", "tested on
   desktop", and "tested on device".
+- **Two more verification devices exist and must be used too:**
+  - `tools/tests/run.mjs` runs the pure-JavaScript tests of the QML the app
+    loads at runtime (`node tools/tests/run.mjs`, e.g. `CalDav.js`,
+    `Duration.js`); it needs Node, not Docker, and CI does not run it either.
+  - `tools/debug/qml-compile-check.sh` compiles the QML files of the build
+    tree inside the Clickable image, **with the app imports resolved** — the
+    only device that catches a missing QML module before a device. It needs a
+    build tree (`clickable build` once) and runs per batch.
 - A change to a C++ plugin, and any change to a pure function that has no test
   yet (WebDAV parsing, feed sorting, version comparison, URL building), is
-  accompanied by tests **in this existing harness** — extend it rather than
-  create a second one. Ask before introducing any other test infrastructure.
+  accompanied by tests **in the matching existing harness** (QtTest for C++,
+  `tools/tests/` for the runtime JavaScript) — extend it rather than create a
+  second one. Ask before introducing any other test infrastructure.
 - **Every proposed change must build and pass on all maintained targets**,
   which are `ubuntu-touch-24.04-1.x` (reference) and the 20.04 target. The
   `*-xenial` branches stay in maintenance and receive nothing by default.
