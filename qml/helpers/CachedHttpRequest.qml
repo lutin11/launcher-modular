@@ -199,24 +199,35 @@ Item {
                 if (!prvResponse || prvResponse.timestamp === undefined)
                     continue;
                 const age = Date.now() - prvResponse.timestamp;
+                // Decided before the body is touched, and that order is the
+                // point: the read of this store happens on the GUI thread and
+                // the parse that follows is the dearest thing this cache does
+                // there. A stale copy on an online device is answered "none",
+                // and used to be parsed on the way to that answer (hundreds of
+                // milliseconds for a large feed) on every pass of the engine.
+                const decision = CachePolicy.serveDecision(age, windowMs,
+                                                           onlyReturnFreshCache);
+                if (decision === CachePolicy.SERVE_NONE)
+                    continue;
+
+                // Only the copy that is actually served is turned into an
+                // object. U1db hands the content back as text, so an
+                // unparseable document can no longer break a request that was
+                // going to the network anyway.
                 const response = prvResponse.isResultJSON ? JSON.parse(prvResponse.response) : prvResponse.response;
 
-                if (CachePolicy.isFresh(age, windowMs)) {
+                _internal.cacheDelivered = true;
+                _cachedHttpReq.responseDataUpdated(response, id);
+                if (decision === CachePolicy.SERVE_FRESH) {
                     if (DEBUG_MODE) console.log("CachedHttpRequest: Loading cached response for:", requestURL);
-                    _internal.cacheDelivered = true;
-                    _cachedHttpReq.responseDataUpdated(response, id);
                     return CachePolicy.ageFactor(age, windowMs);
                 }
 
-                if (CachePolicy.serveStale(age, windowMs, onlyReturnFreshCache)) {
-                    if (DEBUG_MODE) console.log("CachedHttpRequest: Returning outdated cached response for:", requestURL);
-                    _internal.cacheDelivered = true;
-                    _cachedHttpReq.responseDataUpdated(response, id);
-                    // 1 = "past the window": the caller is free to go to the
-                    // network as well. There is no ratio to compute here, the
-                    // answer is not fresh by definition.
-                    return 1;
-                }
+                if (DEBUG_MODE) console.log("CachedHttpRequest: Returning outdated cached response for:", requestURL);
+                // 1 = "past the window": the caller is free to go to the
+                // network as well. There is no ratio to compute here, the
+                // answer is not fresh by definition.
+                return 1;
             }
             return 1;
         }

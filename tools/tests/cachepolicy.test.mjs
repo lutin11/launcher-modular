@@ -11,9 +11,10 @@ import assert from "node:assert/strict"
 import { loadLibrary } from "./harnais.mjs"
 
 const CachePolicy = loadLibrary("qml/helpers/CachePolicy.js",
-                                ["isFresh", "serveStale", "shouldEvict",
-                                 "shouldStore", "ageFactor",
-                                 "EVICT_GRACE_FACTOR", "MAX_STORED_BODY_BYTES"])
+                                ["isFresh", "serveStale", "serveDecision",
+                                 "shouldEvict", "shouldStore", "ageFactor",
+                                 "EVICT_GRACE_FACTOR", "MAX_STORED_BODY_BYTES",
+                                 "SERVE_FRESH", "SERVE_STALE", "SERVE_NONE"])
 
 const WINDOW = 600000
 
@@ -131,5 +132,58 @@ export default {
     "no ceiling stores everything": () => {
         assert.equal(CachePolicy.shouldStore(CachePolicy.MAX_STORED_BODY_BYTES * 10, 0), true)
         assert.equal(CachePolicy.shouldStore(CachePolicy.MAX_STORED_BODY_BYTES * 10, undefined), true)
+    },
+
+    // serveDecision() is what CachedHttpRequest.qml reads before it reads a
+    // body: the store is on the GUI thread (U1db is out of reach of a worker,
+    // measured with tools/debug/worker-capabilities-check.sh) and the parse of
+    // a stored feed is the dearest thing that thread does for this cache. Every
+    // "none" below is therefore a parse that must not happen.
+
+    "the three answers are three different values": () => {
+        // The caller branches on these strings; two of them meaning the same
+        // thing would silently serve a stale copy for a fresh one.
+        const seen = new Set([CachePolicy.SERVE_FRESH, CachePolicy.SERVE_STALE,
+                              CachePolicy.SERVE_NONE])
+        assert.equal(seen.size, 3)
+    },
+
+    "a fresh copy is answered fresh, online or offline": () => {
+        assert.equal(CachePolicy.serveDecision(0, WINDOW, true), CachePolicy.SERVE_FRESH)
+        assert.equal(CachePolicy.serveDecision(WINDOW - 1, WINDOW, true), CachePolicy.SERVE_FRESH)
+        assert.equal(CachePolicy.serveDecision(WINDOW - 1, WINDOW, false), CachePolicy.SERVE_FRESH)
+    },
+
+    "a copy from the future is answered fresh": () => {
+        assert.equal(CachePolicy.serveDecision(-5000, WINDOW, true), CachePolicy.SERVE_FRESH)
+    },
+
+    "an outdated copy is answered stale offline, none online": () => {
+        assert.equal(CachePolicy.serveDecision(WINDOW + 1, WINDOW, false), CachePolicy.SERVE_STALE)
+        assert.equal(CachePolicy.serveDecision(WINDOW + 1, WINDOW, true), CachePolicy.SERVE_NONE)
+    },
+
+    "the end of the window is not fresh": () => {
+        assert.equal(CachePolicy.serveDecision(WINDOW, WINDOW, true), CachePolicy.SERVE_NONE)
+        assert.equal(CachePolicy.serveDecision(WINDOW, WINDOW, false), CachePolicy.SERVE_STALE)
+    },
+
+    "a forced reload online answers none without reading the body": () => {
+        // The case that used to cost a parse on every pass of the engine: window
+        // 0 (a reload the user asked for), online, a stored copy that is months
+        // old. Nothing is served, so nothing may be parsed.
+        assert.equal(CachePolicy.serveDecision(0, 0, true), CachePolicy.SERVE_NONE)
+        assert.equal(CachePolicy.serveDecision(WINDOW * 100, 0, true), CachePolicy.SERVE_NONE)
+    },
+
+    "a forced reload offline still falls back on the store": () => {
+        // Window 0 says nothing is fresh; it does not say the page shows
+        // nothing. Offline the stored copy is the content.
+        assert.equal(CachePolicy.serveDecision(0, 0, false), CachePolicy.SERVE_STALE)
+    },
+
+    "a missing window decides nothing fresh": () => {
+        assert.equal(CachePolicy.serveDecision(1000, undefined, true), CachePolicy.SERVE_NONE)
+        assert.equal(CachePolicy.serveDecision(1000, undefined, false), CachePolicy.SERVE_STALE)
     }
 }

@@ -59,6 +59,33 @@ function serveStale(ageMs, windowMs, onlyReturnFreshCache) {
     return !onlyReturnFreshCache
 }
 
+// What to do with one stored answer, as a single three-way decision: hand it
+// over as the answer (fresh), hand it over although it is not fresh (stale,
+// which only happens offline), or leave the store alone and go to the network.
+//
+// The three answers are one function because the caller has to know all three
+// **before** it reads the body. This store is read on the GUI thread - U1db is
+// out of reach of a worker thread, measured in the two images of the toolchain
+// on 27 December 2026 with tools/debug/worker-capabilities-check.sh - and the
+// parse of a stored feed is the most expensive thing this cache does on that
+// thread. Deciding after the parse means paying hundreds of milliseconds for a
+// copy that is then not served, which is the ordinary case on a pass where the
+// stored answer is stale and the device is online.
+//
+// A body that cannot be parsed therefore also stops breaking a request it was
+// never going to serve: JSON.parse now runs on the served copy only.
+var SERVE_FRESH = "fresh"
+var SERVE_STALE = "stale"
+var SERVE_NONE = "none"
+
+function serveDecision(ageMs, windowMs, onlyReturnFreshCache) {
+    if (isFresh(ageMs, windowMs))
+        return SERVE_FRESH
+    if (serveStale(ageMs, windowMs, onlyReturnFreshCache))
+        return SERVE_STALE
+    return SERVE_NONE
+}
+
 // Age as a fraction of the window: 0 for a document stored this millisecond,
 // 1 at the end of the window, more than 1 past it. The caller compares it with
 // recachingFactor to decide whether a copy it has just handed over is young
