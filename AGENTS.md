@@ -133,8 +133,13 @@ list is in `docs/KNOWN_ISSUES.md`.
   `policy_groups` without justification.
 - `Terminalaccess`, `terminal:///` icons, and `sudo -S` run shell commands: do
   not widen this surface and never handle a password in clear text.
-- Nextcloud credentials are stored in clear text in `Settings`: do not add any
-  other persistent secret.
+- Service credentials (Nextcloud, Kodi, TvHeadend, OpenWeatherMap) are
+  encrypted by the `SecureStore` singleton (AES-256-GCM, key in a separate
+  `0600` file next to the configuration) before they reach `Settings`, and
+  storing is refused when that key is unavailable: nothing falls back to plain
+  text. The limit stays documented in the plugin: it is not an OS keyring, so a
+  local attacker who reads both files can decrypt. Keep it that way and do not
+  add any other persistent secret.
 - `Qt.openUrlExternally` is called on custom-icon action strings in
   `Home.qml` (the search field itself checks `http(s)` before opening);
   schemes are now validated through `qml/helpers/UrlGuard.js` (see `SECU.md`).
