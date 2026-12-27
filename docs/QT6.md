@@ -33,15 +33,26 @@ APIs or on a Qt 6-incompatible build system.
 | Area | Current use | Qt 6 situation | Work needed |
 |---|---|---|---|
 | Lomiri | `Lomiri.Components 1.3`, ListItems, Popups, Themes, Thumbnailer, Content, DownloadManager, Connectivity, History, Contacts | Qt 6 port in progress in lomiri-ui-toolkit | Wait for the Qt 6 imports, then port the import lines; this gates the whole application |
-| Graphical effects | `QtGraphicalEffects 1.12` (25 QML files, e.g. `qml/Main.qml` FastBlur) | Module removed; provided as `Qt5Compat.GraphicalEffects`, or replaced by `MultiEffect` | Add Qt5Compat and change imports, or replace the effects. A single file cannot import both names; do it with the Qt 6 build |
+| Graphical effects | `QtGraphicalEffects 1.12` (27 QML files, e.g. `qml/Main.qml` FastBlur) | Module removed; provided as `Qt5Compat.GraphicalEffects`, or replaced by `MultiEffect` | Add Qt5Compat and change imports, or replace the effects. A single file cannot import both names; do it with the Qt 6 build |
 | Multimedia | `QtMultimedia 5.12`, `Audio` type (`qml/pages/music/MusicPlayer.qml`) | `Audio` removed; `MediaPlayer` + `AudioOutput`; playlist API removed | Rewrite the player against the Qt 6 multimedia API |
-| XML models | `QtQuick.XmlListModel 2.12` (RSS: 5 files, Weather widget) | Moved to `QtQml.XmlListModel` | Change the import and test the models |
+| XML models | `QtQuick.XmlListModel 2.12` (7 imports: the RSS components, the Weather widget) | Moved to `QtQml.XmlListModel` | Change the import and test the models |
 | PIM | `QtOrganizer 5.0`, `QtContacts 5.0` (Calendar page, contacts widgets, ContactHelper plugin) | No Qt 6 PIM module yet | Keep those pages optional (`PageRequirements.js`); `ContactHelper` is skipped when `QT_VERSION_MAJOR` is 6 |
 | System info | `QtSystemInfo 5.0` (screen saver in the music player) | Not in Qt 6 | Replace with the platform service (Lomiri) when porting |
 
-`QtQuick.Controls 2.2` is imported unaliased in `qml/Main.qml`, which shadows
-Lomiri types such as `Label` (`fontSize`). This is independent of Qt 6 but
-should be fixed during the port by importing it as `QControls`.
+`QtQuick.Controls 2.x` is imported **unaliased in 29 files** that also import
+`Lomiri.Components 1.3` (measured 2026-12-27: 37 mixed files, 8 already aliased
+with `as QControls`, e.g. `qml/pages/Rss.qml:3`). In any of them the unaliased
+import shadows Lomiri types such as `Label` (`fontSize`) wherever a type name
+collides (`Label` appears in 58 files, `Dialog` in 17). This is independent of
+Qt 6, but the port must fix it file by file (import as `QControls`), with a
+visual check per page: in some files the `Controls` rendering is the one that
+is actually wanted.
+
+Two third-party dependencies carry a Qt 6 uncertainty of the same order as
+Lomiri itself and are **not** decided here: `U1db 1.0` (the HTTP cache; an
+UBports project, so its port does not depend on Qt) and
+`QtQuick.LocalStorage 2.0` (four local databases). The `Lomiri.* 0.1` modules
+(History, Contacts, Thumbnailer) are 0.x APIs, i.e. not frozen.
 
 ## Procedure when Lomiri Qt 6 is available
 
