@@ -421,6 +421,58 @@ n'est considéré corrigé avant d'être vérifié sur l'appareil.
   que la configuration relue ne s'applique. À creuser, parce qu'une requête
   inutile par enregistrement est exactement ce que ce chantier doit supprimer.
 
+- [x] **T35 — Le repli de désinscription rendait une clé jamais tenue.** Constaté
+  grâce aux traces d'abonnement ajoutées pour T34 : `DataSync: plus aucun abonne
+  pour nextcloud-folders:, cle rendue` au fil de la session. Origine :
+  `Component.onDestruction` écrivait `subscribedKey.length > 0 ? subscribedKey :
+  syncKey` — une page détruite **avant** que `Main.qml` ne lui injecte son uid
+  n'avait jamais souscrit, mais rendait quand même `syncKey`, c'est-à-dire une clé
+  sans uid que le moteur ne connaissait pas. Aucune perte réelle, mais la ligne se
+  lit exactement comme une perte d'abonnement : c'est le genre de trace qui fait
+  poursuivre une cause imaginaire. Le repli est du code mort dans les trois pages
+  qui ont une clé par page (`subscribe()` refuse sans uid) : il est supprimé dans
+  `NextcloudFolders.qml`, `TvHeadend.qml` et `TvGuide.qml`, qui ne désinscrivent
+  plus que ce qu'elles ont souscrit. **Reste à valider sur l'appareil** : le
+  journal d'une session avec tournées de pages ne montre plus de ligne
+  `plus aucun abonne` pour une clé sans uid.
+
+- [x] **T36 — L'index de la page « Fichiers » ne se construit plus à sa création.**
+  Mesuré le 27 décembre pendant un démarrage, hors périmètre du moteur mais relevé
+  parce qu'il paie le même prix : `qml/pages/Folders.qml` appelait
+  `startSearchIndex()` dans `Component.onCompleted`, donc à **chaque** création de
+  la page par le pager, que l'utilisateur cherche ou non — balayage parti de `/`
+  (mesuré : 1 928 fichiers, 173 dossiers, jusqu'aux `assets` du lanceur). Or
+  `searchModel` ne sert qu'à `searchFile()` ; la liste affichée vient de
+  `initSearchModel()`, qui lit le dossier courant (`lomiriFileModel`). La
+  construction est donc déclenchée par la **première recherche non vide**, avec un
+  flag `searchIndexStarted` pour qu'une frappe répétée ne relance pas le balayage.
+  Le chemin « recherche sur index incomplet » existait déjà (le terme est gardé en
+  `pendingSearch` et rejoué par `parseNextFolder()` à la fin), donc une recherche
+  tapée sur un index vide répond deux fois — partielle, puis complète — au lieu de
+  ne rien répondre. **Reste à valider sur l'appareil** : ouvrir « Fichiers » ne
+  journalise plus de balayage ; taper un nom de fichier le retrouve (résultats
+  d'abord partiels puis complets) ; le démarrage n'est plus payé par ce balayage.
+
+- [ ] **T37 — Trois entrées qui se ressemblent dans la page Flux : ce n'est pas un
+  doublon.** Signalé le 27 décembre : « Le JT de la Parisienne … » apparaît trois
+  fois. Mesuré dans le XML réellement stocké par le lanceur
+  (`sqlite3 ~/.local/share/launchermodular.lut11/cached-requests-db`, document
+  `content` → champ `response`) : le flux Mediapart contient **15 `<item>`, 15
+  guid uniques**, dont trois émissions distinctes — « Elections, piège à
+  papillons ! » (23 avr 2017), « Assumer l'anarchie ! » (23 fév 2017), « Une vague
+  de procès politiques » (20 déc 2016). Aucun guid dupliqué, donc rien à corriger
+  côté rafraîchissement ni côté modèle (la base `rss` de LocalStorage ne contient
+  que la liste des flux, `rss_uri`, pas les articles).
+  Ce qui prête à confusion est l'affichage : `qml/components/FeedItem.qml:10` met
+  le titre dans `ListItemLayout.title`, tronqué à droite, et le titre complet tient
+  son identité dans sa **fin** (« …«Assumer l'anarchie ! » ») — la partie visible
+  est donc le préfixe commun. Le sous-titre porte la date (`FeedItem.qml:17`,
+  `toDateString()`), qui distingue les trois lignes, mais deux lignes dont le titre
+  tronqué est identique se lisent comme un doublon. **Piste, à décider avec le
+  mainteneur** : laisser le titre s'afficher sur deux lignes
+  (`title.maximumLineCount: 2`) — changement de hauteur de ligne pour tous les
+  flux, donc à valider sur l'appareil avant de le faire.
+
 ## 11. Deux mesures fausses de ma part, et ce qui les remplace (27 décembre)
 
 Deux affirmations consignées ci-dessus comme des « mesures » ne tenaient pas.

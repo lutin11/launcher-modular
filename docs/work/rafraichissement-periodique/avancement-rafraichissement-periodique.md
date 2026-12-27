@@ -587,3 +587,26 @@ fichiers dans `Component.onCompleted` (mesuré : 1 928 fichiers, 173 dossiers),
 sans condition de visibilité — donc à chaque recréation de la page par le pager.
 Constaté, pas encore corrigé : la page « Fichiers » est hors du périmètre de ce
 chantier.
+
+
+## 27 décembre (matin, suite) — trois titres identiques, et le point qui n'était pas à toi
+
+Le contrôle restant de T33 (pas d'article dupliqué après un enroulement) a donné :
+« Le JT de la Parisienne … » apparaît trois fois. La réponse était dans le XML que
+le lanceur a lui-même stocké, pas dans le code : quinze items, quinze guid uniques,
+trois émissions différentes dont le titre commun tient sa différence à la fin.
+Rien à corriger côté rafraîchissement. La ligne de journal qui aurait permis de le
+savoir plus vite, `Cached response stored under:`, n'existait pas hier ; elle
+existe maintenant, et le document en base se relit avec `sqlite3`.
+
+Ce que je n'ai pas mesuré, en revanche : si l'affichage sur deux lignes règle la
+confusion. Ce sera pour un autre geste, et il change la hauteur de toutes les
+lignes de la page Flux — je ne le fais pas sans ton accord (T37).
+
+Deux nettoyages faits au passage, tous deux nés des mesures de la nuit : le repli
+de désinscription qui rendait une clé jamais tenue (T35), et l'index de la page
+« Fichiers » qui balayait le système de fichiers à chaque création de la page et
+ne sert qu'à la recherche (T36). Le second est un vrai changement de comportement
+— l'index se construit à la première recherche — validé par la lecture du code
+(`searchModel` n'est lu que par `searchFile`, la liste affichée vient d'ailleurs)
+mais pas encore par l'appareil.

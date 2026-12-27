@@ -488,10 +488,12 @@ Item {
         subscribe()
     }
 
-    Component.onDestruction:
-        launchermodular.dataSync.unregister(tvheadend.subscribedKey.length > 0
-                                            ? tvheadend.subscribedKey
-                                            : tvheadend.syncKey, tvheadend)
+    // Only a key this instance actually claimed (see NextcloudFolders.qml): a
+    // page destroyed before its uid arrives never subscribed.
+    Component.onDestruction: {
+        if (tvheadend.subscribedKey.length > 0)
+            launchermodular.dataSync.unregister(tvheadend.subscribedKey, tvheadend)
+    }
     // The uid Main.qml injects arrives after the page is created, and the
     // scheduling key carries it: the subscription moves with it.
     onPageUidChanged: {

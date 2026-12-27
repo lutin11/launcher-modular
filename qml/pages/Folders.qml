@@ -29,6 +29,11 @@ Item {
 
     property bool initialParsingDone: false
     property bool searchIndexing: false
+    // Whether the walk behind the search has ever run. It used to start with
+    // the page itself, on every creation by the pager, for a user who might
+    // never search (docs/KNOWN_ISSUES.md §17: 1928 files and 173 folders walked
+    // during a start, down to the launcher's own assets from the root "/").
+    property bool searchIndexStarted: false
 
     property string parentFolder: MySettings.getHomeLocation()
     property string pendingSearch: ""
@@ -233,29 +238,6 @@ Item {
         }
     }
 
-    Component.onCompleted: {
-
-        if (DEBUG_MODE) {
-            console.log("############################")
-            console.log("### SEARCH COMPONENT START")
-            console.log("############################")
-            console.log("### ROOT:", lomiriRootFolder)
-            console.log(
-                "### INDEX FOLDER BEFORE:",
-                searchIndexModel.folder
-            )
-        }
-
-        startSearchIndex()
-
-        if (DEBUG_MODE) {
-            console.log(
-                "### INDEX FOLDER AFTER:",
-                searchIndexModel.folder
-            )
-        }
-    }
-
     function initSearchModel() {
 
         searchResults.clear()
@@ -308,6 +290,7 @@ Item {
 
         initialParsingDone = false
         searchIndexing = true
+        searchIndexStarted = true
 
         /*
          * Start at the root.
@@ -484,6 +467,15 @@ Item {
             searchResults.clear()
             return
         }
+
+        // The index only feeds this function, so the first search is what starts
+        // the walk (it no longer runs when the page is created). Everything below
+        // already handles a term that arrives before the walk is over: it is kept
+        // as pendingSearch and replayed by parseNextFolder() when the index is
+        // complete, so a search typed on an empty index answers twice - partial,
+        // then complete - instead of returning nothing.
+        if (!searchIndexStarted)
+            startSearchIndex()
 
         if (!initialParsingDone) {
 

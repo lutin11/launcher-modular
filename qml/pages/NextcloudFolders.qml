@@ -188,11 +188,16 @@ Item {
         askListingIfNeeded()
     }
 
-    Component.onDestruction:
-        launchermodular.dataSync.unregister(nextcloudFolders.subscribedKey.length > 0
-                                            ? nextcloudFolders.subscribedKey
-                                            : nextcloudFolders.syncKey,
-                                            nextcloudFolders)
+    // Only a key this instance actually claimed. A page destroyed before
+    // Main.qml injected its uid never subscribed, and handing back syncKey then
+    // made the engine log "plus aucun abonne pour nextcloud-folders:" for a key
+    // it had never held (measured 27 December: that line reads exactly like a
+    // lost subscription, and it is what an investigation was chasing).
+    Component.onDestruction: {
+        if (nextcloudFolders.subscribedKey.length > 0)
+            launchermodular.dataSync.unregister(nextcloudFolders.subscribedKey,
+                                                nextcloudFolders)
+    }
 
     // Handler of the key: the folder on screen, or the root when the page has
     // not been navigated yet.
