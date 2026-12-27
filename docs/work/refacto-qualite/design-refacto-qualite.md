@@ -281,34 +281,177 @@ Incertitudes à écrire comme telles : l'avenir sous Qt6 de `U1db` (dépend
 d'UBports, pas de Qt), de `QtQuick.LocalStorage`, des modules `Lomiri.* 0.1`
 (API 0.x non gelée), et la date/forme de `Lomiri.Components 2.x`.
 
-## 9. Préconisations consolidées (A = QML seul, B = plugin C++, C = non réalisable sans preuve)
+## 9. Préconisations consolidées
+
+Classification : **A** = QML seul ; **B** = plugin C++ ; **C** = non
+réalisable sans preuve.
+
+Les pages candidates sont traitées à part, au §10.
 
 | # | Préconisation | Classe | Coût | Bénéfice utilisateur | Preuve |
 |---|---|---|---|---|---|
 | 1 | Un seul chemin vers les réglages (`openPageSettings()` partout) | A | 3 fichiers | plus de page en erreur ni de réglages sans contexte | §5.2 |
-| 2 | `EmptyStateMessage` generalize (message + bouton d'action) et utilisé par les 3 pages restantes | A | 6-7 fichiers | « rien à afficher » explique et propose | §5.3, composant existant |
+| 2 | `EmptyStateMessage` généralisé (message + bouton d'action) et utilisé par les pages restantes | A | 6-7 fichiers | « rien à afficher » explique et propose | §5.3, composant existant |
 | 3 | Bouton « Reload » désactivé pendant un fetch (TvGuide, TvHeadend) | A | 2 fichiers | pas de double demande | modèle `Rss.qml:25-27` |
 | 4 | Minuteurs de guide calés sur la visibilité | A | 2 fichiers | moins de réveils, batterie | `TvGuide.qml:744`, `TvHeadend.qml:526` |
 | 5 | Lightbox asynchrone + `sourceSize` × pixel ratio | A | 1 fichier | galerie plus réactive et plus nette | `Picture.qml:46-57` |
 | 6 | CalDAV dans un `WorkerScript` | A | 2-3 fichiers | plus de gel pendant la synchro d'agenda | §4.2, gabarit existant |
-| 7 | Centraliser les besoins recopiés : en-tête d'authentification (10), URL WebDAV (3), parsing PROPFIND (2), triplet de recherche fichiers (3) | A | 4 lots progressifs | cohérence, et un seul endroit à corriger | §4.1 |
+| 7 | Centraliser les besoins recopiés : en-tête d'authentification (10), URL WebDAV (3), parsing PROPFIND (2), triplet de recherche fichiers (3), pattern LocalStorage (4) | A | 5 lots progressifs | cohérence, et un seul endroit à corriger | §4.1 |
 | 8 | Migrer les 5 pages de réglages restantes vers le cadre partagé | A | 5 fichiers | réglages identiques partout | §5.3 |
-| 9 | Chantier « encre » (blancs et gris codés en dur → encre thématique) | A | élevé, ~207 occurrences | **mode clair lisible** | §5.3 |
+| 9 | Chantier « encre » (blancs et gris codés en dur → encre thématique) | A | élevé, 207 occurrences | **mode clair lisible** | §5.3 |
 | 10 | Job CI des trois dispositifs de vérification | A (CI) | S | moins de versions cassées à l'installation | §8.3 |
 | 11 | Tirage-pour-rafraîchir sur les pages synchronisées | A mais **bloqué appareil** | 4 fichiers | geste unique pour recharger | priorité de gestes `KNOWN_ISSUES.md` §2.11 |
-| 12 | Page Téléphone/favoris (assemblage des widgets existants) | A | moyen | l'usage n°1 sur smartphone | `Lastcall.qml`, `FavoriteContact.qml`, `SearchContact.qml` ; filtrage `UrlGuard.js` à étendre explicitement aux schémas `tel`/`message` |
-| 13 | Page Batterie/stockage | **B** | plugin DBus asynchrone | information utile | **à écarter via `Terminalaccess`** : élargirait la surface shell interdite d'extension |
-| 14 | Page Notifications | **C** | — | — | aucun module/service vérifié ; exigerait un plugin DBus et un spike appareil |
-| 15 | Page Messages (fil complet) | **C** | — | — | aucun module dans le dépôt |
-| 16 | Page Podcasts | A techniquement, **défavorable** | élevé | non demandé | parsing et lecture existent, mais coût produit important hors demande d'utilisateurs |
-| 17 | Pages Appareil photo / chronomètre / calculatrice / lampe | — | — | — | **déjà couvertes** (page Clock + widget Alarm, widget Calculator, page Notes, grille d'applications) → YAGNI |
+| 12 | Plier les trois voies HTTP en une seule (voir §9.1) | A | 4 fichiers + 3 | un seul endroit où traiter le hors réseau, le délai et l'erreur | §4.1 |
+| 13 | Inventaire applicatif piloté par le moteur, avec copie persistée | A | 2-3 fichiers | accueil utilisable immédiatement, plus de balayage à chaque création de page | `Home.qml:1057-1072` |
 
 Le point le plus coûteux et le plus dangereux du dépôt — `Terminalaccess`
 et son `waitForFinished()` sans plafond sur le thread GUI, appelé avec
 `sudo` depuis l'accueil — **n'est pas une cible de refactoring** : il
 touche une décision documentée et sera proposé séparément au mainteneur.
 
-## 10. Ce que les revues ont contredit (corrections de documentation)
+### 9.1 Uniformiser : deux axes, et aucune exception sans justification
+
+La consigne du mainteneur (27 décembre) est claire : **dès que c'est
+possible, on uniformise, et toute non-uniformisation doit être justifiée.**
+L'examen mécanisme par mécanisme remplace la liste initiale (qui était une
+constatation, pas une décision). Deux axes sont distincts et doivent l'être :
+
+- **axe « quand »** : qui décide de rafraîchir → le moteur, ou la page ;
+- **axe « avec quoi »** : quel client, quel constructeur d'URL, quel parseur,
+  quel mode de stockage.
+
+| Mécanisme (occurrences) | Uniformisable ? | Cible | Coût | Si ce n'est pas possible : la raison, et ce qui la lèverait |
+|---|---|---|---|---|
+| En-tête d'authentification Basic (10) | **oui** | un utilitaire | S | — |
+| URL WebDAV (3), parsing PROPFIND (2) | **oui** | un module WebDAV partagé | M | — |
+| Pattern LocalStorage (4 : RSS, tâches, notes, playlists) | **oui** | un helper commun (ouverture, migration, modèle miroir) | M | l'API `LocalStorage` reste synchrone : l'uniformisation porte sur **la façon de coder**, pas sur le threading |
+| Triplet recherche fichiers (3) | **oui** | helper partagé | M | — |
+| État vide / indicateur d'activité / couleur d'erreur | **oui** | `EmptyStateMessage` + `ActivityIndicator` + jeton d'erreur unique | S-M | — |
+| `XMLHttpRequest` brut (3 : `NextcloudFolders.qml:403` et `:533`, `nextcloudfolders/Settings.qml:106`) | **oui** | `NetworkHelper` | S | la troisième voie n'a aucune raison d'être : pas de cache, pas de délai borné, pas d'erreurs normalisées. Le verbe `PROPFIND` passe par `NetworkHelper` (verbe personnalisé) sans difficulté |
+| `CachedHttpRequest` hors du moteur (cache des flux) | **oui, déjà à moitié** | une seule instance (`launchermodular.feedCache`), fenêtre alignée sur la période | fait | l'accès `u1db` reste synchrone sur le thread GUI : **bloque l'uniformisation du transport** tant qu'on n'a pas vérifié que `U1db` s'importe dans un `WorkerScript`. Vérification = tâche |
+| XMLTV (`XmltvHelper`, C++) | **en partie** | conserver le filtrage hors GUI (`xmltvhelper.cpp:296`), **aligner le cache et la politique d'échéance** sur ceux du moteur | M | ce qui n'est pas uniformisable : `XmltvHelper` possède son propre cache fichier et ses propres octets en mémoire (guides de plusieurs centaines de Mo). Le faire passer par le cache HTTP u1db signifierait **stocker deux fois** un corps géant. Le bon compromis : une politique d'échéance commune, deux supports de stockage |
+| `NetworkHelper` comme primitive | **statut à décider** | soit primitive de bas niveau autorisée partout, soit remplacée par une façade unique | — | ce qui serait une **mauvaise** uniformisation : envelopper une requête asynchrone déjà correcte dans une couche de plus, sans gain pour l'utilisateur. À trancher avec le mainteneur (question posée au §12) |
+| Modèles QML locaux (`FolderListModel`, `OrganizerModel`, `ContactModel`, `HistoryThreadModel`, `AlarmModel`) | **non, et ce n'est pas une exception** | rien | — | ce ne sont pas des synchronisations : ces modèles se mettent à jour eux-mêmes, sans réseau. Le moteur décide *quand* aller chercher loin ; il n'a rien à planifier ici. Le code de ces modèles reste uniformisé (triplet de recherche, états) |
+| `ContactHelper` (contacts, bloquant) | **pas maintenant** | attendre une variante asynchrone | B (plugin) | `contacthelper.h:16-19` expose un appel synchrone ; le passer derrière une période signifierait **geler le thread GUI à chaque échéance**, soit aggraver le défaut connu. Conditions de levée : une méthode asynchrone dans le plugin, ou l'abandon de la page qui en dépend |
+| Kodi (état d'un média diffusé) | **non, justifié** | rien | — | ce n'est pas une donnée qui vieillit : l'état d'un lecteur Kodi se lit **à l'interaction**, une réponse de 55 minutes est fausse par construction, et le mettre en cache le rendrait trompeur. Le transport, lui, est uniformisé (tâche 3.2) |
+| Notes Nextcloud (sync montante) | **non, justifié** | rien | — | une synchro automatique **enverrait des données que l'utilisateur n'a pas demandées** : c'est une question de consentement, pas de technique. La descendante (lister les notes) pourrait passer par le moteur si une page en affiche sans action ; la montante reste déclenchée par l'utilisateur |
+| `AppHandler.reload` (inventaire des applications) | **oui** | piloté par le moteur + copie persistée, comme l'agenda et les dossiers | M | était classé à tort « non » : rien ne le distingue des autres sources, sauf qu'il est local et donc éligible à une copie. Bénéfice direct sur le temps d'ouverture de l'accueil |
+| `Lastcall.qml:95` `Qt.callLater` | **sans objet** | rien | — | ce n'est pas un mécanisme de chargement mais une correction de l'ordre d'exécution au sein d'un modèle déjà traité ci-dessus |
+
+Règle de tenue : si un mécanisme quitte cette liste, la ligne est barrée avec
+sa date ; si un nouveau mécanisme apparaît, il entre ici avec sa case
+« uniformisable ? » **remplie**, pas vide.
+
+## 10. Nouvelles pages envisageables, et leur faisabilité
+
+La consigne est de ne proposer **que ce qui est réalisable**. Une page n'est
+tenable que si les cinq conditions suivantes sont réunies ; chacune est
+vérifiée dans le dépôt ou dans les deux images Clickable, pas supposée :
+
+1. la **donnée** est accessible sur les deux cibles maintenues (20.04 et
+   24.04-1.x) par un module présent ou un plugin existant ;
+2. l'accès n'élargit **pas** la surface d'exécution de commandes ni le
+   stockage de secrets (le lancement est déjà `unconfined` : ne pas étendre) ;
+3. le rendu suit une **procédure existante** (`docs/ARCHITECTURE.md` : ajouter
+   une page = `qml/pages/NamePage.qml` + `qml/pages/name/Settings.qml` +
+   entrée de catalogue) ;
+4. la page est **meilleure que le geste qu'elle remplace** (lancer
+   l'application correspondante depuis la grille d'accueil) ;
+5. sa donnée ne se périme pas d'une façon qui la rend trompeuse.
+
+Classes : **A** = réalisable avec ce qui est déjà dans le dépôt ; **B** =
+impose un nouveau plugin C++ (réalisable, mais c'est un engagement) ; **C** =
+donnée non confirmée accessible → **non proposé**.
+
+### 10.1 Proposées
+
+**P1 — Page Téléphone** (favoris, derniers appels, derniers messages, recomposer)
+
+- **Contenu** : favoris contacts en haut, deux listes (appels récents,
+  conversations récentes), champ de recherche de contact, appui = composeur
+  ou conversation.
+- **Pourquoi celle-là** : c'est l'usage n°1 d'un téléphone, et **le lanceur
+  possède déjà les quatre morceaux** sous forme de widgets d'accueil :
+  `qml/widgets/FavoriteContact.qml`, `qml/widgets/Lastcall.qml`,
+  `qml/widgets/Lastmessage.qml`, `qml/widgets/SearchContact.qml`. Une page =
+  les disposer autrement, pas écrire un accès à la donnée.
+- **Preuve de disponibilité** : modules `Lomiri.History 0.1`,
+  `Lomiri.Contacts 0.1`, `QtContacts 5.0` importés et utilisés par ces
+  widgets ; le plugin `Platform` expose déjà `hasHistoryModule`,
+  `hasContactsModule`, `hasQtContactsModule` (`plugins/Platform/platform.h:62-64`)
+  pour dégrader proprement si le service répond mal.
+- **Composer / écrire** : le geste existe déjà tel quel dans les widgets
+  (`SearchContact.qml:231` `tel:///`, `:243` `message:///`,
+  `Lastcall.qml:182-183` `application:///dialer-app.desktop` et `tel:///`).
+  **Correction de ce que j'avais écrit** : `UrlGuard.js` ne bloque pas ces
+  schémas — son liste blanche ne s'applique qu'aux URL **non maîtrisées**
+  (flux RSS, playlists, icônes personnalisées). Un numéro qui vient du modèle
+  de contacts n'y transite pas. La page réutiliserait le geste existant, sans
+  élargir la garde.
+- **Classe : A.** Coût estimé : 1 page + 1 fichier de réglages, en
+  réassemblant des composants existants.
+- **Risques** : la disponibilité réelle du service D-Bus d'historique se
+  vérifie sur l'appareil (`Platform.diagnostics()`) ; la page doit refuser de
+  s'afficher vide sans explication si le module manque (état vide **avec
+  cause**, tâche 3.5).
+
+**P2 — Page Batterie et stockage** (niveau de batterie, espace libre, ce qui
+occupe l'espace)
+
+- **Contenu** : pourcentage et temps restant, espace libre/utilisé par
+  partition, éventuellement chaleur.
+- **Correction importante** : j'avais écarté cette page en la renvoyant à
+  `Terminalaccess` (`df`/`upower`) et donc à une extension de la surface
+  shell. **C'était faux** : le dépôt fait déjà du **QtDBus en lecture** dans
+  `plugins/MySettings` (`accountsservice.cpp`, `desktopwallpaper.cpp`), et
+  `Platform` lit déjà des capacités système. Une propriété DBus asynchrone
+  sur `org.freedesktop.UPower` et `org.freedesktop.DBus.Properties` **n'ajoute
+  ni commande shell, ni secret, ni permission** (l'app est `unconfined`).
+- **Classe : B** — un ajout dans un plugin C++ existant (`Platform`), sur son
+  modèle `Q_PROPERTY` + `NOTIFY`. Réalisable, mais c'est un engagement de
+  maintenance : à décider, pas à faire d'office.
+- **À vérifier avant de coder** : le nom exact du service et des propriétés
+  sur **les deux** cibles (20.04 et 24.04 peuvent différer), dans le
+  conteneur, puis sur l'appareil.
+
+**P3 — Raccourcis système dans le tiroir du bas** (lanterne, muet, capture
+d'écran, verrouillage)
+
+- Ce ne sont pas des pages, mais c'est ce que les utilisateurs cherchent le
+  plus dans un launcher, et le tiroir existe (`Main.qml:2498+`).
+- **Classe : A** pour ce qui passe par le lancement d'application
+  (`application:///…desktop`, mécanisme déjà utilisé par `AppHandler` et
+  `Lastcall.qml:182`). **Classe B** pour la lanterne (DBus `org.lumirie`
+  ou `org_ofono`, à confirmer) et **C** pour le muet si aucune API confirmée.
+- À découper : livrer d'abord ce qui est prouvé, pas l'ensemble.
+
+### 10.2 Écartées, et pourquoi (donc : non proposé)
+
+| Idée | Raison de l'écart |
+|---|---|
+| **Notifications** (historique) | **classe C** : aucun module ni service vérifié sur les deux cibles ; `docs/UX_ROADMAP.md` §1.H exige un spike `qdbus` sur l'appareil avant toute conception. Proposer cette page aujourd'hui serait une promesse non tenue |
+| **Messages** (fil de conversation complet) | **classe C** : aucun module Telepathy/messaging dans le dépôt ni dans l'inventaire vérifié. `Lastmessage.qml` lit un *historique de threads*, pas un fil complet, et écrire un message utilise déjà `message:///` |
+| **Appareil photo** | déjà couvert : la grille d'applications lance l'app photo en un appui (`AppHandler`), et `Lomiri.Content` (présent, `Folders.qml:10`) permet déjà l'import d'une prise de vue vers le lanceur. Une page serait une duplication |
+| **Horloge / minuteur / chronomètre** | déjà couvert : page `Clock.qml` (avec réglages) et widget `Alarm.qml` |
+| **Calculatrice** | déjà couvert : widget `Calculator.qml` (+ `CalculatorHelper`) |
+| **Notes rapides** | déjà couvert : page `Notes.qml` + éditeur + synchro Nextcloud |
+| **Podcasts** | classe A techniquement (le parsing de flux et `QtMultimedia 5.12` existent), **écartée sur le fond** : c'est un produit à part (abonnement, épisodes, reprise de lecture, stockage), hors du rôle d'un launcher, et non demandé par les utilisateurs de ce projet. À ressortir seulement sur demande |
+| **Météo en page** | la donnée existe (widget `Weather.qml`, moteur `weatherKey`) mais une page n'apporte rien face au widget + à l'app météo ; gagnerait seulement si une page agrégée (§10.3) voyait le jour |
+| **Paiement, santé, réseaux sociaux** | hors sujet pour un launcher, et hors contraintes (secret, OAuth, exécution) |
+
+### 10.3 La seule proposition qui vaudrait d'être étudiée plus tard
+
+Une **page « aujourd'hui »** qui agrégerait ce que le lanceur sait déjà sans
+aucun accès nouveau : agenda du jour (moteur `nextcloud-calendar` +
+`OrganizerModel`), météo (`weatherKey`), deux ou trois derniers appels et
+messages, et raccourcis d'applications favoris. C'est la forme la plus
+proche de ce que cherchent les utilisateurs d'un écran d'accueil, elle
+n'introduit **ni module, ni permission, ni donnée** nouvelle, et elle
+réutilise la mécanique d'états et de rafraîchissement du chantier. Elle n'est
+pas au programme des lots 1 à 7 : elle est notée ici pour que la décision
+soit prise sur pièce, pas sur une intuition.
+
+## 11. Ce que les revues ont contredit (corrections de documentation)
 
 | Affirmation | État réel | Correction |
 |---|---|---|
@@ -320,7 +463,7 @@ touche une décision documentée et sera proposé séparément au mainteneur.
 | `AGENTS.md` (version antérieure) : « 11 plugins C++ » | **10** plugins (`plugins/CMakeLists.txt` : 10 × `add_subdirectory`) | précision ajoutée |
 | `AGENTS.md` : « le projet n'a aucun test automatisé » | **trois** dispositifs existants (§8.3), dont aucun lancé par la CI | corrigé (tâche 1.5) puis complété le 27 décembre |
 
-## 11. Décisions actées
+## 12. Décisions actées
 
 Aucune décision de conception prise par le mainteneur dans ce chantier pour
 l'instant. Chaque décision est notée ici en une ligne datée, avec son

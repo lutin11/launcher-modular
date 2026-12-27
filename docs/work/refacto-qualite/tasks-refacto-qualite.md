@@ -28,7 +28,7 @@ Règles de suivi :
   → vérif : tableau dans `design-…` avec, par fichier, *à jour* ou la
   liste des affirmations fausses, corrigées à la source.
   **Première passe faite le 27 décembre** : 6 contradictions trouvées,
-  corrigées (détail au §10 du design).
+  corrigées (détail au §11 du design).
 - [ ] Consigner la convention « carte du projet » : `AGENTS.md` +
   `docs/ARCHITECTURE.md` tiennent lieu de `PROJECT-CONTEXT.md` ; ne pas
   dupliquer. → vérif : la règle est écrite dans `docs/README.md`.
@@ -114,10 +114,43 @@ choix et peuvent avancer seules.
   après sa destruction. → vérif : journal d'une tournée complète sans
   `plus aucun abonne` pour une clé jamais souscrite, sans passe pour une
   page fermée (dépend du solde 10.1).
-- [ ] 3.8 **Ne pas uniformiser** (décision à maintenir) : `NetworkHelper`
-  asynchrone, le RSS déjà en `WorkerScript`, le filtrage XMLTV déjà hors
-  GUI (`xmltvhelper.cpp:296`), `Lastcall.qml:95` déjà en `Qt.callLater`, et
-  l'exclusion de Kodi, des contacts et des notes du moteur.
+- [ ] 3.8 **Aucune non-uniformisation sans justification écrite.** La règle
+  du mainteneur (27 décembre) : dès que c'est possible, on uniformise ; si ce
+  n'est pas possible, la raison est consignée avec **ce qui la lèverait**. Le
+  tableau complet est au §9.1 du design. Il en resulte quatre taches
+  supplementaires, qui n'existaient pas dans la version precedente (classees
+  « hors moteur » sans justification) :
+  - [ ] 3.8.a Plier les 3 usages d'`XMLHttpRequest` brut vers
+    `NetworkHelper` (`NextcloudFolders.qml:403` et `:533`,
+    `nextcloudfolders/Settings.qml:109`) : la troisieme voie n'a ni cache, ni
+    delai borne, ni erreurs normalisees. Coût : S.
+  - [ ] 3.8.b Uniformiser le pattern LocalStorage (4 implementations :
+    `rss/RssModel.qml:6`, `todo/TodoModel.qml:6`, `notes/NotesModel.qml:9`,
+    `music/PlaylistManager.qml:18`) dans un helper partage (ouverture,
+    creation de table, modele miroir). L'API reste synchrone : l'uniformisation
+    porte sur la facon de coder, pas sur le threadage. Coût : M.
+  - [ ] 3.8.c Piloter l'inventaire applicatif par le moteur et en persister
+    une copie (`Home.qml:1057-1072` et `:340-367`, scan C++
+    `apphandler.cpp:82-85`), comme l'agenda et les dossiers. Bénéfice :
+    accueil utilisable sans balayage a chaque creation de page. Coût : M.
+  - [ ] 3.8.d Aligner la **politique d'echeance** du cache XMLTV sur celle du
+    moteur (`xmltvhelper.cpp`, cache fichier propre), sans remonter les corps
+    de guides geants dans le cache HTTP u1db (double stockage). Coût : M.
+  - [ ] 3.8.e Verifier si `U1db` s'importe dans un `WorkerScript` : c'est la
+    seule contrainte technique qui empeche d'uniformiser le **transport** du
+    cache des flux. Si oui, tâche de pliage ; si non, la raison est écrite et
+    le reste du cache (fenetre, instance) reste aligne. Coût : S pour la
+    verification.
+  - Exceptions **maintenues, avec raison** (a ne pas « uniformiser » par
+    principe) : Notes en montante (consentement : une synchro automatique
+    enverrait des donnees non demandees), Kodi (un etat de media diffuse ne se
+    met pas en cache, il se lit a l'interaction ; le transport est plie en
+    3.2), `ContactHelper` (appel C++ synchrone : le passer derriere une periode
+    gelerait le thread GUI a chaque echeance ; levable par une methode
+    asynchrone dans le plugin), et les modeles QML locaux
+    (`FolderListModel`, `OrganizerModel`, `ContactModel`, `HistoryThreadModel`,
+    `AlarmModel`) qui ne sont pas des synchronisations mais dont **le code
+    d'affichage est uniformise** (3.4, 3.5).
 
 ## 4. Fluidité
 
@@ -212,6 +245,51 @@ choix et peuvent avancer seules.
   (`docs/KNOWN_ISSUES.md` §2.11). Le tirage-pour-rafraîchir étendu aux
   pages synchronisées est **suspendu** à cette seconde décision.
 
+## 6 bis. Nouvelles pages (propositions instruites, **à décider par le
+## mainteneur avant tout code**)
+
+Le dossier complet (cinq conditions de recevabilité, preuves, motifs
+d'écart) est au §10 du design. Rappel de la consigne : **rien qui ne soit
+réalisable n'est proposé**, et une page doit être meilleure que le geste
+qu'elle remplace (lancer l'application depuis la grille).
+
+- [ ] 6bis.1 **P1 — Page Téléphone** (classe A, la seule entièrement
+  réalisable avec ce qui est déjà dans le dépôt) : favoris, derniers appels,
+  derniers messages, recomposer. Les quatre morceaux existent en widgets
+  (`qml/widgets/FavoriteContact.qml`, `Lastcall.qml`, `Lastmessage.qml`,
+  `SearchContact.qml`) ; `Platform` expose déjà `hasHistoryModule`,
+  `hasContactsModule`, `hasQtContactsModule` (`plugins/Platform/platform.h:62-64`)
+  pour dégrader proprement ; le geste de composeur existe tel quel
+  (`SearchContact.qml:231` et `:243`, `Lastcall.qml:182-183`).
+  → vérif avant code : `Platform.diagnostics()` sur l'appareil prouvant que le
+  service d'historique répond sur 24.04 **et** sur 20.04 ; procédure d'ajout de
+  page suivie (`docs/ARCHITECTURE.md`) ; état vide avec cause si le module
+  manque.
+- [ ] 6bis.2 **P2 — Page Batterie et stockage** (classe B) : propriété DBus
+  asynchrone dans `Platform`, sur le modèle de `plugins/MySettings`
+  (`accountsservice.cpp`, `desktopwallpaper.cpp`) qui fait déjà du QtDBus en
+  lecture. **Ni commande shell, ni secret, ni permission nouvelle.**
+  → vérif avant code : noms exacts du service et des propriétés sur **les deux
+  cibles** (vérifiés dans les conteneurs puis sur l'appareil). Sans cette
+  vérification, la page n'est pas codée.
+- [ ] 6bis.3 **P3 — Raccourcis du tiroir du bas** (lanterne, muet, capture
+  d'écran, verrouillage) : découper selon la preuve. Classe A pour ce qui
+  passe par `application:///…desktop` (mécanisme de `AppHandler`, déjà utilisé
+  `Lastcall.qml:182`) ; classe B pour la lanterne (DBus à confirmer) ; classe
+  C (donc abandon) pour le muet sans API confirmée.
+- [ ] 6bis.4 **Écartées, à ne pas relancer sans element nouveau** :
+  notifications (classe C, aucun service vérifié, spike `qdbus` préalable
+  exigé par `docs/UX_ROADMAP.md` §1.H), messages en fil complet (classe C,
+  aucun module), appareil photo / horloge / minuteur / calculatrice / notes
+  rapides (**déjà couverts** : grille d'applications, page `Clock.qml` +
+  widget `Alarm.qml`, widget `Calculator.qml`, page `Notes.qml`), podcasts
+  (réalisable mais hors rôle et non demandé), page météo seule (le widget
+  suffit).
+- [ ] 6bis.5 **P4 — Page « aujourd'hui »** (agenda du jour + météo + derniers
+  appels/messages + favoris) : la seule agrégation qui n'introduit **ni
+  module, ni permission, ni donnée** nouvelle. Notée pour décision sur pièce,
+  **pas au programme** des lots 1 à 7.
+
 ## 7. Plateforme (imports, CI, Qt6 / 26.04)
 
 - [ ] 7.1 **Job CI des trois dispositifs existants** sur les deux frameworks
@@ -301,7 +379,7 @@ lancé par la CI.
 ## 9. Documentation
 
 - [ ] 9.1 Inventaire documentaire (voir 1.4) : première passe faite le
-  27 décembre, 6 contradictions corrigées (§10 du design).
+  27 décembre, 6 contradictions corrigées (§11 du design).
   → vérif : tableau par fichier, *à jour* ou corrigé à la source.
 - [ ] 9.2 Faire acter par le mainteneur le correctif d'`AGENTS.md` sur les
   tests (reçu le 27 décembre ; complété le jour même après la découverte de

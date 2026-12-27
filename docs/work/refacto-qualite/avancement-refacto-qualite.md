@@ -277,3 +277,41 @@ Deux règles en sortent :
    lot est un piège pour celui qui lit la sortie rapidement : correction
    proposée dans `tools/debug/` (outillage, hors application), pas encore
    faite.
+
+### Recadrage du mainteneur : deux livraisons étaient insuffisantes
+
+Le mainteneur a relevé, à juste titre, deux défauts de ma livraison :
+
+1. **Les nouvelles pages étaient noyées.** Elles existaient (§9 du design),
+   mais sur trois lignes d'un tableau de 17 préconisations : pas présentées
+   pour décision. Elles ont maintenant leur section (§10 du design) avec les
+   conditions de recevabilité, les preuves, et les motifs d'écart ; et un lot
+   propre (6bis) dans les tâches.
+2. **« Ne pas uniformiser » n'était pas une décision, c'était une
+   constatation.** Consigne reçue : *dès que c'est possible on uniformise, et
+   toute non-uniformisation doit être justifiée*. En reprenant mécanisme par
+   mécanisme (§9.1 du design), **quatre lignes que j'avais classées « hors
+   moteur » sans justification étaient en fait uniformisables** : les appels
+   `XMLHttpRequest` bruts, le pattern LocalStorage recopié 4 fois,
+   l'inventaire applicatif (`AppHandler.reload`), et la politique d'échéance du
+   cache XMLTV. Elles deviennent les tâches 3.8.a à 3.8.d. La distinction qui
+   manquait : **axe « quand rafraîchir » (le moteur) ≠ axe « avec quel
+   transport et quel code » (façade, helpers)** — on peut plier le second sans
+   falsifier le premier.
+
+### Deux affirmations que j'avais écrites et qui étaient fausses
+
+- **« `UrlGuard.js` est à étendre aux schémas `tel`/`message` »** pour une
+  page Téléphone. Faux : la liste blanche de `UrlGuard.js` ne protège que les
+  URL **non maîtrisées** (flux RSS, playlists, icônes personnalisées). Un
+  numéro venant du modèle de contacts n'y transite pas, et le geste existe
+  déjà dans les widgets (`SearchContact.qml:231`, `:243`).
+- **« Page batterie = passer par `Terminalaccess`, donc écarter ».** Faux :
+  le dépôt fait déjà du **QtDBus en lecture** dans `plugins/MySettings`
+  (`accountsservice.cpp`, `desktopwallpaper.cpp`). Une propriété DBus
+  asynchrone dans `Platform` (classe B) n'ajoute ni shell, ni secret, ni
+  permission. La page batterie redevient donc **une option réelle**, à
+  décider, pas à écarter.
+
+Leçon : les conclusions d'une revue, même recoupées, restent des hypothèses
+tant que je n'ai pas lu le fichier qui les dément. Ici, deux sur vingt.
