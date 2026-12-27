@@ -234,27 +234,67 @@ Item {
 
         if (DEBUG_MODE) console.log("updating the feeds..")
 
+        // Every row is judged before anything is touched, and a row whose
+        // address names no host is left out of the batch instead of joining
+        // it. Two reasons, and the counter is the dearest: pendingFeeds below
+        // is the only notion this batch has of an end, so a row that can never
+        // be answered must not be counted in it — otherwise the batch waits
+        // for a request that was never made. The other reason is the screen:
+        // clearing the article list for a request that cannot go out loses
+        // articles for nothing.
+        //
+        // An empty row is possible: the table does not constrain rss_uri
+        // (qml/pages/rss/RssModel.qml:18), and the settings wrote what the
+        // field held before the guard of 3.9 existed.
+        var targets = []
+        var unusable = 0
+        for (let i = 0;
+             i < RssModel.itemModel.count;
+             ++i) {
+
+            const uri = RssModel.itemModel.get(i).rss_uri
+
+            if (UrlGuard.hasHttpHost(uri)) {
+                targets.push(uri)
+            } else {
+                unusable += 1
+                if (DEBUG_MODE) {
+                    console.log("Feed row without a usable address, skipped:",
+                                JSON.stringify(uri))
+                }
+            }
+        }
+
+        if (targets.length === 0) {
+            // Nothing to ask. The articles on screen stay, and the batch is
+            // answered as a failure — the unusable rows are reported through
+            // the same message as a feed the server refused, which is what
+            // they are from the user's side.
+            _mainFeed.failedFeeds = unusable
+            return false
+        }
+
         feedList.model.clear()
         channelsList = []
         // The engine wants one answer for the batch, and a dozen parallel GETs
-        // have no other notion of an end than counting them.
-        _mainFeed.pendingFeeds = RssModel.itemModel.count
-        _mainFeed.failedFeeds = 0
+        // have no other notion of an end than counting them. Only the requests
+        // that went out are counted; the skipped rows are already counted as
+        // failures of this batch.
+        _mainFeed.pendingFeeds = targets.length
+        _mainFeed.failedFeeds = unusable
 
         // The helper belongs to the launcher (Main.qml), so its window is
         // global: a forced reload says so per request with bypassCache rather
         // than writing the property, which used to turn the cache off for every
         // other page alive while the loop ran.
         for (let i = 0;
-             i < RssModel.itemModel.count;
+             i < targets.length;
              ++i) {
 
-            const url = RssModel.itemModel.get(i)
-
             _mainFeed.feedCache.send(
-                url.rss_uri,
+                targets[i],
                 {
-                    "url": url.rss_uri
+                    "url": targets[i]
                 },
                 null,
                 null,

@@ -1105,7 +1105,7 @@ d'un article se dérive de cette valeur : chaque article affichait donc le domai
 « unknown », et un flux sans titre portait le nom « unknown ». C'était invisible
 hors `DEBUG_MODE`, et aucune erreur n'était levée.
 
-Corrigé en lisant le paramètre déclaré (`qml/pages/Rss.qml:486`), consigne écrite
+Corrigé en lisant le paramètre déclaré (`qml/pages/Rss.qml:526`), consigne écrite
 dans `AGENTS.md` : dans un gestionnaire d'abonnement, on ne lit que les noms que
 le signal déclare.
 
@@ -1116,7 +1116,7 @@ magasin émet `responseDataUpdated` **et** rend 1, « au-delà de la fenêtre, v
 donc aussi sur le réseau » (`qml/helpers/CachedHttpRequest.qml:242`). Le succès
 réseau est volontairement tu quand une copie a déjà répondu (`:102`), mais les
 **deux chemins d'erreur ne l'étaient pas** : la retente ratée émettait
-`requestError` pour une requête déjà répondue. Or `qml/pages/Rss.qml:302` compte
+`requestError` pour une requête déjà répondue. Or `qml/pages/Rss.qml:342` compte
 **une réponse par requête** et refuse toute réponse qui arrive après que son
 compteur atteint 0 (`:458`). Dans un lot de plusieurs flux, la retente ratée d'un
 flux qui avait une copie stockée pouvait donc clore le lot et **faire disparaître
@@ -1148,3 +1148,90 @@ corrects ; le scénario réseau coupé ci-dessus ; et le fait que la sonde ne
 couvre que le fil principal, pas le trajet `WorkerScript` — ce trajet est déjà
 mesuré par `tools/debug/worker-capabilities-check.sh` pour la disponibilité de
 `XMLHttpRequest`, pas pour la fidélité de l'`id` à travers la sérialisation.
+
+### La boucle d'envoi ne part plus sans adresse (3.9), et une croyance sur la
+### sonde de compilation est tombée en route
+
+Trois choses, dans l'ordre où elles se sont présentées.
+
+**1. Le prédicat, et pourquoi `isHttpUrl` ne suffisait pas.** `UrlGuard.isHttpUrl`
+juge le schéma et rien d'autre — c'est exactement ce qu'il faut derrière
+`Qt.openUrlExternally`, mais `https://` y passe et ne répond jamais. La boucle
+d'envoi avait besoin de « cette adresse nomme-t-elle un hôte », donc
+`hostOf` a été extrait du garde du réseau local (il y découpait déjà
+l'autorité) et `hasHttpHost` posé dessus : les deux règles lisent maintenant
+l'autorité au même endroit. Les quinze cas de `tools/tests/urlguard.test.mjs` ont
+été écrits avant l'implémentation et montraient l'échec (`ReferenceError: hostOf
+is not defined`), et la suite `isLocalHostUrl` est restée verte après l'extraction
+— c'est elle qui prouve que le découpage n'a pas bougé.
+
+**2. La boucle, jugée avant l'écran.** `qml/pages/Rss.qml` construit maintenant
+la liste des adresses envoyables **avant** de vider `feedList` : une ligne vide
+ne peut plus effacer les articles pour une requête qui ne partira pas, et
+surtout `pendingFeeds` ne compte que les requêtes parties. C'était le point
+délicat de la tâche : la formulation d'origine disait « sautée et comptée », et
+compter une ligne qu'on n'envoie pas, c'est retenir le lot jusqu'au watchdog. Les
+lignes sautées vont donc à `failedFeeds`, qui a déjà un message
+(« %1 feed(s) could not be loaded ») — pas de nouvelle chaîne à traduire pour ça.
+À l'entrée, `RssModel.save()` refuse et rend `false`, et la page de réglages le
+lit : si les deux contrôles se contredisent un jour, l'utilisateur voit un
+message au lieu d'un champ qui se vide sans que le flux apparaisse.
+
+`update()`, l'autre écriture de `rss_uri`, n'a **pas** reçu la garde, et la
+raison est dans le fichier : elle lève un `ReferenceError` avant d'y parvenir et
+n'a aucun appelant (`docs/KNOWN_ISSUES.md` §4.11). Ajouter une ligne qu'aucun
+chemin ne court n'aurait rien gardé du tout.
+
+**3. Ce que la sonde de compilation ne voyait pas.** En ajoutant
+`import "../../helpers/UrlGuard.js"` dans le singleton `RssModel`, le risque
+signalé par la règle 7 d'`AGENTS.md` était un import introuvable. La sonde de
+compilation a été essayée sur ce cas, dans l'arbre de build : **un fichier
+`RssModel.qml` dont l'import pointe vers un module inexistant laisse
+`pages/rss/Settings.qml`, qui utilise ce singleton, compiler vert** — le moteur
+ne résout les imports d'un singleton qu'à son premier usage. `AGENTS.md`
+affirmait que cette sonde était « le seul dispositif qui voie un module QML
+manquant avant l'appareil » ; l'affirmation est maintenant bornée, la ligne est
+au tableau de §12, et la règle 7 dit le cas particulier du `pragma Singleton`.
+
+Cela a fait `tools/debug/rss-model-guard-check.sh`, qui charge le singleton par
+un répertoire de module avec `qmldir` (`QQmlComponent` refuse un fichier
+singleton : « pragma Singleton files cannot be used by QQmlComponent », mesuré),
+appelle les quatre refus, vérifie qu'aucune ligne n'écrit en base, et fait
+l'insertion d'une adresse valide. Deux cibles : le fichier tel que le build le
+livre, et le même avec `DEBUG_MODE` remplacé par `false` — `DEBUG_MODE` est une
+propriété de contexte du C++ (`debugflags.cpp:33`) que `qmlscene` ne fournit pas,
+et c'est `Component.onCompleted` du singleton, qui appelle `buildModel()`, qui le
+montre en une ligne d'erreur attendue. Sans le mutant, le chemin d'insertion
+serait inaccessible et la sonde ne prouverait que les refus.
+
+Elle est verte dans les deux images maintenues et **montrée capable de tomber**
+sur deux copies : import absent (aucun rapport du tout — c'est ce que fait un
+module introuvable, et le script le dit), garde neutralisée (`refuse-vide:true`
+et quatre lignes écrites en base). La version initiale de la sonde était trop
+silencieuse pour servir de preuve : une exception dans un appel emportait
+`Component.onCompleted` et faisait disparaître les onze lignes suivantes, donc le
+diagnostic devenait « rien ne vient » au lieu de « cet appel lève » ; chaque appel
+est maintenant seul dans son `try`, et une levée est une ligne nommée.
+
+Vérifié : builds `ubuntu-touch-24.04-1.x` et `ubuntu-sdk-20.04` amd64, sortie 0 ;
+`qml-compile-check.sh` sur `pages/Rss.qml`, `pages/rss/Settings.qml`,
+`pages/rss/RssModel.qml` dans les deux images (les trois compilent dans chacune, 0 échec) ;
+`rss-model-guard-check.sh` sortie 0 dans les deux images, sortie 1 sur les deux
+copies ; `node tools/tests/run.mjs` 99/99 ;
+`sh tools/debug/connections-syntax-check.sh` 0 ; `sh tools/debug/doc-line-check.sh`
+398 références, 0 hors portée, sortie 0 ; `doc-line-drift.py` sur les quatre
+fichiers de code touchés — 20 citations repositionnées, 1 réécrite à la main (la
+ligne de la carte §8.5, décalée par l'`if` ajouté autour de l'écriture de
+`rssFeedChanged`), les non résolus signalés étant soit la tâche 3.9 elle-même
+(réécrite), soit des citations déjà anciennes portées par `.ignore` avec leur
+raison ; `po/` restauré après chaque build.
+
+Non vérifié : un profil réel contenant une ligne vide (desktop puis appareil) —
+c'est l'observation qui ferme la tâche côté page, la sonde ne couvrant pas la
+boucle d'envoi ; l'affichage du message d'ajout refusé (le cas exige que les deux
+contrôles de la page se contredisent) ; et la nouvelle chaîne « That address could
+not be saved » n'est dans aucun `.po` avant la prochaine passe d'extraction.
+
+Le `verify` de `.github/workflows/main.yml` reçoit les deux dispositifs nouveaux
+(sonde de signal, garde `RssModel`) avec la limite de la sonde de compilation
+écrite à côté — le job n'a toujours jamais tourné sur GitHub Actions.

@@ -18,8 +18,9 @@ import { loadLibrary } from "./harnais.mjs"
 
 const UrlGuard = loadLibrary("qml/helpers/UrlGuard.js",
                              ["schemeOf", "hasAllowedScheme", "isHttpUrl",
-                              "isStreamUrl", "isLocalHostUrl",
-                              "internalPageFileName", "isBundledPage"])
+                              "isStreamUrl", "isLocalHostUrl", "hostOf",
+                              "hasHttpHost", "internalPageFileName",
+                              "isBundledPage"])
 
 export default {
     "schemeOf: the scheme, lowercased, or nothing": () => {
@@ -135,6 +136,57 @@ export default {
         // real LAN address still gets the warning. Telling it from a name an
         // attacker chose would mean resolving DNS, which this file does not.
         assert.equal(UrlGuard.isLocalHostUrl("http://192.168.1.50.nip.io/"), false)
+    },
+
+    // hostOf existe pour que la regne du reseau local et la regne « cette ligne
+    // de flux peut-elle etre envoyee » (qml/pages/Rss.qml, tache 3.9) lisent la
+    // meme chose la ou l'autorite commence et s'arrete: deux jugements ecrits
+    // separement finissent par diverger.
+    "hostOf: l'autorite, sans le port, ni l'usager, ni les crochets": () => {
+        assert.equal(UrlGuard.hostOf("https://example.com/feed"), "example.com")
+        assert.equal(UrlGuard.hostOf("https://example.com:8443/feed"), "example.com")
+        assert.equal(UrlGuard.hostOf("HTTP://Example.COM/x"), "example.com")
+        assert.equal(UrlGuard.hostOf("http://user:pw@example.com/x"), "example.com")
+        // Un litteral IPv6 garde ses deux-points: le port ne se decoupe pas avec
+        // un separateur qui fait aussi partie de l'adresse.
+        assert.equal(UrlGuard.hostOf("http://[::1]:8080/jsonrpc"), "::1")
+        assert.equal(UrlGuard.hostOf("http://[fe80::1]/x"), "fe80::1")
+        // Pas d'autorite: rien a renvoyer, et pas d'exception.
+        assert.equal(UrlGuard.hostOf("http:///x"), "")
+        assert.equal(UrlGuard.hostOf("http://"), "")
+        assert.equal(UrlGuard.hostOf("http:"), "")
+        assert.equal(UrlGuard.hostOf("https:/example.com"), "")
+        assert.equal(UrlGuard.hostOf("example.com/feed"), "")
+        assert.equal(UrlGuard.hostOf(""), "")
+        assert.equal(UrlGuard.hostOf(null), "")
+        assert.equal(UrlGuard.hostOf(undefined), "")
+    },
+
+    "hostOf: seuls les schemas web ont une autorite": () => {
+        // Le reste n'est pas un serveur: file: et les autres ne doivent pas
+        // devenir jugables par les regles reseau local / envoyable.
+        assert.equal(UrlGuard.hostOf("file:///etc/passwd"), "")
+        assert.equal(UrlGuard.hostOf("ftp://a.example/feed.xml"), "")
+        assert.equal(UrlGuard.hostOf("rtsp://a.example:554/stream"), "")
+        assert.equal(UrlGuard.hostOf("internal:///Rss.qml"), "")
+    },
+
+    "hasHttpHost: ce qu'une requete peut realmente viser": () => {
+        // isHttpUrl regarde le schema et rien d'autre (c'est ce qu'il faut a
+        // Qt.openUrlExternally). Pour envoyer une requete il faut de plus un
+        // hote: « https:// » seul ne repond jamais et ne doit donc pas etre
+        // compte dans un lot (docs/KNOWN_ISSUES.md, tache 3.9).
+        assert.equal(UrlGuard.hasHttpHost("https://example.com/feed"), true)
+        assert.equal(UrlGuard.hasHttpHost("http://10.0.0.5:8080/feed"), true)
+        assert.equal(UrlGuard.hasHttpHost("http://[::1]:8080/jsonrpc"), true)
+        assert.equal(UrlGuard.hasHttpHost("https:/example.com"), false)
+        assert.equal(UrlGuard.hasHttpHost("http://"), false)
+        assert.equal(UrlGuard.hasHttpHost("http:///feed"), false)
+        assert.equal(UrlGuard.hasHttpHost("file:///home/user/feed.xml"), false)
+        assert.equal(UrlGuard.hasHttpHost(""), false)
+        assert.equal(UrlGuard.hasHttpHost(" "), false)
+        assert.equal(UrlGuard.hasHttpHost(null), false)
+        assert.equal(UrlGuard.hasHttpHost(undefined), false)
     },
 
     "internalPageFileName: a plain QML name, nothing else": () => {

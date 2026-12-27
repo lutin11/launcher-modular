@@ -76,6 +76,13 @@ jobs:
       - name: JavaScript tests of the runtime helpers
         run: node tools/tests/run.mjs
 
+      # 1bis. Ce qu'un gestionnaire d'abonnement voit really: un nom que le
+      # signal ne declare pas ne leve rien, il se resout plus haut dans la
+      # chaine de portee (mesure, pas lecture). Docker seulement, aucun arbre de
+      # build, donc avant le build.
+      - name: Probe what a signal handler receives
+        run: SIGNAL_PROBE_IMAGES=${{ matrix.image }} sh tools/debug/signal-param-probe-check.sh
+
       - name: Build the app tree (the QML probe reads what this installed)
         run: CLICKABLE_FRAMEWORK=${{ matrix.framework }} clickable build --libs --app --arch amd64
 
@@ -85,6 +92,14 @@ jobs:
       # it has to follow a build of the same framework, on amd64.
       - name: Compile every QML file with the app's imports resolved
         run: QML_PROBE_IMAGE=${{ matrix.image }} sh tools/debug/qml-compile-check.sh
+
+      # 2bis. The compile probe above cannot see a broken import inside a
+      # `pragma Singleton` file (measured 27 December: the engine resolves a
+      # singleton at its first use), and RssModel.save() has no Node test
+      # because LocalStorage does not exist there. This one loads the singleton
+      # and reads what its address guard decides.
+      - name: Run the RssModel singleton and its address guard
+        run: RSS_GUARD_IMAGE=${{ matrix.image }} sh tools/debug/rss-model-guard-check.sh
 
       # 3. The C++ helper suites, against the Qt of the framework (the script
       # prints the version it ran with). clickable run expects a terminal;

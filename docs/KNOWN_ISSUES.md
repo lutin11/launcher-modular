@@ -669,7 +669,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
     disabled — acceptable for development, re-enable before publication.
 
 11. **Three functions of the local stores cannot work, and no caller shows it**:
-    `RssModel.update()` (`qml/pages/rss/RssModel.qml:99`) and `TodoModel.update()`
+    `RssModel.update()` (`qml/pages/rss/RssModel.qml:121`) and `TodoModel.update()`
     (`qml/pages/todo/TodoModel.qml:85`) build their SQL parameters from a `rss` /
     `todo` name that does not exist in their scope (each is the only occurrence of
     that name in its file, and no `id: rss` / `id: todo` exists), so a call throws
@@ -739,7 +739,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      carried that string into `qml/Jslibs/Processing/FeedItemsParser.js:6-12`,
      where the domain of an article is taken from it — so each article showed the
      domain « unknown », and a channel without a title was named « unknown ».
-     Reading the declared parameter fixes it (`qml/pages/Rss.qml:486`); the probe
+     Reading the declared parameter fixes it (`qml/pages/Rss.qml:526`); the probe
      also measured that a parameter named `id` is delivered correctly and is not
      confused with a QML object id, in Qt 5.12.8 and 5.15.13.
 
@@ -750,7 +750,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      network as well » (`:242`). The success path is then deliberately silenced
      when a cached copy already answered (`:102`), but the two error paths were
      not, so the failed network retry emitted `requestError` for the same
-     request. `qml/pages/Rss.qml:302` counts one answer per request and refuses
+     request. `qml/pages/Rss.qml:342` counts one answer per request and refuses
      any answer that arrives after its counter reaches 0 (`:458`) — so in a batch
      of several feeds, the failed retry of a feed that had a stale copy could
      close the batch and silently drop the articles of another feed. Both

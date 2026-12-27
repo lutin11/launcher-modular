@@ -151,7 +151,7 @@ choix et peuvent avancer seules.
     14 tests Node) — **un en-tete passe sans son nom de champ est jete en
     silence par le plugin**, d'ou `authLine()` et son test de non-regression.
   - [ ] 3.8.b Uniformiser le pattern LocalStorage (4 implementations :
-    `rss/RssModel.qml:6`, `todo/TodoModel.qml:6`, `notes/NotesModel.qml:9`,
+    `rss/RssModel.qml:8`, `todo/TodoModel.qml:6`, `notes/NotesModel.qml:9`,
     `music/PlaylistManager.qml:18`) dans un helper partage (ouverture,
     creation de table, modele miroir). L'API reste synchrone : l'uniformisation
     porte sur la facon de coder, pas sur le threadage. Coût : M.
@@ -319,18 +319,45 @@ choix et peuvent avancer seules.
     `AlarmModel`) qui ne sont pas des synchronisations mais dont **le code
     d'affichage est uniformise** (3.4, 3.5).
 
-- [ ] 3.9 **Refuser d'envoyer une ligne de flux sans URI utilisable** (ouvert
-  le 27 décembre, **réduit le même jour** : les lignes `Feed URL: unknown URL`
-  qu'il visait venaient d'un autre défaut, le handler qui lisait `data` — voir
-  10.3 et `docs/KNOWN_ISSUES.md` §2.21, corrigé indépendamment). L'énoncé qui
-  reste tient sur le code : `RssModel.save()` (`qml/pages/rss/RssModel.qml:81`)
-  insère sans garde et la table ne contraint pas `rss_uri` (`:16`,
-  `rss_uri TEXT`), donc une ligne vide est possible ; la boucle d'envoi de
-  `qml/pages/Rss.qml:233-263` envoie alors une requête sans URL. → garde à l'entrée
-  (`save` refuse le vide, avec un message à l'utilisateur) **et** à la boucle
-  (une ligne sans URI est sautée et comptée, pas envoyée). → vérif : test Node
-  sur la fonction de garde (`tools/tests/`), plus passage vérifié sur un profil
-  contenant volontairement une ligne vide (desktop, puis appareil).
+- [x] 3.9 **Refuser d'envoyer une ligne de flux sans URI utilisable** — **codé
+  le 27 décembre**. Ouvert puis réduit le même jour : les lignes
+  `Feed URL: unknown URL` qu'il visait venaient d'un autre défaut, le handler qui
+  lisait `data` (10.3, `docs/KNOWN_ISSUES.md` §2.21, corrigé indépendamment).
+  L'énoncé qui reste tenait sur le code : `RssModel.save()` insérait sans garde
+  et la table ne contraint pas `rss_uri` (`qml/pages/rss/RssModel.qml:18`,
+  `rss_uri TEXT`), donc une ligne vide est possible.
+  - **À l'entrée** : `save()` refuse une adresse qui ne nomme aucun hôte,
+    n'insère rien et rend `false` (`qml/pages/rss/RssModel.qml:85`) ;
+    `qml/pages/rss/Settings.qml:132` lit ce rendu et affiche
+    « That address could not be saved » au lieu de laisser l'utilisateur sans
+    réponse. La garde est posée sur `save()` seul : `update()`, l'autre écriture
+    de la colonne, meurt avant d'y parvenir et n'a aucun appelant
+    (`docs/KNOWN_ISSUES.md` §4.11) — la raison est écrite au-dessus de la
+    fonction plutôt que d'ajouter une ligne qu'aucun chemin ne court.
+  - **À la boucle** : `qml/pages/Rss.qml:249-283` juge chaque ligne **avant** de
+    toucher à l'écran, n'envoie que les adresses envoyables, et ne compte dans
+    `pendingFeeds` que les requêtes parties — une ligne sautée ne retient donc
+    plus le lot jusqu'au watchdog. Les lignes sautées sont comptées à
+    `failedFeeds`, donc rendues par le message qui existe déjà
+    (« %1 feed(s) could not be loaded ») : pas de nouvelle chaîne à traduire.
+    Si aucune ligne n'est envoyable, la page ne vide pas sa liste d'articles et
+    rend `false`, ce qui ferme le lot en échec (`fetchFeeds`, `:321-324`).
+  - **Le prédicat** est une fonction pure de plus dans le garde qui existe déjà,
+    `UrlGuard.hasHttpHost` (`qml/helpers/UrlGuard.js`), avec `hostOf` extrait
+    pour que la règle du réseau local et celle-ci lisent l'autorité au même
+    endroit — deux jugements séparés finissent par diverger. `isHttpUrl` seul ne
+    suffisait pas : il juge le schéma, donc `https://` passe et ne répond jamais.
+  - **Vérifié** : `node tools/tests/urlguard.test.mjs` (15 cas, dont `hostOf` et
+    `hasHttpHost`), montré en échec avant l'implémentation ; dispositif nouveau
+    `tools/debug/rss-model-guard-check.sh`, qui charge le singleton `RssModel` et
+    vérifie les quatre refus, l'absence d'écriture en base et l'insertion d'une
+    adresse valide — vert dans les deux images (Qt 5.12.8 et 5.15.13), et montré
+    capable de tomber sur deux copies (import absent, garde neutralisée) ;
+    `qml-compile-check.sh` sur les trois fichiers touchés dans les deux images.
+  - **Reste à voir sur un profil réel** (desktop puis appareil) : une ligne vide
+    ajoutée à dessein dans la liste des flux — la page doit l'ignorer, afficher
+    « 1 feed(s) could not be loaded » et continuer à charger les autres flux.
+    C'est l'observation qui manque, la sonde ne couvrant pas la boucle d'envoi.
 
 ## 4. Fluidité
 
@@ -489,7 +516,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
 ## 6. Navigation et UX
 
 - [ ] 6.1 **Un seul chemin vers les réglages d'une page** : faire passer
-  `Pagemanagement.qml:568`, `PagesSetup.qml:265` et `Rss.qml:399` par
+  `Pagemanagement.qml:568`, `PagesSetup.qml:265` et `Rss.qml:439` par
   `openPageSettings()` / `openCurrentPageSettings()` (`Main.qml:487`,
   `:531`), qui vérifient `pageHasSettings()` et injectent
   `pageIndex/pageName/pageUid`. → vérif : une page sans `Settings.qml` ne
@@ -504,7 +531,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
 - [ ] 6.3 Bouton « Reload » désactivé et grisé pendant un fetch sur TvGuide
   et TvHeadend, sur le modèle exact de `Rss.qml:25-27`.
 - [ ] 6.4 Harmoniser l'indicateur d'activité sur `ActivityIndicator`
-  (remplacer la `ProgressBar` de `QtQuick.Controls` de `Rss.qml:343-366`)
+  (remplacer la `ProgressBar` de `QtQuick.Controls` de `Rss.qml:383-406`)
   et la couleur d'erreur d'agenda (`#ED3146` → `#E95420`,
   `NextcloudCalendar.qml:753`).
 - [ ] 6.5 Migrer les 5 pages de réglages restantes vers le cadre partagé
@@ -760,7 +787,7 @@ lancé par la CI.
     `Item.data` héritée, donc sans clé `url` — la ligne sortait pour **chaque**
     flux, et avec elle le domaine de chaque article, que le parseur dérive de
     cette valeur (`qml/Jslibs/Processing/FeedItemsParser.js:6-12`). Corrigé en
-    lisant le paramètre déclaré (`qml/pages/Rss.qml:486`), consigne écrite dans
+    lisant le paramètre déclaré (`qml/pages/Rss.qml:526`), consigne écrite dans
     `AGENTS.md`, défaut consigné à `docs/KNOWN_ISSUES.md` §2.21. La ligne vide en
     base reste possible et reste à garder : tâche 3.9, réduite à cet énoncé.
   - Passe périodique vue sous clé `tvheadend:` **sans uid** — **expliquée**. La

@@ -86,11 +86,11 @@ viendront du lot 2 (mesures).
 | En-tête d'authentification Basic reconstruit | `NextcloudCalendarModel.qml:187`, `NextcloudFolders.qml:406` et `:535`, `NextcloudNotes.qml:190`, `Kodi.qml:200`, `kodi/Settings.qml:239`, `kodi/TvGrid.qml:70`, `TvHeadend.qml:88`, `tvheadend/Settings.qml:103`, `nextcloudfolders/Settings.qml:109` | 10 |
 | Construction d'URL WebDAV (`davUrl`) | `NextcloudFolders.qml:323`, `NextcloudNotes.qml:181`, `nextcloudfolders/Settings.qml:95` | 3 |
 | Parsing de réponse PROPFIND | `NextcloudFolders.qml:358-391` (regex/split), `NextcloudNotes.qml` (~281) | 2 |
-| Pattern LocalStorage (open + init + modèle miroir) | `rss/RssModel.qml:6`, `todo/TodoModel.qml:6`, `notes/NotesModel.qml:9`, `music/PlaylistManager.qml:18` | 4, toutes synchrones |
+| Pattern LocalStorage (open + init + modèle miroir) | `rss/RssModel.qml:8`, `todo/TodoModel.qml:6`, `notes/NotesModel.qml:9`, `music/PlaylistManager.qml:18` | 4, toutes synchrones |
 | Instantanés JSON maison dans les réglages | `NextcloudCalendarModel.qml:101-143`, `NextcloudFolders.qml:300-313` | 2 |
 | Triplet « FolderListModel + copie + debounce 200 ms » | `Folders.qml:58/140/241`, `Music.qml:158/165/191`, `Videos.qml:44/51/77` | 3 copies quasi identiques |
-| Composant d'état vide partagé existant (`EmptyStateMessage`) utilisé / état maison | utilisé dans 8 pages ; états maison dans `Rss.qml:353-380` et `NextcloudFolders.qml:795-800` | 8 / 2 |
-| Indicateur de chargement | `ActivityIndicator` dans 6 endroits, `ProgressBar` indéterminée dans `Rss.qml:343-366` | 2 styles |
+| Composant d'état vide partagé existant (`EmptyStateMessage`) utilisé / état maison | utilisé dans 8 pages ; états maison dans `Rss.qml:393-420` et `NextcloudFolders.qml:795-800` | 8 / 2 |
+| Indicateur de chargement | `ActivityIndicator` dans 6 endroits, `ProgressBar` indéterminée dans `Rss.qml:383-406` | 2 styles |
 | Minuteurs | 30 `Timer {}` dans le dépôt, dont permanents : horloge globale (`Main.qml:1043`), pompe du moteur (`DataSync.qml:365`), deux minuteurs « maintenant » du guide TV (`TvGuide.qml:760`, `TvHeadend.qml:526`) **sans condition de visibilité**, aperçu des réglages d'horloge (`qml/pages/clock/Settings.qml:87`) | 30 / 4 |
 | Souscrits au moteur / chargeurs hors moteur | 7 clés (`NextcloudCalendar`, `Event`, `Rss`, `Weather`, `NextcloudFolders`, `TvGuide`, `TvHeadend`) contre Kodi et sa grille TV, notes Nextcloud, inventaire applicatif, contacts, historique, alarmes, fichiers, modèles locaux | 7 / 8 familles |
 
@@ -131,7 +131,7 @@ page, flèches clavier. **Rien à signaler.**
 | 3 | Modale « Gérer les pages » | `PagesModal.qml:454-465` → `openPageSettings()` `Main.qml:487` | oui |
 | 4 | Tiroir du bas → Gérer les pages → carte | `Pagemanagement.qml:568` | **non** : pousse `Settings.qml` construit à la volée, sans `pageHasSettings()` ; une page sans fichier de réglages pousse une page en erreur de compilation |
 | 5 | Fin de visite guidée | `PagesSetup.qml:265` | **non** : push direct |
-| 6 | Bouton « Add a feed » de l'état vide Flux | `Rss.qml:399` | **non** : ne passe pas `pageIndex/pageName/pageUid`, contrat de page de réglages violé (sans effet aujourd'hui, effet dès qu'une page s'y fierait) |
+| 6 | Bouton « Add a feed » de l'état vide Flux | `Rss.qml:439` | **non** : ne passe pas `pageIndex/pageName/pageUid`, contrat de page de réglages violé (sans effet aujourd'hui, effet dès qu'une page s'y fierait) |
 
 Le point d'entrée canonique existe donc déjà (`openPageSettings()`,
 `pageHasSettings()`) : c'est une question de **recasage**, pas de création.
@@ -141,11 +141,11 @@ Le point d'entrée canonique existe donc déjà (`openPageSettings()`,
 | Constat | Où | Impact |
 |---|---|---|
 | État vide : le composant partagé `EmptyStateMessage` existe et sert dans 8 pages, mais Picture, Notes, TvGuide font leur `Label` maison, et NextcloudFolders fait **les deux** (`:661` et `:795-800`) | voir colonne gauche | moyen |
-| Aucun état vide n'a de bouton d'action, sauf Flux (`Rss.qml:376-400`) et Kodi (`Kodi.qml:413-426`, hors motif, couleur codée en dur) | idem | moyen |
-| Indicateur d'activité : `ActivityIndicator` Lomiri dans 6 endroits, `ProgressBar` de `QtQuick.Controls` dans `Rss.qml:343-366` | idem | faible |
+| Aucun état vide n'a de bouton d'action, sauf Flux (`Rss.qml:416-440`) et Kodi (`Kodi.qml:413-426`, hors motif, couleur codée en dur) | idem | moyen |
+| Indicateur d'activité : `ActivityIndicator` Lomiri dans 6 endroits, `ProgressBar` de `QtQuick.Controls` dans `Rss.qml:383-406` | idem | faible |
 | Couleur d'erreur incohérente : `#ED3146` en agenda contre `#E95420` partout ailleurs | `NextcloudCalendar.qml:753` | faible |
 | Bouton « Reload » absent d'état désactivé pendant un fetch sur TvGuide/TvHeadend (double demande possible),alors que Flux et Notes le font | `TvGuide.qml:34-37`, `TvHeadend.qml:30-33` | moyen |
-| Tirage-pour-rafraîchir sur 3 pages seulement (accueil, Flux, Notes) ; les pages synchronisées n'ont que le bouton | `Home.qml:385`, `Rss.qml:403`, `Notes.qml:274` | moyen, **à valider sur l'appareil** avant (priorité de gestes, `KNOWN_ISSUES.md` §2.11) |
+| Tirage-pour-rafraîchir sur 3 pages seulement (accueil, Flux, Notes) ; les pages synchronisées n'ont que le bouton | `Home.qml:385`, `Rss.qml:443`, `Notes.qml:274` | moyen, **à valider sur l'appareil** avant (priorité de gestes, `KNOWN_ISSUES.md` §2.11) |
 | 5 pages de réglages hors du cadre partagé (`SettingsPage`/`SettingsSection`/`SettingsCard`) : calendar, clock, notes, nextcloudcalendar, nextcloudfolders | `calendar/Settings.qml:11-24` | moyen |
 | Encre codée en dur, dont le blanc : **207 occurrences** de `#ffffff`/`#FFFFFF` dans `qml/` (mesuré par grep le 27 décembre) — le mode clair est illisible par là | pages entières | **fort**, coût élevé mais mécanique |
 | Accessibilité : en-tête, modale et réglages migrés sont équipés ; **les pages elles-mêmes quasi pas** (TvGuide 0, Music 0, Videos 0, Folders 0, Rss 0 occurrence de `Accessible.*`) | idem | moyen |
@@ -229,7 +229,7 @@ la documentation.
 | 2 | les 4 **blobs JSON** logés dans la voie 1 | `nextcloudAccountsJson` (`:964`), `nextcloudCalendarCacheJson` (`:967`), `nextcloudFoldersCacheJson` (`:973`), `pageConfigsJson` (`:979`) | même fichier que les préférences | même tableau |
 | 3 | 3 listes `var` | `page` (`:928`), `customIcon` (`:929`), `favoriteApps` (`:930`) — sauvegardées en `Component.onDestruction` | même fichier | `Main.qml:928-930`, `:1225-1235` |
 | 4 | `SecureStore` (plugin C++) | chiffrement **AES‑256‑GCM** des secrets avant qu'ils atteignent la voie 1 ; clé dans un fichier `0600` du répertoire de configuration | même fichier (valeur chiffrée) + fichier de clé | `plugins/SecureStore/securestore.h`, `Main.qml:140-252` |
-| 5 | LocalStorage (SQLite) | **4 bases** : flux et articles RSS, tâches, notes, playlists | `Databases/` sous la donnée de l'app | `rss/RssModel.qml:6`, `todo/TodoModel.qml:6`, `notes/NotesModel.qml:9`, `music/PlaylistManager.qml:18` |
+| 5 | LocalStorage (SQLite) | **4 bases** : flux et articles RSS, tâches, notes, playlists | `Databases/` sous la donnée de l'app | `rss/RssModel.qml:8`, `todo/TodoModel.qml:6`, `notes/NotesModel.qml:9`, `music/PlaylistManager.qml:18` |
 | 6 | U1db | cache HTTP (`cached-requests-db`), instance unique | racine de la donnée de l'app | `CachedHttpRequest.qml:88-90` |
 | 7 | Fichiers | caches musique et images, octets téléchargés | `~/.cache/launchermodular.lut11/` | `MusicPlayer.qml:42`, `NextcloudFolders.qml:70` |
 | 8 | Dans le **code** | notes de version (`qml/ChangeLogs.qml`, texte via `i18n.tr`, `.po` gérés par Weblate), catalogue des pages et de leurs capacités, valeurs par défaut | paquet | `qml/ChangeLogs.qml`, `qml/helpers/PageRequirements.js` |
@@ -484,7 +484,7 @@ elles, déplacer les six propriétés de la classe C reste une hypothèse de gai
 | `nextcloudAccountsJson` (`:962`) | string | Main.qml:290 (1) | `setNextcloudAccountsJson` (chiffre avant d'écrire) | C | liste JSON, une entrée par compte (valeur chiffrée) | configuration (secret chiffré) |
 | `nextcloudCalendarCacheJson` (`:965`) | string | pages/NextcloudCalendar.qml:256 (1) | à chaque réponse du serveur d'agenda | C | liste JSON de **tous** les événements lus, descriptions comprises ; **aucune borne** | **donnée** (cache) |
 | `nextcloudFoldersCacheJson` (`:971`) | string | pages/NextcloudFolders.qml:304; pages/NextcloudFolders.qml:309 (2) | à chaque `persistCache`, après une réponse du serveur | C | liste JSON plafonnée à 400 entrées | **donnée** (cache) |
-| `rssFeedChanged` (`:974`) | bool | pages/Rss.qml:149; pages/rss/Settings.qml:130 +1 (3) | ajout ou suppression d'un flux (trois écritures pour une opération) | C | scalaire | configuration |
+| `rssFeedChanged` (`:974`) | bool | pages/Rss.qml:149; pages/rss/Settings.qml:135 +1 (3) | ajout ou suppression d'un flux (trois écritures pour une opération) | C | scalaire | configuration |
 | `pageConfigsJson` (`:977`) | string | Main.qml:270; Main.qml:311 (2) | à chaque enregistrement des réglages d'une page (sept fichiers appellent `setPageConfig`) | C | objet JSON, une entrée par uid de page ; **jamais purgée** à la suppression d'une page | **donnée** (réglages par page) |
 | `nextcloudCalendarName` (`:978`) | string | — | jamais | — | scalaire | **morte** : ni lue ni écrite |
 | `launcher_markdown_help` (`:981`) | bool | pages/Notes.qml:179; pages/Notes.qml:190 (2) | fermeture de l'aide Markdown de la page Notes | B | scalaire | configuration |
@@ -938,6 +938,7 @@ toujours X » doit d'abord vérifier que le destinataire lit X.
 | `docs/QT6.md:42-44` : l'ombrage `QtQuick.Controls` touche `Main.qml` | **29 fichiers** mixtes non aliasés | corrigé |
 | `docs/QT6.md:36` : `QtGraphicalEffects` dans « 25 QML files » | **27** fichiers | corrigé |
 | `docs/QT6.md` : « 5 fichiers » pour `XmlListModel` | **7** imports | corrigé |
+| `AGENTS.md` : `qml-compile-check.sh` est « le seul dispositif qui voie un module QML manquant avant l'appareil » | **ne voit pas un import cassé dans un `pragma Singleton`** : la copie de `RssModel.qml` dont l'import pointe vers un fichier inexistant laisse `pages/rss/Settings.qml`, qui l'utilise, compiler sans une ligne d'erreur (mesuré 27 décembre) | limité par écrit ; `tools/debug/rss-model-guard-check.sh` couvre cette classe |
 | `AGENTS.md` (version antérieure) : « 11 plugins C++ » | **10** plugins (`plugins/CMakeLists.txt` : 10 × `add_subdirectory`) | précision ajoutée |
 | `AGENTS.md` : « le projet n'a aucun test automatisé » | **six** dispositifs existants (§9.3), dont aucun lancé par la CI (le job `verify` est écrit, jamais exécuté) | corrigé (tâche 1.5) puis complété le 27 décembre |
 

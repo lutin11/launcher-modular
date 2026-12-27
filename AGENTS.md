@@ -109,7 +109,11 @@ Main repository: `github.com/lutin11/launcher-modular` (fork of
 7. **QML imports**: they are resolved at runtime and CI does not check them.
    Do not add an import (`QtOrganizer`, `QtContacts`, `Lomiri.History`,
    `QtGraphicalEffects`…) without verifying its availability on the target
-   framework, and report any legacy import you encounter.
+   framework, and report any legacy import you encounter. A `pragma Singleton`
+   file is a special case: its own imports are resolved at its **first use**, so
+   neither its dependent components nor the compile probe report a missing file
+   (measured 2026-12-27); probing one needs a directory module with a `qmldir`,
+   since `QQmlComponent` refuses a singleton file.
 8. **Versions**: `manifest.json.in`, `appVersion` in `Main.qml`, and
    `ChangeLogs.qml` must be modified together, only for a requested release.
 9. **Translations**: use `i18n.tr(...)`. Do not edit `.po` files by hand
@@ -289,16 +293,20 @@ images; nothing else is required on the host).
   CI proves neither correct behavior nor the presence of QML modules at runtime.
   Always distinguish "compiles", "tested by `tests/run.sh`", "tested on
   desktop", and "tested on device".
-- **Eight more verification devices exist and must be used too:**
+- **Nine more verification devices exist and must be used too:**
   - `tools/tests/run.mjs` runs the pure-JavaScript tests of the QML the app
     loads at runtime (`node tools/tests/run.mjs`, e.g. `CalDav.js`,
     `Duration.js`); it needs Node, not Docker, and CI does not run it either.
   - `tools/debug/qml-compile-check.sh` compiles the QML files of the build
     tree inside the Clickable image, **with the app imports resolved** — the
-    only device that catches a missing QML module before a device. It needs a
-    build tree (`clickable build` once) and runs per batch. Run it once per
-    maintained target (`QML_PROBE_IMAGE`), with a build tree of the same
-    framework.
+    device that catches a missing QML module before a device, **for the files it
+    loads itself**. Its limit was measured on 2026-12-27: a `pragma Singleton`
+    file whose own import points at a missing file leaves every component that
+    uses that singleton compiling green, because the engine resolves a singleton
+    at its first use, not when a dependent component compiles. For that class,
+    `tools/debug/rss-model-guard-check.sh`. It needs a build tree (`clickable
+    build` once) and runs per batch. Run it once per maintained target
+    (`QML_PROBE_IMAGE`), with a build tree of the same framework.
   - `tools/debug/connections-syntax-check.sh` (`sh tools/debug/...`) refuses a
     `Connections` handler written `function onX()`: that form is Qt 5.15+ and
     **connects to nothing under Qt 5.12 without printing anything** (measured
@@ -350,6 +358,21 @@ images; nothing else is required on the host).
     Needs Docker, no build tree, no network; a silent image proves nothing, so the
     script exits 1 when an image sends no report or a declared name returns
     nothing.
+  - `tools/debug/rss-model-guard-check.sh` runs the `RssModel` singleton and
+    what its address guard decides (empty row, spaces, `file:`, `https://`), plus
+    the insertion of a valid address. It exists because a `pragma Singleton` is
+    invisible to the compile probe above, and because `save()` cannot be tested
+    in the Node harness (LocalStorage). It loads the singleton through a
+    directory module with a `qmldir`: `QQmlComponent` refuses a singleton file
+    ("pragma Singleton files cannot be used by QQmlComponent", measured). One
+    target is the built file as shipped, the other the same file with `DEBUG_MODE`
+    replaced by `false` — a context property recorded by C++ (`debugflags.cpp:33`)
+    that `qmlscene` does not provide, so without the mutant the insertion path
+    cannot be reached. Needs Docker and a build tree, no network; it exits 1 on no
+    report, on a refused address turning true, on a row written despite the guard,
+    and on any call raising. Shown able to fail on 2026-12-27 with two copies: a
+    missing `UrlGuard.js` (no report at all) and a neutralised guard (four
+    addresses accepted, four rows written).
   - The `verify` job of `.github/workflows/main.yml` is written to run the
     guard, the JavaScript tests, the QML probe and the QtTest suites on both
     frameworks, but **it has never run on GitHub Actions**: until it is green,

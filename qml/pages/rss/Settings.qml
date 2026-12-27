@@ -124,10 +124,19 @@ SettingsPage {
                         if (DEBUG_MODE)
                             console.log("URL " + rssField.urlToSave + " is a valid RSS feed")
 
-                        RssModel.save(rssField.urlToSave)
-                        rssField.text = ""
-                        errorLine.text = ""
-                        launchermodular.settings.rssFeedChanged = true
+                        // The guard of RssModel.save is the last one on this
+                        // path (the reachability test above already refused a
+                        // malformed address), so reaching the refusal line
+                        // means the two checks disagree: the user is told, and
+                        // the field keeps what was typed.
+                        if (RssModel.save(rssField.urlToSave)) {
+                            rssField.text = ""
+                            errorLine.text = ""
+                            launchermodular.settings.rssFeedChanged = true
+                        } else {
+                            errorLine.text =
+                                    i18n.tr("That address could not be saved")
+                        }
                     } else if (reachable) {
                         if (DEBUG_MODE)
                             console.log("URL is reachable but not a valid RSS feed")

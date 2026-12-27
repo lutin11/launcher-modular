@@ -108,6 +108,13 @@ Nouveau facteur commun `qml/helpers/UrlGuard.js` :
   entre ses crochets (`docs/KNOWN_ISSUES.md` §4.14, corrigé le 27 décembre). La
   règle est tenue par `tools/tests/urlguard.test.mjs`, **montrée en échec sur le
   code d'avant**.
+- `hostOf()` / `hasHttpHost()` (ajoutés le 27 décembre) ne sont **pas** une
+  frontière de sécurité : ils disent si une adresse nomme un hôte, pour que la
+  boucle d'envoi des flux (`qml/pages/Rss.qml`) n'envoie pas une requête qui ne
+  répondra jamais et que `RssModel.save()` n'enregistre pas une ligne vide. La
+  frontière reste `isHttpUrl()` / `isStreamUrl()` devant `Qt.openUrlExternally`.
+  `hostOf` est partagé avec `isLocalHostUrl()` pour que les deux règles coupent
+  l'autorité au même endroit.
 - Résiduel faible assumé : appels `Qt.openUrlExternally` sur des données
   purement locales (notes, images, widgets contacts/historique), déjà
   créées par l'utilisateur lui-même.

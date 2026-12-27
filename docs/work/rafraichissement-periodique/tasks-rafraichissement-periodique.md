@@ -482,7 +482,7 @@ qu'il faut retenir, pas seulement le résultat.
 1. **« Le profil de l'appareil ne contient aucun flux. »** Faux. Les flux ne
    sont pas dans `~/.config/launchermodular.lut11/launchermodular.lut11.conf`
    mais dans une base **QtQuick.LocalStorage**
-   (`qml/pages/rss/RssModel.qml:6`, `openDatabaseSync("rsss-scope", …)`),
+   (`qml/pages/rss/RssModel.qml:8`, `openDatabaseSync("rsss-scope", …)`),
    donc dans `~/.local/share/launchermodular.lut11/Databases/<hash>.sqlite`.
    Mesuré : `sqlite3 <hash>.sqlite 'SELECT count(*) FROM rss'` → **2 flux**.
    La commande que j'avais lancée (`grep rss_uri` sur le `.conf`) ne pouvait

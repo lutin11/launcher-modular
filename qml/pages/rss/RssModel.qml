@@ -2,6 +2,8 @@ pragma Singleton
 import QtQuick 2.12
 import QtQuick.LocalStorage 2.0
 
+import "../../helpers/UrlGuard.js" as UrlGuard
+
 QtObject {
     property var db: LocalStorage.openDatabaseSync("rsss-scope", "1.0", "Rsss", 1000000)
     property ListModel itemModel : ListModel {id: rssModel}
@@ -73,8 +75,23 @@ QtObject {
     }
 
 
+    // The live writer of rss_uri refuses an address that names no host (3.9).
+    // The column is TEXT with no constraint (dbInit above) and older builds
+    // wrote what the field held, so a row can already be empty in a profile
+    // this build reads; what is guarded here is that a new one is never added.
+    // An empty row costs more than a refusal: the page counts every row of
+    // this model as a request it expects an answer for
+    // (qml/pages/Rss.qml, updateFeed).
     function save(rss_uri_)
     {
+        if (!UrlGuard.hasHttpHost(rss_uri_)) {
+            // Not DEBUG-gated: a caller that reaches this line skipped the
+            // check the settings page does, which is worth seeing in a log.
+            console.log("RssModel: refused a feed without a host:",
+                        JSON.stringify(rss_uri_))
+            return false
+        }
+
         if (DEBUG_MODE) console.log("will save:" + JSON.stringify(rss_uri_))
         var rowid = 0;
         db.transaction(function (tx) {
@@ -94,8 +111,13 @@ QtObject {
         }
 
         itemModel.insert(0, rss)
+        return true
     }
 
+    // Deliberately without the guard above: this function throws before it
+    // could ever reach one (docs/KNOWN_ISSUES.md §4.11 — its SQL parameters
+    // are built from a `rss` name that does not exist in this scope), and no
+    // caller exists. Guarding it would add a line no path runs.
     function update(index, rss_uri_)
     {
         var data = itemModel.get(index)

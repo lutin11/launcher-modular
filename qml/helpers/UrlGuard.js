@@ -50,11 +50,36 @@ function isStreamUrl(url) {
 // user typed either way. So a wrong true costs a missing warning, and a wrong
 // false costs a warning the user can read past.
 function isLocalHostUrl(url) {
-    if (!hasAllowedScheme(url, ["http", "https"]))
+    var host = hostOf(url)
+    if (host.length === 0)
         return false
-    var rest = String(url).trim().replace(/^[A-Za-z][A-Za-z0-9+.\-]*:\/\//, "")
-    var authority = rest.split("/")[0].split("@").pop()
-    var host = authority
+    if (host === "localhost" || host.endsWith(".local"))
+        return true
+    return host === "::1" || isPrivateIpAddress(host)
+}
+
+// Host of a web URL, lowercased and stripped of its credentials, its port and
+// the brackets of an IPv6 literal; empty when the URL is not a web URL or has
+// no authority at all ("http://", "https:/example.com", "file:///x").
+//
+// This is read by two rules that must agree on where the authority starts and
+// ends: the local-network rule above, and "can this address be sent at all"
+// (hasHttpHost, used by the feed batch in qml/pages/Rss.qml). Written twice,
+// the two would drift, and the drift would show up as a feed the page either
+// refuses to fetch or fetches with an address nothing answers.
+function hostOf(url) {
+    if (!hasAllowedScheme(url, ["http", "https"]))
+        return ""
+
+    var text = String(url).trim()
+    var rest = text.replace(/^[A-Za-z][A-Za-z0-9+.\-]*:\/\//, "")
+    if (rest === text)
+        // No "//" after the scheme, so no authority: "https:/example.com" is a
+        // web scheme (isHttpUrl is true, and openUrlExternally may try it) but
+        // it names no host, so a request cannot be aimed at it.
+        return ""
+
+    var host = rest.split("/")[0].split("@").pop()
     if (host.charAt(0) === "[") {
         // An IPv6 literal keeps its brackets and its colons ([::1]:8080), so
         // the port cannot be cut with split(":") here: doing so used to leave
@@ -66,12 +91,16 @@ function isLocalHostUrl(url) {
     } else {
         host = host.split(":")[0]
     }
-    host = host.toLowerCase()
-    if (host.length === 0)
-        return false
-    if (host === "localhost" || host.endsWith(".local"))
-        return true
-    return host === "::1" || isPrivateIpAddress(host)
+    return host.toLowerCase()
+}
+
+// Whether an address names a host a request could reach. isHttpUrl is not
+// enough here: it judges the scheme and nothing else, which is exactly what
+// Qt.openUrlExternally needs, but "https://" alone passes it and answers
+// nothing — and a row counted into a batch that never answers is what holds
+// the batch open (qml/pages/Rss.qml).
+function hasHttpHost(url) {
+    return hostOf(url).length > 0
 }
 
 // The dotted-quad private ranges, judged on the parsed octets and not on a

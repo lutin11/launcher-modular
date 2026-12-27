@@ -37,7 +37,7 @@ Faits structurants :
    la réponse stockée est servie **sans aller sur le réseau**
    (`CachedHttpRequest.qml:20-44`, `:114-138`), auto-nettoyage à 1,25 × la
    fenêtre, repli sur la copie périmée hors ligne (`onlyReturnFreshCache`).
-   **Utilisé par une seule page : les flux d'actualités** (`Rss.qml:237`). Le
+   **Utilisé par une seule page : les flux d'actualités** (`Rss.qml:277`). Le
    commentaire de `Rss.qml:150-154` est donc exact.
 4. **Piège d'abonnement** : les pages et les widgets sont détruits quand ils
    sortent du pager ou de l'écran. Un ordonnanceur nourri uniquement par des
