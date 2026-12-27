@@ -205,6 +205,23 @@ choix et peuvent avancer seules.
     une copie (`Home.qml:1057-1072` et `:340-367`, scan C++
     `apphandler.cpp:82-85`), comme l'agenda et les dossiers. Bénéfice :
     accueil utilisable sans balayage a chaque creation de page. Coût : M.
+    **Cartographie faite le 27 decembre (lecture seule, lignes verifiees) ;
+    bloquee sur quatre decisions et deux mesures, pas sur la comprehension.** Les
+    decisions sont ecrites avec leur recommandation au §13.4 du design :
+    destination de la copie (D1 la veut hors du profil, les deux modeles cites y
+    derogent), contenu et borne de la copie, ce qui declenche le rafraichissement
+    d'une source **locale** (recommandation : exception d'uniformisation ecrite —
+    la periode globale ne doit pas balayer le disque), et la cle, avec la question
+    deja signalee de l'uid vide (`DataSync.qml:49-51` fabrique `tvheadend:` alors
+    que le commentaire `:78-79` dit le contraire). Les deux mesures sont
+    appareil : nombre de `.desktop` vus sur l'appareil de reference, et `VmRSS` du
+    lot 2 (§7.1). Sans elles, ni le benefice ni la borne ne sont chiffres.
+    Ce que la cartographie a etabli sans decision attendre est au meme §13.4
+    (un seul balayage a la construction, aucun cache cote C++, cinq emissions a la
+    creation de la grille, rien au changement de page, aucun role du cache u1db).
+    Un defaut adjacent signale au passage : `AppHandler` declare `hideFav()` sans
+    la definir — symbole non defini dans le module livre,
+    `docs/KNOWN_ISSUES.md` §4.15.
   - [ ] 3.8.d Aligner la **politique d'echeance** du cache XMLTV sur celle du
     moteur (`xmltvhelper.cpp`, cache fichier propre), sans remonter les corps
     de guides geants dans le cache HTTP u1db (double stockage). Coût : M.

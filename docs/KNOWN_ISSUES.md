@@ -760,6 +760,23 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      device, one with a stored copy, network cut, and the other feed's articles
      still arriving.
 
+15. **`AppHandler` declares `hideFav()` and never defines it: the symbol is
+     undefined in the shipped plugin** (measured 27 December, reported, not
+     fixed): `plugins/AppHandler/apphandler.h:38` declares
+     `Q_INVOKABLE void hideFav();` and the name occurs nowhere else in the
+     repository — no definition in `apphandler.cpp`, no QML caller. The build is
+     green because a QML plugin is a shared object and a shared object tolerates
+     an undefined function symbol: `nm -D --undefined-only` on the built
+     `libAppHandler.so` prints `U _ZN10AppHandler7hideFavEv`. So the defect is
+     invisible until someone writes `AppHandler.hideFav()` in QML, which is what
+     a `Q_INVOKABLE` invites. **What is verified**: the declaration, the absence
+     of a definition and of any caller, and the undefined symbol in the built
+     module. **What is not verified**: what the dynamic loader does at that call
+     — a symbol lookup failure was not provoked on purpose, and an app crash is
+     not something to measure here. → delete the declaration (or define it), with
+     the maintainer: nothing reads a hidden-favourites feature, so a definition
+     would be inventing behaviour.
+
 ## 5. Prioritized backlog
 
 | # | Action | Severity | Cost |
@@ -785,3 +802,4 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 | 19 | Judge the local-network rule on addresses and not on name prefixes (`UrlGuard.isLocalHostUrl`, see §4.14) — **fixed 2026-12-27**, tested by `tools/tests/urlguard.test.mjs` | Low | Very low |
 | 20 | Feed handler read an undeclared name: every feed reported « unknown URL » and every article the domain « unknown » (see §2.21) — **fixed 2026-12-27**, probed in both images | Medium | Very low |
 | 21 | A `send()` that served a stale copy and then failed on the network answered twice and could drop another feed's batch (see §2.22) — **fixed 2026-12-27**, one device run left on a phone | Medium | Low |
+| 22 | `AppHandler` declares `hideFav()` with no definition; the symbol is undefined in the shipped plugin, so a first QML call is a runtime lookup failure (see §4.15) | Low | Very low |

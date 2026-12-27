@@ -1235,3 +1235,66 @@ not be saved » n'est dans aucun `.po` avant la prochaine passe d'extraction.
 Le `verify` de `.github/workflows/main.yml` reçoit les deux dispositifs nouveaux
 (sonde de signal, garde `RssModel`) avec la limite de la sonde de compilation
 écrite à côté — le job n'a toujours jamais tourné sur GitHub Actions.
+
+### Inventaire applicatif : cartographie, quatre decisions, et trois lignes de
+### documentation qui disaient faux
+
+La tâche 3.8.c (inventaire piloté par le moteur + copie persistée) a été cartographiée
+en lecture seule, puis les affirmations vérifiables ont été revérifiées à la main.
+Trois choses en sortent.
+
+**1. Quatre décisions, écrites avec leur recommandation (§13.4).** Destination de
+la copie, contenu et borne, déclenchement d'une source locale, et la clé. La plus
+substantielle est la troisième : la consigne « uniformiser par défaut » dirait
+« enregistrer l'inventaire sur la période globale », mais un balayage de disque
+récurrent toutes les N minutes est un coût sans donnée nouvelle — l'invalidation
+d'une source locale est événementielle (installation, désinstallation, tire-vers).
+C'est donc une exception d'uniformisation, et la règle du projet veut qu'elle
+soit écrite avec la condition qui la lève, pas seulement décidée. La deuxième est
+un piège de cohérence : les deux modèles cités en exemple (agenda, dossiers)
+derogent à D1 en écrivant leur copie dans `Qt.labs.settings`; les imiter ferait
+entrer 3.8.c comme dette, à corriger par 5bis.3.
+
+**2. Deux mesures manquent et elles sont appareil** : le nombre de `.desktop` vus
+sur l'appareil de référence et le `VmRSS` du lot 2. Sans eux, la borne de la copie
+et le bénéfice attendu restent des estimations — §4.2 du design le dit déjà
+(« constaté, non mesuré ») et je ne l'ai pas chiffré davantage.
+
+**3. Trois lignes de documentation disaient faux, corrigées.** `ARCHITECTURE.md`
+plaçait `subscriber()` à `DataSync.qml:340` (cette ligne est un `return` dans
+`start()` ; la fonction est à 367) et listait `FavoriteApp` comme utilisateur
+d'`AppHandler` alors que ce fichier n'en a **que l'import** (comptage : 0 usage) —
+tandis que `components/Tutorial.qml` l'utilise et n'y figurait pas. Le design §4.1
+décrivait encore les minuteurs « maintenant » des guides TV « sans condition de
+visibilité » : le code porte `running: tvGuide.visible` (`:805`) et
+`running: tvheadend.visible` (`:556`) depuis la correction, et §8.1 citait les
+quatre blobs JSON du profil à `:964/:967/:973/:979` alors qu'ils sont à
+`:962/:965/:971/:977`.
+
+Ces quatre erreurs passaient `doc-line-check.sh` : toutes désignent des lignes
+qui existent. C'est la deuxième fois en deux jours que la borne est atteinte par
+un chemin différent (hier une citation fausse déjà dans la base, aujourd'hui des
+citations justes devenues fausses sur des fichiers que le lot ne touchait pas,
+donc que `doc-line-drift.py` ne regarde pas). Ce que ça vaut comme méthode : la
+revue de sens reste le seul contrôle qui voie ces erreurs-là, et elle se fait
+quand on relit la documentation contre le code, pas quand on lance un outil.
+
+**4. Défaut adjacent signalé, pas réparé** : `plugins/AppHandler/apphandler.h:38`
+déclare `Q_INVOKABLE void hideFav();` sans définition nulle part. Le build est
+vert parce qu'un module QML est un objet partagé et tolère un symbole de fonction
+non défini — mesuré : `nm -D --undefined-only` sur le `libAppHandler.so` construit
+rend `U _ZN10AppHandler7hideFavEv`. Consigned `docs/KNOWN_ISSUES.md` §4.15, avec la
+frontière de la preuve écrite : ce qui est vérifié (déclaration, absence de
+définition et d'appelant, symbole non défini dans le module) et ce qui ne l'est
+pas (ce que fait le chargeur au moment de l'appel — une erreur de recherche de
+symbole n'a pas été provoquée volontairement).
+
+Vérifié : `nm -D` sur le module construit (aarch64) ; comptage des usages
+d'`AppHandler` par fichier ; emplacements relus (`DataSync.qml:367`,
+`TvGuide.qml:805`, `TvHeadend.qml:556`, `Main.qml:962/965/971/977`,
+`Home.qml:1050`, `apphandler.cpp:39-43/57-68/426-435`) ; après corrections,
+`sh tools/debug/doc-line-check.sh` sortie 0 et `git diff` relu.
+
+Non vérifié : tout le reste de la cartographie qui demande l'appareil (coût du
+scan, nombre de `.desktop`, `VmRSS`) ; et le comportement d'un appel à `hideFav()`,
+volontairement pas provoqué.

@@ -91,7 +91,7 @@ viendront du lot 2 (mesures).
 | Triplet « FolderListModel + copie + debounce 200 ms » | `Folders.qml:58/140/241`, `Music.qml:158/165/191`, `Videos.qml:44/51/77` | 3 copies quasi identiques |
 | Composant d'état vide partagé existant (`EmptyStateMessage`) utilisé / état maison | utilisé dans 8 pages ; états maison dans `Rss.qml:393-420` et `NextcloudFolders.qml:795-800` | 8 / 2 |
 | Indicateur de chargement | `ActivityIndicator` dans 6 endroits, `ProgressBar` indéterminée dans `Rss.qml:383-406` | 2 styles |
-| Minuteurs | 30 `Timer {}` dans le dépôt, dont permanents : horloge globale (`Main.qml:1043`), pompe du moteur (`DataSync.qml:365`), deux minuteurs « maintenant » du guide TV (`TvGuide.qml:760`, `TvHeadend.qml:526`) **sans condition de visibilité**, aperçu des réglages d'horloge (`qml/pages/clock/Settings.qml:87`) | 30 / 4 |
+| Minuteurs | 30 `Timer {}` dans le dépôt, dont permanents : horloge globale (`Main.qml:1043`), pompe du moteur (`DataSync.qml:392`), aperçu des réglages d'horloge (`qml/pages/clock/Settings.qml:87`). Les deux minuteurs « maintenant » des guides TV **ne sont plus permanents** : `running: tvGuide.visible` (`TvGuide.qml:805`) et `running: tvheadend.visible` (`TvHeadend.qml:556`) — la ligne de diagnostic de ce tableau avait été écrite avant cette correction (constaté le 27 décembre) | 30 / 4 (dont 2 ne sont plus permanents) |
 | Souscrits au moteur / chargeurs hors moteur | 7 clés (`NextcloudCalendar`, `Event`, `Rss`, `Weather`, `NextcloudFolders`, `TvGuide`, `TvHeadend`) contre Kodi et sa grille TV, notes Nextcloud, inventaire applicatif, contacts, historique, alarmes, fichiers, modèles locaux | 7 / 8 familles |
 
 Sain et à ne pas « uniformiser » pour rien : `NetworkHelper` est
@@ -226,7 +226,7 @@ la documentation.
 | # | Voie | Contenu réel | Emplacement | Preuve |
 |---|---|---|---|---|
 | 1 | `Qt.labs.settings` (`Settings {}` de `Main.qml`) | **84 propriétés** (petites valeurs de préférence + 3 listes `var` + 4 blobs JSON) | fichier de profil (QSettings, organisation non définie) | `Main.qml:845` (`property var settings: Settings {`), recompté le 27 décembre sur le bloc seul, accolades suivies |
-| 2 | les 4 **blobs JSON** logés dans la voie 1 | `nextcloudAccountsJson` (`:964`), `nextcloudCalendarCacheJson` (`:967`), `nextcloudFoldersCacheJson` (`:973`), `pageConfigsJson` (`:979`) | même fichier que les préférences | même tableau |
+| 2 | les 4 **blobs JSON** logés dans la voie 1 | `nextcloudAccountsJson` (`:962`), `nextcloudCalendarCacheJson` (`:965`), `nextcloudFoldersCacheJson` (`:971`), `pageConfigsJson` (`:977`) | même fichier que les préférences | même tableau |
 | 3 | 3 listes `var` | `page` (`:928`), `customIcon` (`:929`), `favoriteApps` (`:930`) — sauvegardées en `Component.onDestruction` | même fichier | `Main.qml:928-930`, `:1225-1235` |
 | 4 | `SecureStore` (plugin C++) | chiffrement **AES‑256‑GCM** des secrets avant qu'ils atteignent la voie 1 ; clé dans un fichier `0600` du répertoire de configuration | même fichier (valeur chiffrée) + fichier de clé | `plugins/SecureStore/securestore.h`, `Main.qml:140-252` |
 | 5 | LocalStorage (SQLite) | **4 bases** : flux et articles RSS, tâches, notes, playlists | `Databases/` sous la donnée de l'app | `rss/RssModel.qml:8`, `todo/TodoModel.qml:6`, `notes/NotesModel.qml:9`, `music/PlaylistManager.qml:18` |
@@ -1054,6 +1054,81 @@ l'avertissement de dépréciation que la forme classique reçoit sur 24.04 ; sa
 sortie est écrite dans `docs/QT6.md` (43 handlers dans 25 fichiers à reprendre
 au port Qt 6).
 
+
+### 13.4 Inventaire applicatif (3.8.c) : quatre questions avant le code
+
+La tâche est cadrée (§10.1, ligne `AppHandler.reload`) : piloter l'inventaire par
+le moteur et en persister une copie, comme l'agenda et les dossiers. La cartographie
+du chemin a été faite le 27 décembre (lecture seule, lignes vérifiées). Elle laisse
+quatre décisions qui ne sont pas techniques mais d'architecture, donc au
+mainteneur. Chacune porte une recommandation et la condition qui la rendrait
+caduque.
+
+**Q1 — Où va la copie.** Recommandation : **hors du fichier de profil**, dans
+l'aire « données », un fichier JSON écrit par le plugin. Motif : la décision D1
+range les caches du côté « données » et §8.3 recommande explicitement de sortir
+les blobs de `Qt.labs.settings` ; une copie d'inventaire dans le profil
+reproduirait exactement ce que la tâche 5bis.3 doit corriger, et le ferait
+arriver comme dette et non comme gain. Les deux modèles cités (agenda, dossiers)
+sont donc un précédent pour **la forme** (copie horodatée, fingerprint, borne)
+mais pas pour **la destination**. Condition de basculement : si 5bis.3 est faite
+avant, la copie entre dans le conteneur de caches déjà prévu et la question
+disparaît.
+
+**Q2 — Ce que la copie contient et jusque où.** Recommandation : **une ligne par
+application, champs d'affichage seulement** (`name`, `icon`, `action`,
+`libertine`, `container`), ni la carte complète ni les localisations que
+`AppInfo` garde sous `clé[]` — la copie ne sert qu'à rendre la grille avant le
+scan, pas à refaire un `.desktop`. Une borne écrite, comme les dossiers
+(400 entrées) : l'inventaire est proportionnel aux applications installées et
+**aucun chiffre n'est mesuré** — l'estimable (« quelques centaines de lignes »)
+ne remplace pas la mesure. Deux nombres manquent, tous deux appareil : le nombre
+de `.desktop` réellement vus sur l'appareil de référence, et le `VmRSS` du lot 2
+(protocole §7.1). Sans eux, ni le bénéfice attendu ni la borne ne sont chiffrés,
+et §4.2 reste ce qu'il dit : « constaté, non mesuré ».
+
+**Q3 — Ce qui déclenche le rafraîchissement d'une source locale.** Recommandation :
+**copie lue au démarrage, balayage gardé sur ses déclencheurs existants** —
+création de la page (une fois par session, Home restant en vie, `Main.qml:1749-1776`),
+tire-vers (`Home.qml:388`), minuteur de après-désinstallation (`Home.qml:71-75`),
+et le bouton Rechargement via `now()` pour que l'état affiché (`activity`) soit
+partagé avec les autres sources. En revanche **la période globale
+`dataRefreshMinutes` ne doit pas balayer le disque** : rien ne change sur le
+disque tout seul, et un scan récurrent toutes les N minutes serait un coût ajouté
+sans donnée nouvelle. C'est une **exception écrite à l'uniformisation**, avec sa
+justification (source locale, invalidation événementielle) et sa condition de
+levée : le jour où l'inventaire vient d'un service distant ou d'un index partagé
+entre appareils, la période redevient le bon levier. La consigne du mainteneur
+(§10.1 : « toute non-uniformisation doit être justifiée ») est respectée par
+cette mention, pas par le silence.
+
+**Q4 — La clé, et la question de l'uid vide qui lui est liée.** L'inventaire est
+unique par appareil : pas d'uid, donc une clé plate du type `apps`. Mais la tâche
+porte aussi la question laissée ouverte en 10.3 : `tvHeadendKey(uid)`
+(`qml/helpers/DataSync.qml:49-51`) et ses deux voisins (`foldersKey`,
+`tvGuideKey`) acceptent un uid vide et fabriquent alors `"tvheadend:"`, clé plate
+aussi, pendant que le commentaire `DataSync.qml:78-79` affirme que ces clés
+« portent l'uid ». Trois pages se gardent d'enregistrer sans uid
+(`NextcloudFolders.qml:150-151`, `TvGuide.qml:698-699`, `TvHeadend.qml:479-480`),
+mais la clé plate reste constructible : `syncKey` est lu par le bouton
+Rechargement sans condition (`TvHeadend.qml:39`) et `now()` perd alors la demande
+avec un simple log `DEBUG_MODE` (`DataSync.qml:206-215`). Recommandation :
+**rendre la règle mécaniquement vraie** — les fabricants renvoient une chaîne
+vide quand l'uid est vide, `register` et `now` refusent une clé vide avec un log
+non `DEBUG_MODE`, et les pages n'exposent un `syncKey` que si l'uid existe. Coût :
+trois fabricants, trois pages, trois boutons. Ce point est indépendant de la
+copie d'inventaire et peut être décidé avant elle.
+
+**Ce qui est déjà établi, et ne demande donc pas de décision.** Un seul balayage
+synchrone à la construction du plugin (`apphandler.cpp:39-43, 57-68`), et à chaque
+`reload()` tout est libéré et rescanné (`:426-435`) — il n'existe aucun cache
+côté C++. Cinq appels de filtre ou de tri émettent `appinfoChanged` à la création
+de la grille (`Home.qml:1057-1072`), chacun relançant un parcours complet QML
+(`Home.qml:256-259`) ; chaque icône personnalisée ajoute une émission
+(`Home.qml:1050` → `apphandler.cpp:390-398`). Le changement de page et le retour
+du premier plan ne déclenchent rien (aucun hook dans `Home.qml`, vérifié). Enfin
+le cache HTTP `u1db` n'a ici **aucun** rôle : ni l'agenda ni les dossiers ne
+l'utilisent, il n'y a qu'un seul consommateur (`qml/pages/Rss.qml`).
 
 ## 14. Empreinte disque du cache XMLTV (3.8.d), et la question D9
 
