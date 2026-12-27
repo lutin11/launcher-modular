@@ -390,7 +390,9 @@ l'installation (pid 148603 : à 00:47:36 dès le démarrage, puis 00:48:18, 37, 
 
 Le détail qui tranche est venu du profil : `grep rss_uri` sur
 `~/.config/launchermodular.lut11/launchermodular.lut11.conf` renvoie **zéro
-occurrence**. Cet appareil n'a donc aucun flux configuré. Il ne peut
+occurrence**. Cet appareil n'a donc aucun flux configuré (**faux**, voir le
+§11 des tâches : les flux sont dans une base LocalStorage, pas dans le `.conf`;
+l'appareil en a deux). Il ne peut
 consécutivement s'agir ni de réponses de flux, ni d'une course entre deux pages
 Flux. Ce qui tourne quand même au démarrage, c'est la passe de nettoyage
 elle-même : `triggeredOnStart: true`, `query = ["*"]`, et un index qui liste
@@ -457,3 +459,31 @@ explications **plausibles et non testées**, alors que la source du module
 répondait en une lecture. Le bon réflexe était de lire le module (ou son
 `plugins.qmltypes`, déjà présent sur l'appareil) avant de proposer trois suites
 à un problème dont je ne connaissais pas la cause.
+
+## 27 décembre (fin de soirée) — deux de mes « mesures » étaient fausses
+
+En préparant l'installation du correctif T31, deux vérifications ont été faites
+properment, et elles cassent deux affirmations que j'avais présentées comme des
+mesures plus haut :
+
+* les **flux sont au nombre de deux** sur l'appareil :
+  `sqlite3 ~/.local/share/launchermodular.lut11/Databases/<hash>.sqlite
+  'SELECT count(*) FROM rss'` → `2`. Le `grep rss_uri` sur le fichier de profil
+  qui m'avait fait dire « aucun flux » ne pouvait rien trouver : la liste des
+  flux vit dans une base **LocalStorage** (`qml/pages/rss/RssModel.qml`), pas
+  dans le `.conf` ;
+* **le store renommé n'a jamais été ouvert** : le répertoire de données ne
+  contient que `cached-requests-db`, aucun `cached-requests-db-v2`. Donc le
+  « le renommage n'a pas suffi » du paragraphe précédent reposait sur une
+  instance qui faisait encore tourner la version d'avant.
+
+Les deux paragraphes concernés sont corrigés en place (l'historique reste
+lisible), et les tâches portent un §11 qui les explique. Le diagnostic retenu
+— `getDoc()` appelé avec un contenu au lieu d'un docId — ne dépend plus
+d'aucune de ces deux affirmations : il est établi par le source du module, et
+le fait que l'appareil ait deux documents stockés suffit à produire une ligne
+de journal par lecture.
+
+Reste à faire, dans cet ordre : installer, **vérifier que l'instance qui tourne
+est la bonne** (comparer un repère du fichier installé, et l'heure), puis
+relever le journal et le nombre de requêtes réellement parties.

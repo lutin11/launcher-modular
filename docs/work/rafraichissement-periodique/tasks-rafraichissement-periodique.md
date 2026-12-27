@@ -272,7 +272,8 @@ n'est considéré corrigé avant d'être vérifié sur l'appareil.
   `u1db: Failed to get document [object Object]: No document` **revenait
   toujours** sur l'appareil (pid 148603 : 00:47:36 au démarrage, puis 00:48:18,
   00:48:37, 00:48:41). Le test qui tranche : le profil de l'appareil ne contient
-  **aucun flux** (`rss_uri` absent du fichier de profil) — donc il ne peut
+  **aucun flux** (prémisse **fausse**, voir §11 : `rss_uri` ne se cherche pas
+  dans le fichier de profil) — donc il ne peut
   s'agir ni de réponses de flux, ni de deux utilisateurs simultanés du store.
   Ce que lit la passe de nettoyage (`getPreviousResponses.query = ["*"]`,
   déclenchée au démarrage par `triggeredOnStart`), ce sont des entrées d'index
@@ -314,3 +315,35 @@ n'est considéré corrigé avant d'être vérifié sur l'appareil.
   flux ne voit **plus** de requête ; (3) après une heure (ou période plus
   courte), la requête revient ; (4) le bouton recharger va au serveur dans tous
   les cas ; (5) les articles ne doublent pas après un enroulement.
+
+## 11. Deux mesures fausses de ma part, et ce qui les remplace (27 décembre)
+
+Deux affirmations consignées ci-dessus comme des « mesures » ne tenaient pas.
+Elles sont laissées en place avec leur correction, parce que c'est l'erreur
+qu'il faut retenir, pas seulement le résultat.
+
+1. **« Le profil de l'appareil ne contient aucun flux. »** Faux. Les flux ne
+   sont pas dans `~/.config/launchermodular.lut11/launchermodular.lut11.conf`
+   mais dans une base **QtQuick.LocalStorage**
+   (`qml/pages/rss/RssModel.qml:6`, `openDatabaseSync("rsss-scope", …)`),
+   donc dans `~/.local/share/launchermodular.lut11/Databases/<hash>.sqlite`.
+   Mesuré : `sqlite3 <hash>.sqlite 'SELECT count(*) FROM rss'` → **2 flux**.
+   La commande que j'avais lancée (`grep rss_uri` sur le `.conf`) ne pouvait
+   rien trouver, quel que soit le réglage de l'utilisateur.
+2. **« Le renommage du store (T30) n'a pas supprimé le message. »** Invérifiable
+   tel quel : `ls ~/.local/share/launchermodular.lut11/` ne montre que
+   `cached-requests-db` (135 ko), **pas de `cached-requests-db-v2`**. Donc
+   l'application n'a jamais ouvert le store renommé après l'installation : la
+   version que le mainteneur a testée à ce moment-là était celle d'avant le
+   renommage (clickable sort en erreur en tuant l'ancienne instance, et
+   `ps -C launchermodular` ne montrait plus rien au moment du relevé). J'ai
+   conclu « le renommage n'a rien changé » sans vérifier la seule trace qui
+   tranche : le nom du fichier créé.
+
+Ce que ces deux erreurs de méthode laissent intact, parce que vérifié
+indépendamment dans le source du module : `getDoc()` appelé avec un contenu
+(T31) explique le message **sans** avoir besoin de savoir combien de flux sont
+configurés — avec deux flux et deux documents stockés, chaque lecture de la
+page en produit un. Le point à valider sur l'appareil est donc le suivant, et
+lui seul : après une installation dont on aura vérifié que l'application tourne,
+le message ne doit plus apparaître et la copie locale doit vraiment servir.
