@@ -131,7 +131,7 @@ choix et peuvent avancer seules.
 - [ ] 3.8 **Aucune non-uniformisation sans justification écrite.** La règle
   du mainteneur (27 décembre) : dès que c'est possible, on uniformise ; si ce
   n'est pas possible, la raison est consignée avec **ce qui la lèverait**. Le
-  tableau complet est au §9.1 du design. Il en resulte quatre taches
+  tableau complet est au §10.1 du design. Il en resulte quatre taches
   supplementaires, qui n'existaient pas dans la version precedente (classees
   « hors moteur » sans justification) :
   - [x] 3.8.a Plier les 3 usages d'`XMLHttpRequest` brut vers
@@ -155,6 +155,52 @@ choix et peuvent avancer seules.
     `music/PlaylistManager.qml:18`) dans un helper partage (ouverture,
     creation de table, modele miroir). L'API reste synchrone : l'uniformisation
     porte sur la facon de coder, pas sur le threadage. Coût : M.
+    **Analyse faite le 27 decembre, helper volontairement SURSIS** (§10.1 du
+    design) : les quatre implementations ont ete comparees une a une et
+    divergent sur sept points — nature de l'objet (3 `pragma Singleton`, 1
+    composant instancie par `Music.qml:45`), ouverture (immediate en
+    initialiseur vs differee avec gardes `if (!db)`), cardinalite du schema
+    (1 table vs 2 avec cle etrangere et cle TEXT dans `PlaylistManager`),
+    granularite des transactions (1 instruction vs lots de `executeSql`),
+    strategie d'erreur (`try/catch` a l'init seulement, par operation, ou
+    aucun), resynchronisation du modele (`insert`/`remove` chirurgical vs
+    `buildModel()` complet), declencheur de la lecture (`Component.onCompleted`
+    du singleton, de la page, ou du composant). Un helper qui n'aurait porte ni
+    les lots ni les gardes aurait unifie trois fichiers sur quatre **en en
+    disant quatre** — ce que la regle du mainteneur interdit de presenter comme
+    une uniformisation. **Ce qui leverait le sursis** : (a) 5bis.4 (numero de
+    schema + migration), qui impose deja un point d'entree d'ouverture ;
+    (b) un cinquieme magasin local ; (c) 3.8.i ci-dessous.
+    Deux corrections ponctuelles ont ete codees seance tenante, parce que
+    **mesurees** (`tools/debug/localstorage-capabilities-check.sh`, §10.2) :
+    la valeur d'une colonne se lit sur la ligne et non sur l'objet resultat
+    (`count()` renvoyait `NaN`), et l'identifiant d'une ligne inseree est
+    demande par son nom (`SELECT last_insert_rowid() AS id`) au lieu de
+    `result.insertId` lu sur un SELECT — cette derniere forme fonctionne sous
+    Qt mais ne repose sur aucune regle, et un 0 y serait **silencieux** (un
+    UPDATE ou un DELETE sur un identifiant faux ne leve rien :
+    `rowsAffected = 0`).
+  - [ ] 3.8.i **Proteger les transactions en lot de `PlaylistManager`**
+    (`qml/pages/music/PlaylistManager.qml:32` et `:134`). Mesure du 27 decembre
+    dans les deux images : une exception levee dans le corps d'une
+    `transaction()` remonte a l'appelant **sans defaire** ce que cette
+    transaction a deja ecrit. `savePlaylist` supprime les pistes puis insere
+    les nouvelles dans la MEME transaction, sans aucun `try/catch` dans le
+    fichier : un echec en chemin laisse une playlist sans pistes et sans
+    nouvelle liste. Consigne dans `docs/KNOWN_ISSUES.md` §2.18. Coût : S-M.
+    **Bloque appareil** : la sonde a mesure le moteur, pas la page Musique —
+    reproduire l'echec et valider la reprise se fait sur un telephone (ajouter
+    une piste, couper la requete au milieu, rouvrir la page).
+  - [ ] 3.8.j **Sortir les trois fonctions locales qui ne peuvent pas marcher**
+    (`RssModel.update` `:99` et `TodoModel.update` `:85`, qui construisent leurs
+    parametres SQL depuis un nom `rss`/`todo` inexistant dans leur portee —
+    seule occurrence de ce nom dans leur fichier, aucun `id:` correspondant —,
+    et `RssModel.populateModel` `:24`, sans appelant). Aucune n'est appelee
+    dans `qml/` (grep) : c'est pourquoi elles n'ont jamais echoue devant un
+    utilisateur. Decision attendue du mainteneur : **reparer ou supprimer** —
+    « modifier l'URL d'un flux » et « modifier une tache » sont peut-etre des
+    gestes prevus, auquel cas il faut les coder. Consigne dans
+    `docs/KNOWN_ISSUES.md` §4.11.
   - [ ] 3.8.c Piloter l'inventaire applicatif par le moteur et en persister
     une copie (`Home.qml:1057-1072` et `:340-367`, scan C++
     `apphandler.cpp:82-85`), comme l'agenda et les dossiers. Bénéfice :
@@ -194,7 +240,7 @@ choix et peuvent avancer seules.
     Gio ecrits sur le flash par jour pour une seule page. Les grilles sont
     publiees a l'avance. Le bouton « Reload » force deja, lui, un telechargement.
     **Recommendation** : plancher a six heures (`max(periodMs, 6 h)`), raison
-    ecrite au point d'appel et ligne au §9.1 — la periode garde la main sur la
+    ecrite au point d'appel et ligne au §10.1 — la periode garde la main sur la
     *commande* (quand reveiller la page), le plancher porte sur la *taille du
     corps*. Ne rien faire est possible si le cout est connu de celui qui regle
     sur 15 minutes.
@@ -328,9 +374,13 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
 
 - [ ] 5bis.1 **Cartographier les écritures** : pour chaque propriété de
   `settings.*`, qui écrit, à quelle fréquence, et quelle taille elle peut
-  atteindre. Base de départ mesurée : ~94 propriétés déclarées dans le bloc
-  `Settings` de `Main.qml:852`, dont 4 blobs JSON (`:971`, `:974`, `:980`,
-  `:986`) et 3 listes `var` (`:935-937`) ; 31 écritures dans
+  atteindre. Base de départ **recomptée le 27 décembre** : **85 propriétés**
+  déclarées dans le bloc `settings` (`Main.qml:845-994`, deux comptages
+  indépendants : `grep -c '^\s*property'` sur l'intervalle, et parcours du bloc
+  en tenant les accolades) ; 134 lignes `property` dans tout `Main.qml`, ce qui
+  explique le « ~94 » d'une première estimation qui ne séparait pas le bloc du
+  reste du fichier. Le chiffre des blobs JSON et des listes `var` doit être
+  repris avec la même méthode (il n'a pas été recompté ici). 31 écritures dans
   `home/Settings.qml`, 29 dans `clock/Settings.qml`, 29 dans `Main.qml`.
   → vérif : tableau complet dans le design, avec pour chaque ligne *émetteur*,
   *frequence*, *taille observee sur l'appareil*.

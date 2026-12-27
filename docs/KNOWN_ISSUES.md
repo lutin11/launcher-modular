@@ -524,6 +524,30 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
       `onCompleted` may be deliberate — a lazy index (on first visit, or on first
       use of the search field) is a decision to take with the maintainer.
 
+18. **A `LocalStorage` transaction does not roll back when its handler throws**
+    (measured 27 December in **both** maintained images with
+    `tools/debug/localstorage-capabilities-check.sh`). The exception reaches the
+    caller — the rest of the calling function does not run — but the statements
+    already executed inside the same transaction stay written.
+    `qml/pages/music/PlaylistManager.qml` relies on the opposite: `savePlaylist`
+    (`:32`) deletes the tracks of a playlist and inserts the new list in one
+    transaction, `renamePlaylist` (`:134`) touches two tables, and the file has
+    no `try/catch` at all. A failure halfway leaves a playlist whose tracks are
+    gone and whose new list was never written. → Wrap multi-statement
+    transactions (check `rowsAffected`, or count the rows afterwards and
+    rebuild). **Do not restructure on the strength of the probe alone**: the
+    probe measured the engine in a container, not the music page on a phone.
+19. **A wrong row id is silent** (measured, both images): an `UPDATE` or a
+    `DELETE` given `0` or `NaN` reports `rowsAffected = 0` and raises nothing, so
+    the interface shows a deletion that never happened. Two related reads were
+    **fixed on 27 December** in `qml/pages/rss/RssModel.qml` and
+    `qml/pages/todo/TodoModel.qml`: a count is now read from `rows.item(0)`
+    (`result.nb` on a `SELECT` result is undefined, so `count()` returned `NaN`),
+    and the rowid of an inserted row is requested as
+    `SELECT last_insert_rowid() AS id` instead of reading `result.insertId` off a
+    `SELECT` — that form does answer correctly under Qt, but the WebSQL rule gives
+    `insertId` 0 for a statement that does not insert, and a 0 here is invisible.
+
 ## 3. Portability and framework compliance
 
 1. **Hard-coded import path in `main.cpp`**:
@@ -621,6 +645,27 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
    `CONFIGURE_DEPENDS`).
 10. **`skip_review: true`** in `clickable.yaml`: packaging review is
     disabled — acceptable for development, re-enable before publication.
+
+11. **Three functions of the local stores cannot work, and no caller shows it**:
+    `RssModel.update()` (`qml/pages/rss/RssModel.qml:99`) and `TodoModel.update()`
+    (`qml/pages/todo/TodoModel.qml:85`) build their SQL parameters from a `rss` /
+    `todo` name that does not exist in their scope (each is the only occurrence of
+    that name in its file, and no `id: rss` / `id: todo` exists), so a call throws
+    a `ReferenceError` while the SQL parameters are built — before any statement of
+    that transaction runs, which is the only thing spare here given item 18.
+    `RssModel.populateModel()` (`:24`) has no caller either.
+    None of the three is called anywhere in `qml/` (verified with `grep`), which
+    is why they have never failed in front of a user. → Fix or delete, with the
+    maintainer: an "edit a feed URL" or "edit a todo" gesture may be intended.
+12. **Four local stores, four dialects**: `rss/RssModel.qml`,
+    `todo/TodoModel.qml`, `notes/NotesModel.qml` and `music/PlaylistManager.qml`
+    differ in object type (three singletons, one instantiated item), database
+    opening (immediate property initialiser vs deferred with null guards), schema
+    cardinality (one table, vs two with a foreign key and a TEXT key), transaction
+    granularity, error strategy and model resynchronisation (surgical
+    insert/remove vs full rebuild). A shared helper is deliberately **not** built
+    yet, with the seven divergences and the conditions that would lift it written
+    in `docs/work/refacto-qualite/design-refacto-qualite.md` §10.1.
 
 ## 5. Prioritized backlog
 

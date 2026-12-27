@@ -120,6 +120,16 @@ Main repository: `github.com/lutin11/launcher-modular` (fork of
     `launchermodular.desktop.in`, `.github/workflows/`. Do not modify or run
     `build.sh` (personal, non-portable script). Ignore stray files (`*.files`,
     `*.includes`, `*.iml`, `.DS_Store`, `.clickable/`, `build/`).
+11. **Local storage (`QtQuick.LocalStorage`)**: read a column from the **row**
+    (`rows.item(0).col`) — on the result object it is `undefined`, which becomes
+    `NaN` after `parseInt`; request an inserted rowid as
+    `SELECT last_insert_rowid() AS id` instead of reading `result.insertId` off a
+    `SELECT`; and remember that an exception thrown inside a `transaction()` body
+    reaches the caller **without undoing** what that transaction already wrote. A
+    wrong row id raises nothing either (`rowsAffected = 0`), so a failed update or
+    delete is invisible. All measured in both images on 2026-12-27 with
+    `tools/debug/localstorage-capabilities-check.sh`; re-run it before changing
+    that layer (consequences: `docs/KNOWN_ISSUES.md` §2.18-19).
 
 ## Known sensitive points
 
@@ -274,7 +284,7 @@ images; nothing else is required on the host).
   CI proves neither correct behavior nor the presence of QML modules at runtime.
   Always distinguish "compiles", "tested by `tests/run.sh`", "tested on
   desktop", and "tested on device".
-- **Three more verification devices exist and must be used too:**
+- **Five more verification devices exist and must be used too:**
   - `tools/tests/run.mjs` runs the pure-JavaScript tests of the QML the app
     loads at runtime (`node tools/tests/run.mjs`, e.g. `CalDav.js`,
     `Duration.js`); it needs Node, not Docker, and CI does not run it either.
@@ -289,11 +299,23 @@ images; nothing else is required on the host).
     **connects to nothing under Qt 5.12 without printing anything** (measured
     in both images on 2026-12-27). It reads the working tree — no Docker, no
     build tree — so run it before a review, not after a build.
-  - The `verify` job of `.github/workflows/main.yml` is written to run all
-    three plus the QtTest suites on both frameworks, but **it has never run on
-    GitHub Actions**: until it is green, keep treating CI as not running them.
+  - `tools/debug/worker-capabilities-check.sh` answers what a `WorkerScript`
+    thread can reach: `Qt.createComponent` does not exist there, so **no QML
+    module** (U1db, and therefore the HTTP cache store, included) can be used
+    from a worker, while `XMLHttpRequest` is available and runs to completion.
+    Measured in both images on 2026-12-27; needs Docker, no build tree.
+  - `tools/debug/localstorage-capabilities-check.sh` measures the
+    `QtQuick.LocalStorage` boundary: how a column, a rowid and a count come
+    back, what a wrong id costs (silent `rowsAffected = 0`), and the absence of
+    rollback when a transaction body throws. Needs Docker, no build tree, no
+    network; it opens its own database in the container.
+  - The `verify` job of `.github/workflows/main.yml` is written to run the
+    guard, the JavaScript tests, the QML probe and the QtTest suites on both
+    frameworks, but **it has never run on GitHub Actions**: until it is green,
+    keep treating CI as not running them.
 - A change to a C++ plugin, and any change to a pure function that has no test
-  yet (WebDAV parsing, feed sorting, version comparison, URL building), is
+  yet (WebDAV parsing, feed sorting, URL building — version comparison is covered
+  since 27 December by `tools/tests/versions.test.mjs`), is
   accompanied by tests **in the matching existing harness** (QtTest for C++,
   `tools/tests/` for the runtime JavaScript) — extend it rather than create a
   second one. Ask before introducing any other test infrastructure.

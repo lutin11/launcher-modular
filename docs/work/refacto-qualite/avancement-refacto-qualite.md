@@ -290,7 +290,7 @@ Le mainteneur a relevé, à juste titre, deux défauts de ma livraison :
 2. **« Ne pas uniformiser » n'était pas une décision, c'était une
    constatation.** Consigne reçue : *dès que c'est possible on uniformise, et
    toute non-uniformisation doit être justifiée*. En reprenant mécanisme par
-   mécanisme (§9.1 du design), **quatre lignes que j'avais classées « hors
+   mécanisme (§10.1 du design), **quatre lignes que j'avais classées « hors
    moteur » sans justification étaient en fait uniformisables** : les appels
    `XMLHttpRequest` bruts, le pattern LocalStorage recopié 4 fois,
    l'inventaire applicatif (`AppHandler.reload`), et la politique d'échéance du
@@ -737,3 +737,79 @@ d'épuration en lisant `xmltvhelper.h`, l'absence de double stockage en vérifia
 que le guide n'appelle pas `CachedHttpRequest`. Les tailles citées viennent de
 l'en-tête du plugin, **aucune taille n'a été mesurée sur appareil** — c'est
 précisément ce qui manque.
+
+### Le stockage local mesuré : trois hypothèses tombent, deux lignes corrigées
+
+La tâche 3.8.b (uniformiser les quatre magasins locaux) reposait sur une idée
+simple : même `openDatabaseSync`, même schéma miroir, donc un helper. Avant
+d'écrire une ligne, j'ai fait deux choses qui n'avaient pas été faites : **mesurer
+ce que rend `QtQuick.LocalStorage`** avec un nouveau dispositif
+(`tools/debug/localstorage-capabilities-check.sh`, les deux images, même rapport),
+et **comparer les quatre implémentations une à une**.
+
+**Trois de mes hypothèses sont fausses, et c'est le résultat utile.**
+
+1. « `save()` est cassé » : non. `parseInt(result.insertId)` lu sur un
+   `SELECT last_insert_rowid()` **donne la bonne valeur sous Qt** — le résultat
+   porte le dernier rowid de la connexion, en chaîne. J'avais écrit ce défaut dans
+   un brouillon du registre ; il n'y est pas entré.
+2. « écrire dans l'objet rendu par `ListModel.get(index)` est perdu » : non.
+   Après `data = modele.get(0); data.nb = 42`, `modele.get(0).nb` vaut 42 (le
+   témoin `setProperty` comparé dans la même étape). `RssModel.update`,
+   `TodoModel.update` et `TodoModel.done` écrivent par ce chemin : ils marchent.
+3. « les trois fonctions sans appelant ne sont que du code mort » : **faux dans un
+   sens utile** — `RssModel.update` et `TodoModel.update` ne *peuvent pas* marcher
+   (`rss.id` et `todo.name` référencent un nom qui n'existe pas dans leur portée,
+   seule occurrence de ce nom dans leur fichier, aucun `id:` correspondant). Elles
+   n'ont jamais échoué devant un utilisateur parce que personne ne les appelle.
+
+**Ce qui est vrai et mesuré** (design §10.2, `AGENTS.md` règle 11) : une valeur de
+colonne se lit sur la **ligne** (`rows.item(0).nb`) — sur l'objet résultat elle est
+`undefined`, donc `NaN` après `parseInt` ; un identifiant de ligne erroné ne lève
+rien (`rowsAffected = 0`), donc **une suppression qui rate est silencieuse** ; une
+exception dans le corps d'une `transaction()` remonte à l'appelant **sans défaire**
+ce que cette transaction a déjà écrit.
+
+**Ce qui a été codé** (commit `7b08b26`) : quatre lignes dans deux fichiers, la
+correction des deux lectures fausses (`count()` renvoyait `NaN`, sans appelant — un
+piège tendu au premier qui s'en servirait) et l'identifiant inséré demandé par son
+nom (`SELECT last_insert_rowid() AS id`, forme mesurée équivalente à l'ancienne,
+étapes 8a/8b de la sonde) pour ne plus dépendre d'un champ que la règle WebSQL ne
+promet pas. Ni tables ni noms de bases touchés : une base LocalStorage est
+identifiée par son nom et sa version, les renommer ouvrirait une base vide.
+
+**3.8.b est volontairement en sursis**, §10.1 du design, et la raison tient en une
+phrase : comparées une à une, les quatre implémentations divergent sur **sept**
+points (nature de l'objet, ouverture immédiate ou différée avec gardes, cardinalité
+du schéma — `PlaylistManager` a deux tables avec clé étrangère et clé TEXT —,
+granularité des transactions, stratégie d'erreur, resynchronisation du modèle,
+déclencheur de la lecture). Un helper qui n'aurait porté ni les lots ni les gardes
+aurait uniformisé trois fichiers sur quatre **en annonçant quatre fichiers
+uniformisés**. Trois conditions de levée sont écrites (5bis.4 qui impose déjà un
+point d'entrée d'ouverture ; un cinquième magasin ; 3.8.i).
+
+**Deux tâches nouvelles**, conséquences directes de la mesure :
+- **3.8.i** — protéger les transactions en lot de `PlaylistManager`
+  (`savePlaylist:32`, `renamePlaylist:134`, aucun `try/catch` dans le fichier) :
+  l'absence de retour arrière est mesurée sur le moteur, donc **bloqué appareil**
+  pour ce qui est de la reproduire et de valider la reprise.
+- **3.8.j** — sortir les trois fonctions qui ne peuvent pas marcher, avec la
+  question au mainteneur : **réparer ou supprimer** ? « modifier l'URL d'un flux »
+  et « modifier une tâche » sont peut-être des gestes prévus ; dans ce cas il faut
+  les coder, pas les effacer.
+
+Corrigé au passage, et c'était une faute à moi : les sous-sections du design
+n'étaient pas numérotées comme leur section (§8.1-8.4 sous le §9, §9.1 sous le
+§10), alors que les références déjà écrites dans les trois fichiers visaient la
+numérotation attendue. Les titres ont suivi les références (§9.1-9.4, §10.1-10.2),
+et les deux références qui désignaient la table d'uniformisation avec eux.
+
+Vérifié : builds `ubuntu-touch-24.04-1.x` et `ubuntu-sdk-20.04` exit 0 ; sonde QML
+sur les deux images, 87 fichiers compilent, 0 erreur ; sonde LocalStorage exit 0
+avec rapport sur les deux images ; `node tools/tests/run.mjs` 84/84 ;
+`connections-syntax-check` 0.
+
+Non vérifié, appareil seul : ajouter/supprimer un flux et une tâche dans une
+session réelle, ajouter une piste à une playlist. Le dispositif prouve la forme des
+données que le moteur rend, pas le geste de l'utilisateur ; la différence est écrite
+à chaque fois que je la franchis.

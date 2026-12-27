@@ -318,7 +318,7 @@ base de données.
 
 ## 9. Imports, plateforme et préparation Qt6 / 26.04
 
-### 8.1 Ce qui est vérifié dans les deux images Clickable
+### 9.1 Ce qui est vérifié dans les deux images Clickable
 
 **Tous** les modules importés par `qml/` sont présents dans les deux
 images locales (Qt 5.12.8 pour 20.04, Qt 5.15.13 pour 24.04-1.x), y compris
@@ -337,7 +337,7 @@ et fait timer la sonde alors que le module est installé) ; le rendu thématisé
 Lomiri segfaulte dans le conteneur. **Ne pas promettre de « lancement de
 fumée » complet.**
 
-### 8.2 L'ombrage `QtQuick.Controls` est plus large que documenté
+### 9.2 L'ombrage `QtQuick.Controls` est plus large que documenté
 
 **29 fichiers** importent `QtQuick.Controls 2.x` **sans alias** à côté de
 `Lomiri.Components 1.3` (mesuré : 37 fichiers mixtes, 8 aliasés). `Label`
@@ -346,27 +346,33 @@ apparaît dans 58 fichiers, `Dialog` dans 17. Le risque décrit dans
 Le bon réflexe existe déjà (`as QControls` dans 8 fichiers, dont
 `Rss.qml:3`).
 
-### 8.3 Rendre visible un import manquant **avant** l'appareil
+### 9.3 Rendre visible un import manquant **avant** l'appareil
 
-Trois dispositifs **existent déjà** dans le dépôt et **aucun n'est lancé par
-la CI** :
+Six dispositifs **existent déjà** dans le dépôt (le harnais QtTest et cinq
+autres). **Aucun n'est lancé par la CI** : le job `verify` qui doit le faire
+est **écrit** (décision D4,
+`.github/workflows/main.yml:40`) mais **n'a jamais tourné sur GitHub Actions** —
+il faut lire sa première exécution avant d'écrire le contraire.
 
 | Dispositif | Couvre | Lancement |
 |---|---|---|
 | `tests/run.sh` (QtTest) | le C++ de l'aide XMLTV, sur les deux frameworks | `CLICKABLE_FRAMEWORK=… clickable run tests/run.sh` (exige un TTY) |
-| `tools/tests/run.mjs` (Node) | le JavaScript pur chargé par l'app (`CalDav.js`, `Duration.js`) — **28/28 verts le 27 décembre** | `node tools/tests/run.mjs` |
-| `tools/debug/qml-compile-check.sh` | **la compilation du QML avec les imports de l'app résolus**, dans l'image Clickable | `sh tools/debug/qml-compile-check.sh` (arbre de build requis) |
+| `tools/tests/run.mjs` (Node) | le JavaScript pur chargé par l'app (`CalDav.js`, `Duration.js`, `CachePolicy.js`, `Versions.js`) — **84/84 verts le 27 décembre** | `node tools/tests/run.mjs` (Node seul, pas de Docker) |
+| `tools/debug/qml-compile-check.sh` | **la compilation du QML avec les imports de l'app résolus**, dans l'image Clickable — le seul dispositif qui voie un module QML manquant avant l'appareil | `sh tools/debug/qml-compile-check.sh` (arbre de build du même framework) |
+| `tools/debug/connections-syntax-check.sh` | un handler `Connections` écrit `function onX()` : **Qt 5.15+**, donc **connecté à rien sous Qt 5.12 sans rien imprimer** (mesuré dans les deux images le 27 décembre) | `sh tools/debug/connections-syntax-check.sh` (lit l'arbre de travail : ni Docker, ni build) |
+| `tools/debug/worker-capabilities-check.sh` | ce qu'un fil `WorkerScript` peut atteindre : `Qt.createComponent` **n'y existe pas**, donc **aucun module QML** (dont U1db, donc le magasin du cache HTTP) n'est utilisable depuis un worker ; `XMLHttpRequest` y va au bout | `sh tools/debug/worker-capabilities-check.sh` (Docker, pas d'arbre de build) |
+| `tools/debug/localstorage-capabilities-check.sh` | la frontière `QtQuick.LocalStorage` : lecture d'une colonne, d'un rowid, d'un `count()`, coût d'un mauvais identifiant, **absence de retour arrière** (`§10.2`) | `sh tools/debug/localstorage-capabilities-check.sh` (Docker, pas de réseau : ouvre sa propre base) |
 
-Proposition (à valider) : un job CI qui lance ces trois dispositifs sur les
-deux frameworks de la matrice existante (`.github/workflows/main.yml:9-10`),
-sans rien créer d'autre. C'est la seule classe de panne que rien ne vérifie
-aujourd'hui, et elle est déjà outillée.
+Le job `verify` lance les quatre premiers sur les deux frameworks de la matrice
+existante (`.github/workflows/main.yml:9-10`) : les deux sondes de capacités ne
+sont pas dans la CI parce qu'elles répondent à une question ponctuelle et ne
+traduisent pas une régression du code de l'application.
 
-### 8.4 Feuille de route Qt6, petites étapes réversibles
+### 9.4 Feuille de route Qt6, petites étapes réversibles
 
 | # | Étape | Coût | Désendettement | Risque 20.04 |
 |---|---|---|---|---|
-| 1 | Job CI des trois dispositifs (§9.3) | S | **élevé** | nul (CI seule) |
+| 1 | Job CI des dispositifs de vérification (§9.3) — **écrit, jamais exécuté** | S | **élevé** | nul (CI seule) |
 | 2 | Alias `QControls` dans les 29 fichiers mixtes, fichier par fichier, avec contrôle visuel par page | M | moyen-élevé | faible |
 | 3 | Harmoniser les versions d'imports (`QtQuick 2.12`, `Window 2.12`, `Popups 1.3`, `Controls 2.12`) | XS-S | faible-moyen | faible (tout résolu sur les deux cibles) |
 | 4 | Croiser l'inventaire d'imports avec `PageRequirements.js` et les booléens `Platform.has*Module` | S | moyen | nul |
@@ -403,9 +409,9 @@ Les pages candidates sont traitées à part, au §11.
 | 7 | Centraliser les besoins recopiés : en-tête d'authentification (10), URL WebDAV (3), parsing PROPFIND (2), triplet de recherche fichiers (3), pattern LocalStorage (4) | A | 5 lots progressifs | cohérence, et un seul endroit à corriger | §4.1 |
 | 8 | Migrer les 5 pages de réglages restantes vers le cadre partagé | A | 5 fichiers | réglages identiques partout | §5.3 |
 | 9 | Chantier « encre » (blancs et gris codés en dur → encre thématique) | A | élevé, 207 occurrences | **mode clair lisible** | §5.3 |
-| 10 | Job CI des trois dispositifs de vérification | A (CI) | S | moins de versions cassées à l'installation | §9.3 |
+| 10 | Job CI des dispositifs de vérification (écrit, jamais exécuté) | A (CI) | S | moins de versions cassées à l'installation | §9.3 |
 | 11 | Tirage-pour-rafraîchir sur les pages synchronisées | A mais **bloqué appareil** | 4 fichiers | geste unique pour recharger | priorité de gestes `KNOWN_ISSUES.md` §2.11 |
-| 12 | Plier les trois voies HTTP en une seule (voir §9.1) | A | 4 fichiers + 3 | un seul endroit où traiter le hors réseau, le délai et l'erreur | §4.1 |
+| 12 | Plier les trois voies HTTP en une seule (voir §10.1) | A | 4 fichiers + 3 | un seul endroit où traiter le hors réseau, le délai et l'erreur | §4.1 |
 | 13 | Inventaire applicatif piloté par le moteur, avec copie persistée | A | 2-3 fichiers | accueil utilisable immédiatement, plus de balayage à chaque création de page | `Home.qml:1057-1072` |
 | 14 | Persistance en **trois aires** (configuration / données / code), caches hors du fichier de profil, schéma versionné, vue « mes accès » | A, puis B pour le trousseau | M par tranches | mises à jour qui ne cassent plus les profils, profil léger, secrets sortis du fichier de travail | §8 |
 
@@ -414,7 +420,7 @@ et son `waitForFinished()` sans plafond sur le thread GUI, appelé avec
 `sudo` depuis l'accueil — **n'est pas une cible de refactoring** : il
 touche une décision documentée et sera proposé séparément au mainteneur.
 
-### 9.1 Uniformiser : deux axes, et aucune exception sans justification
+### 10.1 Uniformiser : deux axes, et aucune exception sans justification
 
 La consigne du mainteneur (27 décembre) est claire : **dès que c'est
 possible, on uniformise, et toute non-uniformisation doit être justifiée.**
@@ -429,7 +435,7 @@ constatation, pas une décision). Deux axes sont distincts et doivent l'être :
 |---|---|---|---|---|
 | En-tête d'authentification Basic (10) | **oui** | un utilitaire | S | — |
 | URL WebDAV (3), parsing PROPFIND (2) | **oui** | un module WebDAV partagé | M | — |
-| Pattern LocalStorage (4 : RSS, tâches, notes, playlists) | **oui** | un helper commun (ouverture, migration, modèle miroir) | M | l'API `LocalStorage` reste synchrone : l'uniformisation porte sur **la façon de coder**, pas sur le threading |
+| Pattern LocalStorage (4 : RSS, tâches, notes, playlists) | **en partie, et pas maintenant** | deux corrections ponctuelles faites (voir §10.2) ; helper commun **sur sursis motivé** | M | comparées une à une (27 décembre), les quatre implémentations divergent sur sept points : nature de l'objet (trois `pragma Singleton`, un composant instancié par `Music.qml:45`), ouverture (immédiate en initialiseur de propriété, vs différée avec gardes `if (!db)`), cardinalité du schéma (une table, vs **deux avec clé étrangère et clé TEXT** dans `PlaylistManager`), granularité des transactions (une instruction, vs **lots multi-`executeSql`**), stratégie d'erreur (`try/catch` à l'init seulement, vs par opération, vs aucun), resynchronisation du modèle (`insert`/`remove` chirurgical, vs `buildModel()` complet), et déclencheur de la lecture (`Component.onCompleted` du singleton, de la page, ou du composant). Un helper qui n'aurait ni les lots ni les gardes aurait uniformisé trois fichiers sur quatre **en en annonçant quatre**. L'API `LocalStorage` reste de plus synchrone sur le thread GUI : l'uniformisation ne porterait jamais que sur la façon de coder. **Ce qui lèverait le sursis** : (a) la tâche 5bis.4 (numéro de schéma et migration au démarrage), qui impose déjà un point d'entrée d'ouverture ; (b) un cinquième magasin local ; (c) la correction de l'atomicité de `PlaylistManager` (`docs/KNOWN_ISSUES.md` §2.18, défaut mesuré) — le helper porterait alors la discipline d'erreur, pas le SQL |
 | Triplet recherche fichiers (3) | **oui** | helper partagé | M | — |
 | État vide / indicateur d'activité / couleur d'erreur | **oui** | `EmptyStateMessage` + `ActivityIndicator` + jeton d'erreur unique | S-M | — |
 | `XMLHttpRequest` brut (3 : `NextcloudFolders.qml:403` et `:533`, `nextcloudfolders/Settings.qml:106`) | **oui** | `NetworkHelper` | S | la troisième voie n'a aucune raison d'être : pas de cache, pas de délai borné, pas d'erreurs normalisées. Le verbe `PROPFIND` passe par `NetworkHelper` (verbe personnalisé) sans difficulté |
@@ -447,6 +453,29 @@ constatation, pas une décision). Deux axes sont distincts et doivent l'être :
 Règle de tenue : si un mécanisme quitte cette liste, la ligne est barrée avec
 sa date ; si un nouveau mécanisme apparaît, il entre ici avec sa case
 « uniformisable ? » **remplie**, pas vide.
+
+### 10.2 Ce que la mesure a établi sur le stockage local (27 décembre)
+
+`tools/debug/localstorage-capabilities-check.sh` (les deux images, même rapport).
+Ce tableau est la référence pour tout code qui touche `QtQuick.LocalStorage` :
+CI ne compile pas le QML, node ne peut pas ouvrir une base, et le harnais
+QtTest ne couvre que l'aide XMLTV.
+
+| Observation mesurée | Résultat | Ce qu'il en découle |
+|---|---|---|
+| `executeSql` d'un `INSERT` | `insertId` = « 1 » (**chaîne**), `rowsAffected` = 1 | le `id` d'une ligne insérée est un texte ; `parseInt` le rend exploitable |
+| `SELECT last_insert_rowid()` **sans alias** | `result.insertId` porte le rowid ; `item(0)` a pour clé le nom de la fonction | la forme `parseInt(result.insertId)` **fonctionne sous Qt**, mais sur un comportement que la règle WebSQL ne promet pas (`insertId` = 0 pour une instruction qui n'insère pas) |
+| `SELECT last_insert_rowid() AS id` | `item(0).id` = le rowid | **forme à écrire** : mesurée équivalente (8a/8b : `UPDATE` → 1 ligne touchée dans les deux cas), sans dépendance hors règle |
+| `SELECT count(*) as nb` | `result.nb` = **undefined** ; la valeur est dans `rows.item(0).nb` | lire une colonne sur l'objet résultat donne `NaN` en silence ; corrigé dans `RssModel`/`TodoModel` |
+| `UPDATE`/`DELETE` avec un mauvais identifiant (`0` ou `NaN`) | `rowsAffected` = 0, **aucune erreur** | une erreur d'identifiant est invisible : l'écran montre une suppression, la base garde la ligne |
+| exception dans le corps d'une `transaction()` | remonte à l'appelant, la suite de la fonction ne s'exécute pas, **mais l'insertion déjà faite dans cette transaction survit** | **pas de retour arrière** : une transaction à plusieurs instructions (`PlaylistManager.savePlaylist`, `renamePlaylist`) peut laisser un état à moitié écrit (`KNOWN_ISSUES.md` §2.18) |
+| écrire dans l'objet rendu par `ListModel.get(index)` | **la valeur change dans le modèle** (témoin `setProperty` comparé) | `data.done = done` et `data.rss_uri = ...` dans les modèles ne sont **pas** des écritures perdues — hypothèse que j'avais inscrite avant mesure, et qu'elle a réfutée |
+
+Le point qui a coûté le plus cher n'est pas technique : deux des trois
+hypothèses qui avaient motivé cette sonde sont tombées (le `save()` « cassé »,
+l'écriture `get()` « perdue »). La règle de travail appliquée depuis : une ligne
+de ce projet qui commence par « ce code ne peut pas marcher » doit avoir sa
+mesure, ou ne pas être écrite.
 
 ## 11. Nouvelles pages envisageables, et leur faisabilité
 
@@ -661,7 +690,7 @@ a une charte « aucun appel bloquant » (`platform.h:13`-`17`) à tenir avec
 | `docs/QT6.md:36` : `QtGraphicalEffects` dans « 25 QML files » | **27** fichiers | corrigé |
 | `docs/QT6.md` : « 5 fichiers » pour `XmlListModel` | **7** imports | corrigé |
 | `AGENTS.md` (version antérieure) : « 11 plugins C++ » | **10** plugins (`plugins/CMakeLists.txt` : 10 × `add_subdirectory`) | précision ajoutée |
-| `AGENTS.md` : « le projet n'a aucun test automatisé » | **trois** dispositifs existants (§9.3), dont aucun lancé par la CI | corrigé (tâche 1.5) puis complété le 27 décembre |
+| `AGENTS.md` : « le projet n'a aucun test automatisé » | **six** dispositifs existants (§9.3), dont aucun lancé par la CI (le job `verify` est écrit, jamais exécuté) | corrigé (tâche 1.5) puis complété le 27 décembre |
 
 ## 13. Décisions actées
 
@@ -844,7 +873,7 @@ bouton « Reload » force un téléchargement : un plancher ne retire donc aucun
 moyen à l'utilisateur.
 
 **Recommandation** : plancher l'âge du guide (`max(periodMs, 6 heures)`), raison
-écrite au point d'appel et ligne au §9.1. Ce n'est pas un retour en arrière :
+écrite au point d'appel et ligne au §10.1. Ce n'est pas un retour en arrière :
 l'alignement sur le moteur garde son sens pour la **commande** (le moteur décide
 quand réveiller la page) ; le plancher porte sur la **taille du corps** envoyé au
 serveur. Sans plancher, la période reste applicable, mais le coût doit être connu

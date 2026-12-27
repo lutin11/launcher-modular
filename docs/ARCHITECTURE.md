@@ -498,13 +498,23 @@ des dépendances **dures** du démarrage.
 
 | Mécanisme | Contenu | Emplacement |
 |---|---|---|
-| `Qt.labs.settings` (`Main.qml`) | ≈65 réglages, listes JSON `page`/`customIcon`/`favoriteApps`, identifiants Nextcloud | profil click |
-| LocalStorage (SQLite) | Flux RSS (`RssModel`), tâches (`TodoModel`) | profil click |
-| Fichiers | Playlists, caches musique/Nextcloud (`~/.cache/launchermodular.lut11/`), cache RSS U1db | dossier utilisateur |
+| `Qt.labs.settings` (`Main.qml`) | **85 propriétés déclarées** (bloc `settings` : `Main.qml:845-994`, comptées par `grep`), dont les listes JSON `page`/`customIcon`/`favoriteApps` ; les accès aux services y sont **chiffrés avant écriture** par `SecureStore` (§5, plugins C++) | profil click |
+| LocalStorage (SQLite) | **quatre bases** : flux RSS (`RssModel`, `rsss-scope`), tâches (`TodoModel`, `todos-scope`), notes (`NotesModel`, `notes-scope`), playlists et pistes (`PlaylistManager`, `LauncherPlaylists`) | profil click |
+| Fichiers | caches musique/Nextcloud (`~/.cache/launchermodular.lut11/`), guides XMLTV décompressés et icônes de chaînes (`cacheDir()`, voir §14 du design `refacto-qualite` pour l'absence de purge), cache RSS U1db | dossier utilisateur |
 | Pages personnalisées | Composants QML | `~/.launchermodular/pages/` |
 
 Les `ListModel` racine sont sauvegardés dans `Component.onDestruction` de
 `Main.qml` : un arrêt brutal perd les dernières modifications.
+
+Trois comportements de `QtQuick.LocalStorage` sont **mesurés** dans les deux images
+(`tools/debug/localstorage-capabilities-check.sh`) et engagent tout code qui y
+touche : une valeur de colonne se lit sur la **ligne** (`rows.item(0).col` — la
+lire sur l'objet résultat donne `undefined`, donc `NaN` après `parseInt`), et une
+exception levée dans le corps d'une `transaction()` **ne défait pas** ce que
+cette transaction a déjà écrit. Un identifiant de ligne erroné ne lève rien non
+plus (`rowsAffected = 0`) : une suppression qui rate est silencieuse. Détail et
+conséquences : `docs/work/refacto-qualite/design-refacto-qualite.md` §10.2 et
+`docs/KNOWN_ISSUES.md` §2.18-19.
 
 ### 8.1 Rafraîchissement des données à distance (`qml/helpers/DataSync.qml`)
 
