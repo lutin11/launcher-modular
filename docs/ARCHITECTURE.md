@@ -173,7 +173,7 @@ Hors plugins : `WindowController` (plein écran), utilisé par `Clock` et
 
 ### 6.1 `Main.qml`
 
-Cœur de l'application : bloc `Settings` (≈65 propriétés persistées), trois
+Cœur de l'application : bloc `Settings` (85 propriétés persistées), trois
 `ListModel` persistés, pager circulaire des pages, barre de navigation, panneau de
 réglages du bord bas, dialogue de création d'icône personnalisée et masque
 pédagogique (`Tutorial`, présenté au premier lancement et relançable depuis
@@ -515,6 +515,15 @@ cette transaction a déjà écrit. Un identifiant de ligne erroné ne lève rien
 plus (`rowsAffected = 0`) : une suppression qui rate est silencieuse. Détail et
 conséquences : `docs/work/refacto-qualite/design-refacto-qualite.md` §10.2 et
 `docs/KNOWN_ISSUES.md` §2.18-19.
+
+Côté fichier de profil, les écritures sont **cartographiées propriété par
+propriété** (qui écrit, à quel déclencheur, à quelle fréquence) dans
+`docs/work/refacto-qualite/design-refacto-qualite.md` §8.5 : 131 écritures pour
+85 propriétés, dont 51 déclenchées par un seul geste dans des réglages, 6 par une
+réponse serveur ou un chemin programme, et 12 propriétés jamais écrites. Trois
+grossissements ne sont **jamais purgés** (`page`, `customIcon`,
+`pageConfigsJson` : supprimer une page ne retire rien dans `pageConfigsJson`) et
+`nextcloudCalendarCacheJson` n'a aucune borne.
 
 ### 8.1 Rafraîchissement des données à distance (`qml/helpers/DataSync.qml`)
 

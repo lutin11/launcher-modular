@@ -372,18 +372,18 @@ choix et peuvent avancer seules.
 recommandation **B : trois aires** — configuration / données / code). Aucun
 déménagement de donnée n'est engagé avant la tâche 5bis.2.
 
-- [ ] 5bis.1 **Cartographier les écritures** : pour chaque propriété de
-  `settings.*`, qui écrit, à quelle fréquence, et quelle taille elle peut
-  atteindre. Base de départ **recomptée le 27 décembre** : **85 propriétés**
-  déclarées dans le bloc `settings` (`Main.qml:845-994`, deux comptages
-  indépendants : `grep -c '^\s*property'` sur l'intervalle, et parcours du bloc
-  en tenant les accolades) ; 134 lignes `property` dans tout `Main.qml`, ce qui
-  explique le « ~94 » d'une première estimation qui ne séparait pas le bloc du
-  reste du fichier. Le chiffre des blobs JSON et des listes `var` doit être
-  repris avec la même méthode (il n'a pas été recompté ici). 31 écritures dans
-  `home/Settings.qml`, 29 dans `clock/Settings.qml`, 29 dans `Main.qml`.
-  → vérif : tableau complet dans le design, avec pour chaque ligne *émetteur*,
-  *frequence*, *taille observee sur l'appareil*.
+- [x] 5bis.1 **Cartographier les écritures** — **fait le 27 décembre, à
+  l'exception de la taille observée sur l'appareil** (aucun appareil connecté) :
+  table des 85 propriétés au **§8.5 du design**, avec pour chacune les sites
+  d'écriture, le déclencheur, la classe de fréquence, la taille que la structure
+  permet et l'aire. Chiffres mesurés par deux extractions indépendantes :
+  **131 écritures**, 73 propriétés écrites, 12 jamais écrites. Le comptage de
+  départ est repris : **85 propriétés** (`Main.qml:845-994`, deux méthodes), et
+  non « ~94 » — les 134 lignes `property` de `Main.qml` incluent celles hors
+  bloc. Top écritures : `home/Settings.qml` 30, `Main.qml` 24,
+  `clock/Settings.qml` 16. Deux pièges relevés au passage : un motif
+  `=[^=]` **rate 11 écritures sur 131** (le `=` finit la ligne) ; et le champ du
+  tri RSS n'existe pas (5bis.10).
 - [ ] 5bis.2 **Mesurer sur l'appareil** la taille du fichier de profil, des 4
   blobs et du store u1db (téléphone rebranché). C'est le préalable à toute
   décision de seuil : sans le chiffre, « le fichier est trop gros » reste une
@@ -436,8 +436,27 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   base de données.
 - [ ] 5bis.9 **Ne pas** migrer toute la persistance sur SQLite (option C du
   §8.3 du design) : casserait l'interopérabilité desktop et `QSettings`,
-  réécrirait 4 bases et ~94 propriétés, sans bénéfice utilisateur. Écrite ici
+  réécrirait 4 bases et 85 propriétés, sans bénéfice utilisateur. Écrite ici
   pour que la décision ne soit pas reprise plus tard par erreur.
+- [ ] 5bis.10 **Réparer ou supprimer le tri du flux principal** :
+  `qml/components/FeedsModel.qml` lit `appSettings.mainFeedSortField` (15
+  occurrences sur 8 lignes) sans qu'aucune propriété de ce nom soit déclarée, ce
+  qui rend `sort()` inerte
+  (retour en `:33` avant `clear()`, démontré ligne à ligne, non observé à
+  l'exécution) — `docs/KNOWN_ISSUES.md` §2.20. Deux issues seulement : déclarer
+  le champ **et** rendre le choix accessible à l'utilisateur, ou supprimer le
+  mécanisme avec l'appel de `qml/pages/Rss.qml:221`. → vérif : la page Flux
+  affiche un ordre **expliqué** (capture ou journal), `qml-compile-check.sh`
+  vert sur les deux images, `tools/tests/run.mjs` vert.
+- [ ] 5bis.11 **Trier les 12 propriétés jamais écrites** (§8.5 du design,
+  `docs/KNOWN_ISSUES.md` §4.13) : supprimer les cinq mortes (`playlistNames`,
+  `clockFontWordSpacing`, `clockTimeFormat`, `newsBackgroundOpacity`,
+  `nextcloudCalendarName`) et, pour les sept figées, **soit rendre le réglage
+  accessible, soit supprimer la lecture** — laisser une valeur figée que
+  l'interface prétend réglable est un défaut d'honnêteté, pas un détail.
+  → vérif : `grep` ne trouve plus les noms supprimés ; `qml-compile-check.sh`
+  vert sur les deux images ; aucune préférence de l'utilisateur perdue (un
+  profil réel existant doit se charger avec les mêmes valeurs).
 
 ## 6. Navigation et UX
 
@@ -662,10 +681,12 @@ lancé par la CI.
   unique), y compris ce chantier et `barre-pages-carrousel`.
 - [ ] 9.4 Mettre `docs/ARCHITECTURE.md` à jour à la fin de chaque lot qui
   change une mécanique (§8.1 moteur, §8 persistance, chargement des pages).
-- [ ] 9.9 Appliquer au §8 de `docs/ARCHITECTURE.md` la même relecture qu'au §8
-  du design : il annonce « ≈65 réglages » (mesuré : ~94 propriétés), omet
-  `SecureStore`, les 4 blobs JSON et deux des quatre bases SQLite, et place les
-  playlists dans « Fichiers » alors qu'elles sont en LocalStorage.
+- [x] 9.9 Appliquer au §8 de `docs/ARCHITECTURE.md` la même relecture qu'au §8
+  du design : **fait le 27 décembre**. Le §8 annonce 85 propriétés (bloc
+  `Main.qml:845-994`), nomme les quatre bases LocalStorage avec leur identifiant,
+  sort les playlists de « Fichiers », énonce les trois comportements mesurés de
+  `QtQuick.LocalStorage` et renvoie à la carte des écritures (§8.5 du design).
+  Le « ≈65 réglages » qui restait au §6.1 est corrigé en 85.
 - [ ] 9.5 Tenir `docs/KNOWN_ISSUES.md` : un défaut réparé y est marqué
   corrigé avec sa preuve ; un défaut découvert y entre avec sa cause
   vérifiée.

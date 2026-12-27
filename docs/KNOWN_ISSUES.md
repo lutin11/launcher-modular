@@ -549,6 +549,22 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
     `SELECT` — that form does answer correctly under Qt, but the WebSQL rule gives
     `insertId` 0 for a statement that does not insert, and a 0 here is invisible.
 
+20. **The main feed sort cannot work: it sorts on a property that does not
+     exist** (found 27 December while mapping every `settings` write):
+     `qml/components/FeedsModel.qml` reads `appSettings.mainFeedSortField` 15
+     times over 8 lines (`:74`, `:75`, `:76`, `:78`, `:82`, `:85`, `:86`, `:89`),
+     and no `Settings` block declares that property
+     (`AGENTS.md` rule 1). `mainFeedSortAsc` is declared (`qml/Main.qml:951`) but
+     nothing ever writes it. Read line by line, the consequence is total:
+     `getValue()` returns `false` for every row (`:82-83`), so in `sort()` both
+     `mins` and `maxs` stay `false`, `maxs - mins == 0` holds, and the function
+     returns at `:33` **before** `feedModel.clear()` — the list keeps insertion
+     order and `lessThen()` is never reached. `qml/pages/Rss.qml:221` calls
+     `sort()` after every fetch, and nothing prints, so the mechanism looks alive.
+     → Declare the field (and give the user a way to choose it) or delete the
+     mechanism. **The reasoning is static**: it was verified against the source,
+     not observed at run time, so a fix must be confirmed on desktop or device.
+
 ## 3. Portability and framework compliance
 
 1. **Hard-coded import path in `main.cpp`**:
@@ -667,6 +683,20 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
     insert/remove vs full rebuild). A shared helper is deliberately **not** built
     yet, with the seven divergences and the conditions that would lift it written
     in `docs/work/refacto-qualite/design-refacto-qualite.md` §10.1.
+13. **Twelve persisted settings are never written** (mapped 27 December,
+     property by property, in `docs/work/refacto-qualite/design-refacto-qualite.md`
+     §8.5): five are **dead** — their declaration is the only occurrence in the
+     repository (`playlistNames` `qml/Main.qml:906`, `clockFontWordSpacing`
+     `:918`, `clockTimeFormat` `:919`, `newsBackgroundOpacity` `:932`,
+     `nextcloudCalendarName` `:980`) — and seven are **read but frozen at their
+     default**, which no interface says: `iconSize` (32 reads, fixed at
+     `'0.866525720666956'`, so icon size is no longer adjustable),
+     `backgroundColor` (11 reads), `clockFontFamily`, `formatHours` (the `12h`
+     branch of `qml/widgets/Clock.qml:122` is unreachable),
+     `itemsToLoadPerChannel`, `mainFeedSortAsc`, `nextcloudCalendarHref` (the
+     `config.href || settings.href` fallback is always an empty string now that
+     the href lives in the page configuration). → Delete the five, and for the
+     seven either expose the control again or drop the read.
 
 ## 5. Prioritized backlog
 
@@ -688,3 +718,5 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 | 14 | TvGuide/TvHeadend: header hour cells keep a fixed `gu(9)` while `timeWidth` grows with the page → misalignment and empty right side on wide layouts; make `hourWidth` adaptive (see `UX_ROADMAP.md` §1.E) | Medium | Low |
 | 15 | Home clock renders pixelated: 600×600 face downscaled without mipmaps, 10-px hands scaled and rotated — **fixed in code** (verified 2026-12-27): `qml/widgets/Clock.qml:49-50` sets `smooth: true` and `mipmap: true`, and the hands are rectangles rather than scaled art; remains to be confirmed on a device (see `UX_ROADMAP.md` §1.F) | Low | Very low |
 | 16 | IDEA inspection triage: real fixes only (`===` with explicit `String()` on `FolderListModel.folder` guards, duplicated `var`, unused parameters, obsolete HTML tag in `nextcloudfolders/Settings.qml:167`); the reported `Main.qml` parse errors are false positives (see `UX_ROADMAP.md` §1.I) | Low | Low |
+| 17 | Fix or drop the inert main-feed sort (`FeedsModel` reads an undeclared `mainFeedSortField`, see §2.20) | Medium | Very low |
+| 18 | Delete the five dead settings properties, and decide the seven frozen ones (see §4.13) | Low | Very low |

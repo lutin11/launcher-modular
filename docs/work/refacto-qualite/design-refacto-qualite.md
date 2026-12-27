@@ -225,9 +225,9 @@ la documentation.
 
 | # | Voie | Contenu réel | Emplacement | Preuve |
 |---|---|---|---|---|
-| 1 | `Qt.labs.settings` (`Settings {}` de `Main.qml`) | **~94 propriétés** (petites valeurs de préférence + 3 listes `var` + 4 blobs JSON) | fichier de profil (QSettings, organisation non définie) | `Main.qml:852` (`property var settings: Settings {`), compte par `grep` |
-| 2 | les 4 **blobs JSON** logés dans la voie 1 | `nextcloudAccountsJson` (`:971`), `nextcloudCalendarCacheJson` (`:974`), `nextcloudFoldersCacheJson` (`:980`), `pageConfigsJson` (`:986`) | même fichier que les préférences | même tableau |
-| 3 | 3 listes `var` | `page` (`:935`), `customIcon` (`:936`), `favoriteApps` (`:937`) — sauvegardées en `Component.onDestruction` | même fichier | `Main.qml:935-937`, `:1231-1242` |
+| 1 | `Qt.labs.settings` (`Settings {}` de `Main.qml`) | **85 propriétés** (petites valeurs de préférence + 3 listes `var` + 4 blobs JSON) | fichier de profil (QSettings, organisation non définie) | `Main.qml:845` (`property var settings: Settings {`), recompté le 27 décembre sur le bloc seul, accolades suivies |
+| 2 | les 4 **blobs JSON** logés dans la voie 1 | `nextcloudAccountsJson` (`:964`), `nextcloudCalendarCacheJson` (`:967`), `nextcloudFoldersCacheJson` (`:973`), `pageConfigsJson` (`:979`) | même fichier que les préférences | même tableau |
+| 3 | 3 listes `var` | `page` (`:928`), `customIcon` (`:929`), `favoriteApps` (`:930`) — sauvegardées en `Component.onDestruction` | même fichier | `Main.qml:928-930`, `:1225-1235` |
 | 4 | `SecureStore` (plugin C++) | chiffrement **AES‑256‑GCM** des secrets avant qu'ils atteignent la voie 1 ; clé dans un fichier `0600` du répertoire de configuration | même fichier (valeur chiffrée) + fichier de clé | `plugins/SecureStore/securestore.h`, `Main.qml:140-252` |
 | 5 | LocalStorage (SQLite) | **4 bases** : flux et articles RSS, tâches, notes, playlists | `Databases/` sous la donnée de l'app | `rss/RssModel.qml:6`, `todo/TodoModel.qml:6`, `notes/NotesModel.qml:9`, `music/PlaylistManager.qml:18` |
 | 6 | U1db | cache HTTP (`cached-requests-db`), instance unique | racine de la donnée de l'app | `CachedHttpRequest.qml:88-90` |
@@ -239,6 +239,10 @@ troisième magasin de réglages** — c'est un wrapper DBus (`org.freedesktop.Ac
 interface fond d'écran) qui lit des informations du système
 (`plugins/MySettings/accountsservice.cpp`, `desktopwallpaper.cpp`). Son nom
 entretient la confusion.
+
+La carte **propriété par propriété** — qui écrit, à quel déclencheur, à quelle
+fréquence, quelle taille — est au §8.5. C'est elle qui a permis de réduire le
+déménagement envisagé à six propriétés.
 
 ### 8.2 Diagnostic par critère
 
@@ -315,6 +319,174 @@ d'entrée de changelog et l'incrément de version se font aujourd'hui à trois
 endroits à la main (`manifest.json.in`, `appVersion`, `ChangeLogs.qml`) —
 d'où les divergences. La bonne réponse est un contrôle (script ou CI), pas une
 base de données.
+
+### 8.5 Carte des écritures du fichier de profil (5bis.1, 27 décembre)
+
+**Méthode.** Les propriétés sont lues dans le bloc `Main.qml:845-994` en suivant
+les accolades — pas par un `grep` large sur `Main.qml`, qui contient 134 lignes
+`property` et avait donné le « ~94 » corrigé au §8.1. Pour chacune, toute
+écriture `settings.<nom> =` ou `appSettings.<nom> =` de `qml/`, en excluant `==`
+et `=>`, **y compris quand le `=` termine la ligne** : le motif `=[^=]` en rate
+11 sur 131 (il donne 120). Deux extractions indépendantes ont convergé :
+**131 écritures, 73 propriétés écrites, 12 jamais écrites**.
+
+**Quatre classes de fréquence**, déduites du contexte de chaque site d'écriture :
+
+- **A — un geste dans des réglages** (51 propriétés) : tap, liste, glissière,
+  saisie, case à cocher. Une écriture quand l'utilisateur agit.
+- **B — le cycle de vie de l'application** (14) : démarrage, destruction de la
+  fenêtre, migration des secrets, changement d'inventaire applicatif. Une à
+  quelques écritures par session.
+- **C — une réponse serveur ou un chemin programme** (6) :
+  `nextcloudCalendarCacheJson`, `nextcloudFoldersCacheJson`, `pageConfigsJson`,
+  `nextcloudPassword`, `nextcloudAccountsJson`, `rssFeedChanged`. Les seules dont
+  le nombre d'écritures dépend du réseau et de l'usage.
+- **D — la démonstration du tutoriel** (1) : `widgetVisibleWeather`.
+
+« ? » = le site n'est dans aucune fonction ni handler nommé (`version`,
+`Main.qml:1162`, dans le `Component.onCompleted` de la page d'accueil).
+« — » = les 12 jamais écrites.
+
+À lire avec cette limite : `Qt.labs.settings` réécrit le fichier de profil à
+chaque changement de propriété (comportement documenté de Qt, **non mesuré
+ici**). `rssFeedChanged`, écrit trois fois pour une suppression de flux, coûte
+donc trois écritures du fichier pour une opération.
+
+**Ce que la carte change. Elle ne renverse pas la recommandation B (trois
+aires) : elle en réduit la portée à six propriétés et trois grossissements.**
+
+1. **Cinq propriétés sont mortes** — une seule occurrence dans tout le dépôt,
+   leur déclaration : `playlistNames` (`:906`), `clockFontWordSpacing` (`:918`),
+   `clockTimeFormat` (`:919`), `newsBackgroundOpacity` (`:932`),
+   `nextcloudCalendarName` (`:980`). À supprimer, pas à déplacer.
+2. **Sept propriétés sont lues mais jamais écrites**, donc figées à leur défaut,
+   et l'interface ne le dit nulle part : `iconSize` (32 lectures, figée à
+   `'0.866525720666956'` — la taille des icônes n'est plus réglable),
+   `backgroundColor` (11 lectures), `clockFontFamily`, `formatHours` (le mode
+   12 h testé dans `qml/widgets/Clock.qml:122` est inatteignable),
+   `itemsToLoadPerChannel`, `mainFeedSortAsc`, `nextcloudCalendarHref` (le repli
+   `config.href || settings.href` donne toujours une chaîne vide depuis que
+   l'href vit dans la configuration de page).
+3. **Un tri fonctionne parce qu'il ne fait rien** :
+   `qml/components/FeedsModel.qml` lit `appSettings.mainFeedSortField` 15 fois
+   sur 8 lignes (`:74`, `:75`, `:76`, `:78`, `:82`, `:85`, `:86`, `:89`) alors
+   qu'aucune propriété de ce nom n'est déclarée —
+   violation de la règle 1 d'`AGENTS.md`. Raisonement relu ligne à ligne :
+   `getValue()` rend `false` pour chaque ligne (`:82-83`), donc `mins` et `maxs`
+   restent `false`, donc `maxs - mins == 0` est vrai, donc `sort()` revient en
+   `:33` **avant** `feedModel.clear()` : l'ordre d'insertion est conservé et
+   `lessThen()` n'est jamais appelé. `qml/pages/Rss.qml:221` appelle ce tri après
+   chaque chargement sans rien signaler. Raisonement statique : **non encore
+   observé à l'exécution** → `docs/KNOWN_ISSUES.md` §2.20 et tâche 5bis.10.
+4. **Trois grossissements sans purge** : `page`, `customIcon`,
+   `pageConfigsJson`. Retirer une page (`qml/Pagemanagement.qml:304`,
+   `qml/components/PagesModal.qml:82`) enlève l'entrée du `ListModel` mais ne
+   retire rien de `pageConfigsJson` — `grep "delete " qml/Main.qml` est vide.
+   Avec `nextcloudCalendarCacheJson` (aucune borne), c'est le seul chemin par
+   lequel le profil grossit à l'usage sans jamais redescendre (tâche 5bis.3).
+5. **Un état utilisateur est écrit par une démonstration** : le tutoriel passe
+   `widgetVisibleWeather` à `true` (`qml/components/Tutorial.qml:112`) et le
+   rétablit à la fin (`:130`) ; une session arrêtée avant `stopDemo` laisse le
+   widget météo visible sans que personne l'ait choisi.
+
+**La taille observée sur l'appareil n'est pas remplie** : aucun appareil n'est
+connecté. La colonne « taille possible » dit ce que la structure permet, pas ce
+que pèse le profil d'un usage réel. Les mesures (fichier de profil, quatre
+blobs, store u1db) restent la tâche 5bis.2 et conditionnent tout seuil : sans
+elles, déplacer les six propriétés de la classe C reste une hypothèse de gain.
+
+| Propriété (`Main.qml`) | Type | Sites d'écriture | Déclencheur | Fréq. | Taille possible | Aire |
+|---|---|---|---|---|---|---|
+| `firstRun` (`:848`) | bool | Main.qml:2505; Main.qml:3042 (2) | une fois : première ouverture du dock, dès qu'une seconde page existe | B | scalaire | configuration |
+| `firstRunNew` (`:849`) | bool | Main.qml:1157 (1) | une fois, au démarrage | B | scalaire | configuration |
+| `tutorialSeen` (`:850`) | bool | Main.qml:3004 (1) | une fois, à la fin du tutoriel | B | scalaire | configuration |
+| `developerModeEnabled` (`:851`) | bool | pages/home/Settings.qml:1052 (1) | un tap (réglages) | A | scalaire | configuration |
+| `debugLoggingEnabled` (`:853`) | bool | pages/home/Settings.qml:1087 (1) | un tap (réglages) | A | scalaire | configuration |
+| `version` (`:854`) | string | Main.qml:1162 (1) | une fois par montée de version (`Versions.isOlder`), au démarrage | ? | scalaire | configuration (marqueur de version) |
+| `apiOpenWeatherMap` (`:856`) | string | widgets/weather/Settings.qml:88; widgets/weather/Settings.qml:97 +1 (3) | saisie de la clé (réglages), plus une fois par la migration des secrets | B | scalaire | configuration |
+| `unitsFormat` (`:857`) | string | widgets/weather/Settings.qml:174 (1) | un choix dans une liste (réglages) | A | scalaire | configuration |
+| `cityName` (`:858`) | string | widgets/weather/Settings.qml:162 (1) | une saisie (réglages) | A | scalaire | configuration |
+| `backgroundAnalogHours` (`:860`) | string | widgets/clock/Settings.qml:35; widgets/clock/Settings.qml:37 (2) | un tap (réglages) | A | scalaire | configuration |
+| `iconStyle` (`:862`) | string | pages/home/Settings.qml:610 (1) | un choix dans une liste (réglages) | A | scalaire | configuration |
+| `iconSize` (`:863`) | string | — | jamais | — | scalaire figé à `'0.866525720666956'` (aucune écriture, donc aucun réglage) | configuration |
+| `textColor` (`:865`) | color | pages/home/Settings.qml:863; pages/home/Settings.qml:887 +1 (3) | réglages, plus un correctif au démarrage si la couleur est devenue transparente | B | scalaire | configuration |
+| `backgroundColor` (`:866`) | color | — | jamais | — | scalaire figé à `'#000000'` | configuration |
+| `backgroundMode` (`:869`) | string | pages/home/Settings.qml:660; pages/home/Settings.qml:713 +3 (5) | un tap (réglages), le choix d'un fond d'écran | A | scalaire | configuration |
+| `backgroundImage` (`:870`) | string | pages/home/Settings.qml:659; pages/home/SelectBackgroundPage.qml:40 (2) | un tap (réglages), le choix d'un fond d'écran | A | scalaire | configuration |
+| `backgroundCustomColor` (`:875`) | color | pages/home/Settings.qml:712 (1) | un tap (réglages) | A | scalaire | configuration |
+| `backgroundImageOpacity` (`:880`) | real | pages/home/Settings.qml:761 (1) | une glissière (réglages) | A | scalaire | configuration |
+| `backgroundOpacity` (`:881`) | real | pages/home/Settings.qml:759; pages/home/Settings.qml:804 +1 (3) | une glissière (réglages), un tap (réglages) | A | scalaire | configuration |
+| `backgroundBlur` (`:882`) | int | pages/home/Settings.qml:782; pages/home/Settings.qml:881 (2) | une glissière (réglages), un tap (réglages) | A | scalaire | configuration |
+| `backgroundOverlayLight` (`:886`) | bool | pages/home/Settings.qml:858; pages/home/Settings.qml:886 (2) | une case à cocher (réglages), un tap (réglages) | A | scalaire | configuration |
+| `folderImage` (`:888`) | string | pages/picture/SelectFolderPage.qml:60; pages/picture/Settings.qml:54 +1 (3) | choix du dossier, plus un correctif de chemin au démarrage sur desktop | B | scalaire | configuration |
+| `reverseImagesSort` (`:890`) | bool | pages/picture/Settings.qml:106 (1) | un tap (réglages) | A | scalaire | configuration |
+| `imageSelectedSorting` (`:891`) | int | pages/picture/Settings.qml:75 (1) | un choix dans une liste (réglages) | A | scalaire | configuration |
+| `openImageExternally` (`:892`) | bool | pages/picture/Settings.qml:126 (1) | un tap (réglages) | A | scalaire | configuration |
+| `showOnlyIconApps` (`:895`) | bool | pages/home/Settings.qml:396 (1) | un tap (réglages) | A | scalaire | configuration |
+| `homeAppsGrouped` (`:898`) | bool | pages/home/Settings.qml:419 (1) | un tap (réglages) | A | scalaire | configuration |
+| `folderMusic` (`:900`) | string | pages/picture/SelectFolderPage.qml:56; pages/music/Settings.qml:31 +1 (3) | choix du dossier, plus un correctif de chemin au démarrage sur desktop | B | scalaire | configuration |
+| `folderVideo` (`:901`) | string | pages/picture/SelectFolderPage.qml:58; pages/videos/Settings.qml:31 +1 (3) | choix du dossier, plus un correctif de chemin au démarrage sur desktop | B | scalaire | configuration |
+| `videoFontSize` (`:902`) | real | pages/videos/Settings.qml:66 (1) | une glissière (réglages) | A | scalaire | configuration |
+| `musicFontSize` (`:903`) | real | pages/music/Settings.qml:66 (1) | une glissière (réglages) | A | scalaire | configuration |
+| `folderFontSize` (`:904`) | real | pages/folders/Settings.qml:49 (1) | une glissière (réglages) | A | scalaire | configuration |
+| `playlistNames` (`:906`) | var | — | jamais | — | liste `var`, jamais alimentée | **morte** : ni lue ni écrite |
+| `musicFontColor` (`:907`) | color | pages/music/Settings.qml:87 (1) | un tap (réglages) | A | scalaire | configuration |
+| `videoFontColor` (`:908`) | color | pages/videos/Settings.qml:87 (1) | un tap (réglages) | A | scalaire | configuration |
+| `folderFontColor` (`:909`) | color | pages/folders/Settings.qml:70 (1) | un tap (réglages) | A | scalaire | configuration |
+| `clockFontColor` (`:911`) | string | pages/clock/Settings.qml:129 (1) | un tap (réglages) | A | scalaire | configuration |
+| `clockFontFamily` (`:912`) | string | — | jamais | — | scalaire figé à `"DSEG7Classic"` | configuration |
+| `clockFontItalic` (`:913`) | bool | pages/clock/Settings.qml:158; pages/clock/Settings.qml:161 +4 (6) | un choix dans une liste (réglages) | A | scalaire | configuration |
+| `clockFontWeight` (`:914`) | int | pages/clock/Settings.qml:157; pages/clock/Settings.qml:160 +4 (6) | un choix dans une liste (réglages) | A | scalaire | configuration |
+| `clockHHMMSS` (`:915`) | bool | pages/clock/Settings.qml:229; pages/clock/Settings.qml:231 (2) | un choix dans une liste (réglages) | A | scalaire | configuration |
+| `clockFontSize` (`:917`) | string | pages/clock/Settings.qml:107 (1) | une glissière (réglages) | A | scalaire | configuration |
+| `clockFontWordSpacing` (`:918`) | string | — | jamais | — | scalaire | **morte** : ni lue ni écrite |
+| `clockTimeFormat` (`:919`) | string | — | jamais | — | scalaire | **morte** : ni lue ni écrite |
+| `formatHours` (`:920`) | string | — | jamais | — | scalaire figé à `'24h'` : le mode 12 h est inatteignable | configuration |
+| `searchEngine` (`:922`) | string | pages/home/Settings.qml:451 (1) | un choix dans une liste (réglages) | A | scalaire | configuration |
+| `limiteDaysCalendar` (`:924`) | int | pages/calendar/Settings.qml:124 (1) | une saisie (réglages) | A | scalaire | configuration |
+| `limiteDaysWidgetEvent` (`:925`) | int | widgets/event/Settings.qml:116 (1) | une saisie (réglages) | A | scalaire | configuration |
+| `limiteItemWidgetEvent` (`:926`) | int | widgets/event/Settings.qml:158 (1) | une saisie (réglages) | A | scalaire | configuration |
+| `page` (`:928`) | var | Pagemanagement.qml:38; components/PagesModal.qml:43 +5 (7) | gestes de gestion des pages (retour, fermeture du panneau, `PagesSetup`) ; réécrit au démarrage (liste par défaut, attribution des uid) et à la destruction | B | liste, une entrée par page (`name`, `icon`, `data`) ; **jamais purgée** | configuration |
+| `customIcon` (`:929`) | var | pages/Home.qml:925; Main.qml:1173 +2 (4) | retrait d'une icône personnalisée ; réécrit au démarrage si absent et à la destruction | B | liste, une entrée par icône (`name`, `icon`, `action`) ; **jamais purgée** | configuration |
+| `favoriteApps` (`:930`) | var | pages/home/Settings.qml:136; pages/home/Settings.qml:144 +2 (4) | ajout ou retrait d'un favori ; réécrit au démarrage si absent et à la destruction | B | liste, une entrée par favori | configuration |
+| `newsBackgroundOpacity` (`:932`) | bool | — | jamais | — | scalaire | **morte** : ni lue ni écrite |
+| `widgetMessageClick` (`:933`) | string | widgets/lastmessage/Settings.qml:137 (1) | un choix dans une liste (réglages) | A | scalaire | configuration |
+| `widgetMessageSummary` (`:934`) | bool | widgets/lastmessage/Settings.qml:99; widgets/lastmessage/Settings.qml:101 (2) | un tap (réglages) | A | scalaire | configuration |
+| `widgetMessageFilterOnReceivedMessages` (`:935`) | bool | widgets/lastmessage/Settings.qml:112; widgets/lastmessage/Settings.qml:114 (2) | un tap (réglages) | A | scalaire | configuration |
+| `numberOfCallWidget` (`:936`) | int | widgets/lastcall/Settings.qml:87 (1) | une saisie (réglages) | A | scalaire | configuration |
+| `numberOfMessageWidget` (`:937`) | int | widgets/lastmessage/Settings.qml:87 (1) | une saisie (réglages) | A | scalaire | configuration |
+| `widgetCallClick` (`:938`) | string | widgets/lastcall/Settings.qml:111 (1) | un choix dans une liste (réglages) | A | scalaire | configuration |
+| `widgetFavoriteContactClick` (`:939`) | string | widgets/favoritecontact/Settings.qml:71 (1) | un choix dans une liste (réglages) | A | scalaire | configuration |
+| `widgetVisibleClock` (`:941`) | bool | pages/home/Settings.qml:928 (1) | un tap (réglages) | A | scalaire | configuration |
+| `widgetVisibleWeather` (`:942`) | bool | pages/home/Settings.qml:946; components/Tutorial.qml:112 +1 (3) | réglages de l'accueil **et** la démonstration du tutoriel (`startDemo`/`stopDemo`) | D | scalaire | configuration |
+| `widgetVisibleAlarm` (`:943`) | bool | pages/home/Settings.qml:964 (1) | un tap (réglages) | A | scalaire | configuration |
+| `widgetVisibleLastcall` (`:944`) | bool | pages/home/Settings.qml:983 (1) | un tap (réglages) | A | scalaire | configuration |
+| `widgetVisibleLastmessage` (`:945`) | bool | pages/home/Settings.qml:1002 (1) | un tap (réglages) | A | scalaire | configuration |
+| `widgetVisibleEvent` (`:946`) | bool | pages/home/Settings.qml:1021 (1) | un tap (réglages) | A | scalaire | configuration |
+| `itemsToLoadPerChannel` (`:947`) | int | — | jamais | — | scalaire figé à `7` | configuration |
+| `selectedCalendarIds` (`:948`) | var | widgets/event/Settings.qml:37 (1) | la sélection d'un agenda | A | liste d'identifiants d'agendas | configuration |
+| `selectedCalendarPageIds` (`:949`) | var | pages/calendar/Settings.qml:58 (1) | la sélection d'un agenda | A | liste d'identifiants d'agendas | configuration |
+| `mainFeedSortAsc` (`:951`) | int | — | jamais | — | scalaire figé à `1` | configuration |
+| `fullScreen` (`:953`) | bool | pages/Clock.qml:111; pages/Picture.qml:67 +2 (4) | double-tap sur les pages plein écran, plus l'état au démarrage | B | scalaire | configuration |
+| `nextcloudUser` (`:955`) | string | pages/nextcloudcalendar/Settings.qml:224; pages/nextcloudfolders/Settings.qml:83 (2) | l'enregistrement des réglages de la page | A | scalaire | configuration |
+| `nextcloudPassword` (`:956`) | string | Main.qml:226 (1) | `setNextcloudPassword` (chiffre avant d'écrire) | C | scalaire | configuration (secret chiffré) |
+| `nextcloudUrl` (`:957`) | string | pages/nextcloudcalendar/Settings.qml:223; pages/nextcloudfolders/Settings.qml:82 (2) | l'enregistrement des réglages de la page | A | scalaire | configuration |
+| `nextcloudBasePath` (`:958`) | string | pages/nextcloudfolders/Settings.qml:85 (1) | l'enregistrement des réglages de la page | A | scalaire | configuration |
+| `nextcloudCalendarHref` (`:961`) | string | — | jamais | — | scalaire figé à `''` : le repli qu'on en fait est inerte | configuration |
+| `nextcloudAccountsJson` (`:964`) | string | Main.qml:290 (1) | `setNextcloudAccountsJson` (chiffre avant d'écrire) | C | liste JSON, une entrée par compte (valeur chiffrée) | configuration (secret chiffré) |
+| `nextcloudCalendarCacheJson` (`:967`) | string | pages/NextcloudCalendar.qml:256 (1) | à chaque réponse du serveur d'agenda | C | liste JSON de **tous** les événements lus, descriptions comprises ; **aucune borne** | **donnée** (cache) |
+| `nextcloudFoldersCacheJson` (`:973`) | string | pages/NextcloudFolders.qml:304; pages/NextcloudFolders.qml:309 (2) | à chaque `persistCache`, après une réponse du serveur | C | liste JSON plafonnée à 400 entrées | **donnée** (cache) |
+| `rssFeedChanged` (`:976`) | bool | pages/Rss.qml:149; pages/rss/Settings.qml:130 +1 (3) | ajout ou suppression d'un flux (trois écritures pour une opération) | C | scalaire | configuration |
+| `pageConfigsJson` (`:979`) | string | Main.qml:270; Main.qml:311 (2) | à chaque enregistrement des réglages d'une page (sept fichiers appellent `setPageConfig`) | C | objet JSON, une entrée par uid de page ; **jamais purgée** à la suppression d'une page | **donnée** (réglages par page) |
+| `nextcloudCalendarName` (`:980`) | string | — | jamais | — | scalaire | **morte** : ni lue ni écrite |
+| `launcher_markdown_help` (`:983`) | bool | pages/Notes.qml:179; pages/Notes.qml:190 (2) | fermeture de l'aide Markdown de la page Notes | B | scalaire | configuration |
+| `launcher_notes_sample` (`:986`) | bool | pages/Notes.qml:146 (1) | première ouverture de la page Notes | B | scalaire | configuration |
+| `dataRefreshMinutes` (`:992`) | int | pages/home/Settings.qml:1140 (1) | un choix dans une liste (réglages) | A | scalaire | configuration |
+
+Les numéros de ligne de cette table ne sont pas garantis dans le temps :
+`sh tools/debug/doc-line-check.sh` vérifie que chaque citation du dépôt désigne
+une ligne qui existe (pas qu'elle dit ce qu'on lui prête — c'est le rôle de la
+relecture humaine, que le mode `--print` du dispositif sert).
 
 ## 9. Imports, plateforme et préparation Qt6 / 26.04
 
@@ -681,6 +853,23 @@ a une charte « aucun appel bloquant » (`platform.h:13`-`17`) à tenir avec
 `asyncCall` + `QDBusPendingCallWatcher`.
 
 ## 12. Ce que les revues ont contredit (corrections de documentation)
+
+**Un dispositif empêche la dérive des citations de revenir** :
+`sh tools/debug/doc-line-check.sh` contrôle que toute référence
+`fichier:ligne` des documents du dépôt (`docs/`, `AGENTS.md`, `SECU.md`,
+`README.md`) désigne une ligne qui existe, en résolvant les noms partiels par
+suffixe puis par nom de fichier, et refuse une référence hors portée (sortie 1).
+`--print` imprime `document -> fichier:ligne | contenu de la ligne` pour la
+relecture humaine, seule capable de juger le **sens**. Les citations qu'il ne
+vérifie plus sont listées avec leur **raison** dans
+`tools/debug/doc-line-check.ignore` : uniquement des journaux de chantiers clos,
+qui décrivent l'état du code du jour où ils ont été écrits. Premier passage le
+27 décembre : 277 références testées, six lignes hors portée pour cinq citations
+distinctes, toutes réelles (corrigées au commit `8764f79`) ; après correction,
+270 testées, 0 hors portée, 5 exemptées. Le dispositif a été **prouvé capable
+d'échouer** sur un fichier de contrôle hors dépôt. Ce qu'il ne voit pas : une
+référence sans nom de fichier (un `:971` seul dans une table), et le sens.
+
 
 | Affirmation | État réel | Correction |
 |---|---|---|

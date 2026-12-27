@@ -815,3 +815,77 @@ Non vérifié, appareil seul : ajouter/supprimer un flux et une tâche dans une
 session réelle, ajouter une piste à une playlist. Le dispositif prouve la forme des
 données que le moteur rend, pas le geste de l'utilisateur ; la différence est écrite
 à chaque fois que je la franchis.
+
+### La carte des écritures du profil (5bis.1) : 131 écritures, et un tri qui ne triait pas
+
+Trois extractions du même objet — un agent pour la table complète, un agent pour
+un contrôle indépendant des compteurs, et ma propre extraction par script — ont
+convergé sur les mêmes nombres : **85 propriétés**, **131 écritures**, 73
+propriétés écrites, 12 jamais écrites. Converger a demandé à chacun de corriger
+le même piège : `grep -E 'settings\.[A-Za-z_]+=[^=]'` donne **120** et **rate 11
+écritures** dont le `=` termine la ligne (`qml/pages/home/Settings.qml:396`,
+`:419`, `:928`, `:1140`…). Le motif qui convient est le lookahead `=(?!=)`.
+
+La prémisse de départ est tombée elle aussi : il n'existe **aucun** accès
+dynamique aux réglages (`settings[...]`, `Object.keys(settings)`,
+`for…in settings` sont vides). Les deux lignes qui y faisaient penser,
+`qml/Main.qml:161` et `:194`, sont des comparaisons de chaînes
+(`if (key === "nextcloudAccountsJson")`) dans `protectSecrets()` (`:155`) et
+`revealSecrets()` (`:188`).
+
+**Ce que la carte a donné au-delà du tableau** (§8.5 du design) :
+
+- cinq propriétés **mortes**, dont l'unique occurrence est la déclaration
+  (`playlistNames`, `clockFontWordSpacing`, `clockTimeFormat`,
+  `newsBackgroundOpacity`, `nextcloudCalendarName`), et sept **lues mais jamais
+  écrites**, donc figées à leur défaut : `iconSize` est lu 32 fois et ne se règle
+  plus nulle part, `formatHours` rend le mode 12 h de
+  `qml/widgets/Clock.qml:122` inatteignable, et le repli
+  `config.href || settings.href` sur `nextcloudCalendarHref` donne toujours une
+  chaîne vide ;
+- `qml/components/FeedsModel.qml` lit `appSettings.mainFeedSortField` 15 fois sur
+  8 lignes (`:74` à `:89`) sans qu'aucune propriété de ce nom soit déclarée :
+  `getValue()` rend `false`
+  pour toute ligne, donc `sort()` revient en `:33` **avant** son `clear()`, donc
+  **ne trie rien**, et l'appel de `qml/pages/Rss.qml:221` ne signale rien.
+  Raisonement relu ligne à ligne, **pas observé à l'exécution** : c'est écrit
+  comme tel à `docs/KNOWN_ISSUES.md` §2.20, avec la tâche 5bis.10 ;
+- trois grossissements **sans purge** (`page`, `customIcon`,
+  `pageConfigsJson`) : retirer une page (`qml/Pagemanagement.qml:304`,
+  `qml/components/PagesModal.qml:82`) ne retire rien dans `pageConfigsJson` —
+  `grep "delete " qml/Main.qml` est vide ;
+- le tutoriel écrit la visibilité du widget météo
+  (`qml/components/Tutorial.qml:112`) et ne la rétablit qu'à `stopDemo` (`:130`) :
+  une session arrêtée entre les deux laisse un choix que l'utilisateur n'a pas
+  fait.
+
+La recommandation B (trois aires) n'est pas renversée : elle se réduit aux six
+propriétés de la classe « réponse serveur ou chemin programme », et au seuil,
+qui attend les mesures de 5bis.2. Une carte qui n'aurait montré que « le profil
+contient des réglages et des données » n'aurait rien décidé de plus.
+
+**Nouveau dispositif de vérification**, appelé à rester :
+`tools/debug/doc-line-check.sh`, avec sa liste `doc-line-check.ignore` où chaque
+exemption porte sa **raison** (uniquement des journaux de chantiers clos, qui
+décrivent l'état du code de leur jour). Premier passage : 277 références
+testées, 6 lignes hors portée pour 5 citations distinctes, toutes réelles
+(corrigées au commit `8764f79`). Le dispositif a été **prouvé capable d'échouer**
+sur un fichier de contrôle hors dépôt : 2 références fausses détectées, sortie 1.
+Ce qu'il ne voit pas : le **sens** d'une citation (le mode `--print` sert à la
+relecture humaine), et une référence sans nom de fichier : c'est le cas des lignes de
+la table du §8.5, écrites « (`:848`) » parce que le fichier est le même pour toute
+la table, et que la limite est dite dans l'en-tête du dispositif.
+
+Corrigé en passant : `docs/ARCHITECTURE.md` §6.1 annonçait encore « ≈65
+propriétés persistées » alors que son §8 dit 85 ; la tâche 9.9 est close.
+
+Vérifié : `sh tools/debug/doc-line-check.sh` sur `docs/`, `AGENTS.md`, `SECU.md`,
+`README.md` → 270 références testées, 0 hors portée, sortie 0 ;
+`node tools/tests/run.mjs` 84/84 ; `sh tools/debug/connections-syntax-check.sh`
+0. Aucun code d'application n'est touché par ce lot : la sonde QML et les builds
+ne servent pas ici, et ne sont donc pas présentés comme passés.
+
+Non vérifié : la taille réelle du fichier de profil et des quatre blobs
+(**appareil**, 5bis.2) ; le comportement du tri RSS à l'exécution ; et qu'aucune
+des propriétés marquées mortes ne soit lue par une page tierce dans
+`~/.launchermodular/pages/`, ce qu'un `grep` du dépôt ne peut pas voir.
