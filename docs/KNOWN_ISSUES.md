@@ -448,20 +448,35 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
       enough — deleted each other's documents.
     - **Root cause of the log line** `u1db: Failed to get document [object
       Object]: No document`, found by reading the module (UBports `u1db-qt`,
-      `src/query.cpp` and `src/database.cpp`): `Query.results` are the
-      **contents** of the matched documents, `Query.documents` their **docId's**.
-      The helper called `Database.getDoc(contents)` — the module stringifies the
-      argument, hence `[object Object]`, warns through `qWarning`, and answers
-      nothing. Consequence, far worse than the noise: **the stored answers were
-      never read back**, so every visit to the news page refetched from the
-      network, and the sweep never deleted anything either (its guard rejected
-      the same empty answer). Fixed by using `results` directly where the
-      contents are needed, and `documents` + `getDoc(id)` where an id is needed.
-      Two details of the module, verified in its source: `deleteDoc()` is
-      `putDoc("")`, so a deleted row answers an **empty object** rather than
-      `undefined` — hence testing `timestamp` and not truthiness; and a relative
-      `path` stores the database under the application's writable location, which
-      is what confinement needs. An earlier attempt renamed the store, on the
+      `src/query.cpp`, `src/index.cpp` and `src/database.cpp`): `Query.documents`
+      are the **docId's**, and `Query.results` is **neither the docId's nor the
+      contents** — `Index::generateIndexResults()` builds one entry per document
+      as `{ docId, result }` where `result` holds only the fields named by the
+      index expression (here `request`). So the helper's `Database.getDoc(contents)`
+      was doubly wrong: the module stringifies the argument, hence
+      `[object Object]`, warns through `qWarning`, and answers nothing.
+      Consequence, far worse than the noise: **the stored answers were never read
+      back**, so every visit to the news page refetched from the network, and the
+      sweep never deleted anything either. The only path to a content is
+      `documents` + `getDoc(docId)`. A first fix (measure of 27 December: the log
+      line disappeared, and the cache was **still** inert) read `results` directly
+      and looked for `timestamp` there — a field that cannot appear in a
+      projection, so every row was skipped in silence. Fixed by reading
+      `documents` and calling `getDoc()` per docId, as the sweep already did. The
+      device measurement that closed the question: `sqlite3
+      ~/.local/share/launchermodular.lut11/cached-requests-db` shows both
+      documents written correctly (`doc_id` = `md5(url)`, `content` with
+      `request` and `timestamp`), so writes were never at fault; `document_fields`
+      is empty because `Index` does not use that table (it recomputes in memory,
+      re-reading every document on each lookup — a cost worth knowing, and a
+      reason the sweep matters). Two more details of the module, verified in its
+      source: `deleteDoc()` is `putDoc("")`, so a deleted row answers an **empty
+      object** rather than `undefined` — hence testing `timestamp` and not
+      truthiness; and `putDoc()` returns the document **revision**
+      (`replicaUid:1`), not its docId, which an old log line presented as an ID
+      and made two different URLs look like a collision. A relative `path` stores
+      the database under the application's writable location, which is what
+      confinement needs. An earlier attempt renamed the store, on the
       hypothesis of a stale index: refuted, and the rename was reverted (the
       documents had always been written correctly).
     - Opening the Kodi page for the first time, by a swipe from the TV guide

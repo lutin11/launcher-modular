@@ -51,15 +51,24 @@ Item {
             if (message.success) {
                 try {
                     const response = _cachedHttpReq.isResultJSON ? JSON.parse(message.responseText) : message.responseText;
-                    const docId = cachedReqDbInstance.putDoc({
+                    const docId = Qt.md5(message.requestURL);
+                    const revision = cachedReqDbInstance.putDoc({
                         "request": message.requestURL,
                         "postData": message.postData,
                         "response": message.responseText,
                         "timestamp": Date.now(),
                         "isResultJSON": _cachedHttpReq.isResultJSON
-                    }, Qt.md5(message.requestURL));
+                    }, docId);
 
-                    if (DEBUG_MODE) console.log("CachedHttpRequest: Cached response with ID:", docId);
+                    // putDoc() returns the **revision** of the document
+                    // (src/database.cpp: getReplicaUid() + ":1"), not its
+                    // docId — the log used to call it "ID", which read as a
+                    // collision between two URLs (measured 27 December: the same
+                    // string for two feeds, because both were revision 1 of this
+                    // database).
+                    if (DEBUG_MODE)
+                        console.log("Cached response stored under:", docId,
+                                    "revision:", revision);
                     if (!cachedResponseIsEnough || !message.cachedResponseReturned) {
                         responseDataUpdated(response, message.id);
                     }
@@ -120,42 +129,43 @@ Item {
 
         function retrieveFromCache(requestURL, id) {
             getPreviousResponses.query = [requestURL];
-            // `Query.results` holds the **contents** of the matched documents
-            // and `Query.documents` their docId's (upstream u1db-qt,
-            // src/query.cpp: the model roles are `contents` and `docId`). So
-            // reading a document with `getDoc(results[i])` handed a content
-            // where the module wants an id: it stringified the object, logged
-            // "u1db: Failed to get document [object Object]: No document"
-            // (src/database.cpp, Database::getDoc → setError → qWarning) and
-            // answered undefined. Every read below therefore missed, whatever
-            // the store held: a page visit went to the network even when the
-            // answer was stored. The contents are used directly - no second
-            // read, and no call the module can refuse.
-            if (getPreviousResponses.results.length > 0) {
-                for (let i = 0; i < getPreviousResponses.results.length; i++) {
-                    // A document `deleteDoc()` touched keeps its row with an
-                    // empty content, so a read answers an empty object rather
-                    // than undefined: only a missing timestamp says "nothing
-                    // here" (src/database.cpp, deleteDoc is putDoc("")).
-                    const prvResponse = getPreviousResponses.results[i];
-                    if (!prvResponse || prvResponse.timestamp === undefined)
-                        continue;
-                    const age = Date.now() - prvResponse.timestamp;
-                    const response = prvResponse.isResultJSON ? JSON.parse(prvResponse.response) : prvResponse.response;
+            // Measured on the device, 27 December, and settled in the source of
+            // the module (u1db-qt 0.1.8, src/index.cpp): `Query.results` is not
+            // the content of the documents. Index::generateIndexResults() builds
+            // one entry per document as { docId, result }, where `result` holds
+            // **only the fields of the index expression** — here `request`.
+            // So a stored `timestamp` is never visible in `results`, whatever
+            // the way it is read:
+            //   * reading `results[i]` and handing it to `getDoc()` produced
+            //     "u1db: Failed to get document [object Object]: No document"
+            //     and undefined (the original defect);
+            //   * reading `results[i]` directly finds no `timestamp` and skips,
+            //     so the stored answer still never served.
+            // The content therefore comes from `documents` (the docId's) plus
+            // `getDoc(id)`, exactly as cleanOldCachedDocs() does below. A
+            // document `deleteDoc()` touched keeps its row with an empty
+            // content: getDoc() answers an empty object rather than undefined,
+            // hence the test on `timestamp` and not on the value.
+            const docIds = getPreviousResponses.documents;
+            for (let i = 0; i < docIds.length; i++) {
+                const prvResponse = cachedReqDbInstance.getDoc(docIds[i]);
+                if (!prvResponse || prvResponse.timestamp === undefined)
+                    continue;
+                const age = Date.now() - prvResponse.timestamp;
+                const response = prvResponse.isResultJSON ? JSON.parse(prvResponse.response) : prvResponse.response;
 
-                    if (age < cachingTimeMiliSec) {
-                        if (DEBUG_MODE) console.log("CachedHttpRequest: Loading cached response for:", requestURL);
-                        _internal.cacheDelivered = true;
-                        _cachedHttpReq.responseDataUpdated(response, id);
-                        return age / cachingTimeMiliSec;
-                    }
+                if (age < cachingTimeMiliSec) {
+                    if (DEBUG_MODE) console.log("CachedHttpRequest: Loading cached response for:", requestURL);
+                    _internal.cacheDelivered = true;
+                    _cachedHttpReq.responseDataUpdated(response, id);
+                    return age / cachingTimeMiliSec;
+                }
 
-                    if (!onlyReturnFreshCache) {
-                        if (DEBUG_MODE) console.log("CachedHttpRequest: Returning outdated cached response for:", requestURL);
-                        _internal.cacheDelivered = true;
-                        _cachedHttpReq.responseDataUpdated(response, id);
-                        return 1;
-                    }
+                if (!onlyReturnFreshCache) {
+                    if (DEBUG_MODE) console.log("CachedHttpRequest: Returning outdated cached response for:", requestURL);
+                    _internal.cacheDelivered = true;
+                    _cachedHttpReq.responseDataUpdated(response, id);
+                    return 1;
                 }
             }
             return 1;
