@@ -20,6 +20,7 @@ import Lomiri.Connectivity 1.0
 import "components"
 import "helpers/PageRequirements.js" as PageRequirements
 import "helpers/UrlGuard.js" as UrlGuard
+import "helpers/Versions.js" as Versions
 import "helpers" as Helpers
 
 MainView {
@@ -832,20 +833,12 @@ MainView {
         });
     }
 
+    // Kept as a method of the launchermodular id: custom pages under
+    // ~/.launchermodular/pages/ may call it. The rules live in
+    // qml/helpers/Versions.js, where tools/tests/versions.test.mjs can reach
+    // them (CI only compiles QML).
     function compareVersions(v1, v2) {
-        const a = v1.split('.').map(Number);
-        const b = v2.split('.').map(Number);
-
-        const maxLength = Math.max(a.length, b.length);
-
-        for (let i = 0; i < maxLength; i++) {
-            const num1 = a[i] || 0;
-            const num2 = b[i] || 0;
-
-            if (num1 < num2) return -1;
-            if (num1 > num2) return 1;
-        }
-        return 0;
+        return Versions.compare(v1, v2);
     }
 
     // persistent app settings:
@@ -1164,7 +1157,7 @@ MainView {
                     launchermodular.settings.firstRunNew = false
                 }
 
-                if(compareVersions(launchermodular.settings.version, appVersion) < 0) {
+                if(Versions.isOlder(launchermodular.settings.version, appVersion)) {
                     pageStack.push(Qt.resolvedUrl("ChangeLogs.qml"))
                     launchermodular.settings.version = appVersion;
                 }
