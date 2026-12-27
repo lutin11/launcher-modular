@@ -61,6 +61,28 @@ QtObject {
     // widget), and the first to register may be destroyed before the others:
     // the last subscriber is the one asked to refresh, and unregistering one
     // leaves the others alone.
+    //
+    // CONTRACT, and it is what makes waking one subscriber enough: the refresh
+    // of a key has to write into state every view of that key reads, not into
+    // the object that happened to be asked. Verified file by file on 27
+    // December:
+    //   - calendarKey  -> NextcloudCalendarModel (one model for the pages and
+    //     the widget), so whichever subscriber is asked fills them all;
+    //   - newsKey      -> RssModel, a "pragma Singleton"
+    //     (qml/pages/rss/RssModel.qml:1), same reasoning;
+    //   - weatherKey   -> the two XmlDataModels of the widget, which are NOT
+    //     shared: safe only because the widget is a single Loader on the only
+    //     home page (qml/pages/Home.qml:608, and PagesModal.qml:63 refuses a
+    //     second home). A second weather widget, or any second view loading
+    //     into its own model, would go stale silently;
+    //   - foldersKey / tvGuideKey / tvHeadendKey carry the page uid, so they
+    //     have exactly one subscriber each by construction.
+    //
+    // A view that keeps its own data therefore must NOT claim the key: it
+    // listens to synced(key) instead (the signal is emitted for the key, so
+    // every connection to the engine hears it, not only the one that ran).
+    // That is the way for an aggregating page - "today" - to follow the
+    // calendar and the weather without ever being the one that fetches.
     property var subscribers: ({})
     // key -> { attempt: <ms>, success: <ms>, error: <string> }
     //
@@ -118,9 +140,14 @@ QtObject {
             engine.keys = engine.keys.concat([key])
         // Which page holds which key: the field report of 27 December was a
         // page on the screen whose key the engine no longer knew, and nothing
-        // said when the key had been given back.
+        // said when the key had been given back. The count is printed for the
+        // same reason: waking one subscriber is only safe while every view of
+        // the key reads the state that refresh writes (see the contract on
+        // "subscribers"), and a key gaining a second owner is where that would
+        // stop being true. One line here is what a report needs to see it.
         if (DEBUG_MODE)
-            console.log("DataSync: subscription " + key)
+            console.log("DataSync: subscription " + key
+                        + (list.length > 1 ? " (" + list.length + " abonnes, le dernier rafraichit)" : ""))
 
         // Seed the clock from a cache that outlived the session, so that a
         // launch does not become a fetch when the hour has not passed.
