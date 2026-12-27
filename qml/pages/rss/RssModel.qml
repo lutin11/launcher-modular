@@ -61,7 +61,12 @@ QtObject {
         var count = 0
         db.transaction(function (tx) {
             var result = tx.executeSql('SELECT count(*) as nb FROM rss')
-            count = parseInt(result.nb)
+            // The value is read from the row, not from the result: a SELECT
+            // result carries no column of its own, and `result.nb` is
+            // undefined - measured in both images of the toolchain on
+            // 27 December 2026 (tools/debug/localstorage-capabilities-check.sh).
+            // As written before, this returned NaN to its caller.
+            count = parseInt(result.rows.item(0).nb)
         })
 
         return count
@@ -74,8 +79,14 @@ QtObject {
         var rowid = 0;
         db.transaction(function (tx) {
             tx.executeSql('INSERT INTO rss(rss_uri) VALUES(?)', [rss_uri_])
-            var result = tx.executeSql('SELECT last_insert_rowid()')
-            rowid = parseInt(result.insertId)
+            // The rowid is asked for by name. `result.insertId` would answer
+            // the same here (measured: Qt reports the connection's last rowid on
+            // any statement), but the WebSQL rule is that insertId is 0 for a
+            // statement that does not insert - and a 0 would be silent, because
+            // an UPDATE or a DELETE on a wrong id touches nothing and reports
+            // no error (same probe). Reading the column cannot depend on that.
+            var result = tx.executeSql('SELECT last_insert_rowid() AS id')
+            rowid = parseInt(result.rows.item(0).id)
         })
         var rss = {
             id: rowid,

@@ -47,7 +47,11 @@ QtObject {
         var count = 0
         db.transaction(function (tx) {
             var result = tx.executeSql('SELECT count(*) as nb FROM todo')
-             count = parseInt(result.nb)
+             // The count is a row, not a field of the result: `result.nb` is
+             // undefined (measured in both images, see
+             // tools/debug/localstorage-capabilities-check.sh), which used to
+             // hand NaN back to whoever called this.
+             count = parseInt(result.rows.item(0).nb)
         })
 
         return count
@@ -59,8 +63,12 @@ QtObject {
         var rowid = 0;
         db.transaction(function (tx) {
             tx.executeSql('INSERT INTO todo(name, done, created_date) VALUES(?, 0, strftime(\'%s\',\'now\'))', [name])
-            var result = tx.executeSql('SELECT last_insert_rowid()')
-            rowid = parseInt(result.insertId)
+            // The rowid is asked for by name; see the same line in
+            // rss/RssModel.qml for why reading `result.insertId` here is a
+            // dependency on behaviour the WebSQL rule does not promise, and
+            // what a wrong id would cost in silence.
+            var result = tx.executeSql('SELECT last_insert_rowid() AS id')
+            rowid = parseInt(result.rows.item(0).id)
         })
         var todo = {
             id: rowid,
