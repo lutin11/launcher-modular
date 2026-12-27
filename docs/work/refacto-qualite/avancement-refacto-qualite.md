@@ -601,3 +601,78 @@ workflow relu par `yaml.safe_load`. **Non vérifié, appareil seul** : le
 mouvement lui-même — la rangée qui suit un doigt sur le pager, puis se range à
 l'arrêt du glissement. C'est le défaut que je corrige, donc c'est là que la
 preuve manque le plus.
+
+### Ce qui peut quitter le fil graphique : 3.8.e mesurée, et ce qu'elle a produit
+
+La tâche 3.8.e valait « S » : est-ce qu'`U1db` s'importe dans un `WorkerScript`.
+Elle fermait la seule question technique qui empêchait d'uniformiser le transport
+du cache des flux. Elle est **répondue par la mesure**, dans les deux images, et
+la sonde est restée dans le dépôt (`sh tools/debug/worker-capabilities-check.sh`)
+parce que la refaire à la main a coûté quatre corrections de sonde.
+
+| Observation | Qt 5.12.8 | Qt 5.15.13 |
+|---|---|---|
+| `Qt` dans le worker | objet | objet |
+| `Qt.createComponent` dans le worker | **absent** | **absent** |
+| `U1db` instancié dans le worker | impossible (module QML hors de portée) | idem |
+| `U1db` instancié sur le fil principal (témoin) | Ready, objet créé | idem |
+| `XMLHttpRequest` dans le worker | fonction, **requête menée à son terme** (prêt 4, statut 200, corps reçu) | idem |
+
+Trois conséquences, dans l'ordre où elles comptent :
+
+1. **le transport était déjà dans un worker** — `qml/helpers/CachedHttpRequest.js`
+   est chargé par un `WorkerScript`. La mesure explique pourquoi cela fonctionne,
+   ce que personne n'avait écrit ;
+2. **la lecture du store et le `JSON.parse` qui la suit ne peuvent pas sortir du
+   fil graphique** : le contenu n'existe que là où `U1db` est joignable. Ce
+   n'est pas une dette à rembourser, c'est une limite — donc le plafond de 4 Mio
+   posé plus tôt est bien la seule protection de ce chemin, et il ne faut plus
+   chercher à le remplacer par un déport ;
+3. une porte ouverte mais **non décidée** (3.8.g) : le parse du chemin *réseau*
+   pourrait aller dans le worker existant. Mesuré sur bureau, même machine pour
+   les deux routes, corpus de 4 000 entrées / 1,46 Mio : parse 20 ms, clonage de
+   l'objet vers le fil principal **moins de 1 ms** (`Date.now()` a une
+   résolution de 1 ms : « moins de 1 » et non « 0 »), clonage de la chaîne 5 ms,
+   parse sur le fil principal 17-19 ms. Le passage ne coûte donc rien de
+   mesurable. Ce qui arrête la décision : il faudrait passer l'objet **et** la
+   chaîne (le store n'avale que du texte) et vivre un instant avec deux copies du
+   graphe — sur un projet dont le premier axe est l'empreinte mémoire, ça se juge
+   avec la base `VmRSS` du lot 2, pas avec un gain isolé.
+
+Ce qui pouvait être gagné sans rien déplacer est appliqué (**3.8.f**) : la
+décision de servir est prise **avant** de lire le corps. L'ancien code faisait
+`JSON.parse` puis décidait ; sur la passe périodique avec une copie périmée et
+l'appareil en ligne — le cas normal d'un flux déjà téléchargé — des centaines de
+millisecondes étaient payées sur le fil graphique pour une réponse qui n'allait
+nulle part. La décision est devenue une fonction pure à trois états
+(`CachePolicy.serveDecision`, `fresh`/`stale`/`none`), testée, et le parse
+n'arrive que dans les deux branches qui rendent quelque chose. Effet de bord
+heureux : un document stocké illisible ne casse plus une demande qui allait de
+toute façon au réseau.
+
+**Le comparateur qui devait le prouver était d'abord faux.** Il annonçait 129
+écarts sur 192 scènes et une économie de 24,7 %. Il ne chargeait pas les
+constantes `SERVE_*` dans `loadLibrary`, donc comparait à `undefined` : toutes
+les scènes « fresh » tombaient dans la branche par défaut. Corrigé, et une garde
+ajoutée dans le comparateur même (les trois constantes doivent exister, sinon il
+lève), le rejeu donne : **0 écart sur la décision rendue**, et 255 parses payés
+ramenés à 129 sur la matrice. Le cas réel isolé (copie périmée, en ligne) passe
+de 1 parse à 0.
+
+C'est la deuxième fois en deux jours qu'un dispositif de ce chantier annonce un
+résultat faux et que sa sortie ressemble à un fait (`ctest` qui écrit « Passed »
+là où mon compteur cherchait « PASS » ; `basename ""` qui réussit avec une sortie
+vide). La règle appliquée ici : un comparateur se teste en vérifiant qu'il
+**pourrait** échouer — d'où la garde sur les constantes, qui est le seul énoncé
+de ce fichier qui ait empêché une erreur.
+
+Vérifié : `node tools/tests/run.mjs` **69/69** (8 nouveaux tests sur
+`serveDecision`, dont « une copie refusée en ligne ne se parse pas ») ; builds
+`ubuntu-touch-24.04-1.x` et `ubuntu-sdk-20.04` exit 0 ; sonde QML sur les deux
+images, 87 fichiers compilent, 0 erreur ; QtTest 2/2 par cible. La sonde de
+capacités des workers a été exécutée sur les deux images avec rapport reçu
+(code retour 0 du script, qui vaut 1 si une image ne répond pas).
+
+Non vérifié, appareil seul : le gain ressenti (parse d'un vrai flux sur un vrai
+téléphone), le comportement u1db réel derrière la boucle, et la base mémoire qui
+décidera 3.8.g.

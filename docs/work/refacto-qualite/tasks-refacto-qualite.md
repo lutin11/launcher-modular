@@ -162,11 +162,65 @@ choix et peuvent avancer seules.
   - [ ] 3.8.d Aligner la **politique d'echeance** du cache XMLTV sur celle du
     moteur (`xmltvhelper.cpp`, cache fichier propre), sans remonter les corps
     de guides geants dans le cache HTTP u1db (double stockage). Coût : M.
-  - [ ] 3.8.e Verifier si `U1db` s'importe dans un `WorkerScript` : c'est la
+  - [x] 3.8.e Verifier si `U1db` s'importe dans un `WorkerScript` : c'est la
     seule contrainte technique qui empeche d'uniformiser le **transport** du
     cache des flux. Si oui, tâche de pliage ; si non, la raison est écrite et
     le reste du cache (fenetre, instance) reste aligne. Coût : S pour la
     verification.
+    **Repondu le 27 decembre, par la mesure et non par souvenir** : **non**.
+    Sonde garde dans le depot, `sh tools/debug/worker-capabilities-check.sh`
+    (les deux images, meme resultat) : dans un worker, `Qt` existe mais
+    `Qt.createComponent` est `undefined` — donc **aucun module QML n'est
+    atteignable d'un worker**, U1db compris. Temoin fait sur le fil principal
+    avec le MEME fichier : status Ready et objet cree, ce qui etablit que
+    c'est le contexte et non le module. Deux decouvertes de la meme sonde,
+    toutes deux utiles :
+    - le **transport est deja** dans un `WorkerScript`
+      (`qml/helpers/CachedHttpRequest.js`), et une requete y va **jusqu'au
+      bout** sur les deux cibles (pret a 4, statut 200, corps recu, gestionnaire
+      execute) : `XMLHttpRequest` est disponible dans un worker ;
+    - donc ce qui reste sur le fil graphique est la **lecture du store suivie
+      du parse**, et elle **ne peut pas en sortir** : le contenu n'existe que la
+      ou U1db est joignable. Le plafond de 4 Mio est desormais, plus
+      explicitement, la seule protection de ce chemin.
+    Consequence appliquee seance tenante (rien de deplace, decision prise avant
+    le corps) : voir 3.8.f.
+  - [x] 3.8.f **Ne plus analyser une copie qui ne sera pas servie**
+    (`qml/helpers/CachedHttpRequest.qml`, `retrieveFromCache`). Le code
+    faisait `JSON.parse` du corps **puis** decidait de le servir : sur la passe
+    periodique du moteur avec une copie perimee et l'appareil en ligne — le cas
+    normal d'un flux deja telecharge — des centaines de millisecondes etaient
+    payees sur le fil graphique pour une reponse qui n'allait nulle part. La
+    decision vit dans `qml/helpers/CachePolicy.js` (`serveDecision`, trois
+    etats `fresh` / `stale` / `none`) et le parse n'a lieu que dans les deux
+    branches qui rendent quelque chose. Effet de bord heureux et consigne : un
+    document stocke illisible ne casse plus une demande qui allait de toute
+    facon au reseau.
+    → verifie : `node tools/tests/run.mjs` **69/69** (dont 8 nouveaux sur
+    `serveDecision`, dont « une copie refusee en ligne ne se parse pas ») ;
+    comparateur jetable ancienne boucle / nouvelle boucle sur 192 scenes
+    (8 ages x 4 fenetres x en ligne-hors ligne x 1 a 3 documents) : **0 ecart
+    sur la decision rendue**, et 255 parse payes ramenes a 129 ; builds des deux
+    cibles exit 0, sonde QML 87 fichiers / 0 erreur sur les deux images, QtTest
+    2/2 par cible.
+    **Non verifie, appareil seul** : le gain ressenti (le parse d'un vrai flux
+    sur un vrai telephone), et le comportement u1db reel derriere la boucle.
+    Le comparateur lui-meme a d'abord annonce 129 ecarts : il n'avait pas charge
+    les constantes `SERVE_*` et comparait a `undefined`. Un dispositif qui
+    annonce un resultat faux est un defaut comme un autre - d'ou la garde ajoutee
+    dans le comparateur (les trois constantes doivent exister).
+  - [ ] 3.8.g **Decider (sur la base appareil) si le parse du chemin RESEAU
+    passe dans le `WorkerScript` existant.** Ce que la mesure du 27 decembre a
+    etabli, sur bureau (conteneur, donc chiffres indicatifs mais meme machine
+    pour les deux routes, corpus de 4 000 entrees / 1,46 Mio) : parse 20 ms,
+    clonage de l'objet vers le fil principal **moins de 1 ms**, clonage de la
+    chaine 5 ms, parse sur le fil principal 17-19 ms. Le deplacement est donc
+    techniquement possible et son cout de passage est negligeable. **Ce qui
+    l'arrete** : il faudrait passer l'objet **et** la chaine (le store ne prend
+    que du texte), et vivre un instant avec **deux** copies du graphe — sur un
+    projet ou l'empreinte memoire est le premier axe, la decision se prend avec
+    la base `VmRSS` du lot 2, pas avec un rapport de gains. Coût : S (le worker
+    existe). Ne rien faire est une option assumee.
   - Exceptions **maintenues, avec raison** (a ne pas « uniformiser » par
     principe) : Notes en montante (consentement : une synchro automatique
     enverrait des donnees non demandees), Kodi (un etat de media diffuse ne se
