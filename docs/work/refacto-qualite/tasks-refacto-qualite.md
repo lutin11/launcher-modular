@@ -262,7 +262,17 @@ lancé par la CI.
   code `13bd5e6`.
 - [x] 8.2 Exécuter `node tools/tests/run.mjs` : **fait le 27 décembre,
   référence `10f4a95` — 28/28 tests passent** (CalDAV, durées d'événements).
-- [ ] 8.3 Exécuter `tools/debug/qml-compile-check.sh` sur l'arbre complet et
+- [x] 8.3 Exécuter `tools/debug/qml-compile-check.sh` sur l'arbre complet :
+  **fait le 27 décembre, base de référence** — après `clickable build` dans
+  la même séance (référence `0ba7565`), **87 fichiers compilent, 0 erreur**
+  (`exit=0`), 3 hors portée : `pages/NextcloudCalendar.qml`,
+  `pages/nextcloudcalendar/Settings.qml` et
+  `pages/nextcloudcalendar/NextcloudCalendarModel.qml`, que
+  `Qt.createComponent` refuse à cause de leur `pragma Singleton`. Le total
+  des fichiers de `qml/` est donc de 90. **Ce que la sonde ne prouve pas
+  pour ces trois-là** : rien. Ils sont chargés par leur module (`qmldir`),
+  hors de la portée du dispositif ; un défaut de syntaxe y resterait
+  invisible jusqu'à l'ouverture de la page agenda.
   consigner le résultat. **Contrainte découverte le 27 décembre** : la sonde
   compile `build/x86_64-linux-gnu/app/install/qml/`, pas `qml/` — donc
   `clickable build` puis la sonde **dans la même séance**, sinon un arbre
