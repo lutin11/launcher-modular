@@ -116,6 +116,11 @@ QtObject {
 
         if (engine.keys.indexOf(key) === -1)
             engine.keys = engine.keys.concat([key])
+        // Which page holds which key: the field report of 27 December was a
+        // page on the screen whose key the engine no longer knew, and nothing
+        // said when the key had been given back.
+        if (DEBUG_MODE)
+            console.log("DataSync: subscription " + key)
 
         // Seed the clock from a cache that outlived the session, so that a
         // launch does not become a fetch when the hour has not passed.
@@ -139,6 +144,8 @@ QtObject {
         }
         var subs = withKey(engine.subscribers, key, kept)
         if (kept.length === 0) {
+            if (DEBUG_MODE)
+                console.log("DataSync: plus aucun abonne pour " + key + ", cle rendue")
             delete subs[key]
             var keys = engine.keys.slice()
             var position = keys.indexOf(key)

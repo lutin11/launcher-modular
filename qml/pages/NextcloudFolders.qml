@@ -37,7 +37,9 @@ Item {
     readonly property var headerActions: [
         { icon: "reload", name: i18n.tr("Reload"),
           action: function() {
-              launchermodular.dataSync.now(nextcloudFolders.syncKey)
+              // Not now(syncKey) directly: the button has the same condition as
+              // every other ask, which is that this page holds its key.
+              nextcloudFolders.requestListing()
           } }
     ]
 
@@ -110,10 +112,28 @@ Item {
     function askListingIfNeeded() {
         if (nextcloudFolders.listingRequested || folderModel.count > 0)
             return
-        // Nothing to ask for while the page is not scheduled yet: now() would
-        // answer nothing and the flag below would then block the real ask.
-        if (!configured() || nextcloudFolders.subscribedKey !== nextcloudFolders.syncKey)
+        if (!configured())
             return
+        nextcloudFolders.requestListing()
+    }
+
+    // The one place this page asks the engine for its folder. Claiming the key
+    // first is not decoration: measured on the device (27 December), a page
+    // standing on the screen with the right account was no longer subscribed -
+    // after a configuration save it showed the new start folder and nothing
+    // else, while the engine answered "demande ignoree, aucune page inscrite
+    // sous nextcloud-folders:<uid>". The listing came back only once the pager
+    // had rebuilt the page, which is the swipe the user has to make today.
+    // register() keeps one entry per owner, so claiming again costs nothing.
+    function requestListing() {
+        nextcloudFolders.subscribe()
+        if (nextcloudFolders.subscribedKey !== nextcloudFolders.syncKey) {
+            // No uid yet: Main.qml injects it after the page exists, and until
+            // then there is no key to ask for. Saying so is what the log is for.
+            if (DEBUG_MODE)
+                console.log("NextcloudFolders: demande impossible, pas de cle")
+            return
+        }
         nextcloudFolders.listingRequested = true
         launchermodular.dataSync.now(nextcloudFolders.syncKey)
     }

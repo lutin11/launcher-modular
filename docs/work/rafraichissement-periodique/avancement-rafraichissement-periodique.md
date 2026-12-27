@@ -527,3 +527,31 @@ ouverte relit sa configuration quand une configuration est enregistrée (le hook
 sans même l'appel au moteur), et le moteur dit enfin ce qu'il fait d'une demande
 manuelle. Lequel des deux expliquait le comportement, le journal du prochain
 essai le dira ; les deux sont justifiés indépendamment.
+
+
+## 27 décembre (fin de nuit) — la copie locale sert enfin ; la clé de la page, non
+
+Installation du build contenant T32 et T33, et première fois depuis le début du
+projet que le journal de l'appareil montre le comportement demandé :
+
+* passe déclenchée par l'utilisateur → `Sending request to URL:` (réseau) ;
+* passe planifiée, 12 s après → `Loading cached response for:` pour les deux flux,
+  **sans aucune requête** ;
+* zéro ligne `u1db:` depuis le correctif, et la passe de nettoyage tourne sans
+  erreur.
+
+Mais le rapport du mainteneur a un deuxième volet, plus fin que le premier :
+après l'enregistrement du dossier de départ, la page affiche **le bon dossier**
+et **rien d'autre** ; un aller‑retour sur une autre page la remplit. Le journal
+donne la cause immédiate — `demande ignoree, aucune page inscrite sous
+nextcloud-folders:<uid>` : la page à l'écran n'était plus abonnataire de sa clé.
+
+Ce qui reste non élucidé, et écrit comme tel : **comment** la clé a été rendue.
+Les hypothèses qui semblaient évidentes (deux instances dont l'une rend la clé,
+binding de `syncKey` figé à une évaluation antérieure) ne résistent pas à la
+lecture de `unregister()` et du cycle du pager, et je ne vais pas en écrire une
+troisième sans trace. Les abonnements et les rendus de clé sont donc journalisés ;
+le prochain essai le dira. En attendant, la correction ne dépend pas du
+diagnostic : `requestListing()` souscrit avant de demander, donc une page visible
+reprend sa clé au lieu de parler dans le vide — ce qui, précisément, était le
+geste que le swipe faisait à la main.

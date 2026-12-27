@@ -370,6 +370,39 @@ n'est considéré corrigé avant d'être vérifié sur l'appareil.
   recharger continue d'aller au serveur ; pas d'article doublé après un
   enroulement.
 
+- [ ] **T34 — Une page qui demande doit d'abord reprendre sa clé.** Deuxième
+  volet du rapport du mainteneur, mesuré le 27 décembre après installation du
+  hook T32 : après un enregistrement du dossier de départ, la page « Nextcloud
+  Fichiers » **affiche bien le dossier demandé** (donc `loadAccount()` et la
+  lecture de la configuration fonctionnent) **mais reste vide** ; un swipe vers
+  une autre page puis le retour remplit la liste. Le journal de l'instance
+  installée porte l'explication :
+  `DataSync: demande ignoree, aucune page inscrite sous nextcloud-folders:pmy4zzhdk8ze7`
+  (deux fois, aux deux enregistrements). La page à l'écran croyait tenir sa clé
+  (`subscribedKey === syncKey`, sinon la demande ne serait même pas partie) alors
+  que le moteur ne la connaissait plus : `engine.keys` ne la contenait pas. La
+  liste ne revenait que parce que le pager recrée la page au retour, donc la
+  réinscrit.
+  **Comment la clé a été rendue : non élucidé à cette heure.** `unregister()` ne
+  retire une clé que quand son dernier abonné part, et le pager laisse deux
+  abonnés cohabiter (clonage pour l'enroulement) ; les traces
+  `DataSync: subscription <clé>` et `DataSync: plus aucun abonné pour <clé>`
+  sont ajoutées pour que le prochain essai le dise. Une anomalie voisine reste
+  aussi non expliquée : une passe planifiée a tourné sous la clé
+  `tvheadend:` **sans uid**, ce qui veut dire qu'une page de cet appareil
+  s'est inscrite avant d'avoir le sien.
+  Correction appliquée, indépendante du diagnostic : `requestListing()` devient
+  le **seul** endroit où cette page demande son dossier — elle souscrit d'abord,
+  puis demande. `register()` garde une entrée par abonné, donc souscrire encore
+  ne coûte rien ; le bouton de rechargement passe par là aussi, et
+  `askListingIfNeeded()` également. Une page qui a perdu sa clé la reprend au
+  lieu de parler dans le vide ; le cas « pas encore d'uid » est journalisé.
+  **Reste à valider sur l'appareil** : enregistrer un nouveau dossier de départ
+  → la liste du dossier s'affiche sans swipe et sans redémarrage ; le journal
+  montre `DataSync: subscription nextcloud-folders:<uid>` juste avant le départ
+  de la passe, et plus `demande ignoree` ; les traces diront aussi qui a rendu la
+  clé la première fois.
+
 ## 11. Deux mesures fausses de ma part, et ce qui les remplace (27 décembre)
 
 Deux affirmations consignées ci-dessus comme des « mesures » ne tenaient pas.
