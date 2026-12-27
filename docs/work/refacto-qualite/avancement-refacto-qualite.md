@@ -889,3 +889,60 @@ Non vérifié : la taille réelle du fichier de profil et des quatre blobs
 (**appareil**, 5bis.2) ; le comportement du tri RSS à l'exécution ; et qu'aucune
 des propriétés marquées mortes ne soit lue par une page tierce dans
 `~/.launchermodular/pages/`, ce qu'un `grep` du dépôt ne peut pas voir.
+
+### ContactHelper écrivait les noms des contacts dans le journal (10.3)
+
+Quatrième point de la tâche 10.3 soldé, et le premier de ceux-là qui était un
+**défaut réel** et non une étrangeté à expliquer. `getContactById()` écrivait
+en `qDebug()`, à chaque appel, l'identifiant du contact demandé puis la carte
+« prénom + nom » trouvée : une publication déposait donc les noms des
+correspondants de l'utilisateur dans les journaux système, et dans tout rapport
+de bug envoyé avec (`SECU.md` §S11, nouveau).
+
+Le garde est **celui qui existe déjà dans le dépôt** : `verboseLogs()`,
+`QT_DEBUG` ou `LAUNCHERMODULAR_DEBUG=1`, comme dans `Terminalaccess` (§S8).
+Pas d'invention, pas de dépendance entre plugins — la règle 5 d'`AGENTS.md`
+interdit de lier deux plugins C++, donc le garde de huit lignes est dupliqué
+plutôt que partagé, et c'est le bon choix ici.
+
+**Le test a demandé une machinery honnête, pas un harnais de plus.** Il est
+entré dans le harnais QtTest existant (`tests/contacthelper/`, appelé par
+`tests/run.sh`, donc sur les deux frameworks). Sa forme est commandée par une
+contrainte mesurée : `verboseLogs()` lit la variable **une fois** (une
+`static`), donc un processus ne peut démontrer qu'un des deux états — le même
+binaire est enregistré deux fois dans ctest, avec et sans la variable. Sans
+variable le journal doit rester muet ; avec, la trace doit exister, sinon un
+debug utile est perdu et personne ne s'en apercevrait.
+
+**Prouvé capable d'échouer**, conformément à la règle tirée des mesures de
+cette journée : garde remplacé par `verboseLogs()` toujours vrai,
+`contacthelper-silence` échoue avec le message qui nomme la fuite, et
+`tests/run.sh` sort en erreur (sortie 8 de ctest). Le dépôt est revenu à son
+état garde avant le commit, et la suite est redevenue verte.
+
+Ce que le test **ne couvre pas**, et qui est écrit dans le fichier : le contenu
+réel d'un contact (aucun gestionnaire « galera » dans l'image Clickable) et
+l'affichage des widgets `SearchContact`/`FavoriteContact`. Le test prouve la
+règle d'écriture du journal, pas la lecture du répertoire.
+
+Les trois autres points de 10.3 sont **expliqués** dans la tâche, ce qui n'est
+pas la même chose que réparé : les lignes `Feed URL: unknown URL` viennent d'une
+ligne de flux sans `rss_uri` en base (aucun garde à `RssModel.save()`, colonne
+non contrainte) — une tâche 3.9 est ouverte pour la garde ; la passe périodique
+vue sous clé `tvheadend:` **sans uid** vient de ce que `tvHeadendKey()` accepte
+un uid vide alors que son propre commentaire affirme que ces clés portent l'uid
+de la page — deux pages dans ce cas partageraient une clé ; le coût de la
+première ouverture de Kodi (T29) attend l'appareil.
+
+Vérifié : `tests/run.sh` sur les deux frameworks — Qt **5.15.13** :
+`xmltvcore` + `xmltvhelper` 2/2, puis `contacthelper-silence` +
+`contacthelper-traces` 2/2 ; Qt **5.12.8** : même résultat, 2/2 et 2/2 ; builds
+`ubuntu-touch-24.04-1.x` et `ubuntu-sdk-20.04` exit 0, `ContactHelper` compilé
+et installé dans les deux ; `sh tools/debug/doc-line-check.sh` 0 hors portée ;
+`node tools/tests/run.mjs` 84/84.
+
+Non vérifié, appareil seul : qu'un vrai contact se lit toujours après le
+changement (le chemin n'est pas testable sans répertoire de contacts), et que
+les widgets qui l'affichent ne régressent pas. Note de méthode : `clickable run`
+a besoin d'un terminal (le même appel échoue « the input device is not a TTY »
+sinon) ; les lancements ci-dessus passent par `script -qec`.

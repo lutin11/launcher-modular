@@ -314,6 +314,17 @@ choix et peuvent avancer seules.
     `AlarmModel`) qui ne sont pas des synchronisations mais dont **le code
     d'affichage est uniformise** (3.4, 3.5).
 
+- [ ] 3.9 **Refuser d'envoyer une ligne de flux sans URI utilisable** (ouvert
+  le 27 décembre en expliquant les lignes `Feed URL: unknown URL`, tâche 10.3) :
+  `RssModel.save()` (`qml/pages/rss/RssModel.qml:81`) insère sans garde et la
+  table ne contraint pas `rss_uri` (`:16`, `rss_uri TEXT`), donc une ligne vide
+  est possible ; la boucle d'envoi de `qml/pages/Rss.qml:263-278` envoie alors
+  une requête sans URL et le handler écrit « unknown URL ». → garde à l'entrée
+  (`save` refuse le vide, avec un message à l'utilisateur) **et** à la boucle
+  (une ligne sans URI est sautée et comptée, pas envoyée). → vérif : test Node
+  sur la fonction de garde (`tools/tests/`), plus passage vérifié sur un profil
+  contenant volontairement une ligne vide (desktop, puis appareil).
+
 ## 4. Fluidité
 
 - [ ] 4.1 Exécuter le lot 2 avant toute tâche de ce lot.
@@ -713,6 +724,28 @@ lancé par la CI.
   enroulement). Le cas signalé a été expliqué (trois émissions distinctes
   du même flux, `qml/components/FeedItem.qml:10`), la mesure directe reste
   à faire.
-- [ ] 10.3 Points hérités non expliqués : lignes `Feed URL: unknown URL`,
-  passe périodique vue sous clé `tvheadend:` **sans uid**, coût du premier
-  ouverture de Kodi (T29), `ContactHelper` qui journalise hors `DEBUG_MODE`.
+- [ ] 10.3 Points hérités : trois des quatre **expliqués le 27 décembre**,
+  un seul reste une question ouverte.
+  - `ContactHelper` qui journalise hors `DEBUG_MODE` — **corrigé** : les traces
+    passent par `verboseLogs()` (`QT_DEBUG` ou `LAUNCHERMODULAR_DEBUG=1`), comme
+    `Terminalaccess` ; suite QtTest `tests/contacthelper/` verte sur les deux
+    frameworks et **prouvée capable d'échouer** ; `SECU.md` §S11.
+  - Lignes `Feed URL: unknown URL` — **expliquées, pas encore corrigées**. Ces
+    logs sont déjà sous `DEBUG_MODE` (`qml/pages/Rss.qml:481`, `:497`) ; le seul
+    appelant du cache de flux (`qml/pages/Rss.qml:269`) transmet toujours
+    `{"url": url.rss_uri}`, donc la branche « unknown URL » ne peut se prendre
+    que sur une **ligne de flux sans `rss_uri`** en base — `RssModel.save()`
+    (`qml/pages/rss/RssModel.qml:81`) n'a aucun garde et la table n'impose pas
+    la colonne. Une telle ligne part quand même en requête. → ouvrir une tâche :
+    refuser d'envoyer une ligne sans URI utilisable, et le dire au journal.
+  - Passe périodique vue sous clé `tvheadend:` **sans uid** — **expliquée**. La
+    clé vient de `tvHeadendKey(pageUid)` (`qml/pages/TvHeadend.qml:457`) et
+    `pageUid` vaut `""` par défaut (`qml/pages/TvHeadend.qml:16`) ;
+    `tvHeadendKey()` accepte un uid vide (`qml/helpers/DataSync.qml:49-51`)
+    alors que son propre commentaire affirme que ces clés « portent l'uid de la
+    page » (`qml/helpers/DataSync.qml:78`). Deux pages TvHeadend héritant d'un
+    uid vide partageraient donc une clé, et l'une des deux écrirait l'état de
+    resynchronisation de l'autre. → la clé doit refuser le vide, ou la page ne
+    pas s'enregistrer sans uid : à trancher avec 3.8.c, qui met déjà les
+    instances à plat.
+  - Coût de la première ouverture de Kodi (T29) : **attend l'appareil**.
