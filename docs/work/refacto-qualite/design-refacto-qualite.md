@@ -91,7 +91,7 @@ viendront du lot 2 (mesures).
 | Triplet « FolderListModel + copie + debounce 200 ms » | `Folders.qml:58/140/241`, `Music.qml:158/165/191`, `Videos.qml:44/51/77` | 3 copies quasi identiques |
 | Composant d'état vide partagé existant (`EmptyStateMessage`) utilisé / état maison | utilisé dans 8 pages ; états maison dans `Rss.qml:383-395` et `NextcloudFolders.qml:795-800` | 8 / 2 |
 | Indicateur de chargement | `ActivityIndicator` dans 6 endroits, `ProgressBar` indéterminée dans `Rss.qml:373-381` | 2 styles |
-| Minuteurs | 30 `Timer {}` dans le dépôt, dont permanents : horloge globale (`Main.qml:1045`), pompe du moteur (`DataSync.qml:365`), deux minuteurs « maintenant » du guide TV (`TvGuide.qml:744`, `TvHeadend.qml:526`) **sans condition de visibilité**, aperçu des réglages d'horloge (`clock/Settings.qml:87`) | 30 / 4 |
+| Minuteurs | 30 `Timer {}` dans le dépôt, dont permanents : horloge globale (`Main.qml:1045`), pompe du moteur (`DataSync.qml:365`), deux minuteurs « maintenant » du guide TV (`TvGuide.qml:744`, `TvHeadend.qml:526`) **sans condition de visibilité**, aperçu des réglages d'horloge (`qml/pages/clock/Settings.qml:87`) | 30 / 4 |
 | Souscrits au moteur / chargeurs hors moteur | 7 clés (`NextcloudCalendar`, `Event`, `Rss`, `Weather`, `NextcloudFolders`, `TvGuide`, `TvHeadend`) contre Kodi et sa grille TV, notes Nextcloud, inventaire applicatif, contacts, historique, alarmes, fichiers, modèles locaux | 7 / 8 familles |
 
 Sain et à ne pas « uniformiser » pour rien : `NetworkHelper` est
@@ -164,7 +164,7 @@ plus sûr au moins sûr :
 1. **Minuteurs qui tournent hors page visible** : `TvGuide.qml:744` et
    `TvHeadend.qml:526` (`running: true`, sans condition de visibilité) →
    les caler sur la visibilité de la page, comme le fait déjà
-   `Clock.qml:50-54`. Classe A, 2 fichiers.
+   `qml/widgets/Clock.qml:49-50`. Classe A, 2 fichiers.
 2. **Index Fichiers paresseux** : corrigé (T36), **non validé sur l'appareil**.
 3. **Decodage d'image** : la lightbox de la galerie (`Picture.qml:46-57`)
    n'a pas `asynchronous: true` et son `sourceSize` n'est pas multiplié

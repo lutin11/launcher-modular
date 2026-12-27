@@ -428,7 +428,8 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
     almost every gesture. It now happens on the period — but the handling itself
     is unchanged and still runs in JavaScript on the GUI thread
     (`qml/pages/nextcloudcalendar/CalDav.js:248-268` over a body accepted up to
-    8 MB, `qml/pages/Rss.qml` `onResponseDataUpdated`, `NotesModel.qml:416-447`).
+    8 MB, `qml/pages/Rss.qml` `onResponseDataUpdated`,
+    `qml/pages/notes/NotesModel.qml:31-51` — `buildModel()` and its row loop).
     If the stutter the maintainer reported is that parsing, it is now once an
     hour instead of twenty times a day, and it can still land in the middle of a
     swipe. **Not measured**: the test profile has no Nextcloud account and the

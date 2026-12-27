@@ -319,7 +319,7 @@ choix et peuvent avancer seules.
 - [ ] 4.1 Exécuter le lot 2 avant toute tâche de ce lot.
 - [ ] 4.2 Caler les minuteurs « maintenant » des pages de guide TV sur la
   visibilité de leur page (`TvGuide.qml:744`, `TvHeadend.qml:526`), sur le
-  modèle de `Clock.qml:50-54`. Coût : 2 fichiers. → vérif : journal prouvant
+  modèle de `qml/widgets/Clock.qml:49-50`. Coût : 2 fichiers. → vérif : journal prouvant
   l'arrêt du tic hors page visible, et la ligne « maintenant » toujours
   juste au retour sur la page.
 - [ ] 4.3 Lightbox de la galerie : `asynchronous: true` et `sourceSize`

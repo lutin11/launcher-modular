@@ -203,8 +203,10 @@ cherche d'abord dans le dépôt. Deux fois sur deux aujourd'hui, ça existait
 imports, `openPageSettings()` pour le chemin unique vers les réglages).
 
 **6 contradictions documentation/code corrigées** (détail au §10 du design) :
-les « aperçus Kodi en flux continu (3 s) » d'`ARCHITECTURE.md:510` qui
-n'existent plus (`Kodi.qml:116` : « no probe on display », connexion
+les « aperçus Kodi en flux continu (3 s) » qui figuraient dans
+`docs/ARCHITECTURE.md` (ligne 510 à ce moment-là, aujourd'hui `:539`, où il est
+écrit que la page ne sonde plus rien) n'existent plus
+(`Kodi.qml:116` : « no probe on display », connexion
 uniquement au tap) ; l'item 15 de `KNOWN_ISSUES.md` (mipmaps de l'horloge)
 **déjà corrigé dans le code** ; trois chiffres faux dans `QT6.md` ; le nombre
 de plugins (10, pas 11).
