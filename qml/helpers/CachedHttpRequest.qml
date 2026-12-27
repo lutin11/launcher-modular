@@ -104,10 +104,22 @@ Item {
                     }
                 } catch (error) {
                     console.log("CachedHttpRequest: Error processing response from:", message.requestURL, "id:", message.id, "Error:", error);
-                    requestError(error, message.responseText, message.id);
+                    // Guarded exactly like the success above, for the same
+                    // reason seen from the other side: a caller which already
+                    // received the stored copy has its answer for this send(),
+                    // and answering twice for one request spends the slot of
+                    // another request in a batch — qml/pages/Rss.qml:302 counts
+                    // answers per request and refuses the ones that arrive after
+                    // its counter reaches 0. Without this, a stale copy served
+                    // offline plus its failed network retry could drop the
+                    // articles of a second feed of the same batch.
+                    if (!cachedResponseIsEnough || !message.cachedResponseReturned)
+                        requestError(error, message.responseText, message.id);
                 }
             } else {
-                requestError(message.event, message.responseText, message.id);
+                // Same rule as in the catch above.
+                if (!cachedResponseIsEnough || !message.cachedResponseReturned)
+                    requestError(message.event, message.responseText, message.id);
             }
         }
     }

@@ -725,6 +725,41 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
     only the warning moves. Covered by `tools/tests/urlguard.test.mjs`, which was
     **shown failing on the previous code** (2 of 12) before the fix.
 
+21. **The feed handler read a name its signal does not declare, so every feed
+     reported « unknown URL » and every article the domain « unknown »** (found
+     and fixed 27 December, measured, not inferred): `qml/pages/Rss.qml` connects
+     `onResponseDataUpdated` to `signal responseDataUpdated(var response, var id)`
+     (`qml/helpers/CachedHttpRequest.qml:10`) and read `data`. Nothing in the
+     project declares that name — no property, no object id, no context property.
+     What the engine then does is a scoping rule, so it was measured in both
+     maintained images with `tools/debug/signal-param-probe-check.sh`: no
+     `ReferenceError` at all, `data` resolves to the inherited `Item.data` list,
+     which has no `url` key. Consequence, for **every** feed, valid or not: the
+     debug line printed « Feed URL: unknown URL », and `channelData.feedUrl`
+     carried that string into `qml/Jslibs/Processing/FeedItemsParser.js:6-12`,
+     where the domain of an article is taken from it — so each article showed the
+     domain « unknown », and a channel without a title was named « unknown ».
+     Reading the declared parameter fixes it (`qml/pages/Rss.qml:486`); the probe
+     also measured that a parameter named `id` is delivered correctly and is not
+     confused with a QML object id, in Qt 5.12.8 and 5.15.13.
+
+22. **One `send()` could answer twice, spending another request's slot in a
+     batch** (found 27 December reading `qml/helpers/CachedHttpRequest.qml`,
+     fixed the same day by a symmetric guard): a stale copy served from the store
+     emits `responseDataUpdated` and returns 1, « past the window, go to the
+     network as well » (`:242`). The success path is then deliberately silenced
+     when a cached copy already answered (`:102`), but the two error paths were
+     not, so the failed network retry emitted `requestError` for the same
+     request. `qml/pages/Rss.qml:302` counts one answer per request and refuses
+     any answer that arrives after its counter reaches 0 (`:458`) — so in a batch
+     of several feeds, the failed retry of a feed that had a stale copy could
+     close the batch and silently drop the articles of another feed. Both
+     emissions now carry the same guard as the success (`:116`, `:121`).
+     **Honest about the state of that proof**: the sequence is established by
+     reading, not observed; the observation that closes it is two feeds on a
+     device, one with a stored copy, network cut, and the other feed's articles
+     still arriving.
+
 ## 5. Prioritized backlog
 
 | # | Action | Severity | Cost |
@@ -748,3 +783,5 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 | 17 | Fix or drop the inert main-feed sort (`FeedsModel` read an undeclared `mainFeedSortField`, see §2.20) — **fixed 2026-12-27**: mechanism deleted (task 5bis.10) | Medium | Very low |
 | 18 | Delete the five dead settings properties, and decide the six frozen ones (see §4.13) | Low | Very low |
 | 19 | Judge the local-network rule on addresses and not on name prefixes (`UrlGuard.isLocalHostUrl`, see §4.14) — **fixed 2026-12-27**, tested by `tools/tests/urlguard.test.mjs` | Low | Very low |
+| 20 | Feed handler read an undeclared name: every feed reported « unknown URL » and every article the domain « unknown » (see §2.21) — **fixed 2026-12-27**, probed in both images | Medium | Very low |
+| 21 | A `send()` that served a stale copy and then failed on the network answered twice and could drop another feed's batch (see §2.22) — **fixed 2026-12-27**, one device run left on a phone | Medium | Low |

@@ -930,7 +930,11 @@ règle d'écriture du journal, pas la lecture du répertoire.
 Les trois autres points de 10.3 sont **expliqués** dans la tâche, ce qui n'est
 pas la même chose que réparé : les lignes `Feed URL: unknown URL` viennent d'une
 ligne de flux sans `rss_uri` en base (aucun garde à `RssModel.save()`, colonne
-non contrainte) — une tâche 3.9 est ouverte pour la garde ; la passe périodique
+non contrainte) — une tâche 3.9 est ouverte pour la garde ;
+**[corrige le 27 décembre, plus bas : cette origine est fausse, la sonde
+`tools/debug/signal-param-probe-check.sh` a montré que le handler ne lisait pas
+l'argument du signal ; la ligne vide en base reste possible mais n'expliquait
+pas le journal]** ; la passe périodique
 vue sous clé `tvheadend:` **sans uid** vient de ce que `tvHeadendKey()` accepte
 un uid vide alors que son propre commentaire affirme que ces clés portent l'uid
 de la page — deux pages dans ce cas partageraient une clé ; le coût de la
@@ -1073,3 +1077,74 @@ appareil — c'est un `visible:` de `Label`), et `Qt.openUrlExternally` derrièr
 `isHttpUrl`, qui relève du device. Le lot 3.9 attend de son côté le résultat de
 la trace du `data` dans la chaîne de cache, qui dira si le journal
 « Feed URL: unknown URL » vient bien d'une ligne de flux sans URI.
+
+### Le handler lisait un nom que le signal ne déclare pas (mesuré)
+
+La trace demandée sur la chaîne de cache a répondu autre chose que la question.
+Elle excluait d'abord la piste « le cache perd le contexte » — chaque émission de
+`qml/helpers/CachedHttpRequest.qml` (`:103`, `:107`, `:110`, `:220`) transporte
+l'objet reçu par `send()`. Mais elle montrait que le handler de
+`qml/pages/Rss.qml` ne lit **pas** l'argument émis : il lit `data`, alors que le
+signal déclare `responseDataUpdated(var response, var id)`
+(`qml/helpers/CachedHttpRequest.qml:10`).
+
+Ce que devient ce `data` est une règle de portée du moteur, donc une question de
+mesure, pas de lecture. `tools/debug/signal-param-probe-check.sh`, dans les deux
+images maintenues :
+
+- **aucune exception** — `data` résout sur la liste `Item.data` héritée de la
+  racine, un objet sans clé `url` ;
+- lire le paramètre déclaré rend bien l'objet émis, **y compris quand ce
+  paramètre s'appelle `id`** (`id-est-emetteur:false`, `id-est-racine:false`) ;
+- un paramètre renommé (`requestId`) rend la même chose, ce qui laissait le
+  choix de la forme au correctif.
+
+Le coût du défaut n'était pas le journal. `channelData.feedUrl` portait « unknown
+URL » jusqu'à `qml/Jslibs/Processing/FeedItemsParser.js:6-12`, où le **domaine**
+d'un article se dérive de cette valeur : chaque article affichait donc le domaine
+« unknown », et un flux sans titre portait le nom « unknown ». C'était invisible
+hors `DEBUG_MODE`, et aucune erreur n'était levée.
+
+Corrigé en lisant le paramètre déclaré (`qml/pages/Rss.qml:486`), consigne écrite
+dans `AGENTS.md` : dans un gestionnaire d'abonnement, on ne lit que les noms que
+le signal déclare.
+
+### Un `send()` répondait deux fois (démontré en lisant, corrigé)
+
+Le même fichier rendait un second service : une copie périmée servie depuis le
+magasin émet `responseDataUpdated` **et** rend 1, « au-delà de la fenêtre, va
+donc aussi sur le réseau » (`qml/helpers/CachedHttpRequest.qml:242`). Le succès
+réseau est volontairement tu quand une copie a déjà répondu (`:102`), mais les
+**deux chemins d'erreur ne l'étaient pas** : la retente ratée émettait
+`requestError` pour une requête déjà répondue. Or `qml/pages/Rss.qml:302` compte
+**une réponse par requête** et refuse toute réponse qui arrive après que son
+compteur atteint 0 (`:458`). Dans un lot de plusieurs flux, la retente ratée d'un
+flux qui avait une copie stockée pouvait donc clore le lot et **faire disparaître
+silencieusement les articles d'un autre flux**. Garde symétrique appliquée aux
+deux émissions (`:116`, `:121`).
+
+État de la preuve, dit tel quel : la séquence est **établie en lisant**, pas
+observée. Ce qui la clôture est un appareil avec deux flux dont un a une copie
+stockée, réseau coupé, et vérifier que les articles de l'autre flux arrivent
+quand même. La sonde QML ne suffit pas ici : il faut le magasin U1db, donc une
+vraie configuration de flux.
+
+Ce que la carte du chantier avait manqué, et qui vaut règle : la première
+explication des lignes « unknown URL » tenait sur une prémisse non vérifiée —
+« l'appelant transmet toujours `{"url": ...}` » ne dit rien du soin que le
+**destinataire** prend pour le lire. Une explication qui commence par « X est
+toujours transmis » doit d'abord regarder ce que le code appelé lit.
+
+Vérifié : builds `ubuntu-touch-24.04-1.x` et `ubuntu-sdk-20.04` amd64, sortie 0 ;
+`qml-compile-check.sh` sur les deux images pour les deux fichiers touchés
+(`pages/Rss.qml`, `helpers/CachedHttpRequest.qml`), 2 compilent, 0 échec dans
+chacune ; la sonde de signal rend 0 dans les deux images et un rapport de quatre
+lignes par image ; `node tools/tests/run.mjs` 96/96 ;
+`sh tools/debug/connections-syntax-check.sh` 0 ; `sh tools/debug/doc-line-check.sh`
+sortie 0.
+
+Non vérifié : un lot réel de flux RSS (desktop ou appareil) montrant les domaines
+corrects ; le scénario réseau coupé ci-dessus ; et le fait que la sonde ne
+couvre que le fil principal, pas le trajet `WorkerScript` — ce trajet est déjà
+mesuré par `tools/debug/worker-capabilities-check.sh` pour la disponibilité de
+`XMLHttpRequest`, pas pour la fidélité de l'`id` à travers la sérialisation.

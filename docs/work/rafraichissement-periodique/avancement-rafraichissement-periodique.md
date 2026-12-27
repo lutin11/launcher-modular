@@ -147,7 +147,8 @@ erreur.
 **Ce que le bureau ne peut pas prouver** : le profil de test n'a pas de compte
 Nextcloud, et surtout `Lomiri.Connectivity` annonce `Offline` sur le bureau —
 `updateFeed()` sort alors sans envoyer de requête (comportement antérieur à
-cette fonctionnalité, documenté dans `qml/helpers/CachedHttpRequest.qml:107-111`).
+cette fonctionnalité ; les émissions d'erreur du cache sont dans
+`qml/helpers/CachedHttpRequest.qml`, garde identique depuis le 27 décembre).
 Un aller-retour répété sur la page Flux, mesuré avec un serveur de flux local
 qui note chaque requête (`/home/david/tmp/opencode/feed_mock.py`), donne donc
 **zéro requête avant comme après** : la mesure ne dit rien du moteur, seulement

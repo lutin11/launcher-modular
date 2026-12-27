@@ -320,11 +320,13 @@ choix et peuvent avancer seules.
     d'affichage est uniformise** (3.4, 3.5).
 
 - [ ] 3.9 **Refuser d'envoyer une ligne de flux sans URI utilisable** (ouvert
-  le 27 décembre en expliquant les lignes `Feed URL: unknown URL`, tâche 10.3) :
-  `RssModel.save()` (`qml/pages/rss/RssModel.qml:81`) insère sans garde et la
-  table ne contraint pas `rss_uri` (`:16`, `rss_uri TEXT`), donc une ligne vide
-  est possible ; la boucle d'envoi de `qml/pages/Rss.qml:233-263` envoie alors
-  une requête sans URL et le handler écrit « unknown URL ». → garde à l'entrée
+  le 27 décembre, **réduit le même jour** : les lignes `Feed URL: unknown URL`
+  qu'il visait venaient d'un autre défaut, le handler qui lisait `data` — voir
+  10.3 et `docs/KNOWN_ISSUES.md` §2.21, corrigé indépendamment). L'énoncé qui
+  reste tient sur le code : `RssModel.save()` (`qml/pages/rss/RssModel.qml:81`)
+  insère sans garde et la table ne contraint pas `rss_uri` (`:16`,
+  `rss_uri TEXT`), donc une ligne vide est possible ; la boucle d'envoi de
+  `qml/pages/Rss.qml:233-263` envoie alors une requête sans URL. → garde à l'entrée
   (`save` refuse le vide, avec un message à l'utilisateur) **et** à la boucle
   (une ligne sans URI est sautée et comptée, pas envoyée). → vérif : test Node
   sur la fonction de garde (`tools/tests/`), plus passage vérifié sur un profil
@@ -746,14 +748,21 @@ lancé par la CI.
     passent par `verboseLogs()` (`QT_DEBUG` ou `LAUNCHERMODULAR_DEBUG=1`), comme
     `Terminalaccess` ; suite QtTest `tests/contacthelper/` verte sur les deux
     frameworks et **prouvée capable d'échouer** ; `SECU.md` §S11.
-  - Lignes `Feed URL: unknown URL` — **expliquées, pas encore corrigées**. Ces
-    logs sont déjà sous `DEBUG_MODE` (`qml/pages/Rss.qml:466`, `:482`) ; le seul
-    appelant du cache de flux (`qml/pages/Rss.qml:254`) transmet toujours
-    `{"url": url.rss_uri}`, donc la branche « unknown URL » ne peut se prendre
-    que sur une **ligne de flux sans `rss_uri`** en base — `RssModel.save()`
-    (`qml/pages/rss/RssModel.qml:81`) n'a aucun garde et la table n'impose pas
-    la colonne. Une telle ligne part quand même en requête. → ouvrir une tâche :
-    refuser d'envoyer une ligne sans URI utilisable, et le dire au journal.
+  - Lignes `Feed URL: unknown URL` — **la première explication était fausse**,
+    tombée le 27 décembre grâce à une sonde. Elle disait : l'appelant transmet
+    toujours `{"url": url.rss_uri}`, donc la branche ne peut se prendre que sur
+    une ligne sans `rss_uri` en base. Elle supposait que le handler **lit**
+    l'argument émis ; or il lisait `data`, nom que ni le signal
+    (`responseDataUpdated(var response, var id)`,
+    `qml/helpers/CachedHttpRequest.qml:10`) ni le fichier ne déclarent. La sonde
+    `tools/debug/signal-param-probe-check.sh`, dans les deux images, a montré ce
+    que le moteur en fait : aucune exception, `data` résout sur la liste
+    `Item.data` héritée, donc sans clé `url` — la ligne sortait pour **chaque**
+    flux, et avec elle le domaine de chaque article, que le parseur dérive de
+    cette valeur (`qml/Jslibs/Processing/FeedItemsParser.js:6-12`). Corrigé en
+    lisant le paramètre déclaré (`qml/pages/Rss.qml:486`), consigne écrite dans
+    `AGENTS.md`, défaut consigné à `docs/KNOWN_ISSUES.md` §2.21. La ligne vide en
+    base reste possible et reste à garder : tâche 3.9, réduite à cet énoncé.
   - Passe périodique vue sous clé `tvheadend:` **sans uid** — **expliquée**. La
     clé vient de `tvHeadendKey(pageUid)` (`qml/pages/TvHeadend.qml:457`) et
     `pageUid` vaut `""` par défaut (`qml/pages/TvHeadend.qml:16`) ;

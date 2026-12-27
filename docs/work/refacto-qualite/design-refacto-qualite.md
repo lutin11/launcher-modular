@@ -918,6 +918,18 @@ chantier — aucune comparaison base/arbre ne voit une erreur que les deux côt�
 partagent. Ces deux citations portent maintenant la mention « numérotation du
 jour de la conception ».
 
+**Une explication réfutée par une sonde, le même jour.** Les lignes
+`Feed URL: unknown URL` avaient été expliquées ainsi : le seul appelant du cache
+transmet toujours `{"url": url.rss_uri}`, donc la branche ne peut se prendre que
+sur une ligne de flux sans `rss_uri` en base. Le raisonnement était valable **si
+le handler lisait l'argument émis** — il lisait `data`, un nom que le signal ne
+déclare pas. `tools/debug/signal-param-probe-check.sh` a tranché dans les deux
+images : aucune exception, `data` résout sur la liste `Item.data` héritée, sans
+clé `url`, donc la ligne sortait pour **chaque** flux. Leçon écrite dans
+`AGENTS.md` : dans un gestionnaire d'abonnement, on ne lit que les noms déclarés
+par le signal ; et une explication qui commence par « l'appelant transmet
+toujours X » doit d'abord vérifier que le destinataire lit X.
+
 
 | Affirmation | État réel | Correction |
 |---|---|---|

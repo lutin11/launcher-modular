@@ -258,6 +258,11 @@ images; nothing else is required on the host).
 - In QML, respect the Lomiri components and conventions already in use. Avoid
   side effects in bindings, duplicated state, and business logic that is hard
   to maintain inside views.
+- In a signal handler, read only the parameter names the signal declares. A name
+  the signal does not declare is not an error: the engine resolves it further up
+  the scope chain, onto an inherited property such as `Item.data`, and the page
+  keeps running with a wrong value (measured 2026-12-27,
+  `tools/debug/signal-param-probe-check.sh`, `docs/KNOWN_ISSUES.md` §2.21).
 - Provide for loading, empty-content, error, and success states when the
   feature requires it.
 - Take into account screen sizes, orientation, touch targets, and the
@@ -284,7 +289,7 @@ images; nothing else is required on the host).
   CI proves neither correct behavior nor the presence of QML modules at runtime.
   Always distinguish "compiles", "tested by `tests/run.sh`", "tested on
   desktop", and "tested on device".
-- **Seven more verification devices exist and must be used too:**
+- **Eight more verification devices exist and must be used too:**
   - `tools/tests/run.mjs` runs the pure-JavaScript tests of the QML the app
     loads at runtime (`node tools/tests/run.mjs`, e.g. `CalDav.js`,
     `Duration.js`); it needs Node, not Docker, and CI does not run it either.
@@ -336,6 +341,15 @@ images; nothing else is required on the host).
     accepts because both numbers exist (measured 2026-12-27). A citation already
     wrong in the base is out of scope — no base-to-tree comparison sees a mistake
     both sides share, only the human review does.
+  - `tools/debug/signal-param-probe-check.sh` answers what a signal handler
+    actually sees, which no reading of QML can settle: an identifier that neither
+    the signal nor the file declares raises nothing — measured on 2026-12-27 in
+    both images, it silently resolves to the inherited `Item.data` list, so the
+    page keeps running with a wrong value and the logs stay clean. The probe also
+    shows a declared parameter is delivered intact, including one named `id`.
+    Needs Docker, no build tree, no network; a silent image proves nothing, so the
+    script exits 1 when an image sends no report or a declared name returns
+    nothing.
   - The `verify` job of `.github/workflows/main.yml` is written to run the
     guard, the JavaScript tests, the QML probe and the QtTest suites on both
     frameworks, but **it has never run on GitHub Actions**: until it is green,

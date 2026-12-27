@@ -466,15 +466,24 @@ Item {
                     if (DEBUG_MODE) {
                         console.log(
                         "Empty response for:",
-                        data ? data.url : "unknown URL")
+                        id ? id.url : "unknown URL")
                     }
                     return
                 }
 
-                const feedUrl =
-                        data && data.url
-                    ? data.url
-                    : "unknown URL"
+                // The helper echoes back what send() was handed as its second
+                // argument, and the signal declares that argument as "id"
+                // (qml/helpers/CachedHttpRequest.qml:10). Reading "data" here
+                // was the defect: no signal parameter and no property of this
+                // file carries that name, so the engine resolved it on the
+                // inherited Item.data list — silently, with no ReferenceError
+                // and no "url" key. Every feed therefore reported "unknown URL",
+                // valid or not, and the item parser turned that into the domain
+                // "unknown" for every article
+                // (qml/Jslibs/Processing/FeedItemsParser.js:6-12). Measured in
+                // both maintained images by
+                // tools/debug/signal-param-probe-check.sh.
+                const feedUrl = id && id.url ? id.url : "unknown URL"
 
                 const feedType =
                     _mainFeed.detectFeedType(response)
