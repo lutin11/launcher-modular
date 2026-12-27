@@ -237,3 +237,17 @@ Note d'outillage : `journalctl --no-pager -o short-iso _PID=<pid>` ne
 remonte que 3 lignes sur cet appareil (le service n'est pas dans journald
 sous ce filtre) — reprendre la méthode des sessions précédentes, filtrer le
 journal complet par le pid.
+
+### Une faute de méthode commise et corrigée le soir même (à ne pas refaire)
+
+Le commit `f275e00` annonçait « corrige 6 contradictions » et incluait
+`ARCHITECTURE.md`, `KNOWN_ISSUES.md` et `QT6.md` dans son message… alors que
+**ces trois fichiers n'avaient pas été modifiés** : le script qui devait les
+corriger avait été placé dans un `execute` imbriqué, sa sortie n'avait pas
+été lue, et ses `assert` échoués n'ont rien empêché. Le commit a été fait sur
+la foi du script préparé, pas sur la vérification du résultat.
+
+Corrigé par `82147f1` (`git show` des trois fichiers vérifié après coup).
+Règle rappelée, la même que celle du chantier précédent sur les mesures :
+**un commit ne dit pas ce qui a été préparé, il dit ce qui a été vérifié**.
+Avant d'écrire « corrigé », relire le fichier dans `HEAD`.
