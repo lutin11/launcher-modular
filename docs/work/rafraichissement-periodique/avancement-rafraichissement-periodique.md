@@ -341,3 +341,119 @@ calcule la luminance à partir du seul voile, en supposant le fond sombre
 pages quand on baisse l'opacité du fond d'écran. Le correctif n'est **pas encore
 vu sur l'appareil** — il assombrit les pages pour tout le monde, donc le
 contrôle §4 (trois fonds, texte clair et sombre) n'est pas optionnel.
+
+## 27 décembre (après-midi) — choix « a » pour le store de réponses
+
+Le mainteneur a retenu la solution (a) : **une seule instance** du gestionnaire
+de réponses en cache. Elle est créée dans `Main.qml` (`launchermodular.feedCache`)
+et la page Flux s'y branche. Deux conséquences qui n'étaient pas évidentes et
+qui sont traitées dans le code :
+
+* **toutes les instances de la page entendent désormais chaque réponse** ;
+  `onResponseDataUpdated` ignore donc celles d'une page qui n'a pas de lot en
+  cours (`pendingFeeds === 0`), sinon un enroulement écrit les mêmes articles
+  deux fois dans le modèle partagé ;
+* **la configuration suit l'objet** : `isResultJSON`, `onlyReturnFreshCache`,
+  `cachingTimeMiliSec` (la période), `recachingFactor` et
+  `cachedResponseIsEnough` sont maintenant écrits dans `Main.qml`. Le facteur
+  utilisé par les flux est **0.25**, pas 0.9 : une copie qui a dépassé le
+  quart de la période est rendue **et** recharge en parallèle. La phrase de la
+  note du matin (« aucune requête dans la fenêtre de la période ») était donc
+  inexacte pour les flux : elle ne l'était que pour un aller-retour dans le
+  quart de la fenêtre. Corrigé ici plutôt que laissé comme une affirmation
+  fausse dans le journal.
+
+Trouvé en relisant le même fichier, indépendant du choix : `selfCleaningTimer`
+avait `interval: Math.max(0, cachingTimeMiliSec / 2)` avec `repeat: true` et
+`running: true`. Période sur « Jamais » = intervalle 0, donc un minuteur qui
+déclenche sans répit ; et la page Flux met elle-même la fenêtre à 0 le temps
+d'un rechargement forcé. Borné à 60 s et arrêté à 0 (T28). Ce défaut existait
+avant la fonctionnalité dans sa forme (`running: true` sans borne basse) mais la
+période unique l'a rendu atteignable.
+
+Le point 6 de la passe (message u1db sur la page Kodi vide de configuration) est
+donc traité à la source ; ce qui reste possible, c'est **deux processus** de
+l'application partageant le même store (une instance qui démarre pendant que
+l'ancienne vit encore) — le module écrit son message avant de rendre
+`undefined`, donc on ne peut que ne pas poser la question.
+
+Signalement neuf, consigné et **non mesuré** : venir de la page TvHeadend à la
+page Kodi coûte plus de 10 s au premier affichage. `docs/KNOWN_ISSUES.md`
+item 16, tâche T29.
+
+## 27 décembre (soir) — l'hypothèse « deux instances » était fausse
+
+L'instance unique du gestionnaire (T27, choix « a » du mainteneur) est en place
+et vaut d'être en place : une minuterie de nettoyage au lieu de deux, un seul
+point d'ecriture du store. Mais **le message u1db est revenu** sur l'appareil après
+l'installation (pid 148603 : à 00:47:36 dès le démarrage, puis 00:48:18, 37, 41).
+
+Le détail qui tranche est venu du profil : `grep rss_uri` sur
+`~/.config/launchermodular.lut11/launchermodular.lut11.conf` renvoie **zéro
+occurrence**. Cet appareil n'a donc aucun flux configuré. Il ne peut
+consécutivement s'agir ni de réponses de flux, ni d'une course entre deux pages
+Flux. Ce qui tourne quand même au démarrage, c'est la passe de nettoyage
+elle-même : `triggeredOnStart: true`, `query = ["*"]`, et un index qui liste
+encore des documents supprimés par les builds précédents (ceux qui nettoyaient
+avec une fenêtre à 0). Le module U1db écrit sa ligne avant de rendre
+`undefined`, donc aucun garde en QML ne peut l'empêcher.
+
+Conséquences écrites dans le code : le store est renommé
+`cached-requests-db-v2` (abandon de l'index périmé, T30), et le commentaire de
+`Main.qml` sur l'instance unique dit maintenant ce que la mesure a donné —
+l'instance unique est utile, mais elle n'était pas la cause.
+
+Leçon de méthode, à garder : j'avais présenté « plusieurs instances partagent le
+store » comme l'explication, en la présentant comme structurelle et ancienne.
+Elle était plausible et **non testée**; le test décisif (le nombre de flux
+configurés sur l'appareil) coûtait une commande et il l'a réfutée. Une
+explication de bruit de journal doit être cherchée du côté de ce qui tourne
+quand rien n'est configuré, pas du côté du scénario le plus compliqué.
+
+## 27 décembre (fin de journée) — la cause était dans notre appel, pas dans le store
+
+Deux mesures du mainteneur ont clos l'affaire : « les articles ne doublent pas
+après rechargement » (l'instance unique du gestionnaire est donc correcte), et
+« erreur u1db toujours présente, même avec la période sur *Jamais* ». La seconde
+réfute l'hypothèse de l'index périmé de T30 : avec la période sur *Jamais*, la
+minuterie de nettoyage ne tourne pas (`running: cachingTimeMiliSec > 0`), donc
+rien ne lit le store — et le message revient quand même.
+
+La lecture du source du module installé (`u1db-qt` 0.1.8, déposé sur
+gitlab.com/ubports/development/core/u1db-qt, `src/query.cpp` et
+`src/database.cpp`) a tranché sans mesurer davantage :
+
+* `Query.documents` est documenté « the docId's of all matched documents »,
+  `Query.results` « the results of the query as a list » — et les rôles du
+  modèle sont `docId` et `contents` : **`results` sont les contenus** ;
+* `Database::getDoc(docId)` attend un `QString`. Notre
+  `getDoc(results[i])` lui passait un objet ; le message vient de
+  `setError("Failed to get document %1: No document")` appelé par `qWarning`,
+  et `%1` est l'argument converti en chaîne, d'où `[object Object]`.
+
+Ce qui change le diagnostic en profondeur : `retrieveFromCache` ratait
+**systématiquement** (le `continue` sur une réponse vide sautait chaque entrée),
+donc le cache HTTP n'a jamais servi — chaque visite de la page Flux repartait en
+réseau. C'est exactement ce que le mainteneur observait sur l'indicateur de
+chargement, et cela ne tenait pas à l'affichage. La passe de nettoyage ne
+supprimait rien non plus, et si elle l'avait fait, `deleteDoc(contenu)`
+n'aurait rien supprimé du tout (le module rejette un docId non conforme à
+`^[a-zA-Z0-9.%_-]+$`).
+
+Deux détails du module, notés parce qu'ils surprennent : `deleteDoc()` est
+`putDoc("")`, donc une ligne supprimée **reste** et répond un objet vide (le
+garde correct est `timestamp === undefined`, pas la vérité de l'objet) ; et un
+`path` relatif est rangé sous `QStandardPaths` de l'application, ce qui est ce
+qu'exige le confinement.
+
+Corrigé par T31. Le renommage du store (T30) est annulé : il reposait sur une
+hypothèse réfutée et jetait une fois les copies locales. Le commentaire de
+`Main.qml` sur l'instance unique dit maintenant ce qui est mesuré et ce qui ne
+l'est pas.
+
+**Ce que j'ai mal fait, à ne pas recommencer** : j'ai successivement annoncé
+« deux instances qui se partagent le store », puis « index périmé », deux
+explications **plausibles et non testées**, alors que la source du module
+répondait en une lecture. Le bon réflexe était de lire le module (ou son
+`plugins.qmltypes`, déjà présent sur l'appareil) avant de proposer trois suites
+à un problème dont je ne connaissais pas la cause.

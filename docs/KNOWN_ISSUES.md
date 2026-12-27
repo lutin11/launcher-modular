@@ -436,10 +436,41 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
       Nextcloud folder (`nextcloudFoldersCacheJson`, with the path it shows), so
       a restart inside the refresh window stays silent for those two.
     - `qml/helpers/CachedHttpRequest.qml` cleans documents older than
-      `cachingTimeMiliSec × 1.25`, which the page now sets to the period. With
-      the period on “Never” that window is 0 and the stored feed responses are
-      dropped: acceptable while nothing fetches on its own, but a “Never” user
-      who presses Reload pays the network every time.
+      `cachingTimeMiliSec × 1.25`, which is the refresh period. With the period
+      on “Never” there is nothing to keep fresh and nothing to clean: the sweep
+      is now stopped (`running: cachingTimeMiliSec > 0`), which also keeps a
+      repeating timer whose window is 0 from firing as fast as the event loop
+      allows. A “Never” user who presses Reload still pays the network every
+      time, which is what “Never” asks for.
+    - The helper is instantiated **once**, in `Main.qml`
+      (`launchermodular.feedCache`): every instance carried its own cleaning
+      timer over one store, so two live news pages — an enrolling swipe is
+      enough — deleted each other's documents.
+    - **Root cause of the log line** `u1db: Failed to get document [object
+      Object]: No document`, found by reading the module (UBports `u1db-qt`,
+      `src/query.cpp` and `src/database.cpp`): `Query.results` are the
+      **contents** of the matched documents, `Query.documents` their **docId's**.
+      The helper called `Database.getDoc(contents)` — the module stringifies the
+      argument, hence `[object Object]`, warns through `qWarning`, and answers
+      nothing. Consequence, far worse than the noise: **the stored answers were
+      never read back**, so every visit to the news page refetched from the
+      network, and the sweep never deleted anything either (its guard rejected
+      the same empty answer). Fixed by using `results` directly where the
+      contents are needed, and `documents` + `getDoc(id)` where an id is needed.
+      Two details of the module, verified in its source: `deleteDoc()` is
+      `putDoc("")`, so a deleted row answers an **empty object** rather than
+      `undefined` — hence testing `timestamp` and not truthiness; and a relative
+      `path` stores the database under the application's writable location, which
+      is what confinement needs. An earlier attempt renamed the store, on the
+      hypothesis of a stale index: refuted, and the rename was reverted (the
+      documents had always been written correctly).
+    - Opening the Kodi page for the first time, by a swipe from the TV guide
+      page, took the maintainer **more than 10 s** on a OnePlus Nord N10. The
+      page is created synchronously (an asynchronous `Loader` deadlocks the GUI
+      thread on at least one phone platform, `docs/ARCHITECTURE.md` §6.5) and
+      then runs its first discovery round trips against the Kodi server.
+      **Not profiled**: which of the two dominates is unknown, and nothing was
+      measured here — the number is the maintainer's.
     - Live previews of Kodi and TvHeadend keep their 3-second image stream: that
       is a preview of what is playing, not content to synchronise, and the
       engine has no place in it.

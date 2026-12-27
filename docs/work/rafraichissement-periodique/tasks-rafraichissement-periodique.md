@@ -232,3 +232,85 @@ n'est considéré corrigé avant d'être vérifié sur l'appareil.
   rendu entre la carte des réglages et les pages, texte lisible dans les deux
   couleurs d'encre. Ce point **change l'apparence pour tout le monde** : c'est
   l'intention documentée, pas une préférence nouvelle.
+
+## 8. Store de réponses partagé (choix « a » du 27 décembre)
+
+- [x] **T27 — Une seule instance de `CachedHttpRequest`.** Le point 6 de la
+  passe précédente (`u1db: Failed to get document …`) venait de là : chaque
+  page Flux créait son gestionnaire, et chaque gestionnaire porte sa propre
+  minuterie de nettoyage sur le même store `cached-requests-db`. Deux pages
+  vivantes (un enroulement du pager suffit) se suppriment leurs documents.
+  Le gestionnaire est maintenant créé une fois dans `Main.qml` et exposé
+  `launchermodular.feedCache` ; la page Flux s'y branche par `Connections`.
+  Contrepartie traitée : les réponses sont entendues par toutes les instances
+  de la page, donc `onResponseDataUpdated` ignore celles d'une page qui n'a
+  pas de lot en cours (`pendingFeeds === 0`), sinon les articles sont écrits
+  deux fois dans le modèle partagé.
+  Validation : parcourir les pages en enroulant, recharger les flux, vérifier
+  que les articles ne doublent pas et que le message u1db ne revient pas.
+- [x] **T28 — Minuterie de nettoyage avec une fenêtre à 0.** `selfCleaningTimer`
+  avait `interval: Math.max(0, cachingTimeMiliSec / 2)` et `running: true` :
+  période sur « Jamais » (0) ou fenêtre remise à 0 pendant un rechargement
+  forcé = minuteur répété à intervalle 0, qui déclenche aussi vite que la boucle
+  d'événements le permet. Borné à 60 s minimum et arrêté quand la fenêtre est à
+  0 (le nettoyage n'a rien à faire alors).
+  Validation : réglages sur « Jamais », surveiller le CPU de l'application sur
+  l'appareil.
+- [ ] **T29 — Premier affichage de la page Kodi long (> 10 s, signalé par le
+  mainteneur en venant de la page TvHeadend).** Consigné dans
+  `docs/KNOWN_ISSUES.md` item 16, **non mesuré et non corrigé** : la page est
+  créée de façon synchrone (un `Loader` asynchrone bloque le fil graphique sur
+  au moins une plateforme, `docs/ARCHITECTURE.md` §6.5) et enchaîne ses premiers
+  allers-retours XML-RPC. Séparer les deux coûts (temps de création de composant
+  contre temps réseau) demande une mesure sur l'appareil, hors de cette
+  fonctionnalité.
+
+## 9. Le choix « a » n'a pas suffi (mesuré, 27 décembre)
+
+- [x] **T30 — Le store de réponses garde un index périmé.** Après la
+  généralisation de l'instance unique, le message
+  `u1db: Failed to get document [object Object]: No document` **revenait
+  toujours** sur l'appareil (pid 148603 : 00:47:36 au démarrage, puis 00:48:18,
+  00:48:37, 00:48:41). Le test qui tranche : le profil de l'appareil ne contient
+  **aucun flux** (`rss_uri` absent du fichier de profil) — donc il ne peut
+  s'agir ni de réponses de flux, ni de deux utilisateurs simultanés du store.
+  Ce que lit la passe de nettoyage (`getPreviousResponses.query = ["*"]`,
+  déclenchée au démarrage par `triggeredOnStart`), ce sont des entrées d'index
+  dont le document a été supprimé par les builds qui nettoyaient avec une
+  fenêtre à 0. Le module U1db écrit sa ligne **avant** de rendre `undefined` :
+  on ne peut pas la taire, seulement ne plus poser la question. Le store a donc
+  été renommé (`cached-requests-db-v2`) ; l'ancien répertoire reste sur le
+  disque, il n'occupe que de la place.
+  Validation : démarrer l'application sur l'appareil et chercher la ligne dans
+  le journal ; elle ne doit plus revenir (au-delà d'un processus jumeau).
+  **Cette conclusion est fausse**, réfutée par la tâche T31 : le renommage du
+  store n'a rien changé et a été annulé.
+
+## 10. Cause réelle du message u1db (lue dans le source du module)
+
+- [x] **T31 — `getDoc()` était appelé avec un contenu au lieu d'un docId.** Le
+  source du module installé (`u1db-qt` 0.1.8, `src/query.cpp` et
+  `src/database.cpp`, lu en ligne) dit : `Query.documents` = **les docId**,
+  `Query.results` = **les contenus des documents** (les rôles du modèle sont
+  `docId` et `contents`). Or `retrieveFromCache` faisait
+  `getDoc(getPreviousResponses.results[i])`, et `cleanOldCachedDocs` pareil :
+  le module convertit l'argument en chaîne, d'où `[object Object]`, écrit
+  `u1db: Failed to get document %1: No document` par `qWarning` dans `setError`,
+  et rend `undefined`.
+  **La conséquence est plus grave que le bruit** : la copie stockée n'a jamais
+  été relue (tout échouait sur `continue`), donc chaque visite refaisait les
+  requêtes réseau, et la passe de nettoyage ne supprimait jamais rien. Le cache
+  HTTP de l'application était **inerte** depuis son existence.
+  Corrigé : lire `results` directement là où il faut le contenu (plus aucun
+  appel à `getDoc` sur le chemin chaud), et `documents` + `getDoc(id)` là où il
+  faut un identifiant. Deux détails vérifiés en source : `deleteDoc()` est
+  `putDoc("")` — une ligne supprimée répond un **objet vide**, pas `undefined`,
+  d'où le test sur `timestamp` et non sur la valeur ; et un `path` relatif se
+  range dans l'emplacement inscriptible de l'application (confinement).
+  Le renommage du store de T30 a été **annulé** (hypothèse réfutée, les
+  documents ont toujours été écrits correctement).
+  Validation sur l'appareil : (1) le message ne revient plus dans le journal ;
+  (2) au retour sur la page Flux dans la fenêtre de la période, le serveur des
+  flux ne voit **plus** de requête ; (3) après une heure (ou période plus
+  courte), la requête revient ; (4) le bouton recharger va au serveur dans tous
+  les cas ; (5) les articles ne doublent pas après un enroulement.

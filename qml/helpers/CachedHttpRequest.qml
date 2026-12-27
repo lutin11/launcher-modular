@@ -96,9 +96,16 @@ Item {
 
     Timer {
         id: selfCleaningTimer
-        interval: Math.max(0, _cachedHttpReq.cachingTimeMiliSec / 2)
+        // A window of 0 is a trap twice over: the period on “Never” gives
+        // periodMs 0, and the news page puts the window to 0 for as long as a
+        // reload the user asked for is going out. Cleaning then has nothing to
+        // do (see cleanOldCachedDocs) - and since this timer is single-shot
+        // with `triggeredOnStart`, while setting `interval` restarts a running
+        // QTimer, toggling the window around a reload would fire a sweep at
+        // once. Hence the floor and the guard.
+        interval: Math.max(60000, _cachedHttpReq.cachingTimeMiliSec / 2)
         triggeredOnStart: true
-        running: true
+        running: _cachedHttpReq.cachingTimeMiliSec > 0
         onTriggered: _internal.cleanOldCachedDocs();
     }
 
@@ -113,16 +120,25 @@ Item {
 
         function retrieveFromCache(requestURL, id) {
             getPreviousResponses.query = [requestURL];
+            // `Query.results` holds the **contents** of the matched documents
+            // and `Query.documents` their docId's (upstream u1db-qt,
+            // src/query.cpp: the model roles are `contents` and `docId`). So
+            // reading a document with `getDoc(results[i])` handed a content
+            // where the module wants an id: it stringified the object, logged
+            // "u1db: Failed to get document [object Object]: No document"
+            // (src/database.cpp, Database::getDoc → setError → qWarning) and
+            // answered undefined. Every read below therefore missed, whatever
+            // the store held: a page visit went to the network even when the
+            // answer was stored. The contents are used directly - no second
+            // read, and no call the module can refuse.
             if (getPreviousResponses.results.length > 0) {
-                // The loop walks the same list the emptiness test used: the two
-                // u1db lists are not refreshed as one, and reading a document
-                // the store no longer holds (it is shared under one name, and a
-                // former build emptied it while cleaning) logged
-                // “u1db: Failed to get document [object Object]: No document”
-                // on every request.
-                for (let i in getPreviousResponses.results) {
-                    const prvResponse = cachedReqDbInstance.getDoc(getPreviousResponses.results[i]);
-                    if (!prvResponse)
+                for (let i = 0; i < getPreviousResponses.results.length; i++) {
+                    // A document `deleteDoc()` touched keeps its row with an
+                    // empty content, so a read answers an empty object rather
+                    // than undefined: only a missing timestamp says "nothing
+                    // here" (src/database.cpp, deleteDoc is putDoc("")).
+                    const prvResponse = getPreviousResponses.results[i];
+                    if (!prvResponse || prvResponse.timestamp === undefined)
                         continue;
                     const age = Date.now() - prvResponse.timestamp;
                     const response = prvResponse.isResultJSON ? JSON.parse(prvResponse.response) : prvResponse.response;
@@ -151,29 +167,29 @@ Item {
             // A window of 0 means "nothing is fresh", not "throw everything
             // away": the news page sets it to 0 for as long as a reload the
             // user asked for is going out (qml/pages/Rss.qml), and this timer
-            // reads the same property. Wiping the store there deletes the
-            // responses that are being written, and the next read of a
-            // document the index still lists fails with
-            // “u1db: Failed to get document [object Object]: No document”.
+            // reads the same property.
             if (cachingTimeMiliSec <= 0) return;
 
             getPreviousResponses.query = ["*"];
             if (DEBUG_MODE) console.log("CachedHttpRequest: Cleaning old documents...");
 
-            getPreviousResponses.results.forEach(docId => {
-                const prvResponse = cachedReqDbInstance.getDoc(docId);
-                // The index can still list a document another instance of this
-                // helper (the store is shared under one name) has just deleted:
-                // nothing to clean, and reading `.request` on it would only add
-                // an error to the log.
-                if (!prvResponse) return;
-                const age = Date.now() - prvResponse.timestamp;
+            // The docId's, this time: `documents` is the list of ids, and
+            // `getDoc` expects one. Deleting by id is also the only way a
+            // deletion lands on the document it names.
+            const docIds = getPreviousResponses.documents;
+            for (let i = 0; i < docIds.length; i++) {
+                const prvResponse = cachedReqDbInstance.getDoc(docIds[i]);
+                // A row left empty by an earlier deleteDoc answers an empty
+                // object: nothing to age, and `.request` would be undefined.
+                if (!prvResponse || prvResponse.timestamp === undefined)
+                    continue;
 
+                const age = Date.now() - prvResponse.timestamp;
                 if (age > cachingTimeMiliSec * 1.25) {
                     if (DEBUG_MODE) console.log("CachedHttpRequest: Removing stale document for:", prvResponse.request);
-                    cachedReqDbInstance.deleteDoc(docId);
+                    cachedReqDbInstance.deleteDoc(docIds[i]);
                 }
-            });
+            }
 
             if (DEBUG_MODE) console.log("CachedHttpRequest: Cleaning complete.");
         }

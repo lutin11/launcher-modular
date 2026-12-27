@@ -16,6 +16,7 @@ import Lomiri.Components.Themes 1.3
 import Platform 1.0
 import SecureStore 1.0
 import Terminalaccess 1.0
+import Lomiri.Connectivity 1.0
 import "components"
 import "helpers/PageRequirements.js" as PageRequirements
 import "helpers/UrlGuard.js" as UrlGuard
@@ -1006,6 +1007,39 @@ MainView {
         id: dataRefresher
 
         settings: launchermodular.settings
+    }
+
+    // One cached-HTTP helper for the whole launcher, reached by the news page
+    // through launchermodular.feedCache: each instance carries a self-cleaning
+    // timer over one store, so an enrolling swipe - which keeps two news pages
+    // alive - used to put two sweeps on one store, and the responses that were
+    // being written were the first they deleted.
+    //
+    // This is what the user asked for on 27 December. It is worth having on its
+    // own, but it is **not** what was logging "u1db: Failed to get document
+    // [object Object]: No document": that was this helper reading a document by
+    // its contents instead of by its docId (qml/helpers/CachedHttpRequest.qml,
+    // retrieveFromCache). The same measure showed the cached answers were never
+    // read back at all - every visit went to the network.
+    //
+    // The configuration lives here because the news page is the only consumer
+    // of the store; the window of freshness follows the refresh period, and a
+    // refresh the user asks for puts it to 0 around its own loop
+    // (qml/pages/Rss.qml, updateFeed).
+    readonly property var feedCache: feedCacheInstance
+    Helpers.CachedHttpRequest {
+        id: feedCacheInstance
+
+        isResultJSON: false
+        isLoggingEnabled: false
+        // An offline page still falls back on the stored response rather than
+        // answering nothing (see onlyReturnFreshCache in the helper).
+        onlyReturnFreshCache: Connectivity.status !== NetworkingStatus.Offline
+        // The former value, appSettings.feedCacheTimeout, was never declared in
+        // this file and read as NaN (docs/KNOWN_ISSUES.md §2.4).
+        cachingTimeMiliSec: dataRefresher.periodMs
+        recachingFactor: 0.25
+        cachedResponseIsEnough: true
     }
 
     Timer {

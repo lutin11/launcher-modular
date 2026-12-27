@@ -29,7 +29,11 @@ Item {
     ]
 
     property var model: RssModel.itemModel
-    property var refreshing: cachedHttpRequestInstance.waitingForResults
+    // One helper for the whole launcher (Main.qml), see the comment there: with
+    // an instance per page, two news pages alive at once - which an enrolling
+    // swipe does - delete each other's stored answers.
+    readonly property var feedCache: launchermodular.feedCache
+    property var refreshing: _mainFeed.feedCache.waitingForResults
     // A refresh the user asked for (the pull or the header button) and whose
     // answer has not come back yet. Only that one is allowed to spin over the
     // articles: a scheduled pass is silent (see pullToRefresh below).
@@ -216,28 +220,6 @@ Item {
         }
     }
 
-    CachedHttpRequest {
-        id: cachedHttpRequestInstance
-
-        isResultJSON: false
-        isLoggingEnabled: false
-
-        onlyReturnFreshCache:
-            Connectivity.status !== NetworkingStatus.Offline
-
-        // The window is the refresh period, so a feed is fetched at most once
-        // per period however many pages and gestures ask for it. A refresh the
-        // user asks for puts the window to 0 around its own loop (updateFeed),
-        // so that "Reload" really goes to the network. An offline page still
-        // falls back on the stored response (onlyReturnFreshCache).
-        // The former value, appSettings.feedCacheTimeout, was never declared in
-        // Main.qml and read as NaN (docs/KNOWN_ISSUES.md §2.4).
-        cachingTimeMiliSec: launchermodular.dataSync.periodMs
-
-        recachingFactor: 0.25
-        cachedResponseIsEnough: true
-    }
-
     //--------------------------------- Functions ----------------------------------
 
     // Fetches every feed once. Returns whether requests actually went out.
@@ -272,9 +254,9 @@ Item {
         _mainFeed.pendingFeeds = RssModel.itemModel.count
         _mainFeed.failedFeeds = 0
 
-        var window = cachedHttpRequestInstance.cachingTimeMiliSec
+        var window = _mainFeed.feedCache.cachingTimeMiliSec
         if (ignoreCache === true)
-            cachedHttpRequestInstance.cachingTimeMiliSec = 0
+            _mainFeed.feedCache.cachingTimeMiliSec = 0
 
         for (let i = 0;
              i < RssModel.itemModel.count;
@@ -282,7 +264,7 @@ Item {
 
             const url = RssModel.itemModel.get(i)
 
-            cachedHttpRequestInstance.send(
+            _mainFeed.feedCache.send(
                 url.rss_uri,
                 {
                     "url": url.rss_uri
@@ -294,7 +276,7 @@ Item {
         // restoring it right after the loop is enough, and keeps the scheduled
         // passes cheap.
         if (ignoreCache === true)
-            cachedHttpRequestInstance.cachingTimeMiliSec = window
+            _mainFeed.feedCache.cachingTimeMiliSec = window
         return true
     }
 
@@ -476,7 +458,7 @@ Item {
     }
 
     Connections {
-        target: cachedHttpRequestInstance
+        target: _mainFeed.feedCache
 
         // A feed that did not answer (offline, refused, undecodable) is still an
         // answer as far as the batch is concerned: without this a single dead
@@ -484,6 +466,14 @@ Item {
         onRequestError: _mainFeed.feedAnswered(true)
 
         onResponseDataUpdated: {
+            // The helper belongs to the launcher now (Main.qml), so every live
+            // instance of this page hears every answer - an enrolling swipe is
+            // enough to have two of them. Only the page that has a batch on its
+            // own books may read one, or the same articles are appended twice
+            // to the shared model.
+            if (_mainFeed.pendingFeeds === 0)
+                return
+
             // Counted before any early return: a response the page ignores is
             // one request the engine still expects.
             _mainFeed.feedAnswered(false)
