@@ -948,8 +948,6 @@ MainView {
         property var selectedCalendarIds: []
         property var selectedCalendarPageIds: []
 
-        property int mainFeedSortAsc: 1
-
         property bool fullScreen: false
 
         property string nextcloudUser: ''

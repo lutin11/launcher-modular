@@ -75,6 +75,19 @@ Item {
     property bool slimFailed: false
     property bool xmltvDownloading: false
     property string xmltvDownloadingUrl: ""
+    // Maximum age of the guide file on disk before a pass downloads a new one.
+    // The maintainer fixed this at one day on 27 December (D9), and it is the
+    // one remote source of the launcher that does NOT follow
+    // dataSync.periodMs. The engine keeps deciding *when* this page is asked to
+    // refresh — that part of the uniformisation stands — but a guide body is
+    // the opposite of every other source here: grids are published in advance,
+    // and one pass writes the whole decompressed file, several hundreds of
+    // megabytes. Following a one-hour period therefore meant 24 full downloads
+    // and 24 full writes to flash a day for a page kept next to the screen.
+    // A user who wants today's last-minute change has the "Reload" button, and
+    // any pass the engine makes while the user asked for one is forced: both
+    // bypass this age (see tvGuide.forced in loadXmltv()).
+    readonly property int guideMaxAgeSeconds: 24 * 60 * 60
     property var selectedChannel: null
     property var selectedProgram: null
     // Horloge de la page : rafraîchie chaque minute par nowTimer, elle place
@@ -200,20 +213,23 @@ Item {
     // XMLTV files may be served as plain XML, gzip or zip. XmlListModel cannot
     // open compressed files, so XmltvHelper decompresses to the cache and the
     // models read the resulting local XML. A cached file is shown immediately;
-    // it is refreshed in the background when it is older than six hours.
+    // it is refreshed in the background when it is older than
+    // guideMaxAgeSeconds.
     function loadXmltv() {
         if (XmltvHelper.hasCache(xmltvUrl, 0))
             requestWindow()
 
-        // Was a hard-coded six hours: the guide now follows the period of every
-        // remote source (settings.dataRefreshMinutes). A period of "never" is
-        // expressed as an age nothing reaches, so an existing file is kept and
-        // only the reload button below fetches a new one. With no file at all,
-        // the page would stay empty: it downloads in that case whatever the
-        // period says.
+        // A period of "never" is expressed as an age nothing reaches, so an
+        // existing file is kept and only the reload button below fetches a new
+        // one. With no file at all the page would stay empty: it downloads in
+        // that case whatever the period says.
+        //
+        // A forced pass always downloads: that is the reload button, and the
+        // pull-to-refresh — the one day below never stands between the user and
+        // the guide they just asked for.
         var maxAge = launchermodular.dataSync.periodMs === 0
                 ? 2147483647
-                : Math.floor(launchermodular.dataSync.periodMs / 1000)
+                : tvGuide.guideMaxAgeSeconds
         if (tvGuide.forced || !XmltvHelper.hasCache(xmltvUrl, maxAge))
             downloadXmltv()
     }

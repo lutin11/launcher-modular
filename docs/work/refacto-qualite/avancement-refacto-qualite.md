@@ -495,7 +495,7 @@ Relu et repris :
   référence à `CachePolicy.js` ;
 - même tableau, « Ce qu'il ne fait pas » affirmait que les minuteurs « maintenant »
   des deux guides « tournent sans condition de visibilité » : c'est l'inverse
-  depuis le lot lumière, et les lignes de code citées (`TvGuide.qml:744`,
+  depuis le lot lumière, et les lignes de code citées (`TvGuide.qml:760`,
   `TvHeadend.qml:526`) avaient bougé — la phrase renvoie maintenant aux
   propriétés `running:` ;
 - `docs/KNOWN_ISSUES.md` item 5 faisait suivre la fenêtre de cache de
@@ -843,13 +843,15 @@ dynamique aux réglages (`settings[...]`, `Object.keys(settings)`,
   `qml/widgets/Clock.qml:122` inatteignable, et le repli
   `config.href || settings.href` sur `nextcloudCalendarHref` donne toujours une
   chaîne vide ;
-- `qml/components/FeedsModel.qml` lit `appSettings.mainFeedSortField` 15 fois sur
-  8 lignes (`:74` à `:89`) sans qu'aucune propriété de ce nom soit déclarée :
-  `getValue()` rend `false`
-  pour toute ligne, donc `sort()` revient en `:33` **avant** son `clear()`, donc
-  **ne trie rien**, et l'appel de `qml/pages/Rss.qml:221` ne signale rien.
-  Raisonement relu ligne à ligne, **pas observé à l'exécution** : c'est écrit
-  comme tel à `docs/KNOWN_ISSUES.md` §2.20, avec la tâche 5bis.10 ;
+- `qml/components/FeedsModel.qml` lisait `appSettings.mainFeedSortField` sans
+  qu'aucune propriété de ce nom soit déclarée : `getValue()` rendait `false` pour
+  toute ligne, donc `sort()` revenait **avant** son `clear()`, donc **ne triait
+  rien**, et son appelant de `qml/pages/Rss.qml` ne signalait rien. Raisonement
+  relu ligne à ligne, **pas observé à l'exécution** : c'est écrit comme tel à
+  `docs/KNOWN_ISSUES.md` §2.20, avec la tâche 5bis.10 — **cette tâche est close
+  le même jour par la suppression du mécanisme** (décision D10), donc les lignes
+  citées ici n'existent plus et c'est volontaire : le journal décrit l'état du
+  code au moment de la carte ;
 - trois grossissements **sans purge** (`page`, `customIcon`,
   `pageConfigsJson`) : retirer une page (`qml/Pagemanagement.qml:304`,
   `qml/components/PagesModal.qml:82`) ne retire rien dans `pageConfigsJson` —
@@ -946,3 +948,82 @@ changement (le chemin n'est pas testable sans répertoire de contacts), et que
 les widgets qui l'affichent ne régressent pas. Note de méthode : `clickable run`
 a besoin d'un terminal (le même appel échoue « the input device is not a TTY »
 sinon) ; les lancements ci-dessus passent par `script -qec`.
+
+### D9 et D10 appliqués : le guide a un âge à lui, le tri du flux n'existe plus
+
+Deux réponses du mainteneur, appliquées séance tenante.
+
+**D9 — guide XMLTV : 24 heures, ou un rechargement manuel.** Une constante
+`guideMaxAgeSeconds` dans `qml/pages/TvGuide.qml` remplace le calcul qui suivait
+`dataSync.periodMs`. Ce qui reste aligné : le moteur décide toujours **quand** la
+page est réveillée (`syncKey`, `register` intacts) — la décision porte sur **la
+taille du corps** téléchargé, pas sur la commande. Ce qui reste accessible à
+l'utilisateur : tout passage forcé (bouton « Reload », tirage-pour-rafraîchir via
+`dataSync.now()`) pose `tvGuide.forced` avant la comparaison d'âge, donc télécharge ;
+et « jamais » (`periodMs = 0`) continue de vouloir dire jamais. La valeur choisie
+diffère de la recommandation (un plancher à six heures) sur un point utile : elle
+ne dépend plus du réglage global, donc régler la période sur « 15 minutes » ne
+déclenche plus 96 guides complets par jour. Exception écrite à la ligne XMLTV du
+§10.1, avec la condition qui la lèverait.
+
+**D10 — le tri du flux principal est supprimé, pas réparé.**
+`qml/components/FeedsModel.qml` passe de 96 lignes à 20 (un `ListModel` en
+`dynamicRoles`, plus un en-tête qui explique que l'ordre est l'ordre d'arrivée).
+Sont partis avec lui : le minuteur `listSortingTimer` de `qml/pages/Rss.qml` et
+ses deux garde-fous, et `mainFeedSortAsc`, que plus rien ne lisait — la carte des
+écritures passe donc de **85 à 84 propriétés** (131 écritures, 11 jamais écrites),
+et tout ce qui est déclaré après la ligne 951 de `qml/Main.qml` est décalé de
+deux lignes.
+
+**Ce que la suppression coûte, écrit au lieu d'être tu.** Le minuteur servait
+sans le savoir de fenêtre d'une seconde après le dernier canal analysé : pendant
+cette fenêtre, `updateFeed()` refusait de repartir. Le garde restant est
+`_mainFeed.refreshing`, qui ne couvre que les requêtes encore en vol, pas les
+ajouts d'articles qui continuent après la dernière réponse. Ce n'était pas une
+protection conçue — elle commençait au premier canal analysé, pas au dernier, et
+le lot suivant pouvait déjà repartir juste après son expiration. Si une reprise
+de lot en cours d'ajout est observée un jour, la correction est un **compteur de
+canaux en cours d'analyse** (`channelItems` créé → relâché), pas un retour du
+minuteur : la version « compteur » est ce que le code aurait dû dire.
+
+Le « ce tri n'a jamais trié » reste un **raisonnement statique** : les deux
+commits ne changent rien d'observable si le raisonnement est juste, donc
+l'observation qui clôture est un coup d'œil à l'ordre de la page Flux, desktop ou
+appareil — pas une compilation.
+
+### La dérive que le contrôle des références ne voit pas (36 citations)
+
+Le retrait des lignes a produit ce que `doc-line-check.sh` ne peut pas détecter :
+une ligne décalée **existe**, donc le contrôle reste vert, mais elle ne dit plus
+la même chose. Le premier passage du nouveau
+`tools/debug/doc-line-drift.py` a repositionné **36 citations** dans sept
+documents (contenu de la ligne, puis contexte de cinq lignes quand le contenu est
+commun), et en a signalé **dix** dont le code n'existe plus — réécrites à la main
+: le hotspot « tri avec `JSON.parse`/`stringify` » du §4 du design, la ligne du
+journal du matin sur `FeedsModel`, les deux lignes du §2.20 de `KNOWN_ISSUES.md`,
+et une du chantier clos `rafraichissement-periodique` (`qml/Main.qml:1224` →
+`1222`).
+
+Deux choses apprises en l'écrivant :
+
+- **la base est le commit précédent, donc l'ordre des opérations fait partie du
+  dispositif.** Relancé après la correction, l'outil a redemandé de déplacer 22
+  citations (mode rapport, rien d'écrit) : c'est la preuve mesurée de la limite,
+  et la règle « code et documents au même commit » est écrite dans son en-tête
+  avec le nombre qui la justifie ;
+- **les références sans nom de fichier lui échappent aussi**, comme au contrôle :
+  dix-sept lignes de documentation citent `:980`, `:497`, `:33`… sans fichier. Le
+  balayage a été fait à part, et seuls les cinq qui visaient les quatre fichiers
+  touchés ont été corrigés (dont `nextcloudCalendarName` `:980` → `:978`).
+
+Vérifié : builds `ubuntu-touch-24.04-1.x` et `ubuntu-sdk-20.04`, **amd64 et
+arm64** (4 builds, sortie 0) ; `qml-compile-check.sh` sur l'arbre des deux
+images — 87 fichiers compilent, 3 hors portée de la sonde (les `pragma Singleton`),
+0 échec, y compris les quatre fichiers touchés ; `sh tools/debug/doc-line-check.sh`
+— 388 références testées, 0 hors portée, 5 exemptées, sortie 0 ;
+`node tools/tests/run.mjs` 84/84 ; `sh tools/debug/connections-syntax-check.sh` 0.
+
+Non vérifié, appareil seul : l'ordre de la page Flux après la suppression du tri ;
+et le téléchargement réel du guide à 24 heures (nécessite une page TvGuide
+configurée et une journée). Le `du -sh` du cache XMLTV (3.8.d), qui dirait si
+vingt-quatre heures est généreux ou nécessaire, attend toujours l'appareil.

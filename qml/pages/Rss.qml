@@ -208,20 +208,6 @@ Item {
         }
     }
 
-    // Timer  used to allow  for multiple updates that  result in a single sorting
-    Timer {
-        id: listSortingTimer
-
-        interval: 1000
-        repeat: false
-        running: false
-
-        onTriggered: {
-            if (DEBUG_MODE) console.log("Timer Sorting..")
-            feedList.model.sort()
-        }
-    }
-
     //--------------------------------- Functions ----------------------------------
 
     // Fetches every feed once. Returns whether requests actually went out.
@@ -231,8 +217,7 @@ Item {
     function updateFeed(ignoreCache) {
         if (!RssModel.itemModel ||
             feedCount() === 0 ||
-            _mainFeed.refreshing ||
-            listSortingTimer.running) {
+            _mainFeed.refreshing) {
             // Nothing to fetch: the empty state follows the feed count
             // through the isFeeds binding, never an assignment here.
             return false
@@ -294,7 +279,7 @@ Item {
         }
         _mainFeed.syncFinir = finir
         if (!_mainFeed.updateFeed(forced === true)
-                && !_mainFeed.refreshing && !listSortingTimer.running
+                && !_mainFeed.refreshing
                 && _mainFeed.pendingFeeds === 0)
             _mainFeed.finishSync(Connectivity.status === NetworkingStatus.Offline)
     }
@@ -768,8 +753,6 @@ Item {
                         )
                     }
                 }
-
-                listSortingTimer.restart()
 
                 channelItems.statusChanged.disconnect(
                     parseChannelItems

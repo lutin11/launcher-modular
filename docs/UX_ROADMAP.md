@@ -147,7 +147,7 @@ focus et le nom accessible ; vérifier Tab/Entrée sur chaque page modifiée.
 **Défaut vérifié** : `timeWidth = Math.max(largeur utile, hours × hourWidth)`
 (`TvGuide.qml:59`, `TvHeadend.qml:50`) mais **l'en-tête d'heures et les
 cellules gardent une largeur fixe `hourWidth = gu(9)`** (Repeater
-`TvGuide.qml:706-719`) ; quand la page est plus large que `hours × 9gu`, les
+`TvGuide.qml:722-735`) ; quand la page est plus large que `hours × 9gu`, les
 programmes (positionnés à l'échelle `timeWidth`) se désalignent de la grille
 horaires et la droite paraît vide.
 

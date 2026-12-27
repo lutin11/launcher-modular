@@ -231,9 +231,13 @@ choix et peuvent avancer seules.
     valide pas sans un vrai cache sur un vrai appareil. Ajoute au passage
     appareil du lot 2 : `du -sh` du repertoire de cache (il donnera l'urgence).
     Tests : harnais QtTest existant (`tests/run.sh`), a etendre, pas d'autre.
-  - [ ] 3.8.h **D9 — trancher l'age maximum du guide** (demande au mainteneur,
-    detaillee au §14 du design). Depuis `548a286`, l'age maximum du guide suit la
-    periode globale (`qml/pages/TvGuide.qml:214`, une heure par defaut) :
+  - [x] 3.8.h **D9 — tranche par le mainteneur le 27 decembre : le guide a un age
+    a lui, vingt-quatre heures**, un rechargement manuel forçant toujours
+    le téléchargement. **Appliqué** par `guideMaxAgeSeconds` de
+    `qml/pages/TvGuide.qml` (raison ecrite au point d'appel, ligne XMLTV du §10.1
+    du design, §14 pour le detail). Le texte ci-dessous reste la question telle
+    qu'elle a ete posee. Depuis `548a286`, l'age maximum du guide suivait la
+    periode globale (une heure par defaut) :
     jusqu'a 24 telechargements **complets** par jour pour une page restee a
     l'ecran ou voisine (le pager garde les pages adjacentes vivantes), chacun
     ecrivant le guide **decompresse** — plusieurs centaines de Mo, donc plusieurs
@@ -243,7 +247,8 @@ choix et peuvent avancer seules.
     ecrite au point d'appel et ligne au §10.1 — la periode garde la main sur la
     *commande* (quand reveiller la page), le plancher porte sur la *taille du
     corps*. Ne rien faire est possible si le cout est connu de celui qui regle
-    sur 15 minutes.
+    sur 15 minutes. **Recommandation restee sans suite telle quelle** : la valeur
+    retenue est 24 h, et elle ne depend plus de la periode.
   - [x] 3.8.e Verifier si `U1db` s'importe dans un `WorkerScript` : c'est la
     seule contrainte technique qui empeche d'uniformiser le **transport** du
     cache des flux. Si oui, tâche de pliage ; si non, la raison est écrite et
@@ -318,7 +323,7 @@ choix et peuvent avancer seules.
   le 27 décembre en expliquant les lignes `Feed URL: unknown URL`, tâche 10.3) :
   `RssModel.save()` (`qml/pages/rss/RssModel.qml:81`) insère sans garde et la
   table ne contraint pas `rss_uri` (`:16`, `rss_uri TEXT`), donc une ligne vide
-  est possible ; la boucle d'envoi de `qml/pages/Rss.qml:263-278` envoie alors
+  est possible ; la boucle d'envoi de `qml/pages/Rss.qml:233-263` envoie alors
   une requête sans URL et le handler écrit « unknown URL ». → garde à l'entrée
   (`save` refuse le vide, avec un message à l'utilisateur) **et** à la boucle
   (une ligne sans URI est sautée et comptée, pas envoyée). → vérif : test Node
@@ -329,7 +334,7 @@ choix et peuvent avancer seules.
 
 - [ ] 4.1 Exécuter le lot 2 avant toute tâche de ce lot.
 - [ ] 4.2 Caler les minuteurs « maintenant » des pages de guide TV sur la
-  visibilité de leur page (`TvGuide.qml:744`, `TvHeadend.qml:526`), sur le
+  visibilité de leur page (`TvGuide.qml:760`, `TvHeadend.qml:526`), sur le
   modèle de `qml/widgets/Clock.qml:49-50`. Coût : 2 fichiers. → vérif : journal prouvant
   l'arrêt du tic hors page visible, et la ligne « maintenant » toujours
   juste au retour sur la page.
@@ -345,7 +350,7 @@ choix et peuvent avancer seules.
   (504 cellules × scan d'événements, `NextcloudCalendar.qml:1186`), vue mois
   (`:806-816`), relecture de configuration à chaque visibilité
   (`:133-231`), tri des flux avec `JSON.parse`/`stringify` par élément
-  (`components/FeedsModel.qml:17-71`).
+  (`components/FeedsModel.qml`, **supprimé le 27 décembre**, décision D10).
   → vérif : mesure avant/après sur un même scénario (même compte, même mois).
 - [ ] 4.6 Alléger les délégués et borner les listes non virtualisées :
   grille d'accueil (`Home.qml:980-1038`), grilles EPG par `Repeater`
@@ -375,7 +380,7 @@ choix et peuvent avancer seules.
 - [ ] 5.5 Mesurer le coût réel du clonage de pages par le pager (deux
   instances coexistent pendant l'enroulement) : ce qui est dupliqué, ce qui
   pourrait être partagé. **Ne pas toucher `keepAlive` sans preuve** :
-  l'`Audio` de la musique meurt sans lui (`Main.qml:1758`).
+  l'`Audio` de la musique meurt sans lui (`Main.qml:1756`).
 
 ## 5 bis. Persistance (paramètres, données, secrets)
 
@@ -385,11 +390,12 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
 
 - [x] 5bis.1 **Cartographier les écritures** — **fait le 27 décembre, à
   l'exception de la taille observée sur l'appareil** (aucun appareil connecté) :
-  table des 85 propriétés au **§8.5 du design**, avec pour chacune les sites
+  table des propriétés au **§8.5 du design** (85 au relevé, 84 depuis que le tri
+  est supprimé le même jour — 5bis.10), avec pour chacune les sites
   d'écriture, le déclencheur, la classe de fréquence, la taille que la structure
   permet et l'aire. Chiffres mesurés par deux extractions indépendantes :
   **131 écritures**, 73 propriétés écrites, 12 jamais écrites. Le comptage de
-  départ est repris : **85 propriétés** (`Main.qml:845-994`, deux méthodes), et
+  départ est repris : **85 propriétés** (`Main.qml:845-992`, deux méthodes), et
   non « ~94 » — les 134 lignes `property` de `Main.qml` incluent celles hors
   bloc. Top écritures : `home/Settings.qml` 30, `Main.qml` 24,
   `clock/Settings.qml` 16. Deux pièges relevés au passage : un motif
@@ -449,20 +455,29 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   §8.3 du design) : casserait l'interopérabilité desktop et `QSettings`,
   réécrirait 4 bases et 85 propriétés, sans bénéfice utilisateur. Écrite ici
   pour que la décision ne soit pas reprise plus tard par erreur.
-- [ ] 5bis.10 **Réparer ou supprimer le tri du flux principal** :
-  `qml/components/FeedsModel.qml` lit `appSettings.mainFeedSortField` (15
+- [x] 5bis.10 **Supprimé le 27 décembre (option B — décision D10)** :
+  `qml/components/FeedsModel.qml` lisait `appSettings.mainFeedSortField` (15
   occurrences sur 8 lignes) sans qu'aucune propriété de ce nom soit déclarée, ce
-  qui rend `sort()` inerte
-  (retour en `:33` avant `clear()`, démontré ligne à ligne, non observé à
-  l'exécution) — `docs/KNOWN_ISSUES.md` §2.20. Deux issues seulement : déclarer
-  le champ **et** rendre le choix accessible à l'utilisateur, ou supprimer le
-  mécanisme avec l'appel de `qml/pages/Rss.qml:221`. → vérif : la page Flux
-  affiche un ordre **expliqué** (capture ou journal), `qml-compile-check.sh`
-  vert sur les deux images, `tools/tests/run.mjs` vert.
-- [ ] 5bis.11 **Trier les 12 propriétés jamais écrites** (§8.5 du design,
+  qui rendait `sort()` inerte
+  (retour avant `clear()`, démontré ligne à ligne, non observé à
+  l'exécution) — `docs/KNOWN_ISSUES.md` §2.20. Ce qui est parti : les 80 lignes du
+  modèle (il ne reste qu'un `ListModel` en `dynamicRoles`), le minuteur
+  `listSortingTimer` de `qml/pages/Rss.qml` avec ses deux garde-fous, et
+  `mainFeedSortAsc` que plus rien ne lisait. Le champ n'ayant **jamais** été
+  écrit, aucun profil ne porte de choix à respecter. **Ce que la suppression fait
+  perdre, écrit noir sur blanc** : le minuteur servait sans le savoir de fenêtre
+  d'une seconde après le dernier canal analysé, pendant laquelle un nouveau lot
+  n'était pas lancé ; le garde restant est `_mainFeed.refreshing` (les requêtes
+  encore en vol). Si une reprise de lot en cours d'ajout d'articles est un jour
+  observée, la correction est un compteur de canaux en cours d'analyse, pas un
+  retour du minuteur. → vérifié : `qml-compile-check.sh` vert sur les deux images
+  (87 fichiers), builds des deux cibles, `tools/tests/run.mjs` 84/84. **Reste sur
+  l'appareil** : un coup d'œil sur l'ordre de la page Flux (le « il ne triait pas »
+  reste un raisonnement statique).
+- [ ] 5bis.11 **Trier les 11 propriétés jamais écrites** (§8.5 du design,
   `docs/KNOWN_ISSUES.md` §4.13) : supprimer les cinq mortes (`playlistNames`,
   `clockFontWordSpacing`, `clockTimeFormat`, `newsBackgroundOpacity`,
-  `nextcloudCalendarName`) et, pour les sept figées, **soit rendre le réglage
+  `nextcloudCalendarName`) et, pour les six figées, **soit rendre le réglage
   accessible, soit supprimer la lecture** — laisser une valeur figée que
   l'interface prétend réglable est un défaut d'honnêteté, pas un détail.
   → vérif : `grep` ne trouve plus les noms supprimés ; `qml-compile-check.sh`
@@ -472,7 +487,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
 ## 6. Navigation et UX
 
 - [ ] 6.1 **Un seul chemin vers les réglages d'une page** : faire passer
-  `Pagemanagement.qml:568`, `PagesSetup.qml:265` et `Rss.qml:414` par
+  `Pagemanagement.qml:568`, `PagesSetup.qml:265` et `Rss.qml:399` par
   `openPageSettings()` / `openCurrentPageSettings()` (`Main.qml:487`,
   `:531`), qui vérifient `pageHasSettings()` et injectent
   `pageIndex/pageName/pageUid`. → vérif : une page sans `Settings.qml` ne
@@ -487,7 +502,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
 - [ ] 6.3 Bouton « Reload » désactivé et grisé pendant un fetch sur TvGuide
   et TvHeadend, sur le modèle exact de `Rss.qml:25-27`.
 - [ ] 6.4 Harmoniser l'indicateur d'activité sur `ActivityIndicator`
-  (remplacer la `ProgressBar` de `QtQuick.Controls` de `Rss.qml:373-381`)
+  (remplacer la `ProgressBar` de `QtQuick.Controls` de `Rss.qml:343-366`)
   et la couleur d'erreur d'agenda (`#ED3146` → `#E95420`,
   `NextcloudCalendar.qml:753`).
 - [ ] 6.5 Migrer les 5 pages de réglages restantes vers le cadre partagé
@@ -501,7 +516,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   avec captures avant/après en mode clair, jamais dans un seul commit.
 - [ ] 6.7 Accessibilité des contrôles internes des pages : `Accessible.name`,
   `activeFocusOnTab`, `FocusFrame` (composant existant, déjà aux actions
-  d'en-tête) sur les flèches de `TvGuide.qml:770-828`, les boutons de mode
+  d'en-tête) sur les flèches de `TvGuide.qml:802-844`, les boutons de mode
   de `NextcloudCalendar.qml:709+`, les lignes des listes (Music, Videos,
   Folders, Rss).
 - [ ] 6.8 **Décisions à rendre, pas du code** : le titre tronqué qui rend
@@ -693,11 +708,12 @@ lancé par la CI.
 - [ ] 9.4 Mettre `docs/ARCHITECTURE.md` à jour à la fin de chaque lot qui
   change une mécanique (§8.1 moteur, §8 persistance, chargement des pages).
 - [x] 9.9 Appliquer au §8 de `docs/ARCHITECTURE.md` la même relecture qu'au §8
-  du design : **fait le 27 décembre**. Le §8 annonce 85 propriétés (bloc
-  `Main.qml:845-994`), nomme les quatre bases LocalStorage avec leur identifiant,
+  du design : **fait le 27 décembre**. Le §8 annonce les propriétés du bloc
+  `Main.qml:845-992`, nomme les quatre bases LocalStorage avec leur identifiant,
   sort les playlists de « Fichiers », énonce les trois comportements mesurés de
   `QtQuick.LocalStorage` et renvoie à la carte des écritures (§8.5 du design).
-  Le « ≈65 réglages » qui restait au §6.1 est corrigé en 85.
+  Le « ≈65 réglages » qui restait au §6.1 est corrigé, et suit le même nombre
+  que le §8 (84 depuis la suppression du tri).
 - [ ] 9.5 Tenir `docs/KNOWN_ISSUES.md` : un défaut réparé y est marqué
   corrigé avec sa preuve ; un défaut découvert y entre avec sa cause
   vérifiée.
@@ -731,8 +747,8 @@ lancé par la CI.
     `Terminalaccess` ; suite QtTest `tests/contacthelper/` verte sur les deux
     frameworks et **prouvée capable d'échouer** ; `SECU.md` §S11.
   - Lignes `Feed URL: unknown URL` — **expliquées, pas encore corrigées**. Ces
-    logs sont déjà sous `DEBUG_MODE` (`qml/pages/Rss.qml:481`, `:497`) ; le seul
-    appelant du cache de flux (`qml/pages/Rss.qml:269`) transmet toujours
+    logs sont déjà sous `DEBUG_MODE` (`qml/pages/Rss.qml:466`, `:482`) ; le seul
+    appelant du cache de flux (`qml/pages/Rss.qml:254`) transmet toujours
     `{"url": url.rss_uri}`, donc la branche « unknown URL » ne peut se prendre
     que sur une **ligne de flux sans `rss_uri`** en base — `RssModel.save()`
     (`qml/pages/rss/RssModel.qml:81`) n'a aucun garde et la table n'impose pas

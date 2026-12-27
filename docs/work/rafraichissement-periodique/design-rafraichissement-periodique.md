@@ -12,9 +12,9 @@ ordonnanceur :
 |---|---|---|---|
 | Agenda Nextcloud | `NextcloudCalendar.qml:111-116` (`onVisibleChanged`) | REPORT 60 j arrière + 180 j avant **par compte** | `settings.nextcloudCalendarCacheJson`, **avec son `lastSync`** (`NextcloudCalendarModel.qml:111-127`) |
 | Dossiers Nextcloud | `NextcloudFolders.qml:61-67` | PROPFIND du dossier courant | aucun |
-| Flux d'actualités | `Rss.qml:139-160` + minuterie maison `Rss.qml:226-247` | GET par flux | aucun |
+| Flux d'actualités | `Rss.qml:139-160` + minuterie maison `Rss.qml:226-247` (numerotation du jour de la conception : ce bloc est devenu `updateFeed()`, dont la sauvegarde `listSortingTimer.running` est partie le 27 decembre, decision D10) | GET par flux | aucun |
 | Notes | `Notes.qml:175-177` → `NotesModel.refresh()` | LISTserveur + liste locale (SQLite) | **oui, base locale** |
-| Guide TV | `TvGuide.qml:107-111` | XMLTV complet d'une chaîne | aucun |
+| Guide TV | `TvGuide.qml:120-111` | XMLTV complet d'une chaîne | aucun |
 | TvHeadend | `TvHeadend.qml:155-160` + `:669` + minuterie `:150-160` | chaînes + EPG | mini-capture 2 s |
 | Kodi / TvHeadend aperçus | minuteries 3 s par delegate visible | capture JPEG | capture 2 s (`Main.qml:913`) |
 
@@ -37,7 +37,7 @@ Faits structurants :
    la réponse stockée est servie **sans aller sur le réseau**
    (`CachedHttpRequest.qml:20-44`, `:114-138`), auto-nettoyage à 1,25 × la
    fenêtre, repli sur la copie périmée hors ligne (`onlyReturnFreshCache`).
-   **Utilisé par une seule page : les flux d'actualités** (`Rss.qml:252`). Le
+   **Utilisé par une seule page : les flux d'actualités** (`Rss.qml:237`). Le
    commentaire de `Rss.qml:150-154` est donc exact.
 4. **Piège d'abonnement** : les pages et les widgets sont détruits quand ils
    sortent du pager ou de l'écran. Un ordonnanceur nourri uniquement par des
@@ -55,7 +55,7 @@ Faits structurants :
 7. **Deux rafraîchissements automatiques échappent aux pages** : la météo
    (`Weather.qml:70-75`, 20 min, `running: true` **sans condition de
    visibilité**) et la fenêtre de 6 h en dur sur le cache XMLTV
-   (`TvGuide.qml:200`). Ils sont dans le périmètre.
+   (`TvGuide.qml:213`). Ils sont dans le périmètre.
 
 ## 2. Forme retenue
 
@@ -81,7 +81,7 @@ ce patron à l'envers pour le cache d'agenda : le singleton expose une propriét
 (`cacheJson`), et c'est la page qui la fait miroiter dans `Settings`
 (`NextcloudCalendar.qml:235-237`).
 
-Précédent retenu pour la minuterie : `clockUpdater` (`Main.qml:997-1005`), un
+Précédent retenu pour la minuterie : `clockUpdater` (`Main.qml:993-1003`), un
 `Timer` permanent qui **reprogramme son propre `interval`** à chaque déclen-
 chement.
 
@@ -122,7 +122,7 @@ l'ordre d'enregistrement, et lance son handler. `busy` est vrai tant que
 peut pas lancer deux requêtes lourdes ensemble.
 
 Le projet donne déjà le précédent d'un `Timer` qui change son propre `interval`
-(`clockUpdater`, `Main.qml:996-1004`).
+(`clockUpdater`, `Main.qml:992-1002`).
 
 **Filet de sécurité** : une `Timer` de garde de 40 s (> timeout de 30 s de
 `NetworkHelper`) libère `busy` et compte un échec si un handler ne rend jamais
@@ -158,7 +158,7 @@ mais un `done` manquant coûte 40 s de blocage aux autres sources.
 | `tvheadend:<url>` | le serveur | `load()` de la page | réponse HTTP vide |
 
 Les durées codées en dur disparaissent au profit de la période globale : **6 h**
-pour le cache XMLTV (`TvGuide.qml:200`) et **20 min** pour la météo
+pour le cache XMLTV (`TvGuide.qml:213`) et **20 min** pour la météo
 (`Weather.qml:71`). C'est le sens de la demande — une seule règle — et dans les
 deux cas le réseau fait **moins** souvent qu'aujourd'hui.
 
@@ -203,7 +203,7 @@ Une ligne explicative, plus un état lisible : « Dernière mise à jour : il y 
 Suppression (choix « a » de l'utilisateur) : le bloc `Auto refresh` + période de
 `qml/pages/rss/Settings.qml` (environ lignes 250-348) est retiré, et avec lui
 `settings.rssAutoRefresh`, `settings.rssRefreshMinutes`, la minuterie maison
-`Rss.qml:226-247` et `scheduleAutoRefresh()`. Les valeurs déjà écrites dans le
+`Rss.qml:226-247` (numerotation du jour de la conception) et `scheduleAutoRefresh()`. Les valeurs déjà écrites dans le
 fichier de configuration deviennent orphelines, sans lecture : inoffensif, non
 migré.
 

@@ -173,7 +173,7 @@ Hors plugins : `WindowController` (plein écran), utilisé par `Clock` et
 
 ### 6.1 `Main.qml`
 
-Cœur de l'application : bloc `Settings` (85 propriétés persistées), trois
+Cœur de l'application : bloc `Settings` (84 propriétés persistées), trois
 `ListModel` persistés, pager circulaire des pages, barre de navigation, panneau de
 réglages du bord bas, dialogue de création d'icône personnalisée et masque
 pédagogique (`Tutorial`, présenté au premier lancement et relançable depuis
@@ -498,7 +498,7 @@ des dépendances **dures** du démarrage.
 
 | Mécanisme | Contenu | Emplacement |
 |---|---|---|
-| `Qt.labs.settings` (`Main.qml`) | **85 propriétés déclarées** (bloc `settings` : `Main.qml:845-994`, comptées par `grep`), dont les listes JSON `page`/`customIcon`/`favoriteApps` ; les accès aux services y sont **chiffrés avant écriture** par `SecureStore` (§5, plugins C++) | profil click |
+| `Qt.labs.settings` (`Main.qml`) | **84 propriétés déclarées** (bloc `settings` : `Main.qml:845-992`, comptées par `grep`), dont les listes JSON `page`/`customIcon`/`favoriteApps` ; les accès aux services y sont **chiffrés avant écriture** par `SecureStore` (§5, plugins C++) | profil click |
 | LocalStorage (SQLite) | **quatre bases** : flux RSS (`RssModel`, `rsss-scope`), tâches (`TodoModel`, `todos-scope`), notes (`NotesModel`, `notes-scope`), playlists et pistes (`PlaylistManager`, `LauncherPlaylists`) | profil click |
 | Fichiers | caches musique/Nextcloud (`~/.cache/launchermodular.lut11/`), guides XMLTV décompressés et icônes de chaînes (`cacheDir()`, voir §14 du design `refacto-qualite` pour l'absence de purge), cache RSS U1db | dossier utilisateur |
 | Pages personnalisées | Composants QML | `~/.launchermodular/pages/` |
@@ -519,8 +519,8 @@ conséquences : `docs/work/refacto-qualite/design-refacto-qualite.md` §10.2 et
 Côté fichier de profil, les écritures sont **cartographiées propriété par
 propriété** (qui écrit, à quel déclencheur, à quelle fréquence) dans
 `docs/work/refacto-qualite/design-refacto-qualite.md` §8.5 : 131 écritures pour
-85 propriétés, dont 51 déclenchées par un seul geste dans des réglages, 6 par une
-réponse serveur ou un chemin programme, et 12 propriétés jamais écrites. Trois
+84 propriétés, dont 51 déclenchées par un seul geste dans des réglages, 6 par une
+réponse serveur ou un chemin programme, et 11 propriétés jamais écrites. Trois
 grossissements ne sont **jamais purgés** (`page`, `customIcon`,
 `pageConfigsJson` : supprimer une page ne retire rien dans `pageConfigsJson`) et
 `nextcloudCalendarCacheJson` n'a aucune borne.

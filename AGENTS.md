@@ -284,7 +284,7 @@ images; nothing else is required on the host).
   CI proves neither correct behavior nor the presence of QML modules at runtime.
   Always distinguish "compiles", "tested by `tests/run.sh`", "tested on
   desktop", and "tested on device".
-- **Six more verification devices exist and must be used too:**
+- **Seven more verification devices exist and must be used too:**
   - `tools/tests/run.mjs` runs the pure-JavaScript tests of the QML the app
     loads at runtime (`node tools/tests/run.mjs`, e.g. `CalDav.js`,
     `Duration.js`); it needs Node, not Docker, and CI does not run it either.
@@ -321,6 +321,21 @@ images; nothing else is required on the host).
     were written). It reads the working tree — no Docker, no build tree — and
     cannot see a reference written without a file name. Shown able to fail on a
     control file on 2026-12-27.
+  - `tools/debug/doc-line-drift.py` (`python3 tools/debug/doc-line-drift.py`,
+    then `--apply`) re-maps the citations that adding or removing lines has
+    shifted — the one drift class `doc-line-check.sh` cannot see, because a
+    shifted line still exists. Run it in the same lot as the code change, on the
+    files that changed, and commit code and documents together: after correcting,
+    a second run moves the same citations again (measured 2026-12-27: it repositioned
+    36 citations for a 15-line deletion, and re-running it then asked to move 22
+    of them a second time — report mode, nothing written). Citations whose code no
+    longer exists are reported for a human to rewrite, never guessed. A range
+    (two numbers separated by a hyphen, e.g. 706 to 719 in
+    `qml/pages/TvGuide.qml`) moves as a block, both endpoints together: remapping
+    only the first produced an inverted range (722 to 719) that the checker
+    accepts because both numbers exist (measured 2026-12-27). A citation already
+    wrong in the base is out of scope — no base-to-tree comparison sees a mistake
+    both sides share, only the human review does.
   - The `verify` job of `.github/workflows/main.yml` is written to run the
     guard, the JavaScript tests, the QML probe and the QtTest suites on both
     frameworks, but **it has never run on GitHub Actions**: until it is green,
