@@ -259,12 +259,23 @@ images; nothing else is required on the host).
   Identify the commands and procedures actually intended before running them.
 - Do not assume that a desktop build validates the package for the device or
   for all target architectures.
-- **The project has no automated tests, and CI only compiles.** A green CI
-  proves neither correct behavior nor the presence of QML modules at runtime.
-  Always distinguish "compiles", "tested on desktop", and "tested on device".
-- For a logic change, suggest (without imposing it) QTest or QML `TestCase`
-  tests targeting pure functions (WebDAV parsing, feed sorting, version
-  comparison), and ask before introducing any test infrastructure.
+- **Tests: a QtTest harness exists, but CI does not run it.** The repository
+  has `tests/run.sh` with two suites (`tests/xmltvhelper/tst_xmltvhelper.cpp`,
+  `tests/xmltvhelper/tst_xmltvcore.cpp`) over real XMLTV fixtures, executed
+  inside the Clickable container:
+  `CLICKABLE_FRAMEWORK=ubuntu-touch-24.04-1.x clickable run tests/run.sh`
+  (and `ubuntu-sdk-20.04` for the second target). They cover the C++ helper
+  only: no QML test, and nothing checks the QML imports before runtime. A green
+  CI proves neither correct behavior nor the presence of QML modules at runtime.
+  Always distinguish "compiles", "tested by `tests/run.sh`", "tested on
+  desktop", and "tested on device".
+- A change to a C++ plugin, and any change to a pure function that has no test
+  yet (WebDAV parsing, feed sorting, version comparison, URL building), is
+  accompanied by tests **in this existing harness** — extend it rather than
+  create a second one. Ask before introducing any other test infrastructure.
+- **Every proposed change must build and pass on all maintained targets**,
+  which are `ubuntu-touch-24.04-1.x` (reference) and the 20.04 target. The
+  `*-xenial` branches stay in maintenance and receive nothing by default.
 - For C++/Qt, check the results and transitions concerned. For QML, check the
   views and interactions affected. Distinguish automated tests from manual
   checks.

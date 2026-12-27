@@ -29,7 +29,7 @@ Règles de suivi :
   dupliquer. → vérif : la règle est écrite dans `docs/README.md`.
 - [ ] Mettre `docs/README.md` en conformité (index, statut, source de
   vérité unique). → vérif : chaque fichier de `docs/` apparaît une fois.
-- [ ] **Signaler et trancher une contradiction normative** : `AGENTS.md`
+- [x] **Signaler et trancher une contradiction normative** : `AGENTS.md`
   (§ Build, tests and review) affirme que le projet n'a aucun test
   automatisé, alors que `tests/run.sh` + `tests/xmltvhelper/` existent et
   que `docs/README.md` les documente. Proposition de reformulation :
@@ -37,7 +37,11 @@ Règles de suivi :
   sur `XmltvHelper`), lancé à la demande dans le conteneur Clickable ;
   la CI ne les exécute pas et ne vérifie pas les imports QML ».
   → vérif : accord du mainteneur, puis correctif d'`AGENTS.md` (fichier
-  normatif : modification proposée, jamais implicite).
+  normatif : modification proposée, jamais implicite). **Tranché le 27 décembre**
+  (accord explicite du mainteneur) : `AGENTS.md` corrigé — le harnais
+  `tests/run.sh` est déclaré, la règle devient « toute évolution doit
+  construire et passer sur les deux cibles maintenues », et les tests
+  d'une fonction pure se font dans ce harnais.
 
 ## 2. Mesures de référence (avant toute optimisation)
 

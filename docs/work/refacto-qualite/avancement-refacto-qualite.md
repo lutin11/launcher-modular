@@ -86,3 +86,28 @@ mainteneur plutôt que faite en douce — le fichier est normatif.
 Ce que la règle gardait de vrai, à ne pas jeter avec l'eau du bain : la
 CI n'exécute pas ces tests, et **rien ne vérifie les imports QML** avant
 l'exécution sur l'appareil.
+
+
+### 27 décembre (après-midi) — décisions reçues
+
+- **Multi-cibles, sans exception** : le mainteneur pose comme règle que
+  toute évolution proposée **construise et passe** sur les versions
+  spécifiées et construites — `ubuntu-touch-24.04-1.x` (référence) et
+  20.04. La règle entre dans les spécifications (§5) et dans `AGENTS.md`.
+- **`AGENTS.md` corrigé** (accord explicite) : le harnais `tests/run.sh`
+  est reconnu comme existant, la mention « le projet n'a aucun test
+  automatisé » disparaît ; les tests d'une fonction pure se font dans ce
+  harnais, et une infrastructure nouvelle reste soumise à accord.
+- **Outillage** : le tool kit `lutin11/clickable_debut_tool_kit`, relu en
+  local sur autorisation, **ne contient aucun commit** (`git log --all`
+  vide ; seuls `.idea/.gitignore` et `.idea/misc.xml` à l'index). Rien à
+  exploiter en l'état ; la question du contenu attendu reste ouverte.
+
+### Un piège d'outillage à connaître avant de vouloir « prouver » un test
+
+`clickable run tests/run.sh` **exige un TTY** : lancé dans un pipeline ou
+un contexte sans terminal, il échoue sur `the input device is not a TTY`
+après avoir préparé l'image, ce qui ressemble à un échec des tests alors
+que rien n'a été exécuté. Le contournement qui marche : allouer un
+pseudo-terminal (`script -qec "…" /dev/null`). À écrire quelque part avant
+que quelqu'un ne conclue « les tests sont cassés » sur ce seul message.

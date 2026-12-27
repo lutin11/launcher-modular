@@ -97,6 +97,12 @@ Elle ouvre le lanceur des dizaines de fois par jour.
 
 ## 5. Comment une tâche sera déclarée finie
 
+Décision du mainteneur (27 décembre) : **toute évolution proposée doit
+construire et passer sur toutes les cibles spécifiées et construites**,
+c'est-à-dire `ubuntu-touch-24.04-1.x` (référence) et la cible 20.04. Une
+amélioration qui ne tient que sur une cible n'est pas livrée : elle est
+reportée, ou remplacée par une variante compatible.
+
 Une tâche est finie quand, et seulement quand :
 
 - la **mesure** qui la justifiait a été refaite, avant/après, avec le
