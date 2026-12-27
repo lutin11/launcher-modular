@@ -169,12 +169,32 @@ QtObject {
     // run is forced, so that a source with a cache of its own (the news feeds)
     // does not answer "Reload" with the copy of an hour ago.
     function now(key) {
-        if (engine.keys.indexOf(key) === -1)
+        if (engine.keys.indexOf(key) === -1) {
+            // Dropping the ask is the right answer (nobody is there to serve
+            // it), but it used to be invisible: a configuration saved from the
+            // page settings then showed nothing at all, and only the user
+            // noticed (27 December). The log says which key has no subscriber.
+            if (DEBUG_MODE)
+                console.log("DataSync: demande ignoree, aucune page inscrite sous "
+                            + key)
             return
+        }
+        // Asking twice for a run the user already started would list the same
+        // folder twice: saving a configuration wakes the page (which asks) and
+        // then says so itself. A scheduled pass is not covered by this - its
+        // answer was built with the configuration of before it, so the ask
+        // stays queued.
+        if (engine.running === key && engine.runningForced === key) {
+            if (DEBUG_MODE)
+                console.log("DataSync: " + key + " deja en cours, demande de l'utilisateur")
+            return
+        }
         if (engine.busy) {
             if (engine.queued.indexOf(key) === -1)
                 engine.queued = engine.queued.concat([key])
             engine.forced = engine.forced.concat([key])
+            if (DEBUG_MODE)
+                console.log("DataSync: " + key + " en file, une source a la fois")
             return
         }
         start(key, true)
@@ -298,6 +318,12 @@ QtObject {
             engine.done(key, success === true, message || "")
         }
         try {
+            // Which source is being asked, and who asked: the field report of
+            // 27 December was a configuration saved with nothing happening, and
+            // nothing in the log said whether the engine had seen the ask.
+            if (DEBUG_MODE)
+                console.log("DataSync: rafraichissement de " + key
+                            + (forced === true ? " (demande de l'utilisateur)" : " (periodicite)"))
             owner.refresh(finir, forced === true)
         } catch (exception) {
             finir(false, String(exception))

@@ -487,3 +487,43 @@ de journal par lecture.
 Reste à faire, dans cet ordre : installer, **vérifier que l'instance qui tourne
 est la bonne** (comparer un repère du fichier installé, et l'heure), puis
 relever le journal et le nombre de requêtes réellement parties.
+
+
+## 27 décembre (nuit) — le cache était encore inerte, et deux trous de « sauvegarder »
+
+Deux choses ont été mesurées cette nuit, et la première annule une conclusion
+de la veille (T31) : la copie locale HTTP **ne servait toujours pas** après le
+correctif. La preuve n'est pas dans le journal mais dans la base elle-même et
+dans le source du module :
+
+* `sqlite3 ~/.local/share/launchermodular.lut11/cached-requests-db` : les deux
+  documents sont bien écrits (`doc_id` = `md5(url)`, contenu avec `request` et
+  `timestamp`) — les écritures n'ont jamais été en cause ;
+* `src/index.cpp` du module (`generateIndexResults`, `appendResultsFromMap`) :
+  l'index fabrique `{ docId, result }` où `result` ne contient **que les champs
+  de l'expression de l'index**. `Query.results` ne peut donc pas montrer
+  `timestamp`, et le garde-fou `timestamp === undefined` de T31 écartait chaque
+  ligne en silence. Le seul chemin vers un contenu est `documents` +
+  `getDoc(docId)`.
+
+Leçon de méthode, la deuxième en deux jours : le nom du rôle (`contents` dans un
+délégué) et le commentaire d'en-tête de la classe ne décrivent pas la même chose
+que le code qui remplit la liste. Une propriété d'un module binaire se vérifie
+dans la fonction qui l'écrit, sinon on corrige à côté — et un correctif qui ne
+change rien au journal ressemble à un succès.
+
+Au passage, une mesure qui a failli faire chercher une fausse piste : deux flux
+différents journalisaient le même « Cached response with ID ». `putDoc()` rend la
+**révision** du document (`replicaUid:1`), pas son identifiant — les deux écritures
+étaient bien distinctes, `doc_id` en base le montre.
+
+Le second sujet de la nuit est le rapport du mainteneur : modifier le dossier de
+départ d'une page « Nextcloud Fichiers » ne s'applique qu'au redémarrage. En
+lisant le code, la chaîne paraissait complète (les réglages appellent le moteur,
+le handler relit le compte) — et pourtant l'effet manquait, sans un seul mot dans
+le journal pour dire où la demande avait disparu. Deux corrections : la page
+ouverte relit sa configuration quand une configuration est enregistrée (le hook
+`pageConfigRevision`, comme Kodi et TvHeadend — le guide TV avait le même trou,
+sans même l'appel au moteur), et le moteur dit enfin ce qu'il fait d'une demande
+manuelle. Lequel des deux expliquait le comportement, le journal du prochain
+essai le dira ; les deux sont justifiés indépendamment.

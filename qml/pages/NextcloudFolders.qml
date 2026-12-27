@@ -89,6 +89,10 @@ Item {
                 + "|" + nextcloudFolders.accountBasePath
     }
 
+    // Set when a page configuration was saved somewhere in the launcher (see
+    // Main.qml, setPageConfig): the hook below re-reads this page's own.
+    property int configRevision: launchermodular.pageConfigRevision
+
     // Showing the page reads the account and shows the folder as it was last
     // listed; it does not query the server - except when there is nothing to
     // show at all: an empty files page is never an answer, and the listing may
@@ -148,6 +152,22 @@ Item {
         askListingIfNeeded()
     }
 
+    // A configuration the user just saved in the page settings has to show its
+    // result (same hook as qml/pages/Kodi.qml and TvHeadend.qml). Without it a
+    // new start folder waited for the application to be restarted - measured on
+    // the device, 27 December: the saved path was read at the next start, never
+    // by the page that was already open.
+    //
+    // loadAccount() is a settings lookup, no request: it re-reads this page's
+    // account and, when the folder or the account changed, clears what is on
+    // screen and the engine's date for it. askListingIfNeeded() then asks again,
+    // and only when there is nothing left to show - so saving a configuration
+    // that changed nothing here (another page's settings) costs no request.
+    onConfigRevisionChanged: {
+        loadAccount()
+        askListingIfNeeded()
+    }
+
     Component.onDestruction:
         launchermodular.dataSync.unregister(nextcloudFolders.subscribedKey.length > 0
                                             ? nextcloudFolders.subscribedKey
@@ -171,8 +191,12 @@ Item {
         // (the reload button cleared this before fetching).
         nextcloudFolders.loading = false
         nextcloudFolders.selectedFiles = []
-        nextcloudFolders.fetchFolder(nextcloudFolders.currentPath.length > 0
-                                     ? nextcloudFolders.currentPath : "/", finir)
+        var dossier = nextcloudFolders.currentPath.length > 0
+                ? nextcloudFolders.currentPath : "/"
+        if (DEBUG_MODE)
+            console.log("NextcloudFolders: repertoire demande " + dossier
+                        + (configured() ? "" : " (compte incomplet)"))
+        nextcloudFolders.fetchFolder(dossier, finir)
     }
 
     function pageConfig() {

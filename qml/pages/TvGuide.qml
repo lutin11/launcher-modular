@@ -106,6 +106,7 @@ Item {
 
     function load() {
         var config = pageConfig()
+        loadedConfig = configSignature(config)
         country = String(config.iptvCountry || localeCountry()).toUpperCase()
         m3uUrl = String(config.iptvM3uUrl || "").trim()
         xmltvUrl = String(config.xmltvUrl || "").trim()
@@ -699,6 +700,31 @@ Item {
     onPageUidChanged: {
         load()
         subscribe()
+    }
+
+    // « Save » in this page's settings has to show its result without waiting
+    // for a restart (measured on the device, 27 December, for the Nextcloud
+    // folders page: a saved setting was only read at the next start). Same hook
+    // as qml/pages/Kodi.qml and TvHeadend.qml.
+    //
+    // The revision counts every page of the launcher, and load() downloads a
+    // guide: the fields this page reads are compared, so saving another page's
+    // settings costs no request here.
+    property int configRevision: launchermodular.pageConfigRevision
+    property string loadedConfig: ""
+
+    function configSignature(config) {
+        return [config.iptvCountry, config.iptvM3uUrl, config.xmltvUrl,
+                config.tvGuideHours, config.tvGuideChannels,
+                Array.isArray(config.tvGuideChannelIds)
+                ? config.tvGuideChannelIds.join(",") : ""].join("\n")
+    }
+
+    onConfigRevisionChanged: {
+        var mine = configSignature(pageConfig())
+        if (mine === tvGuide.loadedConfig)
+            return
+        tvGuide.load()
     }
 
     function programX(start) {

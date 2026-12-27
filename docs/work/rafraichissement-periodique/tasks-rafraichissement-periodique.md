@@ -316,6 +316,60 @@ n'est considéré corrigé avant d'être vérifié sur l'appareil.
   courte), la requête revient ; (4) le bouton recharger va au serveur dans tous
   les cas ; (5) les articles ne doublent pas après un enroulement.
 
+- [ ] **T32 — Une configuration enregistrée doit s'appliquer sans redémarrage.**
+  Signalé par le mainteneur le 27 décembre : le **dossier de départ** modifié
+  dans les réglages de la page « Nextcloud Fichiers » n'est pas appliqué
+  immédiatement ; un redémarrage de l'application le prend bien en compte.
+  Ce qui est vérifié : la valeur est écrite dans `settings.pageConfigsJson`
+  (mesuré dans le fichier de profil), la page la relit à sa création — d'où
+  l'effet au redémarrage. Ce qui ne tenait pas : rien dans l'application ne
+  **redemandait** le compte à l'instance ouverte. `nextcloudfolders/Settings.qml`
+  appelait bien `dataSync.now(foldersKey(uid))`, mais aucune trace ne disait si
+  cette demande était partie, mise en file ou jetée faute d'abonné : le moteur
+  était muet sur ce chemin (c'est le second défaut, et le plus tenace).
+  Corrigé : `NextcloudFolders.qml` se branche sur `pageConfigRevision` (le même
+  hook que `Kodi.qml` et `TvHeadend.qml`) — `loadAccount()` relit le compte,
+  vide l'écran et la date du moteur quand le dossier ou le compte a changé, puis
+  `askListingIfNeeded()` redemande ; `DataSync.now()` journalise désormais les
+  trois issues (jetée faute d'abonné, mise en file, départ) et ignore une seconde
+  demande manuelle pendant que la même clé tourne déjà, sinon enregistrer une
+  configuration listerait deux fois le même dossier. Le même trou existait pour
+  le **guide TV** (aucun hook, et `tvguide/Settings.qml` n'appelait pas `now()`) :
+  hook ajouté, avec comparaison des champs lus par la page — la révision est
+  globale à toutes les pages et `load()` télécharge un guide.
+  **Reste à valider sur l'appareil** : changer le dossier de départ, revenir sur
+  la page → la liste du nouveau dossier s'affiche sans redémarrage ; le journal
+  dit lequel des trois cas s'est produit ; un enregistrement qui ne change rien
+  ici (réglages d'une autre page) ne part aucune requête.
+
+- [ ] **T33 — La copie locale ne servait toujours pas : `Query.results` n'est
+  pas le contenu du document.** Mesuré le 27 décembre sur l'appareil, base par
+  base : `sqlite3 ~/.local/share/launchermodular.lut11/cached-requests-db` donne
+  **2 lignes** dans `document`, `doc_id` = le `md5` de l'URL attendu, `content`
+  avec `request`, `timestamp` et la réponse ; `document_fields` est **vide**
+  (normal, `Index` ne s'en sert pas : `getAllResults()` recalcule en mémoire à
+  chaque recherche en relisant tous les documents). Le journal des instances
+  installées après T31 ne montre **que** `Sending request to URL:` — jamais
+  `Loading cached response for:`. La source du module tranche
+  (`src/index.cpp`, `generateIndexResults` → `appendResultsFromMap`) : l'entrée
+ fabriquée pour un document est `{ docId, result }`, et `result` ne contient
+  **que les champs de l'expression de l'index** — ici `request`. Donc
+  `Query.results` ne montre jamais `timestamp`, quelle que soit la façon de le
+  lire : le correctif T31 (utiliser `results` directement, sans `getDoc`)
+  passait son `continue` sur chaque ligne, et la copie stockée restait inerte
+  — sans même plus écrire d'avertissement.
+  Corrigé : lire `getPreviousResponses.documents` (les docId) puis
+  `cachedReqDbInstance.getDoc(docId)`, c'est-à-dire ce que faisait déjà
+  `cleanOldCachedDocs()`. Mesuré au passage : `putDoc()` rend la **révision**
+  (`replicaUid:1`), pas le docId — la ligne de journal « Cached response with
+  ID » affichait donc la même chaîne pour deux flux et laissait croire à une
+  collision de docId ; elle est renommée et affiche le docId, calculé une fois.
+  **Reste à valider sur l'appareil** : deux visites de la page Flux dans la
+  fenêtre de la période → la seconde journalise `Loading cached response for:`
+  et **aucune** ligne `Sending request to URL:` pour les mêmes URL ; le bouton
+  recharger continue d'aller au serveur ; pas d'article doublé après un
+  enroulement.
+
 ## 11. Deux mesures fausses de ma part, et ce qui les remplace (27 décembre)
 
 Deux affirmations consignées ci-dessus comme des « mesures » ne tenaient pas.
