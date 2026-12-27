@@ -251,3 +251,29 @@ Corrigé par `82147f1` (`git show` des trois fichiers vérifié après coup).
 Règle rappelée, la même que celle du chantier précédent sur les mesures :
 **un commit ne dit pas ce qui a été préparé, il dit ce qui a été vérifié**.
 Avant d'écrire « corrigé », relire le fichier dans `HEAD`.
+
+### Premier lancement de `tools/debug/qml-compile-check.sh` : deux pièges d'outillage
+
+La sonde a été exécutée pour établir la base de référence (tâche 8.3). Elle a
+remonté `exit=1` avec « 1 fichier ne compile pas », et ce résultat était
+**vrai mais inutilisable en l'état** :
+
+- le défaut cité (`ChangeLogs.qml:366`, `Cannot assign to non-existent
+  property "verticalAlignment"`) **est corrigé dans la source depuis le
+  chantier précédent** — la ligne 366 est aujourd'hui un commentaire qui
+  explique justement que `Row` n'a pas cette propriété ;
+- la cause : la sonde lit `build/x86_64-linux-gnu/app/install/qml/`, et cet
+  arbre datait du **25 décembre**. Un fichier de plus de 48 h peut dire faux.
+
+Deux règles en sortent :
+
+1. **La sonde compile ce qui est construit, pas ce qui est écrit.** Base de
+   référence = `clickable build` (desktop) **puis** la sonde, dans la même
+   séance. C'est écrit dans la tâche 8.3.
+2. Un lot affiche « *N* fichier(s) ne compilant pas sur 10 » **en comptant
+   les fichiers hors portée de la sonde** (`pragma Singleton`, que
+   `Qt.createComponent` refuse par nature). Le seul chiffre qui vaille est le
+   total final (`^ERREUR`), seul à piloter le code de sortie. Le libellé du
+   lot est un piège pour celui qui lit la sortie rapidement : correction
+   proposée dans `tools/debug/` (outillage, hors application), pas encore
+   faite.

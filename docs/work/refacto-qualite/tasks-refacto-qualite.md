@@ -263,8 +263,13 @@ lancé par la CI.
 - [x] 8.2 Exécuter `node tools/tests/run.mjs` : **fait le 27 décembre,
   référence `10f4a95` — 28/28 tests passent** (CalDAV, durées d'événements).
 - [ ] 8.3 Exécuter `tools/debug/qml-compile-check.sh` sur l'arbre complet et
-  consigner le résultat (nécessite un arbre de build : le faire après le
-  prochain `clickable build`).
+  consigner le résultat. **Contrainte découverte le 27 décembre** : la sonde
+  compile `build/x86_64-linux-gnu/app/install/qml/`, pas `qml/` — donc
+  `clickable build` puis la sonde **dans la même séance**, sinon un arbre
+  périmé fait remonter des défauts corrigés (mesuré : un arbre du 25 décembre
+  faisait échouer `ChangeLogs.qml:366`, corrigé dans la source). Ne lire que
+  le total final (`^ERREUR`) : la ligne par lot compte les fichiers hors
+  portée (`pragma Singleton`) dans « ne compilent pas ».
 - [ ] 8.4 Étendre **les harnais existants** aux fonctions pures touchées par
   les lots 3 à 5 : parsing WebDAV et PROPFIND, tri de flux, comparaison de
   versions, construction d'URL, nettoyage de texte (Node pour le JavaScript
