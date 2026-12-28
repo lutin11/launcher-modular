@@ -70,7 +70,7 @@ mkdir -p "$WORK/fixtures/root/sub/deep" "$WORK/fixtures/root/other" \
 : > "$WORK/fixtures/root/other/g.mp3"
 : > "$WORK/fixtures/outside/z.mp3"
 
-for cible in arbre mutant; do
+for cible in arbre mutant absent; do
     mkdir -p "$WORK/$cible"
     cp "$MAIN" "$WORK/$cible/main.qml"
 done
@@ -78,6 +78,13 @@ cp "$SOURCE" "$WORK/arbre/FolderSearch.qml"
 sed 's/active: false/active: true/' "$SOURCE" > "$WORK/mutant/FolderSearch.qml"
 if cmp -s "$SOURCE" "$WORK/mutant/FolderSearch.qml"; then
     echo "mutation introuvable: active: false dans $SOURCE"
+    exit 1
+fi
+# Mutant "absent": les deux gardes rootAvailable qui empechent de lire le
+# repertoire de travail du processus quand la racine configuree n'existe pas.
+perl -0pe 's/\n            if \(!search\.rootAvailable\)\n                return//; s/function parseForder\(\) \{\n        if \(!rootAvailable\)\n            return\n/function parseForder() {\n/' "$SOURCE" > "$WORK/absent/FolderSearch.qml"
+if cmp -s "$SOURCE" "$WORK/absent/FolderSearch.qml"; then
+    echo "mutation introuvable: gardes rootAvailable dans $SOURCE"
     exit 1
 fi
 
@@ -100,10 +107,11 @@ run_target() {
 
 run_target arbre
 run_target mutant
+run_target absent
 
 # Cible reelle: chaque verification doit PASS et le resume doit compter
 # 0 echec sur le nombre attendu de controles.
-EXPECTED=41
+EXPECTED=59
 if ! grep -q "^SONDE arbre SUMMARY checks=$EXPECTED failures=0\$" "$WORK/arbre.out"; then
     echo "--- ECHEC: la cible arbre n'a pas rendu checks=$EXPECTED failures=0"
     FAILED=1
@@ -123,8 +131,18 @@ if ! grep -q "^SONDE mutant SUMMARY checks=$EXPECTED failures=[1-9]" "$WORK/muta
     echo "--- ECHEC: resume du mutant absent ou sans echec"
     FAILED=1
 fi
+# Mutant "absent" (gardes rootAvailable retirees): il DOIT lire le repertoire
+# de travail du processus et etre refuse sur l'index de la racine absente.
+if ! grep -q "^SONDE absent CHECK missing-root-index-empty FAIL" "$WORK/absent.out"; then
+    echo "--- ECHEC: le mutant sans garde rootAvailable n'est pas refuse"
+    FAILED=1
+fi
+if ! grep -q "^SONDE absent SUMMARY checks=$EXPECTED failures=[1-9]" "$WORK/absent.out"; then
+    echo "--- ECHEC: resume du mutant absent absent ou sans echec"
+    FAILED=1
+fi
 
 if [ "$FAILED" -eq 0 ]; then
-    echo "--- rapport conforme: $EXPECTED controles PASS en mode reel, mutant refuse"
+    echo "--- rapport conforme: $EXPECTED controles PASS en mode reel, mutants refuses"
 fi
 exit "$FAILED"

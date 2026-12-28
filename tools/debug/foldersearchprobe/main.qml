@@ -28,6 +28,12 @@ Item {
     ListModel { id: lazyIndex }
     ListModel { id: lazyPendingResults }
     ListModel { id: lazyPendingIndex }
+    ListModel { id: missingResults }
+    ListModel { id: missingIndex }
+    ListModel { id: lazyMissingResults }
+    ListModel { id: lazyMissingIndex }
+    ListModel { id: emptyResults }
+    ListModel { id: emptyIndex }
 
     FolderSearch {
         id: eager
@@ -50,6 +56,33 @@ Item {
         lazy: true
         resultsModel: lazyPendingResults
         indexModel: lazyPendingIndex
+    }
+
+    // Racine absente: le FolderListModel seul retomberait sur le repertoire de
+    // travail du processus (/work); la garde rootAvailable doit empecher tout
+    // parcours et toute copie.
+    FolderSearch {
+        id: missingRoot
+        rootFolder: "/work/fixtures/absent"
+        rootAvailable: false
+        resultsModel: missingResults
+        indexModel: missingIndex
+    }
+
+    FolderSearch {
+        id: lazyMissingRoot
+        rootFolder: "/work/fixtures/absent"
+        rootAvailable: false
+        lazy: true
+        resultsModel: lazyMissingResults
+        indexModel: lazyMissingIndex
+    }
+
+    FolderSearch {
+        id: emptyRoot
+        rootFolder: "/work/fixtures/root/empty"
+        resultsModel: emptyResults
+        indexModel: emptyIndex
     }
 
     function check(name, cond, detail) {
@@ -79,6 +112,33 @@ Item {
 
     function runStep() {
         if (step === 0) {
+            check("eager-loading-done", eager.loading === false)
+            check("eager-path", eager.currentFolderPath === "/work/fixtures/root",
+                  "got=" + eager.currentFolderPath)
+            check("missing-root-not-loading", missingRoot.loading === false)
+            check("missing-root-results-empty", missingResults.count === 0,
+                  "got=" + missingResults.count)
+            check("missing-root-index-empty", missingIndex.count === 0,
+                  "got=" + missingIndex.count + " [" + names(missingIndex) + "]")
+            check("missing-root-path",
+                  missingRoot.currentFolderPath === "/work/fixtures/absent",
+                  "got=" + missingRoot.currentFolderPath)
+            check("lazy-missing-root-not-loading",
+                  lazyMissingRoot.loading === false)
+            check("lazy-missing-root-index-empty",
+                  lazyMissingIndex.count === 0,
+                  "got=" + lazyMissingIndex.count + " [" + names(lazyMissingIndex) + "]")
+            check("lazy-missing-root-results-empty",
+                  lazyMissingResults.count === 0,
+                  "got=" + lazyMissingResults.count)
+            check("empty-root-not-loading", emptyRoot.loading === false)
+            check("empty-root-results-empty", emptyResults.count === 0,
+                  "got=" + emptyResults.count)
+            check("empty-root-index-empty", emptyIndex.count === 0,
+                  "got=" + emptyIndex.count)
+            check("empty-root-path",
+                  emptyRoot.currentFolderPath === "/work/fixtures/root/empty",
+                  "got=" + emptyRoot.currentFolderPath)
             check("eager-walk-done", eager.initialParsingDone === true)
             check("eager-index-7", eagerIndex.count === 7,
                   "got=" + eagerIndex.count + " [" + names(eagerIndex) + "]")
@@ -132,8 +192,19 @@ Item {
             checkNames("lazy-idle-root-listing", lazyResults,
                        "a.mp3,b.txt,empty,other,sub")
             lazy.scheduleSearch("mp3")
+            lazyMissingRoot.scheduleSearch("mp3")
             next(1000)
         } else if (step === 4) {
+            check("lazy-missing-root-search-not-started",
+                  lazyMissingRoot.searchIndexStarted === false)
+            check("lazy-missing-root-search-not-indexing",
+                  lazyMissingRoot.indexing === false)
+            check("lazy-missing-root-search-index-empty",
+                  lazyMissingIndex.count === 0,
+                  "got=" + lazyMissingIndex.count)
+            check("lazy-missing-root-search-results-empty",
+                  lazyMissingResults.count === 0,
+                  "got=" + lazyMissingResults.count)
             check("lazy-search-started", lazy.searchIndexStarted === true)
             check("lazy-walk-done", lazy.initialParsingDone === true)
             check("lazy-not-indexing", lazy.searchIndexing === false)
@@ -191,5 +262,8 @@ Item {
         step++
     }
 
-    Component.onCompleted: next(800)
+    Component.onCompleted: {
+        check("eager-loading-at-start", eager.loading === true)
+        next(800)
+    }
 }

@@ -24,6 +24,11 @@ Item {
     height: 0
 
     property string rootFolder: ""
+    // The caller checks the configured folder with MySettings.isDirectory(): the
+    // component stays free of the plugin. A missing root makes FolderListModel
+    // silently list the process working directory, so nothing is parsed or
+    // copied while this is false.
+    property bool rootAvailable: true
     property var nameFilters: ["*"]
     property bool lazy: false
     property bool debugMode: false
@@ -34,6 +39,27 @@ Item {
     property alias folder: folderModel.folder
     readonly property url parentFolder: folderModel.parentFolder
 
+    // True while the page has nothing to show yet: the listing loads, or the
+    // eager walk is still running.
+    readonly property bool loading: rootAvailable
+            && (folderModel.status === FolderListModel.Loading
+                || (!lazy && !initialParsingDone))
+    // True while the lazy search index walks the tree after a search.
+    readonly property bool indexing: lazy && searchIndexing
+    // Path shown to the user for the current folder (or for the missing root).
+    readonly property string currentFolderPath: {
+        if (!rootAvailable)
+            return rootFolder
+        var url = String(folderModel.folder)
+        if (url.indexOf("file://") === 0)
+            url = url.substring(7)
+        try {
+            return decodeURIComponent(url)
+        } catch (error) {
+            return url
+        }
+    }
+
     property string searchTerm: ""
     property string pendingSearch: ""
     property var folders: []
@@ -41,6 +67,14 @@ Item {
     property bool initialParsingDone: false
     property bool searchIndexing: false
     property bool searchIndexStarted: false
+
+    onRootFolderChanged: reloadRoot()
+    onRootAvailableChanged: {
+        if (rootAvailable)
+            reloadRoot()
+        else
+            resetRootState()
+    }
 
     FolderListModel {
         id: folderModel
@@ -60,6 +94,8 @@ Item {
 
         onStatusChanged: {
             if (status !== FolderListModel.Ready)
+                return
+            if (!search.rootAvailable)
                 return
             if (search.lazy) {
                 search.initSearchModel()
@@ -138,6 +174,8 @@ Item {
     }
 
     function handleIndexStatusChanged(status) {
+        if (!lazy)
+            return
         if (debugMode) {
             console.log("### STATUS CHANGED:", status,
                         "folder:", indexLoader.item ? indexLoader.item.folder : "",
@@ -155,6 +193,31 @@ Item {
         }
     }
 
+    function resetRootState() {
+        var hadSearchIndex = lazy && searchIndexStarted
+        initialParsingDone = false
+        folders = []
+        scannedFolders = []
+        pendingSearch = ""
+        searchTerm = ""
+        searchIndexing = false
+        searchIndexStarted = false
+        searchDebounce.stop()
+        if (hadSearchIndex)
+            indexLoader.active = false
+        if (resultsModel)
+            resultsModel.clear()
+        if (indexModel)
+            indexModel.clear()
+    }
+
+    function reloadRoot() {
+        resetRootState()
+        if (!rootFolder)
+            return
+        folderModel.folder = rootFolder
+    }
+
     function scheduleSearch(term) {
         pendingSearch = term
         searchDebounce.restart()
@@ -170,6 +233,8 @@ Item {
         if (!resultsModel)
             return
         resultsModel.clear()
+        if (!rootAvailable)
+            return
         for (var i = 0; i < folderModel.count; i++) {
             resultsModel.append({
                 filePath: folderModel.get(i, "filePath"),
@@ -180,6 +245,8 @@ Item {
     }
 
     function startSearchIndex() {
+        if (!rootAvailable)
+            return
         if (searchIndexing) {
             if (debugMode)
                 console.log("### INDEX ALREADY RUNNING")
@@ -199,6 +266,8 @@ Item {
     }
 
     function parseForder() {
+        if (!rootAvailable)
+            return
         var model = lazy ? indexLoader.item : folderModel
         if (!model)
             return
@@ -307,10 +376,15 @@ Item {
     }
 
     function runSearch(term) {
+        searchTerm = term
+        if (!rootAvailable) {
+            if (resultsModel)
+                resultsModel.clear()
+            return
+        }
         if (lazy) {
             if (debugMode)
                 console.log("### NEW SEARCH FUNCTION ###", term)
-            searchTerm = term
             if (!term || term.length === 0) {
                 if (resultsModel)
                     resultsModel.clear()
@@ -329,7 +403,6 @@ Item {
         } else {
             if (debugMode)
                 console.log("### SEARCH:", term)
-            searchTerm = term
         }
         if (!indexModel || !resultsModel)
             return
