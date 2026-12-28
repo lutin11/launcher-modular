@@ -29,9 +29,9 @@ Règles de suivi :
   liste des affirmations fausses, corrigées à la source.
   **Première passe faite le 27 décembre** : 6 contradictions trouvées,
   corrigées (détail au §11 du design).
-- [ ] Consigner la convention « carte du projet » : `AGENTS.md` +
+- [x] Consigner la convention « carte du projet » : `AGENTS.md` +
   `docs/ARCHITECTURE.md` tiennent lieu de `PROJECT-CONTEXT.md` ; ne pas
-  dupliquer. → vérif : la règle est écrite dans `docs/README.md`.
+  dupliquer. → vérif : la règle est écrite dans `docs/README.md` §5.
 - [ ] Mettre `docs/README.md` en conformité (index, statut, source de
   vérité unique), y compris les nouveaux chantiers.
 - [x] **Signaler et trancher une contradiction normative** : `AGENTS.md`
@@ -181,6 +181,15 @@ choix et peuvent avancer seules.
   pour une erreur audio noyée dans `DEBUG_MODE`
   (`music/MusicPlayer.qml:113`) ; un dossier absent traité comme « vide »
   (`Videos`, `docs/KNOWN_ISSUES.md` §5.13).
+  **Fait le 28 décembre** : `Rss.qml:99-110`, `:174-180` et `:408-463`
+  séparent désormais chargement, vide et erreur avec Reload (l'ancien
+  panneau ne s'affichait jamais dès qu'un flux était configuré) ;
+  `Folders.qml:41`, `:420-437`, `Music.qml:139`, `:454-472` et
+  `Videos.qml:39`, `:242-259` branchent `rootAvailable` sur
+  `MySettings.isDirectory()`, masquent leur état vide pendant
+  `loading`/`indexing` et affichent « Folder not found: … ». Restent :
+  vignettes de `Picture`, erreur d'agenda système, états d'erreur/action
+  des autres pages (voir 6.2).
 - [ ] 3.6 Généraliser « configuration enregistrée → effet immédiat » aux
   pages qui ne l'ont pas (l'ont déjà : Nextcloud Fichiers, Kodi, TvHeadend,
   guide TV). → vérif : journal montrant l'application sans redémarrage,
@@ -453,7 +462,7 @@ choix et peuvent avancer seules.
     de la colonne, meurt avant d'y parvenir et n'a aucun appelant
     (`docs/KNOWN_ISSUES.md` §4.11) — la raison est écrite au-dessus de la
     fonction plutôt que d'ajouter une ligne qu'aucun chemin ne court.
-  - **À la boucle** : `qml/pages/Rss.qml:249-283` juge chaque ligne **avant** de
+  - **À la boucle** : `qml/pages/Rss.qml:264-298` juge chaque ligne **avant** de
     toucher à l'écran, n'envoie que les adresses envoyables, et ne compte dans
     `pendingFeeds` que les requêtes parties — une ligne sautée ne retient donc
     plus le lot jusqu'au watchdog. Les lignes sautées sont comptées à
@@ -543,7 +552,7 @@ choix et peuvent avancer seules.
 - [ ] 5.5 Mesurer le coût réel du clonage de pages par le pager (deux
   instances coexistent pendant l'enroulement) : ce qui est dupliqué, ce qui
   pourrait être partagé. **Ne pas toucher `keepAlive` sans preuve** :
-  l'`Audio` de la musique meurt sans lui (`Main.qml:1756`).
+  l'`Audio` de la musique meurt sans lui (`Main.qml:1759`).
 
 ## 5 bis. Persistance (paramètres, données, secrets)
 
@@ -659,29 +668,56 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
 
 ## 6. Navigation et UX
 
-- [ ] 6.1 **Un seul chemin vers les réglages d'une page** : faire passer
-  `Pagemanagement.qml:568`, `PagesSetup.qml:265` et `Rss.qml:439` par
-  `openPageSettings()` / `openCurrentPageSettings()` (`Main.qml:487`,
-  `:531`), qui vérifient `pageHasSettings()` et injectent
-  `pageIndex/pageName/pageUid`. → vérif : une page sans `Settings.qml` ne
-  peut plus être poussée en erreur de compilation ; les réglages ouverts
-  depuis les 6 entrées portent le même contexte.
+- [x] 6.1 **Un seul chemin vers les réglages d'une page** — **fait le
+  28 décembre**. `Pagemanagement.qml:565` et `PagesSetup.qml:265` appellent
+  `launchermodular.openPageSettings(index)`, `Rss.qml:459` appelle
+  `openCurrentPageSettings()` ; les deux fonctions vérifient désormais
+  `pageHasSettings()` (`Main.qml:471-497`, `:532-543`) et injectent
+  `pageIndex/pageName/pageUid`. → vérif : relecture des six entrées, aucune
+  ne pousse plus `Settings.qml` directement ; `qml-compile-check.sh` vert
+  sur les 89 fichiers dans les deux images ; builds amd64 24.04 et 20.04
+  sortie 0. `Kodi.qml:175` et `:181` gardent un push direct justifié par
+  `requestEditId`/`requestAdd` (contexte complet fourni) ; contrôle tactile
+  desktop/appareil non fait.
 - [ ] 6.2 Généraliser le motif « message centré **et** bouton d'action » :
   ajouter au composant `EmptyStateMessage` (aujourd'hui un simple `Label`)
   un bouton optionnel, et l'utiliser dans Calendar, NextcloudFolders,
   TvGuide, NextcloudCalendar, Notes et Picture ; aligner le bouton de Kodi
   (`Kodi.qml:413-426`, couleur codée en dur, hors motif). Plan déjà écrit :
   `docs/UX_ROADMAP.md` §1.D.
-- [ ] 6.3 Bouton « Reload » désactivé et grisé pendant un fetch sur TvGuide
-  et TvHeadend, sur le modèle exact de `Rss.qml:25-27`.
+  **Audit UI/UX du 28 décembre** : actions proposées et vérifiées — Picture
+  « Open settings », Notes « New note », NextcloudCalendar « Open
+  settings »/« Reload »/« New event » selon la cause, TvGuide
+  « Open settings »/« Reload »/« Now », NextcloudFolders
+  « Open settings »/« Reload », Calendar « Open settings », TvHeadend
+  « Open settings »/« Reload ». Ne pas déplacer le bouton Kodi dans le
+  composant (il sert aussi quand des instances existent).
+- [x] 6.3 Bouton « Reload » désactivé et grisé pendant un fetch sur TvGuide
+  et TvHeadend, sur le modèle exact de `Rss.qml:24-26`. **Code en place**
+  (`TvGuide.qml:39-49`, `TvHeadend.qml:36-47`) et **actions d'en-tête
+  désormais inertes au clavier quand elles sont désactivées**
+  (`Main.qml:1438-1452`, corrigé le 28 décembre : focus et Entrée/Espace
+  étaient encore actifs). Vérifié par lecture et compilation des deux
+  cibles ; clic/touche réel et clavier externe restent à confirmer.
 - [ ] 6.4 Harmoniser l'indicateur d'activité sur `ActivityIndicator`
   (remplacer la `ProgressBar` de `QtQuick.Controls` de `Rss.qml:383-406`)
   et la couleur d'erreur d'agenda (`#ED3146` → `#E95420`,
-  `NextcloudCalendar.qml:753`).
+  `NextcloudCalendar.qml:753`). **Code fait le 28 décembre** :
+  `Rss.qml:414` utilise `ActivityIndicator` (plus aucune `ProgressBar` dans
+  `qml/`), `NextcloudCalendar.qml:753` et `:1381` sont en `#E95420` ;
+  compile-check vert sur les deux images. Reste la validation visuelle
+  (captures desktop, contraste) et le contrôle des `#ED3146` restants
+  (réglages agenda/Notes, hors périmètre initial).
 - [ ] 6.5 Migrer les 5 pages de réglages restantes vers le cadre partagé
   (`SettingsPage`/`SettingsSection`/`SettingsCard`) : calendar, clock,
   notes, nextcloudcalendar, nextcloudfolders. → vérif : `docs/SETTINGS_UI.md`
   à jour, aucune régression de saisie, contrôlée page par page.
+  Au passage : retirer les `<font color="#ffffff">` des chaînes traduisibles
+  (`pages/clock/Settings.qml:67`, `nextcloudfolders/Settings.qml:209`,
+  `widgets/favoritecontact/Settings.qml:50`, `lastcall/Settings.qml:50`,
+  `lastmessage/Settings.qml:50`, `Autostart.qml:45`, déjà signalés dans
+  `KNOWN_ISSUES.md` §4.4) et traiter `clock/Settings.qml` avec la
+  validation visuelle de 4.6.
 - [ ] 6.6 Chantier « encre » : remplacer les blancs et gris codés en dur des
   pages par l'encre thématique (`launchermodular.backgroundTextColor`,
   `settings.textColor`, `Main.qml:572-577`). **207 occurrences de
@@ -699,6 +735,22 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   l'état), et la priorité de geste swipe diagonal vs tirage pour rafraîchir
   (`docs/KNOWN_ISSUES.md` §2.11). Le tirage-pour-rafraîchir étendu aux
   pages synchronisées est **suspendu** à cette seconde décision.
+- [ ] 6.9 **Tiroir du bas : geste et accessibilité** (audit UI/UX du
+  28 décembre) : les entrées (`Main.qml:2571`, `:2606`, `:2647`, `:2682`,
+  `:2717`) déclenchent sur `onPressed`, donc un glissement commencé sur une
+  entrée navigue déjà ; les passer sur `onClicked` (relâchement), ajouter
+  `Accessible.role/name`, l'accès clavier et `FocusFrame` comme sur les
+  actions d'en-tête, puis vérifier qu'un glissement de fermeture partant
+  d'une entrée ne navigue pas. → vérif : clic + glissement desktop, puis
+  appareil ; aucun changement de comportement tactile sur appareil.
+- [ ] 6.10 **Reload et indicateurs uniformisés** (même audit) :
+  `NextcloudFolders.qml:40-49` sans `enabled`/`activeColor` grisé pendant
+  `loading`, `NextcloudCalendar.qml:20-28` sans blocage pendant `syncing`,
+  `Rss.qml:24-28` doit lire `dataSync.activity` plutôt que le seul
+  `refreshing` ; ajouter un `ActivityIndicator` discret à
+  `NextcloudCalendar` (texte « Synchronising… » seul aujourd'hui) et
+  éventuellement au bandeau Notes, sans jamais spinner sur un contenu déjà
+  affiché. → vérif : double appui desktop, journal DataSync, deux cibles.
 
 ## 6 bis. Nouvelles pages (propositions instruites, **à décider par le
 ## mainteneur avant tout code**)
@@ -801,15 +853,35 @@ qu'elle remplace (lancer l'application depuis la grille).
   `music/PlaylistManager.qml:1`, `Window 2.10` dans 7 fichiers, `Popups 1.0`
   dans `widgets/Lastcall.qml:4` et `widgets/Lastmessage.qml:4`,
   `Controls 2.12` dans `pages/Clock.qml:2`).
+  **Fait le 28 décembre** : `PlaylistManager.qml:1` en `QtQuick 2.12`, les
+  7 `QtQuick.Window` en `2.12`, `Lastcall.qml:4` et `Lastmessage.qml:4` en
+  `Popups 1.3`. **Ambiguïté restante à trancher** : l'énoncé cite
+  `Controls 2.12` comme cible tout en le listant comme exception dans
+  `Clock.qml` ; en réalité 36 imports sont en `2.2` et 1 en `2.12`. Le choix
+  minimal (aligner `pages/Clock.qml:2` sur `2.2`) est recommandé, mais il
+  touche une page à contrôle visuel ; en attente de décision. `QtQml.Models 2.2`
+  de `Rss.qml:4` reste isolé.
 - [ ] 7.4 Croiser l'inventaire d'imports réel avec `PageRequirements.js` et
   les booléens `Platform.has*Module`, et compléter les trous. → vérif : tout
   module importé est connu de l'un ou de l'autre.
+  **Audit plateforme du 28 décembre** : `hasOrganizerModule` et
+  `hasQtContactsModule` désormais nommés dans `MODULES`
+  (`PageRequirements.js:43-44`) ; reste `QtQuick.XmlListModel` (6 imports :
+  `Rss.qml:3`, `TvGuide.qml:6`, `Weather.qml:6`, `Feed.qml:4`,
+  `RssChannel.qml:1`, `RssChannelItems.qml:1`) sans booléen
+  `Platform.hasXmlListModelModule` ni exigence dans `PageRequirements`, et
+  11 dépendances dures de `Main.qml` (`Lomiri.Components`, `Controls`,
+  `QtGraphicalEffects`, `Qt.labs.settings`, `folderlistmodel`,
+  `Connectivity`, etc.) à documenter comme telles plutôt que promettre une
+  dégradation.
 - [ ] 7.5 Consigner la couture musique : `QtMultimedia` confiné à
   `music/MusicPlayer.qml`, type `Audio` interdit ailleurs (l'invariant
   `keepAlive` du pager en dépend).
-- [ ] 7.6 Recenser les 27 usages de `QtGraphicalEffects` par effet et
-  **documenter** le remplacement, sans toucher les imports (étape 7 du §9.4
-  du design).
+- [x] 7.6 Recenser les 27 imports de `QtGraphicalEffects` (18 instances
+  dans 10 fichiers, 17 imports inutilisés) par effet et **documenter** le
+  remplacement, sans toucher les imports (étape 7 du §9.4 du design).
+  **Fait le 28 décembre** : tableau par effet et par fichier ajouté à
+  `docs/QT6.md` §Graphical effects inventory ; aucun import modifié.
 - [ ] 7.7 **Ne pas anticiper** (liste §9.4 du design) : pas de Qt5Compat ni
   de retrait de `QtGraphicalEffects`, pas d'imports sans version, pas de
   réécriture du lecteur de musique, pas de sortie de `Qt.labs.settings`,
@@ -856,6 +928,13 @@ lancé par la CI.
   les lots 3 à 5 : parsing WebDAV et PROPFIND, tri de flux, comparaison de
   versions, construction d'URL, nettoyage de texte (Node pour le JavaScript
   de runtime, QtTest pour le C++). Pas de seconde infrastructure.
+  **Fait le 28 décembre** : `markdown.test.mjs` (12 cas, échappement HTML
+  et schémas d'URL), `kodicconfig.test.mjs` (11 cas, migration et
+  endpoint), `pagerequirements.test.mjs` (7 cas, disponibilité et modules
+  manquants ; a révélé `hasOrganizerModule` non nommé, corrigé dans
+  `PageRequirements.js:43`) ; `node tools/tests/run.mjs` passe à
+  **143/143**. Restent `FeedItemsParser.js` (WorkerScript) et les cas
+  limites de 8.7.
 - [ ] 8.5 Pour toute fonction pure touchée à l'occasion d'un défaut : test
   écrit **avant** la correction, avec jeu de données dédié.
 - [ ] 8.6 Durcir `tests/run.sh` : le suffixe du répertoire de build
@@ -875,11 +954,22 @@ lancé par la CI.
 - [ ] 9.1 Inventaire documentaire (voir 1.4) : première passe faite le
   27 décembre, 6 contradictions corrigées (§11 du design).
   → vérif : tableau par fichier, *à jour* ou corrigé à la source.
+  **Deuxième passe le 28 décembre** : corrigés à la source —
+  `docs/README.md` (ligne tests, convention carte du projet),
+  `docs/ARCHITECTURE.md` (CI build+verify, desktop, modules et singletons,
+  engrenage grisé, couture musique), `docs/QT6.md` (comptages XmlListModel
+  et QtGraphicalEffects, CI), `docs/SETTINGS_UI.md` (cadre partagé,
+  migration, comptage 207), `docs/UI_VALIDATION.md` (couleur des icônes de
+  barre), `docs/KNOWN_ISSUES.md` §4.3 (tests existants), specs §5 et
+  commentaire de `tools/tests/run.mjs`. Le tableau fichier par fichier
+  reste à compléter ; voir l'audit plateforme et UI/UX du 28 décembre.
 - [ ] 9.2 Faire acter par le mainteneur le correctif d'`AGENTS.md` sur les
   tests (reçu le 27 décembre ; complété le jour même après la découverte de
   `tools/tests/` et `qml-compile-check.sh`) en commit séparé.
-- [ ] 9.3 Rendre `docs/README.md` exhaustif (index, statut, source de vérité
-  unique), y compris ce chantier et `barre-pages-carrousel`.
+- [x] 9.3 Rendre `docs/README.md` exhaustif (index, statut, source de vérité
+  unique), y compris ce chantier et `barre-pages-carrousel`. **Fait le
+  28 décembre** : ligne tests corrigée, convention carte du projet ajoutée
+  et exemples de chantiers `docs/work/` cités dans la cartographie.
 - [ ] 9.4 Mettre `docs/ARCHITECTURE.md` à jour à la fin de chaque lot qui
   change une mécanique (§8.1 moteur, §8 persistance, chargement des pages).
 - [x] 9.9 Appliquer au §8 de `docs/ARCHITECTURE.md` la même relecture qu'au §8
@@ -896,9 +986,10 @@ lancé par la CI.
   validation appareil des lots 4, 5 et 6.
 - [ ] 9.7 Mettre à jour la partie utilisateur du `README.md` si un geste
   change.
-- [ ] 9.8 Consigner dans `docs/README.md` la convention « carte du projet » :
+- [x] 9.8 Consigner dans `docs/README.md` la convention « carte du projet » :
   `AGENTS.md` + `docs/ARCHITECTURE.md` tiennent lieu de
-  `PROJECT-CONTEXT.md` et se tiennent à jour (pas de duplication).
+  `PROJECT-CONTEXT.md` et se tiennent à jour (pas de duplication). Fait dans
+  `docs/README.md` §5.
 
 ## 10. Restes du chantier précédent, à solder ici
 
@@ -943,7 +1034,7 @@ lancé par la CI.
     `Item.data` héritée, donc sans clé `url` — la ligne sortait pour **chaque**
     flux, et avec elle le domaine de chaque article, que le parseur dérive de
     cette valeur (`qml/Jslibs/Processing/FeedItemsParser.js:6-12`). Corrigé en
-    lisant le paramètre déclaré (`qml/pages/Rss.qml:526`), consigne écrite dans
+    lisant le paramètre déclaré (`qml/pages/Rss.qml:550`), consigne écrite dans
     `AGENTS.md`, défaut consigné à `docs/KNOWN_ISSUES.md` §2.21. La ligne vide en
     base reste possible et reste à garder : tâche 3.9, réduite à cet énoncé.
   - [x] Passe périodique vue sous clé `tvheadend:` **sans uid** — **expliquée

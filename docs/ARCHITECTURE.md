@@ -79,7 +79,8 @@ main.cpp  (QGuiApplication + QQmlEngine)
                                         chaud, sans recompiler)
   - context property WindowController  (bascule plein écran)
   - polices DSEG7 (resources.qrc)
-  - addImportPath(...)                 (chemin arm64 codé en dur)
+  - addImportPath(...)                 (LAUNCHERMODULAR_IMPORT_DIR, puis
+                                        lib/<triplet> et modules Lomiri)
       |
       v charge
 qml/Main.qml   (MainView Lomiri) -- nœud central
@@ -97,7 +98,7 @@ qml/Main.qml   (MainView Lomiri) -- nœud central
     gestion des pages `components/PagesModal.qml`) + panneau de réglages du
     bord bas (item, pas un Drawer) : Pagemanagement, Autostart,
     Help ; engrenage en haut à droite ouvrant les réglages de la page
-    affichée (masqué si la page n'a pas de Settings.qml)
+    affichée (grisé et message si la page n'a pas de Settings.qml)
       |                                   |
       | imports statiques                 | chargement dynamique
       v                                   v
@@ -144,7 +145,8 @@ Principes :
 ├── plugins/                             # extensions QML en C++
 ├── po/                                  # traductions gettext (~60 langues)
 ├── assets/                              # logo, icônes, captures
-└── .github/workflows/main.yml           # CI : build seulement
+└── .github/workflows/main.yml           # CI : build + job verify (écrit,
+                                         # jamais exécuté sur Actions)
 ```
 
 ## 5. Plugins C++ (`plugins/`)
@@ -327,13 +329,13 @@ pages/
 | `Calendar` | QtOrganizer 5.0 |
 | `Clock` | Horloge plein écran (DSEG7), `WindowController` |
 | `Picture` | Galerie (FolderListModel, Thumbnailer) |
-| `Music` + `music/` | `QtMultimedia`, playlists JSON, copie via `Terminalaccess` |
+| `Music` + `music/` | `QtMultimedia` confiné à `music/MusicPlayer.qml` (type `Audio`) ; playlists JSON, copie via `Terminalaccess` ; `keepAlive` du pager dépend de cet `Audio` |
 | `Videos` | FolderListModel + Thumbnailer |
 | `Rss` + `rss/` | Singleton `RssModel` (LocalStorage), workers, cache U1db, `NetworkHelper` |
 | `Todo` + `todo/` | Singleton `TodoModel` (LocalStorage) |
 | `Folders` | Fichiers/dossiers, Content Hub |
 | `Notes` + `notes/` | Notes locales (LocalStorage), barre supérieure (rafraîchir, nouvelle note, réglages, aide), éditeur Markdown avec aperçu, rafraîchissement Nextcloud, suppression locale et distante, aide Markdown groupée (tableaux inclus) |
-| `NextcloudFolders` | Client WebDAV maison (`XMLHttpRequest` PROPFIND, auth Basic) |
+| `NextcloudFolders` | Client WebDAV (`NetworkHelper` + `WebDav.js`, auth Basic via `HttpAuth.js`) ; l'`XMLHttpRequest` brut ne reste que pour le téléchargement binaire |
 | `NextcloudCalendar` | CalDAV (`NextcloudCalendarModel`), vues jour/semaine/mois/année, cache local des événements pour l'affichage immédiat ; dialogue d'événement à durée à créneaux (`nextcloudcalendar/Duration.js`) |
 | `TvGuide` + `tvguide/` | Grille EPG depuis un fichier XMLTV (XML, gzip ou zip) et une playlist IPTV M3U, avec sélection des chaînes à suivre, navigation par fenêtre temporelle et fiche programme en lightbox |
 | `Kodi` + `kodi/` | Télécommande JSON-RPC Kodi (navigation, lecture, volume) et grille PVR (`PVR.GetChannels`/`GetBroadcasts`) pour changer de chaîne et enregistrer |
@@ -344,7 +346,8 @@ pages/
 - Widgets (`qml/widgets/`, chacun avec son `Settings.qml`) : `Clock`, `Weather`
   (OpenWeatherMap, clé API utilisateur), `Lastcall`, `Lastmessage`, `Event`,
   `Alarm`, `Calculator`, `FavoriteApp`, `FavoriteContact`, `SearchContact`.
-- Singletons QML (`pragma Singleton`, via `qmldir`) : `RssModel`, `TodoModel`.
+- Singletons QML (`pragma Singleton`, via `qmldir`) : `RssModel`, `TodoModel`,
+  `NotesModel`, `NextcloudCalendarModel`.
 - `pages/Notes.qml` : barre supérieure avec rafraîchissement Nextcloud, nouvelle
   note, réglages de la page et aide Markdown. L'aide est une `Dialog` ouverte au
   premier affichage puis par le bouton `?` ; sa fermeture écrit
@@ -483,8 +486,8 @@ bureaux GNOME/Cinnamon/MATE (facultatif) ; `gio` ou, à défaut, `gtk-launch`
 pour lancer les entrées `.desktop` hors Ubuntu Touch
 (`AppHandler::launchApp`).
 
-**Modules QML** (résolus à l'exécution, selon le framework — **non vérifiés
-par la CI**) :
+**Modules QML** (résolus à l'exécution, selon le framework ; le job `verify`
+écrit dans la CI lance la sonde de compilation, jamais exécuté sur Actions) :
 
 - Lomiri : `Components 1.3` (+ Popups, ListItems, Themes), `History 0.1`,
   `Contacts 0.1`, `Thumbnailer 0.1`, `Content 1.3`, `Connectivity 1.0`,
@@ -587,20 +590,22 @@ attente sur le fil graphique.
   open-store.io/submit, docs.ubports.com « AppArmor Policy Groups »). Ne pas
   étendre ce choix sans justification.
 - Commandes Clickable : voir `AGENTS.md` (section Clickable).
-- CI (`.github/workflows/main.yml`) : matrice `arch × framework`,
-  `clickable build --libs --app`, artefacts `.click`.
-- Tests : `node tools/tests/run.mjs` exécute les tests des bibliothèques
-  JavaScript pures (`tools/tests/*.test.mjs`, node sur l'hôte, zéro
-  dépendance, l'application n'est pas lancée). La CI ne les lance pas.
-- **Aucun test automatisé de l'application n'existe ; la CI ne fait que
-  compiler.** Un test vert ne prouve ni le comportement QML, ni la présence
-  des modules importés à l'exécution.
-- **Versions desktop (`.deb`, AppImage) : non réalisées.** Clickable ne produit
-  que du `.click` ; l'installation est pensée pour ce format
-  (`CMAKE_INSTALL_PREFIX` et `DATA_DIR` valant `/`). L'étude de faisabilité —
-  contrainte d'installation, dépendances réelles, fonctions indisponibles hors
-  Ubuntu Touch, détection des capacités à ajouter, coûts de maintenance — est
-  dans `PACKAGING_DESKTOP.md` (même répertoire).
+- CI (`.github/workflows/main.yml`) : job `build` (matrice
+  `arch × framework`, `clickable build --libs --app`, artefacts `.click`) et
+  job `verify` (les dispositifs de test sur les deux frameworks, amd64). Le
+  job `verify` n'a jamais tourné sur GitHub Actions : ne pas le compter comme
+  preuve tant qu'il n'a pas produit un run vert.
+- Tests : `tests/run.sh` (QtTest, `tests/xmltvhelper/` et
+  `tests/contacthelper/`, exige un TTY), `node tools/tests/run.mjs`
+  (bibliothèques JavaScript pures), `tools/debug/qml-compile-check.sh`
+  (imports QML résolus, arbre de build du même framework) et les autres
+  sondes de `tools/debug/` listées dans `AGENTS.md`. Un test vert ne prouve
+  ni le comportement QML ni la présence des modules importés à l'exécution.
+- **Versions desktop (`.deb`, AppImage, RPM)** : recettes dans `README.md`
+  §Building the desktop packages, dans `packaging/desktop/*.sh` et dans
+  `.github/workflows/desktop.yml` ; étude et limites dans `PACKAGING_DESKTOP.md`
+  (même répertoire). `DESKTOP_INSTALL` de `CMakeLists.txt` installe hors du
+  format click.
 
 ## 11. Procédures
 
@@ -795,7 +800,8 @@ Liste complète, détails et priorités : `KNOWN_ISSUES.md`.
   vérifier sur 24.04 ; backend contacts `galera` codé en dur. (Le chemin
   d'import arm64 de `main.cpp` est corrigé : `__ARCH_TRIPLET__`.)
 - Maintenabilité : fichiers QML monolithiques, logique métier dans les vues,
-  aucun test, fichiers parasites suivis dans le dépôt.
+  tests existants mais non lancés par la CI (job `verify` jamais exécuté),
+  fichiers parasites suivis dans le dépôt.
 - Ergonomie tactile : sur une page dont toute la surface est déroulable (Home,
   liste de Musique), un balayage qui dérive verticalement est gardé par cette
   surface et ne change pas de page ; « tirer pour rafraîchir » de Home repose

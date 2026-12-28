@@ -1,7 +1,7 @@
 import QtQuick 2.12
 import QtQuick.Controls 2.12
 import Lomiri.Components 1.3
-import QtQuick.Window 2.10
+import QtQuick.Window 2.12
 import QtSensors 5.12
 import QtSystemInfo 5.0 // for screen saver
 

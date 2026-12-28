@@ -532,15 +532,15 @@ MainView {
     function openCurrentPageSettings() {
         var page = currentPage()
         var url = currentPageSettingsUrl()
-        if (!page || url === "")
+        var index = displayToReal(view.currentIndex)
+        if (!page || url === "" || !pageHasSettings(index))
             return
         var now = Date.now()
         if (now - launchermodular.lastPageSettingsPushMs < 600)
             return
         launchermodular.lastPageSettingsPushMs = now
         pageStack.push(Qt.resolvedUrl(url),
-                       { pageIndex: displayToReal(view.currentIndex),
-                         pageName: page.name, pageUid: page.uid })
+                       { pageIndex: index, pageName: page.name, pageUid: page.uid })
     }
 
     // Background mode: "system" (desktop/AccountsService wallpaper),
@@ -1435,17 +1435,20 @@ MainView {
                                     width: units.gu(5)
                                     height: pageHeaderActions.height
                                     color: "transparent"
-                                    activeFocusOnTab: true
+                                    activeFocusOnTab: actionData !== undefined
+                                                      && actionData.enabled !== false
                                     Accessible.role: Accessible.Button
                                     Accessible.name: actionData && actionData.name ? actionData.name : ""
                                     Accessible.description: actionData && actionData.description
                                                           ? actionData.description : ""
                                     Keys.onReturnPressed: {
-                                        if (actionData.action)
+                                        if (actionData && actionData.enabled !== false
+                                                && actionData.action)
                                             actionData.action()
                                     }
                                     Keys.onSpacePressed: {
-                                        if (actionData.action)
+                                        if (actionData && actionData.enabled !== false
+                                                && actionData.action)
                                             actionData.action()
                                     }
 

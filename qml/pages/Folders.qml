@@ -38,6 +38,7 @@ Item {
     FolderSearch {
         id: folderSearch
         rootFolder: lomiriRootFolder
+        rootAvailable: MySettings.isDirectory(lomiriRootFolder)
         nameFilters: folderNameFilters
         lazy: true
         debugMode: DEBUG_MODE
@@ -416,11 +417,22 @@ Item {
         }
     }
 
+    ActivityIndicator {
+        anchors.centerIn: parent
+        running: (folderSearch.loading || folderSearch.indexing)
+                 && searchResults.count === 0
+        visible: running
+    }
+
     // Same format as the centred messages of the other pages: the file list
-    // is empty (empty folder, or a search without result).
+    // is empty (empty folder, missing root, or a search without result).
     EmptyStateMessage {
         visible: searchResults.count === 0
-        text: folderSearch.searchTerm.length > 0 ? i18n.tr("No file matching the search.")
-                                    : i18n.tr("No file to display.")
+                 && !folderSearch.loading && !folderSearch.indexing
+        text: !folderSearch.rootAvailable
+              ? i18n.tr("Folder not found: %1").arg(folderSearch.currentFolderPath)
+              : (folderSearch.searchTerm.length > 0
+                 ? i18n.tr("No file matching the search.")
+                 : i18n.tr("No file to display."))
     }
 }

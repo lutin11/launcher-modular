@@ -24,7 +24,7 @@ dans un second fichier.
 | `docs/PACKAGING_DESKTOP.md` | Étude du packaging desktop : faisabilité, dépendances réelles, AppImage, détection de capacités | Référence technique, datée | Modifier `packaging/desktop/` |
 | `docs/PACKAGING_WORKLOG.md` | Journal de session **figé au 24/11/2026** | Archive | Comprendre l'historique, jamais comme référence |
 | `.opencode/plan/ergonomie.md` | Journal de travail de la branche `ergonomie` : audit UX du 30/11 et constats vérifiés point par point (souche de `docs/UX_ROADMAP.md`) | Journal de travail, daté | Reprendre un point d'ergonomie ou un constat desktop |
-| `docs/work/<fonctionnalité>/` | Dossier de chantier : spécifications, design, tâches cochées, avancement (un sous-répertoire par fonctionnalité en cours) | Journal de travail, daté | Reprendre ou livrer la fonctionnalité concernée |
+| `docs/work/<fonctionnalité>/` | Dossier de chantier : spécifications, design, tâches cochées, avancement (un sous-répertoire par fonctionnalité en cours ; ex. `refacto-qualite`, `barre-pages-carrousel`, `rafraichissement-periodique`, `calendrier-evenements-nextcloud`) | Journal de travail, daté | Reprendre ou livrer la fonctionnalité concernée |
 
 ## 2. Sources de vérité
 
@@ -40,7 +40,7 @@ dans un second fichier.
 | UI des réglages | Conventions : `SETTINGS_UI.md` — Validation visuelle : `UI_VALIDATION.md` | Deux fichiers, deux usages |
 | Pages et widgets | `ARCHITECTURE.md` §6.2/6.3 | |
 | Debug desktop | `DEBUG_README.md` + `tools/debug/` | |
-| Tests automatisés | `tests/run.sh` + `tests/xmltvhelper/` (QtTest, fixtures réelles `fixtures/README.md`) | Seuls tests du dépôt ; CI inchangée (compilation). Lancement : `CLICKABLE_FRAMEWORK=<framework> clickable run tests/run.sh` |
+| Tests automatisés | `AGENTS.md` §Build, tests and review (liste des dispositifs) ; `tests/run.sh` + `tests/xmltvhelper/` + `tests/contacthelper/` (QtTest) ; `tools/tests/run.mjs` (Node) ; `tools/debug/*-check.sh` (sondes) | Le job `verify` de `.github/workflows/main.yml` les lance sur les deux frameworks mais n'a jamais tourné sur GitHub Actions ; en pratique la CI livrée n'a encore que compilé. QtTest exige un TTY : `script -qec "CLICKABLE_FRAMEWORK=<framework> clickable run tests/run.sh" /dev/null` |
 
 ## 3. Doublons supprimés
 
@@ -67,6 +67,9 @@ dans un second fichier.
 
 ## 5. Maintenance
 
+- `PROJECT-CONTEXT.md` n'existe pas dans ce dépôt : `AGENTS.md` (règles)
+  et `docs/ARCHITECTURE.md` (structure et procédures) en tiennent lieu. Les
+  tenir à jour au lieu de dupliquer.
 - Toute nouvelle documentation s'ajoute au tableau §1 avec son rôle, son
   statut (vivant / daté / archive) et sa source de vérité.
 - Pas de copie de commandes entre fichiers : un fichier canonique, des renvois

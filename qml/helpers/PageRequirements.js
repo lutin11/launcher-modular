@@ -40,6 +40,8 @@ var MODULES = {
     "hasMultimediaModule": "QtMultimedia",
     "hasHistoryModule": "Lomiri.History",
     "hasContactsModule": "Lomiri.Contacts",
+    "hasQtContactsModule": "QtContacts",
+    "hasOrganizerModule": "QtOrganizer",
     "hasSensorsModule": "QtSensors",
     "hasSystemInfoModule": "QtSystemInfo",
     "hasLocalStorageModule": "QtQuick.LocalStorage",

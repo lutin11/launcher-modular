@@ -25,7 +25,7 @@ Réponses aux questions posées :
   compte, **à chaque arrivée sur la page**.
 - `qml/pages/NextcloudFolders.qml:61-67` : re-PROPFIND du dossier courant à
   chaque arrivée.
-- `qml/pages/Rss.qml:139-160` : rechargement à chaque arrivée, déjà tempéré par
+- `qml/pages/Rss.qml:149-170` : rechargement à chaque arrivée, déjà tempéré par
   `CachedHttpRequest` et un réglage `rssRefreshMinutes` (15 min) + minuteur.
 - `qml/widgets/Event.qml` : lit le modèle d'agenda partagé.
 - Le réseau lui-même est **asynchrone** (`NetworkHelper`, minuterie 30 s) : ce
@@ -187,7 +187,7 @@ L'utilisateur a installé la version avec le moteur sur le N10 et signalé :
    configuration, le chargement devrait avoir lieu »**. **Défaut de mon
    branchement** : la clé était construite à partir du compte lu dans la page,
    or `pageUid` est injecté par `Main.qml` **après** `Component.onCompleted`
-   (`Main.qml:1771`) — la page s'inscrivait donc sous une clé vide avec
+   (`Main.qml:1774`) — la page s'inscrivait donc sous une clé vide avec
    `configured()` faux, répondait « rien à faire », et le moteur notait une
    tentative : plus rien ne partait, et le bouton visait une clé que plus
    personne ne tenait. Corrigé : clé assise sur l'**uid de page**
@@ -231,7 +231,7 @@ causes est dans `tasks-…md` (T17 à T23). Résumé de ce qui compte pour la su
   en `stamp` à la réinscription. C'est aussi ce qui règle le deuxième défaut
   signalé (« un chargement à chaque changement de page ») pour les dossiers
   Nextcloud, qui n'avaient aucune copie durable.
-* **`pageUid` arrive après `Component.onCompleted`** (`Main.qml:1771`) : trois
+* **`pageUid` arrive après `Component.onCompleted`** (`Main.qml:1774`) : trois
   pages (dossiers, guide TV, TvHeadend) avaient une clé assise sur l'uid et
   s'inscrivaient donc d'abord sous une clé vide. Corrigé par une réinscription
   à l'arrivée de l'uid, et `subscribe()` refuse de s'exécuter avant (sinon la

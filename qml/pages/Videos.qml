@@ -36,6 +36,7 @@ Item {
     FolderSearch {
         id: folderSearch
         rootFolder: rootVideo
+        rootAvailable: MySettings.isDirectory(rootVideo)
         nameFilters: videoNameFilters
         debugMode: DEBUG_MODE
         resultsModel: searchResults
@@ -238,11 +239,22 @@ Item {
         }// delegate Rectangle
     }
 
+    ActivityIndicator {
+        anchors.centerIn: parent
+        running: (folderSearch.loading || folderSearch.indexing)
+                 && searchResults.count === 0
+        visible: running
+    }
+
     // Same format as the centred messages of the other pages: no video in
-    // the folder (or a search without result).
+    // the folder (missing root, or a search without result).
     EmptyStateMessage {
         visible: searchResults.count === 0
-        text: folderSearch.searchTerm.length > 0 ? i18n.tr("No video matching the search.")
-                                    : i18n.tr("No video to display.")
+                 && !folderSearch.loading && !folderSearch.indexing
+        text: !folderSearch.rootAvailable
+              ? i18n.tr("Folder not found: %1").arg(folderSearch.currentFolderPath)
+              : (folderSearch.searchTerm.length > 0
+                 ? i18n.tr("No video matching the search.")
+                 : i18n.tr("No video to display."))
     }
 }

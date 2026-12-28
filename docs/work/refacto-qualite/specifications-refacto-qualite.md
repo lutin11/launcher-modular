@@ -114,9 +114,11 @@ Une tâche est finie quand, et seulement quand :
 - le rapport final sépare : *compile* / *testé sur bureau* /
   *testé sur l'appareil*.
 
-Ce projet n'a **aucun test automatisé** et sa CI ne fait que compiler.
-« Ça compile » ne prouve ni le comportement, ni la présence d'un module
-QML à l'exécution.
+Des dispositifs de vérification automatisés existent (`tests/run.sh`,
+`node tools/tests/run.mjs`, `tools/debug/*-check.sh`, listés dans
+`AGENTS.md`) ; le job `verify` est écrit mais n'a jamais tourné sur GitHub
+Actions, donc il ne compte pas encore comme preuve. « Ça compile » ne
+prouve ni le comportement, ni la présence d'un module QML à l'exécution.
 
 ## 6. Ce qui ne peut être jugé que sur l'appareil
 

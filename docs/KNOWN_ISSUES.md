@@ -636,6 +636,43 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
       screen. Fix and proof: `docs/work/refacto-qualite/design-refacto-qualite.md`
       §13.4 (Q4).
 
+26. **Three QML state/navigation defects found by the 28 December UI/UX audit
+     and fixed the same day** (code read, not observed on a device):
+     - `qml/pages/Rss.qml` showed its overlay only when `isFeeds === false`
+       (no feed configured) while its indicator and loading text were bound to
+       `isFeeds`, so configured feeds left the page blank during loading and
+       failures had nowhere to appear. The page now separates configured
+       feeds, article count, loading and `syncError` from the engine's
+       `synced` signal (`qml/pages/Rss.qml:99-110`, `:174-180`, `:408-463`);
+     - header actions declared `enabled: false` (Reload while loading or
+       without uid) still took keyboard focus and reacted to Enter/Space
+       (`qml/Main.qml:1438-1452`); focus and key handlers now honour
+       `enabled`;
+     - Files, Music and Videos never passed `rootAvailable` to
+       `FolderSearch`, so a missing folder was reported as an empty one, and
+       their empty states were shown while the listing or index loaded
+       (`qml/pages/Folders.qml:41`, `:420-437`, `Music.qml:139`,
+       `:454-472`, `Videos.qml:39`, `:242-259`). They now bind
+       `MySettings.isDirectory()`, hide the empty state while loading and
+       name the missing folder. `openCurrentPageSettings()` also verifies
+       `pageHasSettings()` now (`qml/Main.qml:532-543`).
+     Verified: `node tools/tests/run.mjs` 143/143, `qml-compile-check.sh`
+     89 files / 0 error in both images, builds amd64 24.04 and 20.04 exit 0.
+     **Not verified**: visual rendering and gestures on desktop/device.
+27. **Remaining loading/state gaps reported by the same audit, not fixed**
+     (verified in code): the Pictures grid is blank while `FolderListModel`
+     loads (`qml/pages/Picture.qml:148-150` only draws its empty state once
+     `Ready`); `Music.qml` and `Videos.qml` still use `FolderSearch` in eager
+     mode, so a page only neighbouring the current one walks its whole tree on
+     creation (`qml/components/FolderSearch.qml:10-14`, `:33`); the Nextcloud
+     calendar shows only a text while synchronising (`statusLabel`,
+     `qml/pages/NextcloudCalendar.qml:742-763`) and reads its account config
+     on every visibility; the clock page timer starts at `running: true` until
+     `onVisibleChanged` (`qml/pages/Clock.qml:65-68`) and the clock settings
+     timer runs unconditionally (`qml/pages/clock/Settings.qml:87-90`, see
+     §2.23). These belong to tasks 3.5, 4.2, 4.5, 4.6 and the UI/UX proposals
+     recorded in `docs/work/refacto-qualite/avancement-refacto-qualite.md`.
+
 ## 3. Portability and framework compliance
 
 1. **Hard-coded import path in `main.cpp`**:
@@ -658,15 +695,21 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
    `QtContacts 5.0`, `Lomiri.History 0.1`, `Lomiri.Thumbnailer 0.1`,
    `U1db 1.0`, `Qt.labs.settings` / `Qt.labs.folderlistmodel`,
    `QtGraphicalEffects` (deprecated; the Lomiri replacement is
-   `Lomiri.Effects`). CI only compiles C++: **the presence of these QML
-   modules at runtime is checked nowhere**. Calendar/Events/Contacts/History
-   are the most exposed. → Make an inventory on a 24.04 device and migrate
-   progressively.
+   `Lomiri.Effects`). The repository has the QML compile probe
+   (`tools/debug/qml-compile-check.sh`) and the `Platform` booleans, and the
+   CI job `verify` is written to run the probe on both frameworks, but that
+   job has never run on GitHub Actions and nothing checks the modules on a
+   device. Calendar/Events/Contacts/History are the most exposed. → Make an
+   inventory on a 24.04 device and migrate progressively.
 4. **Contact backend `"galera"` hard-coded** in `ContactHelper`: breaks if
    the default contacts provider changes; provide a fallback.
-5. **Inconsistent import versions** across QML files (`QtQuick 2.4` /
-   `2.12` / `2.15`, `QtQuick.Controls 2.2` vs `2.12`): harmless while the
-   modules exist, but blurs multi-framework support.
+5. **Inconsistent import versions** across QML files: `QtQuick` is now
+   uniformly `2.12`, `QtQuick.Window` `2.12`, `Popups` `1.3` (harmonised
+   2026-12-28); only `QtQuick.Controls` still mixes `2.2` (36 imports) and
+   `2.12` (`qml/pages/Clock.qml:2`), and `QtQml.Models 2.2` is isolated in
+   `qml/pages/Rss.qml:4`. Harmless while the modules exist, but blurs
+   multi-framework support; the Controls target has to be confirmed (see
+   task 7.3).
  6. **Icons come from the icon theme of the session**: about fifty
     `Icon { name: "..." }` in `qml/` (navigation `go-previous`/`go-next`,
     `delete`, `tick`, `system-settings-symbolic`, `call-start`, media controls,
@@ -702,10 +745,12 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
    custom-icon dialog; `Home.qml`, `Folders.qml` and `Rss.qml` are also very
    large candidates for splitting (the custom-icon dialog in `Main.qml` is
    the obvious first extraction).
-3. **Business logic inside views**: WebDAV parsing, weather URL building,
-   feed sorting, HTTP orchestration… live in QML files with no model/view
-   separation and are untestable. The total absence of automated tests (no
-   QML/C++ test anywhere, CI compiles only) is the main evolution risk.
+3. **Business logic inside views**: HTTP orchestration and view state still
+   live in QML files with no model/view separation. Automated checks exist
+   (`tests/run.sh` QtTest, `tools/tests/run.mjs` Node, `tools/debug/*-check.sh`
+   probes, listed in `AGENTS.md`), but there is no QML behaviour test and the
+   CI job `verify` that would run them has never run on GitHub Actions. The
+   remaining risk is untested QML behaviour, not the total absence of tests.
 4. **Hard-coded text, colors and HTML**: the UBports orange `#E95420`,
    `#111111`, `<font color=…>` and `<b>` tags inside `i18n.tr(...)` strings;
    `Lomiri.Components.Themes` is only partially used, so translated strings
@@ -805,7 +850,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      carried that string into `qml/Jslibs/Processing/FeedItemsParser.js:6-12`,
      where the domain of an article is taken from it — so each article showed the
      domain « unknown », and a channel without a title was named « unknown ».
-     Reading the declared parameter fixes it (`qml/pages/Rss.qml:526`); the probe
+     Reading the declared parameter fixes it (`qml/pages/Rss.qml:550`); the probe
      also measured that a parameter named `id` is delivered correctly and is not
      confused with a QML object id, in Qt 5.12.8 and 5.15.13.
 
@@ -816,7 +861,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      network as well » (`:242`). The success path is then deliberately silenced
      when a cached copy already answered (`:102`), but the two error paths were
      not, so the failed network retry emitted `requestError` for the same
-     request. `qml/pages/Rss.qml:342` counts one answer per request and refuses
+     request. `qml/pages/Rss.qml:357` counts one answer per request and refuses
      any answer that arrives after its counter reaches 0 (`:458`) — so in a batch
      of several feeds, the failed retry of a feed that had a stale copy could
      close the batch and silently drop the articles of another feed. Both

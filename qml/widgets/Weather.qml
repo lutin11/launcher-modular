@@ -4,7 +4,7 @@ import Lomiri.Components.ListItems 1.3 as ListItem
 import "../components"
 import Qt.labs.settings 1.0
 import QtQuick.XmlListModel 2.12
-import QtQuick.Window 2.10
+import QtQuick.Window 2.12
 import QtGraphicalEffects 1.12
 
 Item {

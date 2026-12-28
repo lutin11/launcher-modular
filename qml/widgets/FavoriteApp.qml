@@ -1,5 +1,5 @@
 import QtQuick 2.12
-import QtQuick.Window 2.10
+import QtQuick.Window 2.12
 import Lomiri.Components 1.3
 import QtGraphicalEffects 1.12
 import MySettings 1.0

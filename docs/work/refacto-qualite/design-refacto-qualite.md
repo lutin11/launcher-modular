@@ -89,8 +89,8 @@ viendront du lot 2 (mesures).
 | Pattern LocalStorage (open + init + modèle miroir) | `rss/RssModel.qml:8`, `todo/TodoModel.qml:6`, `notes/NotesModel.qml:9`, `music/PlaylistManager.qml:18` | 4, toutes synchrones |
 | Instantanés JSON maison dans les réglages | `NextcloudCalendarModel.qml:101-143`, `NextcloudFolders.qml:307-320` | 2 |
 | Triplet « FolderListModel + copie + debounce 200 ms » — **factorisé le 28 décembre (tâche 3.4)** | `qml/components/FolderSearch.qml`, utilisé par `Folders.qml:38`, `Music.qml:136`, `Videos.qml:36` (la preuve est `tools/debug/folder-search-check.sh`) | 1 composant partagé au lieu de 3 copies |
-| Composant d'état vide partagé existant (`EmptyStateMessage`) utilisé / état maison | utilisé dans 8 pages ; états maison dans `Rss.qml:393-420` et `NextcloudFolders.qml:744-749` | 8 / 2 |
-| Indicateur de chargement | `ActivityIndicator` dans 6 endroits, `ProgressBar` indéterminée dans `Rss.qml:383-406` | 2 styles |
+| Composant d'état vide partagé existant (`EmptyStateMessage`) utilisé / état maison | utilisé dans 8 pages (+ `Folders`/`Music`/`Videos` complétés le 28 décembre) ; états maison restants dans `Rss.qml:408-463`, `NextcloudFolders.qml:658-661` et `:792-797` | 8 / 2 |
+| Indicateur de chargement | `ActivityIndicator` dans 8 endroits ; plus aucune `ProgressBar` (`Rss.qml:414` remplace l'ancienne, 28 décembre) | 1 style |
 | Minuteurs | 30 `Timer {}` dans le dépôt, dont permanents : horloge globale (`Main.qml:1043`), pompe du moteur (`DataSync.qml:440`), aperçu des réglages d'horloge (`qml/pages/clock/Settings.qml:87`). Les deux minuteurs « maintenant » des guides TV **ne sont plus permanents** : `running: tvGuide.visible` (`TvGuide.qml:810`) et `running: tvheadend.visible` (`TvHeadend.qml:562`) — la ligne de diagnostic de ce tableau avait été écrite avant cette correction (constaté le 27 décembre) | 30 / 4 (dont 2 ne sont plus permanents) |
 | Souscrits au moteur / chargeurs hors moteur | 7 clés (`NextcloudCalendar`, `Event`, `Rss`, `Weather`, `NextcloudFolders`, `TvGuide`, `TvHeadend`) contre Kodi et sa grille TV, notes Nextcloud, inventaire applicatif, contacts, historique, alarmes, fichiers, modèles locaux | 7 / 8 familles |
 
@@ -118,20 +118,20 @@ déjà par un `WorkerScript` ; `Lastcall.qml:95` utilise `Qt.callLater`.
 
 ### 5.1 Aller d'une page à l'autre : un seul chemin, sain
 
-Pager horizontal circulaire (`qml/Main.qml:1594`), barre du bas (cible = un
-pitch entier, `qml/Main.qml:2165-2176`), glissement sur la barre ou sur la
+Pager horizontal circulaire (`qml/Main.qml:1597`), barre du bas (cible = un
+pitch entier, `qml/Main.qml:2168-2179`), glissement sur la barre ou sur la
 page, flèches clavier. **Rien à signaler.**
 
 ### 5.2 Ouvrir les réglages d'une page : 6 chemins, dont 3 hors contrat
 
 | # | Entrée | Code | Conforme |
 |---|---|---|---|
-| 1 | Engrenage de l'en-tête partagé | `Main.qml:1511-1565` → `openCurrentPageSettings()` `Main.qml:531` | oui |
+| 1 | Engrenage de l'en-tête partagé | `Main.qml:1514-1568` → `openCurrentPageSettings()` `Main.qml:532-544` | oui |
 | 2 | Engrenage dans la recherche d'accueil | `Home.qml:570` | oui |
-| 3 | Modale « Gérer les pages » | `PagesModal.qml:454-465` → `openPageSettings()` `Main.qml:487` | oui |
-| 4 | Tiroir du bas → Gérer les pages → carte | `Pagemanagement.qml:568` | **non** : pousse `Settings.qml` construit à la volée, sans `pageHasSettings()` ; une page sans fichier de réglages pousse une page en erreur de compilation |
-| 5 | Fin de visite guidée | `PagesSetup.qml:265` | **non** : push direct |
-| 6 | Bouton « Add a feed » de l'état vide Flux | `Rss.qml:439` | **non** : ne passe pas `pageIndex/pageName/pageUid`, contrat de page de réglages violé (sans effet aujourd'hui, effet dès qu'une page s'y fierait) |
+| 3 | Modale « Gérer les pages » | `PagesModal.qml:454-465` → `openPageSettings()` `Main.qml:488` | oui |
+| 4 | Tiroir du bas → Gérer les pages → carte | `Pagemanagement.qml:565` | **oui depuis le 28 décembre** : appelle `launchermodular.openPageSettings(index)` |
+| 5 | Fin de visite guidée | `PagesSetup.qml:265` | **oui depuis le 28 décembre** : appelle `launchermodular.openPageSettings(pageIndex)` |
+| 6 | Bouton « Add a feed » de l'état vide Flux | `Rss.qml:459` | **oui depuis le 28 décembre** : appelle `launchermodular.openCurrentPageSettings()` ; les deux ouvertures vérifient désormais `pageHasSettings()` (`Main.qml:471-497`, `:532-543`) |
 
 Le point d'entrée canonique existe donc déjà (`openPageSettings()`,
 `pageHasSettings()`) : c'est une question de **recasage**, pas de création.
@@ -141,11 +141,11 @@ Le point d'entrée canonique existe donc déjà (`openPageSettings()`,
 | Constat | Où | Impact |
 |---|---|---|
 | État vide : le composant partagé `EmptyStateMessage` existe et sert dans 8 pages, mais Picture, Notes, TvGuide font leur `Label` maison, et NextcloudFolders fait **les deux** (`:661` et `:795-800`) | voir colonne gauche | moyen |
-| Aucun état vide n'a de bouton d'action, sauf Flux (`Rss.qml:416-440`) et Kodi (`Kodi.qml:413-426`, hors motif, couleur codée en dur) | idem | moyen |
-| Indicateur d'activité : `ActivityIndicator` Lomiri dans 6 endroits, `ProgressBar` de `QtQuick.Controls` dans `Rss.qml:383-406` | idem | faible |
-| Couleur d'erreur incohérente : `#ED3146` en agenda contre `#E95420` partout ailleurs | `NextcloudCalendar.qml:753` | faible |
+| Aucun état vide n'a de bouton d'action, sauf Flux (`Rss.qml:447-463`) et Kodi (`Kodi.qml:413-426`, hors motif, couleur codée en dur) | idem | moyen |
+| Indicateur d'activité : `ActivityIndicator` Lomiri dans 8 endroits (dont `Rss.qml:414` depuis le 28 décembre) ; plus de `ProgressBar` | idem | faible |
+| Couleur d'erreur incohérente : `#ED3146` en agenda contre `#E95420` partout ailleurs — agenda aligné le 28 décembre (`NextcloudCalendar.qml:753`, `:1381`), d'autres `#ED3146` restent dans les réglages et Notes | `NextcloudCalendar.qml:753` | faible |
 | Bouton « Reload » absent d'état désactivé pendant un fetch sur TvGuide/TvHeadend (double demande possible),alors que Flux et Notes le font | `TvGuide.qml:34-37`, `TvHeadend.qml:30-33` | moyen |
-| Tirage-pour-rafraîchir sur 3 pages seulement (accueil, Flux, Notes) ; les pages synchronisées n'ont que le bouton | `Home.qml:385`, `Rss.qml:443`, `Notes.qml:274` | moyen, **à valider sur l'appareil** avant (priorité de gestes, `KNOWN_ISSUES.md` §2.11) |
+| Tirage-pour-rafraîchir sur 3 pages seulement (accueil, Flux, Notes) ; les pages synchronisées n'ont que le bouton | `Home.qml:385`, `Rss.qml:467`, `Notes.qml:274` | moyen, **à valider sur l'appareil** avant (priorité de gestes, `KNOWN_ISSUES.md` §2.11) |
 | 5 pages de réglages hors du cadre partagé (`SettingsPage`/`SettingsSection`/`SettingsCard`) : calendar, clock, notes, nextcloudcalendar, nextcloudfolders | `calendar/Settings.qml:11-24` | moyen |
 | Encre codée en dur, dont le blanc : **207 occurrences** de `#ffffff`/`#FFFFFF` dans `qml/` (mesuré par grep le 27 décembre) — le mode clair est illisible par là | pages entières | **fort**, coût élevé mais mécanique |
 | Accessibilité : en-tête, modale et réglages migrés sont équipés ; **les pages elles-mêmes quasi pas** (TvGuide 0, Music 0, Videos 0, Folders 0, Rss 0 occurrence de `Accessible.*`) | idem | moyen |
@@ -532,9 +532,9 @@ elles, déplacer les six propriétés de la classe C reste une hypothèse de gai
 
 | Propriété (`Main.qml`) | Type | Sites d'écriture | Déclencheur | Fréq. | Taille possible | Aire |
 |---|---|---|---|---|---|---|
-| `firstRun` (`:848`) | bool | Main.qml:2503; Main.qml:3040 (2) | une fois : première ouverture du dock, dès qu'une seconde page existe | B | scalaire | configuration |
+| `firstRun` (`:848`) | bool | Main.qml:2506; Main.qml:3043 (2) | une fois : première ouverture du dock, dès qu'une seconde page existe | B | scalaire | configuration |
 | `firstRunNew` (`:849`) | bool | Main.qml:1155 (1) | une fois, au démarrage | B | scalaire | configuration |
-| `tutorialSeen` (`:850`) | bool | Main.qml:3002 (1) | une fois, à la fin du tutoriel | B | scalaire | configuration |
+| `tutorialSeen` (`:850`) | bool | Main.qml:3005 (1) | une fois, à la fin du tutoriel | B | scalaire | configuration |
 | `developerModeEnabled` (`:851`) | bool | pages/home/Settings.qml:1052 (1) | un tap (réglages) | A | scalaire | configuration |
 | `debugLoggingEnabled` (`:853`) | bool | pages/home/Settings.qml:1087 (1) | un tap (réglages) | A | scalaire | configuration |
 | `version` (`:854`) | string | Main.qml:1160 (1) | une fois par montée de version (`Versions.isOlder`), au démarrage | ? | scalaire | configuration (marqueur de version) |
@@ -610,7 +610,7 @@ elles, déplacer les six propriétés de la classe C reste une hypothèse de gai
 | `nextcloudAccountsJson` (`:962`) | string | Main.qml:290 (1) | `setNextcloudAccountsJson` (chiffre avant d'écrire) | C | liste JSON, une entrée par compte (valeur chiffrée) | configuration (secret chiffré) |
 | `nextcloudCalendarCacheJson` (`:965`) | string | pages/NextcloudCalendar.qml:256 (1) | à chaque réponse du serveur d'agenda | C | liste JSON de **tous** les événements lus, descriptions comprises ; **aucune borne** | **donnée** (cache) |
 | `nextcloudFoldersCacheJson` (`:971`) | string | pages/NextcloudFolders.qml:311; pages/NextcloudFolders.qml:316 (2) | à chaque `persistCache`, après une réponse du serveur | C | liste JSON plafonnée à 400 entrées | **donnée** (cache) |
-| `rssFeedChanged` (`:974`) | bool | pages/Rss.qml:149; pages/rss/Settings.qml:135 +1 (3) | ajout ou suppression d'un flux (trois écritures pour une opération) | C | scalaire | configuration |
+| `rssFeedChanged` (`:974`) | bool | pages/Rss.qml:159; pages/rss/Settings.qml:135 +1 (3) | ajout ou suppression d'un flux (trois écritures pour une opération) | C | scalaire | configuration |
 | `pageConfigsJson` (`:977`) | string | Main.qml:270; Main.qml:311 (2) | à chaque enregistrement des réglages d'une page (sept fichiers appellent `setPageConfig`) | C | objet JSON, une entrée par uid de page ; **jamais purgée** à la suppression d'une page | **donnée** (réglages par page) |
 | `nextcloudCalendarName` (`:978`) | string | — | jamais | — | scalaire | **morte** : ni lue ni écrite |
 | `launcher_markdown_help` (`:981`) | bool | pages/Notes.qml:179; pages/Notes.qml:190 (2) | fermeture de l'aide Markdown de la page Notes | B | scalaire | configuration |
@@ -646,11 +646,12 @@ fumée » complet.**
 ### 9.2 L'ombrage `QtQuick.Controls` est plus large que documenté
 
 **29 fichiers** importent `QtQuick.Controls 2.x` **sans alias** à côté de
-`Lomiri.Components 1.3` (mesuré : 37 fichiers mixtes, 8 aliasés). `Label`
-apparaît dans 58 fichiers, `Dialog` dans 17. Le risque décrit dans
-`docs/QT6.md` comme propre à `Main.qml` est donc un passage systématique.
-Le bon réflexe existe déjà (`as QControls` dans 8 fichiers, dont
-`Rss.qml:3`).
+`Lomiri.Components 1.3` (mesuré le 27 décembre : 37 fichiers mixtes, 8
+aliasés ; 36/7 depuis le retrait de l'import inutilisé de `Rss.qml` le
+28 décembre). `Label` apparaît dans 58 fichiers, `Dialog` dans 17. Le risque
+décrit dans `docs/QT6.md` comme propre à `Main.qml` est donc un passage
+systématique. Le bon réflexe existe déjà (`as QControls`, par exemple
+`LauncherTextField.qml:2`).
 
 ### 9.3 Rendre visible un import manquant **avant** l'appareil
 
@@ -683,9 +684,9 @@ traduisent pas une régression du code de l'application.
 | 2 | Alias `QControls` dans les 29 fichiers mixtes, fichier par fichier, avec contrôle visuel par page | M | moyen-élevé | faible |
 | 3 | Harmoniser les versions d'imports (`QtQuick 2.12`, `Window 2.12`, `Popups 1.3`, `Controls 2.12`) | XS-S | faible-moyen | faible (tout résolu sur les deux cibles) |
 | 4 | Croiser l'inventaire d'imports avec `PageRequirements.js` et les booléens `Platform.has*Module` | S | moyen | nul |
-| 5 | Consigner la couture musique : `QtMultimedia` confiné à `music/MusicPlayer.qml` (l'`Audio` impose le `keepAlive` du pager, `Main.qml:1756`) | XS | moyen | nul |
+| 5 | Consigner la couture musique : `QtMultimedia` confiné à `music/MusicPlayer.qml` (l'`Audio` impose le `keepAlive` du pager, `Main.qml:1759`) | XS | moyen | nul |
 | 6 | Compile-check Qt 6 des **seuls plugins C++** en job annexe (`-DUSE_QT6=ON` dans une image bureau Qt6) | M | moyen | nul (builds 20.04/24.04 inchangés) |
-| 7 | Recenser les 27 usages de `QtGraphicalEffects` par effet et **documenter** le remplacement 1-pour-1, sans toucher les imports | S | moyen | nul |
+| 7 | Recenser les 27 imports de `QtGraphicalEffects` (18 instances dans 10 fichiers ; 17 imports inutilisés) par effet et **documenter** le remplacement 1-pour-1, sans toucher les imports | S | moyen | nul |
 | 8 | Le jour où Lomiri Qt6 sort : importer module par module en gardant le build Qt5 vert | L | — | — |
 
 **Ce qu'il ne faut pas anticiper** : pas de `Qt5Compat`/`MultiEffect` ni de
@@ -709,7 +710,7 @@ Les pages candidates sont traitées à part, au §11.
 |---|---|---|---|---|---|
 | 1 | Un seul chemin vers les réglages (`openPageSettings()` partout) | A | 3 fichiers | plus de page en erreur ni de réglages sans contexte | §5.2 |
 | 2 | `EmptyStateMessage` généralisé (message + bouton d'action) et utilisé par les pages restantes | A | 6-7 fichiers | « rien à afficher » explique et propose | §5.3, composant existant |
-| 3 | Bouton « Reload » désactivé pendant un fetch (TvGuide, TvHeadend) | A | 2 fichiers | pas de double demande | modèle `Rss.qml:25-27` |
+| 3 | Bouton « Reload » désactivé pendant un fetch (TvGuide, TvHeadend) | A | 2 fichiers | pas de double demande | modèle `Rss.qml:24-26` |
 | 4 | Minuteurs de guide calés sur la visibilité | A | 2 fichiers | moins de réveils, batterie | `TvGuide.qml:765`, `TvHeadend.qml:532` |
 | 5 | Lightbox asynchrone + `sourceSize` × pixel ratio | A | 1 fichier | galerie plus réactive et plus nette | `Picture.qml:46-57` |
 | 6 | CalDAV dans un `WorkerScript` | A | 2-3 fichiers | plus de gel pendant la synchro d'agenda | §4.2, gabarit existant |
@@ -870,7 +871,7 @@ occupe l'espace)
 d'écran, verrouillage)
 
 - Ce ne sont pas des pages, mais c'est ce que les utilisateurs cherchent le
-  plus dans un launcher, et le tiroir existe (`Main.qml:2496+`).
+  plus dans un launcher, et le tiroir existe (`Main.qml:2499+`).
 - **Classe : A** pour ce qui passe par le lancement d'application
   (`application:///…desktop`, mécanisme déjà utilisé par `AppHandler` et
   `Lastcall.qml:182`). **Classe B** pour la lanterne (DBus `org.lumirie`
@@ -966,9 +967,9 @@ GPL‑3.0 pour une distribution. Il faudrait `libqzxing-dev` dans
 `dependencies_target` de `clickable.yaml` (4 dépendances aujourd'hui).
 
 **Le vrai risque de cette page n'est pas le décodage, c'est le cycle de vie.**
-Le pager garde les pages **voisines vivantes** (`Main.qml:1779`,
+Le pager garde les pages **voisines vivantes** (`Main.qml:1782`,
 `active: displayDistance <= 1 || keepAlive`) tandis que `visible` n'est vrai
-que pour la page courante (`Main.qml:1799`). Une page caméra pilotée par le
+que pour la page courante (`Main.qml:1802`). Une page caméra pilotée par le
 seul `Loader` laisserait **un flux caméra ouvert hors écran** : plusieurs
 dizaines de mégaoctets, du CPU, et — l'application étant `unconfined`, donc sans
 invite système — une caméra active **sans signe visible pour l'utilisateur**.
@@ -1217,7 +1218,7 @@ et §4.2 reste ce qu'il dit : « constaté, non mesuré ».
 
 **Q3 — Ce qui déclenche le rafraîchissement d'une source locale.** Recommandation :
 **copie lue au démarrage, balayage gardé sur ses déclencheurs existants** —
-création de la page (une fois par session, Home restant en vie, `Main.qml:1749-1776`),
+création de la page (une fois par session, Home restant en vie, `Main.qml:1752-1779`),
 tire-vers (`Home.qml:388`), minuteur de après-désinstallation (`Home.qml:71-75`),
 et le bouton Rechargement via `now()` pour que l'état affiché (`activity`) soit
 partagé avec les autres sources. En revanche **la période globale

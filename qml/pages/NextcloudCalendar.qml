@@ -1,5 +1,5 @@
 import QtQuick 2.12
-import QtQuick.Window 2.10
+import QtQuick.Window 2.12
 import Lomiri.Components 1.3
 import Lomiri.Components.Popups 1.3
 import Lomiri.Components.Themes 1.3
@@ -750,7 +750,7 @@ Item {
         wrapMode: Text.WordWrap
         verticalAlignment: Text.AlignVCenter
         horizontalAlignment: Text.AlignHCenter
-        color: "#ED3146"
+        color: "#E95420"
         text: {
             if (!NextcloudCalendarModel.configured)
                 return i18n.tr("Configure the Nextcloud account in the page settings.")
@@ -1378,7 +1378,7 @@ Item {
                 id: dialogError
                 width: parent.width
                 wrapMode: Text.WordWrap
-                color: "#ED3146"
+                color: "#E95420"
                 visible: text.length > 0
                 text: calendarPage.eventError
             }

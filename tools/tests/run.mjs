@@ -3,10 +3,10 @@
 //   node tools/tests/run.mjs            # all the tests
 //   node tools/tests/run.mjs caldav     # the files whose name holds "caldav"
 //
-// The project has no test infrastructure beyond this: CI only compiles (see
-// AGENTS.md). These tests cover the pure JavaScript the app loads at runtime
-// (CalDav.js, Duration.js); the QML itself is checked by
-// tools/debug/qml-compile-check.sh.
+// The CI layout has a job for them (`verify`), never run on GitHub Actions;
+// only compilation has run so far (see AGENTS.md). These tests cover the pure
+// JavaScript the app loads at runtime (helpers and page libraries); the C++
+// harness lives in tests/run.sh and the QML probes in tools/debug/.
 
 import { readdirSync } from "node:fs"
 import path from "node:path"

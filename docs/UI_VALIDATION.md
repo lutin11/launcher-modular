@@ -266,7 +266,8 @@ jamais coché par défaut.
   comportement de navigation, utiliser un glissement continu (`xact.sdrag`) et
   multiplier les essais plutôt que d'allonger la pause.
 - **Lire la page courante sans traces** : dans la barre du bas, l'entrée courante
-  est orange (`#E95420`) et les autres grises. Une lecture de pixels sur la bande
+  est orange (`#E95420`) et les autres blanches (`#FFFFFF`). Une lecture de
+  pixels sur la bande
   `y ≈ 742-748` donne donc l'index courant, ce qui valide une navigation sans
   remettre de `console.log` (les traces temporaires sont sorties du projet). Le
   même signal fait reconnaître un **geste perdu** : si l'icône surlignée n'a pas

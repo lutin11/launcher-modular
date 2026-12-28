@@ -1105,7 +1105,7 @@ d'un article se dérive de cette valeur : chaque article affichait donc le domai
 « unknown », et un flux sans titre portait le nom « unknown ». C'était invisible
 hors `DEBUG_MODE`, et aucune erreur n'était levée.
 
-Corrigé en lisant le paramètre déclaré (`qml/pages/Rss.qml:526`), consigne écrite
+Corrigé en lisant le paramètre déclaré (`qml/pages/Rss.qml:550`), consigne écrite
 dans `AGENTS.md` : dans un gestionnaire d'abonnement, on ne lit que les noms que
 le signal déclare.
 
@@ -1116,7 +1116,7 @@ magasin émet `responseDataUpdated` **et** rend 1, « au-delà de la fenêtre, v
 donc aussi sur le réseau » (`qml/helpers/CachedHttpRequest.qml:242`). Le succès
 réseau est volontairement tu quand une copie a déjà répondu (`:102`), mais les
 **deux chemins d'erreur ne l'étaient pas** : la retente ratée émettait
-`requestError` pour une requête déjà répondue. Or `qml/pages/Rss.qml:342` compte
+`requestError` pour une requête déjà répondue. Or `qml/pages/Rss.qml:357` compte
 **une réponse par requête** et refuse toute réponse qui arrive après que son
 compteur atteint 0 (`:458`). Dans un lot de plusieurs flux, la retente ratée d'un
 flux qui avait une copie stockée pouvait donc clore le lot et **faire disparaître
@@ -1800,3 +1800,181 @@ miniatures, message vide nommé des trois pages, contrôlé sur l'appareil »)
 reste donc à faire, ainsi que le geste T36/T35 de la tâche 10.1 ; la tâche 3.4
 reste `[ ]`. Le job `verify` de CI n'a toujours jamais tourné sur GitHub
 Actions.
+
+## 28 décembre (session suivante) — base de référence, deux audits, et
+## quatre défauts d'état corrigés
+
+### Base de référence établie sur les deux frameworks (commit `2a9f518`)
+
+`tests/run.sh` lancé sous pseudo-terminal (`script -qec`, Clickable exige un
+TTY) sur les deux cibles maintenues :
+
+- `ubuntu-touch-24.04-1.x` (Qt **5.15.13**) : XmltvHelper 2/2, ContactHelper
+  2/2 (dont silence/traces) ;
+- `ubuntu-sdk-20.04` (Qt **5.12.8**) : XmltvHelper 2/2, ContactHelper 2/2.
+
+État initial également relevé : `node tools/tests/run.mjs` 113/113,
+`connections-syntax-check.sh` 0 handler inline, `doc-line-check.sh` 501
+références / 0 hors portée. Les builds et sondes sont refaits après les
+changements ci-dessous (résultats en fin d'entrée).
+
+### Deux revues d'experts demandées (lecture seule, sans Git ni Docker)
+
+- **UI/UX** : a relu les chemins des réglages, les états, les gestes et la
+  doc UI. A trouvé trois défauts réels : l'overlay de la page Flux était
+  `visible` quand *aucun flux* n'est configuré alors que son indicateur et
+  son texte de chargement étaient liés à la présence de flux (donc écran
+  vide sans message ni spinner dès qu'un flux existait, et aucune erreur
+  affichée) ; les actions d'en-tête désactivées restaient focusables et
+  déclenchables au clavier ; `FolderSearch.rootAvailable` n'était branché
+  par aucune des pages Fichiers/Musique/Vidéos, qui affichaient « vide »
+  pendant le chargement ou pour un dossier inexistant. A aussi relevé les
+  états encore incomplets (vignettes Photos, calendrier, réglages) et
+  contredit `docs/SETTINGS_UI.md`, `docs/UI_VALIDATION.md` et
+  `docs/ARCHITECTURE.md` sur plusieurs points (détail ci-dessous).
+- **Plateforme UBports** : a confirmé les comptages 7.2-7.7 (29 fichiers
+  `QtQuick.Controls` non aliasés sur 37 mixtes, 8 aliasés ; 36 imports
+  `Controls 2.2` contre 1 en `2.12`, cible de 7.3 à trancher ; 6 imports
+  `XmlListModel` ; 27 imports `QtGraphicalEffects` pour 18 instances dans
+  10 fichiers et 17 imports inutilisés ; 43 handlers `Connections` dans
+  25 fichiers), a relevé `hasQtContactsModule` absent de `MODULES`
+  (`PageRequirements.js`), `QtQuick.XmlListModel` non couvert par
+  `Platform`, et plusieurs affirmations fausses de docs (CI « compile
+  seule » alors que le job `verify` est écrit, versions desktop « non
+  réalisées » alors que `packaging/desktop` et `desktop.yml` existent,
+  4 singletons QML et non 2, `NextcloudFolders` déjà passé à
+  `NetworkHelper` + `WebDav.js`, compte `XmlListModel` 6 et non 7).
+  Il a aussi pointé que déplacer les instantanés hors du profil exige une
+  primitive C++ (aucune lecture générique de fichier en QML), et que les
+  pages Musique/Vidéos restent en mode `eager` (parcours lancé pour une
+  page voisine) — non changé sans décision.
+
+### Code corrigé et vérifié
+
+1. **6.1 — chemins uniques vers les réglages** : `Pagemanagement.qml:565`,
+   `PagesSetup.qml:265` et `Rss.qml:459` passent par
+   `launchermodular.openPageSettings()` / `openCurrentPageSettings()` ;
+   `Main.qml:532-543` vérifie désormais aussi `pageHasSettings()` (l'autre
+   chemin le faisait déjà). `Kodi.qml:175`/`:181` gardent un push direct
+   justifié par `requestEditId`/`requestAdd`.
+2. **Actions d'en-tête désactivées inertes au clavier** :
+   `Main.qml:1438-1452` — `activeFocusOnTab` et les gestionnaires
+   Entrée/Espace vérifient `actionData.enabled !== false`, comme la
+   `MouseArea`. Corrigé dans le même lot que 6.3.
+3. **États de la page Flux** (`Rss.qml:99-110`, `:174-180`, `:408-463`) :
+   `hasArticles` (articles affichés) est distingué de `isFeeds` (flux
+   configurés) ; `loadingArticles` couvre l'attente, la passe en cours et
+   une demande forcée en file ; le signal `synced` copie `success`/`message`
+   dans `syncError` (l'état du moteur n'est pas observable par binding).
+   L'overlay affiche soit « No feed configured… » + « Add a feed », soit
+   l'`ActivityIndicator` centré, soit l'erreur + « Reload », soit « No
+   article to display. ». L'ancienne `ProgressBar` (import `QControls`
+   devenu inutile, donc retiré) est remplacée par `ActivityIndicator`
+   (tâche 6.4).
+4. **États Fichiers / Musique / Vidéos** : `rootAvailable` est lié à
+   `MySettings.isDirectory(...)` (`Folders.qml:41`, `Music.qml:139`,
+   `Videos.qml:39`), l'état vide est masqué pendant
+   `folderSearch.loading || folderSearch.indexing`, un
+   `ActivityIndicator` discret n'apparaît que sans résultat, et
+   « Folder not found: %1 » nomme le dossier manquant
+   (`Folders.qml:420-437`, `Music.qml:454-472`, `Videos.qml:242-259`).
+   Le mode `eager` de Musique/Vidéos n'est pas changé (décision à prendre
+   sur mesure ; piste notée dans `KNOWN_ISSUES.md` §2.27).
+5. **Couleur d'erreur agenda** : `NextcloudCalendar.qml:753` et `:1381`
+   passent de `#ED3146` à `#E95420` (tâche 6.4).
+6. **`PageRequirements.js`** : `hasOrganizerModule` (révélé par un test
+   écrit avant le correctif) et `hasQtContactsModule` sont désormais mappés
+   vers `QtOrganizer`/`QtContacts` dans `MODULES` ; les pages `Picture`,
+   `Calendar`… restent inchangées.
+7. **Tests Node ajoutés** (harnais existant, 143/143 au lieu de 113) :
+   `markdown.test.mjs` (12 cas : échappement HTML, liens `javascript:`/
+   `data:` refusés, attributs échappés, code inline protégé, tableaux,
+   listes, blocs de code, CRLF), `kodicconfig.test.mjs` (11 cas :
+   migration d'une URL unique, instances invalides ignorées, `activeId`,
+   miroir des clés legacy, endpoints), `pagerequirements.test.mjs` (7 cas :
+   disponibilité, `hasOrganizerModule`, modules manquants nommés). Le
+   commentaire de `tools/tests/run.mjs` qui disait « aucune infrastructure
+   au-delà » est corrigé.
+
+### Documentation remise d'accord avec le code
+
+- `docs/README.md` : ligne tests (job `verify` écrit/jamais exécuté,
+  commande QtTest avec TTY), convention `PROJECT-CONTEXT.md` (§5) et
+  exemples de chantiers `docs/work/` ; tâches 1.3, 9.3, 9.8 cochées.
+- `docs/ARCHITECTURE.md` : CI build + `verify`, versions desktop
+  réellement livrées par `packaging/desktop`, modules QML et chemin
+  d'import, `NextcloudFolders` (`NetworkHelper` + `WebDav.js`), les quatre
+  singletons QML, engrenage grisé/message, couture `QtMultimedia`/`Audio`
+  dans `MusicPlayer`, §8.1/§10 alignés. `docs/KNOWN_ISSUES.md` §4.3 ne
+  prétend plus l'absence totale de tests.
+- `docs/QT6.md` : comptages rectifiés (`XmlListModel` 6 imports,
+  `QtGraphicalEffects` 27 imports / 18 instances / 10 fichiers / 17
+  imports inutilisés, `QtSystemInfo` Musique et Horloge, `Controls`
+  36 mixtes / 7 aliasés après retrait de `Rss.qml`), tableau par effet
+  ajouté (tâche 7.6 cochée), CI rectifiée.
+- `docs/SETTINGS_UI.md` : cibles 20.04/24.04, tableau des composants
+  partagés (fond des pages, `backgroundTextColor`), état de migration
+  réel (Kodi/TV guide/TvHeadend migrés ; 5 pages restantes), ordre de
+  migration aligné sur 6.5, comptage 207 `#ffffff`/`#FFFFFF`.
+- `docs/UI_VALIDATION.md` : les icônes non courantes de la barre sont
+  blanches (`#FFFFFF`), pas grises.
+- `docs/work/refacto-qualite/specifications-refacto-qualite.md` : §5 dit
+  le job `verify` écrit/non exécuté au lieu de « la CI ne fait que
+  compiler ».
+- `docs/KNOWN_ISSUES.md` §2.26 (défauts ci-dessus corrigés, avec preuves
+  et limites) et §2.27 (restes d'états vérifiés : vignettes Photos,
+  `eager` Musique/Vidéos, calendrier, horloge). `tasks-refacto-qualite.md` :
+  6.1 et 6.3 cochées, 3.5/6.2/6.4/7.6/8.4/9.1 annotées, 7.6 cochée.
+- `docs/work/refacto-qualite/design-refacto-qualite.md` : tableaux §4.1,
+  §5.2, §5.3 et §9.2 remis à l'état du 28 décembre ; citations
+  repositionnées par `doc-line-drift.py --apply` (31 déplacements dans 7
+  documents) puis reprises à la main pour les blocs supprimés
+  (`Rss.qml`, chemins de réglages, couleur agenda, `QtGraphicalEffects`).
+
+### Vérifications et limites de ce lot
+
+- `node tools/tests/run.mjs` : **143/143** (dont le test
+  `hasOrganizerModule`, vu rouge avant le correctif).
+- `sh tools/debug/connections-syntax-check.sh` : **0** handler inline.
+- `sh tools/debug/doc-line-check.sh` : toutes les références désignent une
+  ligne existante (après corrections).
+- Builds **amd64** `ubuntu-touch-24.04-1.x` et `ubuntu-sdk-20.04` :
+  sortie 0 ; `po/` restauré après chaque build (64 fichiers réécrits par
+  Clickable).
+- `tools/debug/qml-compile-check.sh` sur les deux images (QML 5.15.13 et
+  5.12.8) : **89 fichiers compilent, 2 hors portée (`pragma Singleton`),
+  0 échec**.
+- `tests/run.sh` refait sur les deux frameworks après les changements :
+  Qt 5.15.13 et Qt 5.12.8, XmltvHelper **2/2** et ContactHelper **2/2** à
+  chaque fois (le C++ n'est pas modifié, les tests sont relancés pour la
+  règle des deux cibles).
+- Versions d'imports harmonisées (tâche 7.3 partielle) : `PlaylistManager`
+  en `QtQuick 2.12`, les 7 `QtQuick.Window 2.10` en `2.12`, les 2
+  `Popups 1.0` en `1.3` ; `QtQuick.Controls` reste mixte (36 × `2.2`,
+  1 × `2.12` dans `pages/Clock.qml:2`) car l'énoncé de 7.3 est ambigu, à
+  trancher.
+- Sonde `tools/debug/folder-search-check.sh` relancée sur l'arbre 20.04 :
+  59 contrôles PASS dans le rapport réel, mutants refusés (13 échecs
+  attendus) ; l'arbre du composant n'a pas changé.
+- Build **arm64** `ubuntu-touch-24.04-1.x` : sortie 0. Build **arm64**
+  `ubuntu-sdk-20.04` : **échec de l'environnement**, pas du code —
+  `CMake Error ... /usr/bin/gmake -f Makefile ... No such file or directory`
+  (`aarch64-linux-gnu-gcc` ne peut pas lier le programme de test). À
+  relancer avec une image 20.04-arm64 pourvue de `make` ; non compté comme
+  passé.
+- **Non vérifié** : rendu visuel, clic/touche et clavier réel (desktop et
+  appareil) ; l'appareil n'est pas connecté dans cette session. La nouvelle
+  chaîne « Folder not found: %1 » et « No article to display. » n'est dans
+  aucun `.po` avant la prochaine extraction (les `.po` ne sont pas édités à
+  la main).
+- **Propositions UI/UX non implémentées** (à décider/tester desktop puis
+  appareil) : étendre `EmptyStateMessage` d'un bouton d'action et l'utiliser
+  dans Picture/Notes/NextcloudCalendar/TvGuide/NextcloudFolders/Calendar/
+  TvHeadend (actions listées en tâche 6.2) ; indicateur discret dans
+  NextcloudCalendar et Picture ; déclencher le tiroir sur `onClicked` et
+  l'équiper accessibilité ; uniformiser les Reload (NextcloudFolders,
+  NextcloudCalendar, Rss via `activity`) ; migrer les 5 réglages restants
+  (6.5) et traiter le minuteur/l'ancre de `clock/Settings.qml` (4.6) ;
+  brancher `rootAvailable`/`loading` dans `FolderSearch` déjà fait, mais
+  décider du mode `lazy` pour Musique/Vidéos ; `QtQuick.XmlListModel` à
+  couvrir par `Platform` ou documenter comme dépendance dure.

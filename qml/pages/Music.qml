@@ -136,6 +136,7 @@ Item {
     FolderSearch {
         id: folderSearch
         rootFolder: rootMusic
+        rootAvailable: MySettings.isDirectory(rootMusic)
         nameFilters: musicNameFilters
         debugMode: DEBUG_MODE
         resultsModel: searchResults
@@ -450,12 +451,23 @@ Item {
         onPlaylistLoaded: playlistViewActive = true
     }
 
+    ActivityIndicator {
+        anchors.centerIn: parent
+        running: !playlistViewActive && (folderSearch.loading || folderSearch.indexing)
+                 && searchResults.count === 0
+        visible: running
+    }
+
     // Same format as the centred messages of the other pages: no music in
-    // the folder (or a search without result). Hidden while the playlist
-    // view is shown.
+    // the folder (missing root, or a search without result). Hidden while the
+    // playlist view is shown.
     EmptyStateMessage {
         visible: !playlistViewActive && searchResults.count === 0
-        text: folderSearch.searchTerm.length > 0 ? i18n.tr("No music matching the search.")
-                                    : i18n.tr("No music to display.")
+                 && !folderSearch.loading && !folderSearch.indexing
+        text: !folderSearch.rootAvailable
+              ? i18n.tr("Folder not found: %1").arg(folderSearch.currentFolderPath)
+              : (folderSearch.searchTerm.length > 0
+                 ? i18n.tr("No music matching the search.")
+                 : i18n.tr("No music to display."))
     }
 }

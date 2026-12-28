@@ -1,6 +1,5 @@
 import QtQuick 2.12
 import Lomiri.Components 1.3
-import QtQuick.Controls 2.2 as QControls
 import QtQuick.XmlListModel 2.12
 import QtQml.Models 2.2
 import Lomiri.Connectivity 1.0
@@ -97,7 +96,18 @@ Item {
     // of the first pass had already been appended), and the asynchronous
     // db.transaction of buildModel() missed the feeds on first display.
     readonly property bool isFeeds: model ? model.count > 0 : false
+    readonly property bool hasArticles: feedList.model ? feedList.model.count > 0 : false
+    // A pass has not answered yet, is running, or was just asked for while
+    // queued: with no article on screen there is nothing to show but progress.
+    readonly property bool loadingArticles:
+        !hasArticles
+        && (refreshing || pendingFeeds > 0 || !syncFinished
+            || launchermodular.dataSync.activity(syncKey) === "forced")
     property bool completed: false
+    // Last failure reported by the engine, duplicated here because the engine
+    // state is a var map whose changes do not notify bindings (DataSync.qml).
+    property string syncError: ""
+    property bool syncFinished: false
 
     // Refresh policy: qml/helpers/DataSync.qml decides when the feeds are
     // fetched (settings.dataRefreshMinutes, one hour by default); the reload
@@ -161,8 +171,13 @@ Item {
         // Style “onSignal:” and not “function onSignal()”: the project targets
         // Qt 5.12, where the function form is not available (see the same
         // choice in the Connections above).
-        onSynced: if (key === _mainFeed.syncKey)
+        onSynced: {
+            if (key !== _mainFeed.syncKey)
+                return
             _mainFeed.userRefresh = false
+            _mainFeed.syncFinished = true
+            _mainFeed.syncError = success ? "" : message
+        }
     }
 
     // Showing the page reads the stored feeds; it does not fetch them. The
@@ -390,26 +405,28 @@ Item {
             z: 1
             opacity: 0.6
 
-            visible: _mainFeed.isFeeds === false
+            // Only the empty states cover the page; articles on screen stay
+            // visible during a scheduled pass.
+            visible: !_mainFeed.isFeeds || !_mainFeed.hasArticles
 
             color: "transparent"
 
-            ProgressBar {
-                anchors {
-                    horizontalCenter: parent.horizontalCenter
-                    margins: units.gu(2)
-                }
-
-                indeterminate: true
-                visible: _mainFeed.isFeeds
+            ActivityIndicator {
+                anchors.centerIn: parent
+                running: _mainFeed.loadingArticles
+                visible: running
             }
 
             Label {
                 id: noFeeds
 
-                text: _mainFeed.isFeeds
-                    ? i18n.tr("Loading feeds…")
-                    : i18n.tr("No feed configured yet. Add the address of an RSS feed to see its articles here.")
+                visible: !_mainFeed.loadingArticles
+
+                text: !_mainFeed.isFeeds
+                    ? i18n.tr("No feed configured yet. Add the address of an RSS feed to see its articles here.")
+                    : (_mainFeed.syncError.length > 0
+                       ? _mainFeed.syncError
+                       : i18n.tr("No article to display."))
 
                 color: launchermodular.settings.textColor
 
@@ -433,9 +450,16 @@ Item {
                     topMargin: units.gu(2)
                     horizontalCenter: parent.horizontalCenter
                 }
-                visible: !_mainFeed.isFeeds
-                text: i18n.tr("Add a feed")
-                onClicked: pageStack.push(Qt.resolvedUrl("rss/Settings.qml"))
+                visible: !_mainFeed.loadingArticles
+                         && (!_mainFeed.isFeeds || _mainFeed.syncError.length > 0)
+                text: !_mainFeed.isFeeds ? i18n.tr("Add a feed")
+                                         : i18n.tr("Reload")
+                onClicked: {
+                    if (!_mainFeed.isFeeds)
+                        launchermodular.openCurrentPageSettings()
+                    else
+                        launchermodular.dataSync.now(_mainFeed.syncKey)
+                }
             }
         }
 
