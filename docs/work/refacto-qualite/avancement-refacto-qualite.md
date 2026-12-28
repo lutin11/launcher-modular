@@ -2035,3 +2035,27 @@ désormais l'ordre (`handler-syncKey-vide:true`,
 Le premier lot de la journée a été commité avant ce correctif (`41abd19`) ;
 le correctif TVHeadend, sa sonde et sa documentation font l'objet du commit
 suivant.
+
+### Questions posées au mainteneur (28 décembre, en attente de réponse)
+
+1. **Installation sur le téléphone connecté** : le build corrigé n'est pas
+   encore installé (l'appareil porte le build de 21:32). M'autorises-tu à
+   l'installer (24.04, arm64) pour vérifier la disparition de
+   `enregistrement refuse, cle vide` et la persistance TVHeadend ? Les
+   builds suivants du chantier suivraient la même autorisation si tu la
+   donnes.
+2. **Tâche 7.3 — cible de `QtQuick.Controls`** : l'énoncé donne 2.12 comme
+   cible tout en citant `pages/Clock.qml:2` en 2.12 comme exception ; les 36
+   autres imports sont en 2.2. Recommandation : aligner `Clock.qml:2` sur
+   `2.2` (un fichier, contrôle visuel d'une page), plutôt que passer les
+   36 fichiers en 2.12.
+3. **Tâche 3.8.j — fonctions sans appelant** : `RssModel.update`,
+   `TodoModel.update` (qui ne peuvent pas fonctionner : `rss.id`/`todo.name`
+   inexistants) et `RssModel.populateModel` (sans appelant) : **réparer**
+   (modifier l'URL d'un flux, modifier une tâche) ou **supprimer** ?
+4. **Tâche 5bis.11 — 11 réglages jamais écrits** : supprimer les cinq
+   propriétés mortes (`playlistNames`, `clockFontWordSpacing`,
+   `clockTimeFormat`, `newsBackgroundOpacity`, `nextcloudCalendarName`) et,
+   pour les six figées (`iconSize`, `backgroundColor`, `clockFontFamily`,
+   `formatHours`, `itemsToLoadPerChannel`, `nextcloudCalendarHref`), rendre
+   le réglage accessible quand il a un intérêt ou supprimer la lecture ?
