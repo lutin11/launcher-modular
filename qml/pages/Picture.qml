@@ -138,6 +138,16 @@ Item {
         }
     }
 
+    // The first listing of a folder leaves the grid empty for a moment:
+    // show progress instead of a blank page (same indicator as other pages).
+    ActivityIndicator {
+        anchors.centerIn: parent
+        running: selectedImageFilePath === ""
+                 && folderModel.status === FolderListModel.Loading
+        visible: running
+        z: 1
+    }
+
     // Empty state: the configured folder holds no image, or does not exist.
     Label {
         anchors.centerIn: parent

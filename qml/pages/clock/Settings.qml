@@ -60,7 +60,8 @@ Page {
 
             Column {
                 id: settingsColumn
-                anchors.fill: parent
+                width: flickableClockSettings.width
+                spacing: units.gu(2)
 
                 ListItemHeader.Header {
                     id: titleCalendarManagement
@@ -69,11 +70,9 @@ Page {
 
                 Text {
                     id: digitalClock
-                    anchors.top: titleCalendarManagement.bottom
-                    anchors.topMargin: units.gu(2)
-                    anchors.horizontalCenter: parent.horizontalCenter;
-                    anchors.leftMargin: units.gu(1)
-                    anchors.rightMargin: units.gu(1)
+                    width: parent.width - units.gu(2)
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    horizontalAlignment: Text.AlignHCenter
                     font.family: launchermodular.clockFontFamily
                     font.pixelSize: launchermodular.settings.clockFontSize * pixelDensityFactor
                     font.italic: launchermodular.settings.clockFontItalic
@@ -87,7 +86,7 @@ Page {
                 Timer {
                     id: timer
                     interval: 1000
-                    running: true
+                    running: clockSettingsPicture.visible
                     repeat: true
                     onTriggered: {
                         updateTime();
@@ -97,9 +96,7 @@ Page {
                 Slider {
                     id: sliderFontSize
                     function formatValue(v) { return v.toFixed(2) }
-                    anchors.top: digitalClock.bottom
-                    anchors.topMargin: units.gu(2)
-                    anchors.horizontalCenter: parent.horizontalCenter;
+                    anchors.horizontalCenter: parent.horizontalCenter
                     value: launchermodular.settings.clockFontSize
                     minimumValue: 10.0
                     maximumValue: 100.0
@@ -114,8 +111,6 @@ Page {
 
                 Grid {
                     id: colorSelection
-                    anchors.top: sliderFontSize.bottom
-                    anchors.topMargin: units.gu(2)
                     spacing: units.gu(1)
                     columns: 7
                     rows: 1
@@ -134,8 +129,6 @@ Page {
                 ListItemHeader.ItemSelector {
                     id: fontTypeList
                     width: (clocksettings.width - fontTypeLabel.width) - units.gu(8)
-                    anchors.top: colorSelection.bottom
-                    anchors.topMargin: units.gu(2)
                     anchors.right: parent.right
                     anchors.rightMargin: units.gu(1)
                     model: [
@@ -191,7 +184,7 @@ Page {
                             launchermodular.settings.clockFontItalic == false) {
                             selectedIndex = 4
                         } else if (launchermodular.settings.clockFontWeight == Font.Light &&
-                            launchermodular.settings.clockFontItalic == false) {
+                            launchermodular.settings.clockFontItalic == true) {
                             selectedIndex = 5
                         }
                     }
@@ -210,9 +203,7 @@ Page {
 
                 ListItemHeader.ItemSelector {
                     id: clockFormat
-                    width: (clocksettings.width - fontTypeLabel.width) - units.gu(8)
-                    anchors.top: fontTypeList.bottom
-                    anchors.topMargin: units.gu(2)
+                    width: (clocksettings.width - clockFormatLabel.width) - units.gu(8)
                     anchors.right: parent.right
                     anchors.rightMargin: units.gu(1)
                     model: [

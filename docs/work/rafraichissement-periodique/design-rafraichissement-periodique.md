@@ -10,9 +10,9 @@ ordonnanceur :
 
 | Source | Déclencheur | Coût | Cache |
 |---|---|---|---|
-| Agenda Nextcloud | `NextcloudCalendar.qml:111-116` (`onVisibleChanged`) | REPORT 60 j arrière + 180 j avant **par compte** | `settings.nextcloudCalendarCacheJson`, **avec son `lastSync`** (`NextcloudCalendarModel.qml:111-127`) |
+| Agenda Nextcloud | `NextcloudCalendar.qml:113-118` (`onVisibleChanged`) | REPORT 60 j arrière + 180 j avant **par compte** | `settings.nextcloudCalendarCacheJson`, **avec son `lastSync`** (`NextcloudCalendarModel.qml:111-127`) |
 | Dossiers Nextcloud | `NextcloudFolders.qml:61-67` | PROPFIND du dossier courant | aucun |
-| Flux d'actualités | `Rss.qml:149-170` + minuterie maison `Rss.qml:241-262` (numerotation du jour de la conception : ce bloc est devenu `updateFeed()`, dont la sauvegarde `listSortingTimer.running` est partie le 27 decembre, decision D10) | GET par flux | aucun |
+| Flux d'actualités | `Rss.qml:150-171` + minuterie maison `Rss.qml:242-263` (numerotation du jour de la conception : ce bloc est devenu `updateFeed()`, dont la sauvegarde `listSortingTimer.running` est partie le 27 decembre, decision D10) | GET par flux | aucun |
 | Notes | `Notes.qml:175-177` → `NotesModel.refresh()` | LISTserveur + liste locale (SQLite) | **oui, base locale** |
 | Guide TV | `TvGuide.qml:120-111` | XMLTV complet d'une chaîne | aucun |
 | TvHeadend | `TvHeadend.qml:155-160` + `:669` + minuterie `:150-160` | chaînes + EPG | mini-capture 2 s |
@@ -37,8 +37,8 @@ Faits structurants :
    la réponse stockée est servie **sans aller sur le réseau**
    (`CachedHttpRequest.qml:20-44`, `:114-138`), auto-nettoyage à 1,25 × la
    fenêtre, repli sur la copie périmée hors ligne (`onlyReturnFreshCache`).
-   **Utilisé par une seule page : les flux d'actualités** (`Rss.qml:292`). Le
-   commentaire de `Rss.qml:160-164` est donc exact.
+   **Utilisé par une seule page : les flux d'actualités** (`Rss.qml:293`). Le
+   commentaire de `Rss.qml:161-165` est donc exact.
 4. **Piège d'abonnement** : les pages et les widgets sont détruits quand ils
    sortent du pager ou de l'écran. Un ordonnanceur nourri uniquement par des
    abonnés vivants peut ne plus rien avoir à interroger, ou verrouiller `busy`
@@ -79,7 +79,7 @@ singleton QML ne voit pas l'export `launchermodular` (documenté
 pages, elles, voient l'objet par l'export de la racine. Le projet applique déjà
 ce patron à l'envers pour le cache d'agenda : le singleton expose une propriété
 (`cacheJson`), et c'est la page qui la fait miroiter dans `Settings`
-(`NextcloudCalendar.qml:235-237`).
+(`NextcloudCalendar.qml:237-239`).
 
 Précédent retenu pour la minuterie : `clockUpdater` (`Main.qml:987-997`), un
 `Timer` permanent qui **reprogramme son propre `interval`** à chaque déclen-
@@ -203,7 +203,7 @@ Une ligne explicative, plus un état lisible : « Dernière mise à jour : il y 
 Suppression (choix « a » de l'utilisateur) : le bloc `Auto refresh` + période de
 `qml/pages/rss/Settings.qml` (environ lignes 250-348) est retiré, et avec lui
 `settings.rssAutoRefresh`, `settings.rssRefreshMinutes`, la minuterie maison
-`Rss.qml:241-262` (numerotation du jour de la conception) et `scheduleAutoRefresh()`. Les valeurs déjà écrites dans le
+`Rss.qml:242-263` (numerotation du jour de la conception) et `scheduleAutoRefresh()`. Les valeurs déjà écrites dans le
 fichier de configuration deviennent orphelines, sans lecture : inoffensif, non
 migré.
 

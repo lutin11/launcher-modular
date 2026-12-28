@@ -22,8 +22,9 @@ Item {
     readonly property string headerTitle: i18n.tr("News feeds")
     readonly property var headerActions: [
         { icon: "reload", name: i18n.tr("Reload"),
-          enabled: !_mainFeed.refreshing,
-          activeColor: _mainFeed.refreshing ? "#80AEA79F" : "#E95420",
+          enabled: launchermodular.dataSync.activity(_mainFeed.syncKey) !== "forced",
+          activeColor: launchermodular.dataSync.activity(_mainFeed.syncKey) === "forced"
+                       ? "#80AEA79F" : "#E95420",
           action: function() { launchermodular.dataSync.now(_mainFeed.syncKey) } }
     ]
 

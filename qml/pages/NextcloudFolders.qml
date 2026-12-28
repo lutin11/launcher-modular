@@ -41,7 +41,11 @@ Item {
         { icon: "reload", name: i18n.tr("Reload"),
           // The same condition as every ask, shown rather than printed: no key
           // yet, no press (see TvHeadend.qml).
-          enabled: nextcloudFolders.syncKey.length > 0,
+          enabled: !nextcloudFolders.loading
+                   && nextcloudFolders.syncKey.length > 0,
+          activeColor: (nextcloudFolders.loading
+                        || nextcloudFolders.syncKey.length === 0)
+                       ? "#80AEA79F" : "#E95420",
           action: function() {
               // Not now(syncKey) directly: the button has the same condition as
               // every other ask, which is that this page holds its key.

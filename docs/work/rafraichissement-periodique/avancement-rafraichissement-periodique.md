@@ -20,12 +20,12 @@ Réponses aux questions posées :
 
 ## Constat fait avant conception (lu dans le code)
 
-- `qml/pages/NextcloudCalendar.qml:111-116` : `onVisibleChanged` →
+- `qml/pages/NextcloudCalendar.qml:113-118` : `onVisibleChanged` →
   `NextcloudCalendarModel.refresh(60, 180)`, soit 8 mois d'événements par
   compte, **à chaque arrivée sur la page**.
 - `qml/pages/NextcloudFolders.qml:61-67` : re-PROPFIND du dossier courant à
   chaque arrivée.
-- `qml/pages/Rss.qml:149-170` : rechargement à chaque arrivée, déjà tempéré par
+- `qml/pages/Rss.qml:150-171` : rechargement à chaque arrivée, déjà tempéré par
   `CachedHttpRequest` et un réglage `rssRefreshMinutes` (15 min) + minuteur.
 - `qml/widgets/Event.qml` : lit le modèle d'agenda partagé.
 - Le réseau lui-même est **asynchrone** (`NetworkHelper`, minuterie 30 s) : ce

@@ -21,6 +21,8 @@ Item {
         { icon: "add", name: i18n.tr("New event"),
           action: function() { calendarPage.openNewEvent() } },
         { icon: "reload", name: i18n.tr("Reload"),
+          enabled: !NextcloudCalendarModel.syncing,
+          activeColor: NextcloudCalendarModel.syncing ? "#80AEA79F" : "#E95420",
           action: function() {
               calendarPage.refreshDayModel()
               launchermodular.dataSync.now(calendarPage.syncKey)

@@ -578,9 +578,10 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      one look at the order on the Flux page (desktop or device) is what closes
      the equivalence, not a build.
 
-23. **The clock page's settings cannot scroll to their bottom, and they print
-     292 warnings in thirty-five seconds** (measured on the device 28 December, build
-     identified by md5 as `1f4a6fb`, reported and **not fixed**):
+23. **The clock page's settings could not scroll to their bottom, and printed
+     292 warnings in thirty-five seconds** (measured on the device 28 December,
+     build identified by md5 as `1f4a6fb`; **code fixed 2026-12-28**, device
+     recheck still due; line numbers below are those of the day's report):
      `qml/pages/clock/Settings.qml:61` puts its content in a `Column`, gives that
      Column `anchors.fill: parent` (`:63`) inside a `Flickable`, and anchors the
      children onto their siblings (`:72`, `:100`). Qt refuses both halves, in the
@@ -596,10 +597,13 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      screenshot was taken and no finger was moved on the screen. **What is not
      known**: whether the page renders acceptably today despite the anchors — the
      warning says the Column will not function, it does not say what the user
-     sees instead. → one file, class A, but it needs a look at the screen (the
-     warning tells the layout is wrong, not what the right layout should look
-     like next to the other pages' settings). The same file also runs its preview
-     timer unconditionally (`:87`), which is the case lot 4 exists for.
+     sees instead. **Fixed 2026-12-28**: the `Column` takes the flickable width
+     and stacks its children (no vertical anchors), its preview timer is bound
+     to page visibility, the `LightItalic` condition is repaired, and the
+     settings page was captured in the `lm-demo` toolkit with no
+     `Column will not function` / `Cannot specify ...` line in its log and all
+     controls visible. Device check (small screen, rotation, bottom reachable)
+     remains to be done.
 24. **Six `startTimer` and five `killTimer` cross-thread warnings with no name
      attached** (observed on the device 28 December, reported, deliberately not
      attributed): the journal of the app prints `QObject::startTimer: Timers
@@ -643,7 +647,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
        `isFeeds`, so configured feeds left the page blank during loading and
        failures had nowhere to appear. The page now separates configured
        feeds, article count, loading and `syncError` from the engine's
-       `synced` signal (`qml/pages/Rss.qml:99-110`, `:174-180`, `:408-463`);
+       `synced` signal (`qml/pages/Rss.qml:100-111`, `:174-180`, `:408-463`);
      - header actions declared `enabled: false` (Reload while loading or
        without uid) still took keyboard focus and reacted to Enter/Space
        (`qml/Main.qml:1432-1446`); focus and key handlers now honour
@@ -659,18 +663,19 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      Verified: `node tools/tests/run.mjs` 143/143, `qml-compile-check.sh`
      89 files / 0 error in both images, builds amd64 24.04 and 20.04 exit 0.
      **Not verified**: visual rendering and gestures on desktop/device.
-27. **Remaining loading/state gaps reported by the same audit, not fixed**
-     (verified in code): the Pictures grid is blank while `FolderListModel`
-     loads (`qml/pages/Picture.qml:148-150` only draws its empty state once
-     `Ready`); `Music.qml` and `Videos.qml` still use `FolderSearch` in eager
-     mode, so a page only neighbouring the current one walks its whole tree on
-     creation (`qml/components/FolderSearch.qml:10-14`, `:33`); the Nextcloud
-     calendar shows only a text while synchronising (`statusLabel`,
-     `qml/pages/NextcloudCalendar.qml:742-763`) and reads its account config
-     on every visibility; the clock page timer starts at `running: true` until
-     `onVisibleChanged` (`qml/pages/Clock.qml:65-68`) and the clock settings
-     timer runs unconditionally (`qml/pages/clock/Settings.qml:87-90`, see
-     §2.23). These belong to tasks 3.5, 4.2, 4.5, 4.6 and the UI/UX proposals
+27. **Remaining loading/state gaps reported by the same audit** (verified in
+     code; some fixed 2026-12-28): the Pictures grid now shows an
+     `ActivityIndicator` while `FolderListModel.Loading` (fixed); the clock
+     page timer is bound to `visible` and the clock settings timer/layout are
+     fixed (see §2.23); the Reload actions of Nextcloud files/calendar and
+     `Rss` now follow loading/forced activity. Still open: `Music.qml` and
+     `Videos.qml` use `FolderSearch` in eager mode, so a page only neighbouring
+     the current one walks its whole tree on creation
+     (`qml/components/FolderSearch.qml:10-14`, `:33`); the Nextcloud calendar
+     shows only text while synchronising (`statusLabel`,
+     `qml/pages/NextcloudCalendar.qml:744-765`) and reads its account config
+     on every visibility; its header Reload is now disabled during syncing.
+     These belong to tasks 3.5, 4.2, 4.5, 4.6, 6.10 and the UI/UX proposals
      recorded in `docs/work/refacto-qualite/avancement-refacto-qualite.md`.
 
 28. **A page key built from `pageUid` was subscribed empty after the uid
@@ -876,7 +881,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      carried that string into `qml/Jslibs/Processing/FeedItemsParser.js:6-12`,
      where the domain of an article is taken from it — so each article showed the
      domain « unknown », and a channel without a title was named « unknown ».
-     Reading the declared parameter fixes it (`qml/pages/Rss.qml:550`); the probe
+     Reading the declared parameter fixes it (`qml/pages/Rss.qml:551`); the probe
      also measured that a parameter named `id` is delivered correctly and is not
      confused with a QML object id, in Qt 5.12.8 and 5.15.13.
 
@@ -887,7 +892,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      network as well » (`:242`). The success path is then deliberately silenced
      when a cached copy already answered (`:102`), but the two error paths were
      not, so the failed network retry emitted `requestError` for the same
-     request. `qml/pages/Rss.qml:357` counts one answer per request and refuses
+     request. `qml/pages/Rss.qml:358` counts one answer per request and refuses
      any answer that arrives after its counter reaches 0 (`:458`) — so in a batch
      of several feeds, the failed retry of a feed that had a stale copy could
      close the batch and silently drop the articles of another feed. Both

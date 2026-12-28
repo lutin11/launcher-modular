@@ -93,13 +93,13 @@ choix et peuvent avancer seules.
   `authHeader()` local est supprimé), `Kodi.qml:200`,
   `kodi/Settings.qml:240`, `kodi/TvGrid.qml:70`, `TvHeadend.qml:101`,
   `tvheadend/Settings.qml:104`. Les deux entrées déjà centralisées restent
-  `NextcloudFolders.qml:542-543` (`basicAuthHeader`, pour le téléchargement
+  `NextcloudFolders.qml:546-547` (`basicAuthHeader`, pour le téléchargement
   binaire) et `nextcloudfolders/Settings.qml:169` (`authLine`) ; les citations
-  fausses de l'inventaire (`TvHeadend.qml:94`, `NextcloudFolders.qml:361`) ont
+  fausses de l'inventaire (`TvHeadend.qml:94`, `NextcloudFolders.qml:365`) ont
   été corrigées la veille.
   → vérif : `grep -rn "Qt\.btoa\|Basic " qml/` ne rend plus aucune
   construction inline hors `qml/helpers/HttpAuth.js` (seuls deux commentaires
-  subsistent, `NextcloudFolders.qml:378` et
+  subsistent, `NextcloudFolders.qml:382` et
   `nextcloudfolders/Settings.qml:139`) ; `node tools/tests/run.mjs` :
   99/99, dont les tests `HttpAuth` sur les deux-points, les accents, les
   paires de substitution et l'absence d'identifiants ; builds 24.04 et 20.04 ;
@@ -117,12 +117,12 @@ choix et peuvent avancer seules.
   `davPath`/`davUrl` (sortis de `HttpAuth.js`, qui ne garde que
   l'authentification), `parsePropfind` (`qml/helpers/WebDav.js:130`),
   `isMultistatus` (`:109`) et `stripDavPrefix` (`:101`). Les trois
-  constructions d'URL délèguent : `NextcloudFolders.qml:344`,
+  constructions d'URL délèguent : `NextcloudFolders.qml:348`,
   `NextcloudNotes.qml:185`, `nextcloudfolders/Settings.qml:125` ; les deux
   parseurs maison (`parseWebDavEntries` et la boucle de `listRemote`) sont
-  supprimés au profit de `NextcloudFolders.qml:411` et
+  supprimés au profit de `NextcloudFolders.qml:415` et
   `NextcloudNotes.qml:276`, et les deux tests « 207 lisible » passent par
-  `WebDav.isMultistatus` (`NextcloudFolders.qml:410`,
+  `WebDav.isMultistatus` (`NextcloudFolders.qml:414`,
   `nextcloudfolders/Settings.qml:148`). Le parseur rend les entrées dans
   l'ordre du document, sans l'entrée du dossier demandé, `path` décodé,
   `mtime` à 0 si absent ou illisible ; la page Fichiers trie toujours dossiers
@@ -181,15 +181,16 @@ choix et peuvent avancer seules.
   pour une erreur audio noyée dans `DEBUG_MODE`
   (`music/MusicPlayer.qml:113`) ; un dossier absent traité comme « vide »
   (`Videos`, `docs/KNOWN_ISSUES.md` §5.13).
-  **Fait le 28 décembre** : `Rss.qml:99-110`, `:174-180` et `:408-463`
+  **Fait le 28 décembre** : `Rss.qml:100-111`, `:174-180` et `:408-463`
   séparent désormais chargement, vide et erreur avec Reload (l'ancien
   panneau ne s'affichait jamais dès qu'un flux était configuré) ;
   `Folders.qml:41`, `:420-437`, `Music.qml:139`, `:454-472` et
   `Videos.qml:39`, `:242-259` branchent `rootAvailable` sur
   `MySettings.isDirectory()`, masquent leur état vide pendant
-  `loading`/`indexing` et affichent « Folder not found: … ». Restent :
-  vignettes de `Picture`, erreur d'agenda système, états d'erreur/action
-  des autres pages (voir 6.2).
+  `loading`/`indexing` et affichent « Folder not found: … » ; `Picture.qml`
+  affiche un `ActivityIndicator` pendant `FolderListModel.Loading`. Restent :
+  erreur d'agenda système, états d'erreur/action des autres pages (voir
+  6.2).
 - [ ] 3.6 Généraliser « configuration enregistrée → effet immédiat » aux
   pages qui ne l'ont pas (l'ont déjà : Nextcloud Fichiers, Kodi, TvHeadend,
   guide TV). → vérif : journal montrant l'application sans redémarrage,
@@ -232,7 +233,7 @@ choix et peuvent avancer seules.
   « hors moteur » sans justification) :
   - [x] 3.8.a Plier les 3 usages d'`XMLHttpRequest` brut vers
     `NetworkHelper` (`NextcloudFolders.qml` et `nextcloudfolders/Settings.qml`,
-    3 sites ; un seul reste, `NextcloudFolders.qml:539`) : la troisieme voie n'a ni cache, ni
+    3 sites ; un seul reste, `NextcloudFolders.qml:543`) : la troisieme voie n'a ni cache, ni
     delai borne, ni erreurs normalisees. Coût : S.
     **Fait le 27 decembre, plie a 2 sur 3.** Les deux PROPFIND (liste de
     dossiers, « Save and test ») passent desormais par
@@ -480,7 +481,7 @@ choix et peuvent avancer seules.
     « That address could not be saved » au lieu de laisser l'utilisateur sans
     réponse. Depuis le 28 décembre, `update()` (réparé, tâche 3.8.j) applique
     le même garde d'hôte et rend aussi un booléen lu par la fiche d'édition.
-  - **À la boucle** : `qml/pages/Rss.qml:264-298` juge chaque ligne **avant** de
+  - **À la boucle** : `qml/pages/Rss.qml:265-299` juge chaque ligne **avant** de
     toucher à l'écran, n'envoie que les adresses envoyables, et ne compte dans
     `pendingFeeds` que les requêtes parties — une ligne sautée ne retient donc
     plus le lot jusqu'au watchdog. Les lignes sautées sont comptées à
@@ -513,10 +514,7 @@ choix et peuvent avancer seules.
   modèle de `qml/widgets/Clock.qml:49-50`. **Le code est en place depuis
   `1077833`** : les deux minuteurs portent `running: <page>.visible` avec
   `triggeredOnStart: true` (vérifié dans l'arbre le 28 décembre ; les numéros
-  cités le 27 décembre ne désignaient pas ces minuteurs, citation fausse dans la base, corrigée le 28 décembre). La case reste
-  ouverte pour la seule raison qui manque : la preuve par journal.
-  → vérif : journal prouvant l'arrêt du tic hors page visible, et la ligne
-  « maintenant » toujours juste au retour sur la page.
+  cités le 27 décembre ne désignaient pas ces minuteurs, citation fausse dans la base, corrigée le 28 décembre). **Étendu le 28 décembre** : le minuteur de `Clock.qml` est lié à `clock.visible` (plus de `running: true` avant `onVisibleChanged`) et celui de `qml/pages/clock/Settings.qml` à `clockSettingsPicture.visible`. La case reste ouverte pour la preuve par journal sur l'appareil : arrêt du tic hors page visible et ligne « maintenant » juste au retour.
 - [ ] 4.3 Lightbox de la galerie : `asynchronous: true` et `sourceSize`
   multiplié par `Screen.devicePixelRatio` (`Picture.qml:46-57`, motif déjà
   utilisé `Home.qml:827`, `Weather.qml:182`). → vérif : netteté et attente
@@ -526,20 +524,24 @@ choix et peuvent avancer seules.
   → vérif : la page agenda reste manœuvrable pendant une synchro sur le
   compte réel du mainteneur ; les 28 tests Node restent verts.
 - [ ] 4.5 Borner les rendus synchrones identifiés : vue année du calendrier
-  (504 cellules × scan d'événements, `NextcloudCalendar.qml:1186`), vue mois
+  (504 cellules × scan d'événements, `NextcloudCalendar.qml:1188`), vue mois
   (`:806-816`), relecture de configuration à chaque visibilité
   (`:133-231`), tri des flux avec `JSON.parse`/`stringify` par élément
   (`components/FeedsModel.qml`, **supprimé le 27 décembre**, décision D10).
   → vérif : mesure avant/après sur un même scénario (même compte, même mois).
 - [ ] 4.6 Regler la page de reglages de l'horloge : un `Column` ancre
   (`anchors.fill: parent`) dans un `Flickable`, avec des enfants ancores sur leurs
-  freres (`qml/pages/clock/Settings.qml:61`, `:63`, `:72`, `:100`) — Qt refuse et
-  le repete 292 fois en 35 secondes sur l'appareil ; et son minuteur d'apercoit
-  tourne sans condition de visibilite (`:87`). Voir `docs/KNOWN_ISSUES.md` §2.23.
-  Couts : 1 fichier, classe A. **Prealable ecrit** : l'avertissement dit que la
-  mise en page est fausse, pas ce que l'utilisateur voit ni ce qu'il devrait
-  voir — une validation visuelle (desktop puis appareil) est obligatoire avant de
-  considerer la tache faite.
+  freres — Qt refuse et le repete 292 fois en 35 secondes sur l'appareil ; et son
+  minuteur d'apercoit tourne sans condition de visibilite. Voir
+  `docs/KNOWN_ISSUES.md` §2.23 (relevé du jour).
+  **Code corrigé le 28 décembre** : `Column` large de `flickable.width`, enfants
+  empilés par le `Column` (plus d'ancres verticales), minuteur lié à
+  `clockSettingsPicture.visible`, largeur de `clockFormat` corrigée et condition
+  `LightItalic` réparée. Capturé sur le toolkit `lm-demo` (page Horloge, réglages
+  ouverts) : aucune ligne `Column will not function` / `Cannot specify ...` dans
+  le journal, tous les contrôles visibles à l'écran. **Reste la validation
+  appareil** (petit écran/rotation/lecture du bas) avant de cocher.
+  Couts : 1 fichier, classe A.
 - [ ] 4.6 Alléger les délégués et borner les listes non virtualisées :
   grille d'accueil (`Home.qml:980-1038`), grilles EPG par `Repeater`
   (`TvHeadend.qml:643`, `:679` et `:692` dans le Flickable ouvert à `:616`,
@@ -697,7 +699,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
 
 - [x] 6.1 **Un seul chemin vers les réglages d'une page** — **fait le
   28 décembre**. `Pagemanagement.qml:565` et `PagesSetup.qml:265` appellent
-  `launchermodular.openPageSettings(index)`, `Rss.qml:459` appelle
+  `launchermodular.openPageSettings(index)`, `Rss.qml:460` appelle
   `openCurrentPageSettings()` ; les deux fonctions vérifient désormais
   `pageHasSettings()` (`Main.qml:476-502`, `:532-543`) et injectent
   `pageIndex/pageName/pageUid`. → vérif : relecture des six entrées, aucune
@@ -720,18 +722,18 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   « Open settings »/« Reload ». Ne pas déplacer le bouton Kodi dans le
   composant (il sert aussi quand des instances existent).
 - [x] 6.3 Bouton « Reload » désactivé et grisé pendant un fetch sur TvGuide
-  et TvHeadend, sur le modèle exact de `Rss.qml:24-26`. **Code en place**
+  et TvHeadend, sur le modèle exact de `Rss.qml:23-29`. **Code en place**
   (`TvGuide.qml:39-49`, `TvHeadend.qml:36-47`) et **actions d'en-tête
   désormais inertes au clavier quand elles sont désactivées**
   (`Main.qml:1432-1446`, corrigé le 28 décembre : focus et Entrée/Espace
   étaient encore actifs). Vérifié par lecture et compilation des deux
   cibles ; clic/touche réel et clavier externe restent à confirmer.
 - [ ] 6.4 Harmoniser l'indicateur d'activité sur `ActivityIndicator`
-  (remplacer la `ProgressBar` de `QtQuick.Controls` de `Rss.qml:383-406`)
+  (remplacer la `ProgressBar` de `QtQuick.Controls` de `Rss.qml:384-407`)
   et la couleur d'erreur d'agenda (`#ED3146` → `#E95420`,
-  `NextcloudCalendar.qml:753`). **Code fait le 28 décembre** :
-  `Rss.qml:414` utilise `ActivityIndicator` (plus aucune `ProgressBar` dans
-  `qml/`), `NextcloudCalendar.qml:753` et `:1381` sont en `#E95420` ;
+  `NextcloudCalendar.qml:755`). **Code fait le 28 décembre** :
+  `Rss.qml:415` utilise `ActivityIndicator` (plus aucune `ProgressBar` dans
+  `qml/`), `NextcloudCalendar.qml:755` et `:1381` sont en `#E95420` ;
   compile-check vert sur les deux images. Reste la validation visuelle
   (captures desktop, contraste) et le contrôle des `#ED3146` restants
   (réglages agenda/Notes, hors périmètre initial).
@@ -740,7 +742,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   notes, nextcloudcalendar, nextcloudfolders. → vérif : `docs/SETTINGS_UI.md`
   à jour, aucune régression de saisie, contrôlée page par page.
   Au passage : retirer les `<font color="#ffffff">` des chaînes traduisibles
-  (`pages/clock/Settings.qml:67`, `nextcloudfolders/Settings.qml:209`,
+  (`pages/clock/Settings.qml:68`, `nextcloudfolders/Settings.qml:209`,
   `widgets/favoritecontact/Settings.qml:50`, `lastcall/Settings.qml:50`,
   `lastmessage/Settings.qml:50`, `Autostart.qml:45`, déjà signalés dans
   `KNOWN_ISSUES.md` §4.4) et traiter `clock/Settings.qml` avec la
@@ -756,7 +758,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   `go-previous` à `:860`, `go-next` à `:895`, chacune sous un `MouseArea` ;
   la plage citée le
   27 décembre ouvrait sur le minuteur « maintenant », citation fausse dans la base, corrigée le 28 décembre), les boutons de mode
-  de `NextcloudCalendar.qml:709+`, les lignes des listes (Music, Videos,
+  de `NextcloudCalendar.qml:711+`, les lignes des listes (Music, Videos,
   Folders, Rss).
 - [ ] 6.8 **Décisions à rendre, pas du code** : le titre tronqué qui rend
   deux éléments indiscernables (décision du 26 décembre : laisser en
@@ -772,13 +774,14 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   d'une entrée ne navigue pas. → vérif : clic + glissement desktop, puis
   appareil ; aucun changement de comportement tactile sur appareil.
 - [ ] 6.10 **Reload et indicateurs uniformisés** (même audit) :
-  `NextcloudFolders.qml:40-49` sans `enabled`/`activeColor` grisé pendant
-  `loading`, `NextcloudCalendar.qml:20-28` sans blocage pendant `syncing`,
-  `Rss.qml:24-28` doit lire `dataSync.activity` plutôt que le seul
-  `refreshing` ; ajouter un `ActivityIndicator` discret à
-  `NextcloudCalendar` (texte « Synchronising… » seul aujourd'hui) et
-  éventuellement au bandeau Notes, sans jamais spinner sur un contenu déjà
-  affiché. → vérif : double appui desktop, journal DataSync, deux cibles.
+  **Fait le 28 décembre** : `NextcloudFolders` et `NextcloudCalendar`
+  désactivent/grisent leur Reload pendant `loading`/`syncing`, `Rss` lit
+  `dataSync.activity(...) !== "forced"` (un appui pendant une passe
+  automatique reste possible et met en file une demande forcée). Reste à
+  ajouter un `ActivityIndicator` discret à `NextcloudCalendar` (texte
+  « Synchronising… » seul aujourd'hui) et éventuellement au bandeau Notes,
+  sans spinner sur un contenu déjà affiché ; double appui à revérifier
+  desktop/appareil.
 
 ## 6 bis. Nouvelles pages (propositions instruites, **à décider par le
 ## mainteneur avant tout code**)
@@ -1065,7 +1068,7 @@ lancé par la CI.
     `Item.data` héritée, donc sans clé `url` — la ligne sortait pour **chaque**
     flux, et avec elle le domaine de chaque article, que le parseur dérive de
     cette valeur (`qml/Jslibs/Processing/FeedItemsParser.js:6-12`). Corrigé en
-    lisant le paramètre déclaré (`qml/pages/Rss.qml:550`), consigne écrite dans
+    lisant le paramètre déclaré (`qml/pages/Rss.qml:551`), consigne écrite dans
     `AGENTS.md`, défaut consigné à `docs/KNOWN_ISSUES.md` §2.21. La ligne vide en
     base reste possible et reste à garder : tâche 3.9, réduite à cet énoncé.
   - [x] Passe périodique vue sous clé `tvheadend:` **sans uid** — **expliquée
@@ -1079,15 +1082,15 @@ lancé par la CI.
     hors `DEBUG_MODE` (`qml/helpers/DataSync.qml:142-150`, `:189-194`,
     `:235-244`), et les trois boutons Rechargement sont grisés tant que la page ne
     tient pas sa clé (`qml/pages/TvHeadend.qml:42`, `qml/pages/TvGuide.qml:45`,
-    `qml/pages/NextcloudFolders.qml:44`) — un refus muet aurait perdu la demande
+    `qml/pages/NextcloudFolders.qml:44-48`) — un refus muet aurait perdu la demande
     de l'utilisateur, ce qui est une désynchronisation, pas un détail. Trois
     choses trouvées en route, par la sonde et non à la relecture : `activity("")`
     répondait `forced` (entre deux passes `engine.running` vaut `""`, donc
     `"" === ""`), ce qui aurait fait tourner un spinner éternel sur une page sans
     clé — la règle nouvelle rendait ce chemin atteignable
-    (`qml/pages/NextcloudFolders.qml:711`) ; et le test de `requestListing()`, qui
+    (`qml/pages/NextcloudFolders.qml:715`) ; et le test de `requestListing()`, qui
     comparait la clé à `subscribedKey`, ne voyait plus l'uid absent puisque les
-    deux sont vides (`qml/pages/NextcloudFolders.qml:141-156`). Vérifié par
+    deux sont vides (`qml/pages/NextcloudFolders.qml:145-160`). Vérifié par
     `tools/debug/datasync-key-check.sh` (deux images maintenues, deux cibles,
     monté capable de tomber) ; **non vérifié sur l'appareil** : le bouton grisé et
     l'absence réelle de passe sous une clé plate demandent l'écran.

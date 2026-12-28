@@ -47,11 +47,9 @@ Item {
 
     onVisibleChanged: {
           if (visible) {
-              pageClockTimer.running = true
               updateTime()
               screenSaver.screenSaverEnabled = false
           } else {
-              pageClockTimer.running = false
               screenSaver.screenSaverEnabled = true
           }
     }
@@ -65,7 +63,7 @@ Item {
     Timer {
         id: pageClockTimer
         interval: Math.max(0, launchermodular.settings.clockHHMMSS ? 1000 : 60000)
-        running: true
+        running: clock.visible
         repeat: true
         onTriggered: {
             updateTime()
