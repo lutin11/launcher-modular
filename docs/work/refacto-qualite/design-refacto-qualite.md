@@ -82,14 +82,14 @@ viendront du lot 2 (mesures).
 
 | Constat | Où | Combien |
 |---|---|---|
-| Voies HTTP parallèles | `NetworkHelper` (C++, async, timeout 30 s), `XMLHttpRequest` brut (`NextcloudFolders.qml:409` et `:533`, `nextcloudfolders/Settings.qml:106`), `CachedHttpRequest` (WorkerScript + cache u1db) | 3 |
-| En-tête d'authentification Basic reconstruit — **plus aucune construction inline depuis le 28 décembre** (tâche 3.2) : toutes passent par `qml/helpers/HttpAuth.js` (`authLine` ou `basicAuthHeader`) | `qml/pages/NextcloudFolders.qml:588-589`, `qml/pages/nextcloudfolders/Settings.qml:168`, `qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:188`, `qml/pages/notes/NextcloudNotes.qml:67`, `qml/pages/Kodi.qml:200`, `qml/pages/kodi/Settings.qml:240`, `qml/pages/kodi/TvGrid.qml:70`, `qml/pages/TvHeadend.qml:101`, `qml/pages/tvheadend/Settings.qml:104` | 0 (10 au constat du 27 décembre) |
-| Construction d'URL WebDAV (`davUrl`) | `NextcloudFolders.qml:329`, `NextcloudNotes.qml:181`, `nextcloudfolders/Settings.qml:95` | 3 |
-| Parsing de réponse PROPFIND | `NextcloudFolders.qml:364-397` (regex/split), `NextcloudNotes.qml` (~281) | 2 |
+| Voies HTTP parallèles | `NetworkHelper` (C++, async, timeout 30 s), `XMLHttpRequest` brut (`NextcloudFolders.qml:528` pour le binaire, `qml/helpers/CachedHttpRequest.js:2` dans le worker), `CachedHttpRequest` (WorkerScript + cache u1db) | 3 |
+| En-tête d'authentification Basic reconstruit — **plus aucune construction inline depuis le 28 décembre** (tâche 3.2) : toutes passent par `qml/helpers/HttpAuth.js` (`authLine` ou `basicAuthHeader`) | `qml/pages/NextcloudFolders.qml:531-532`, `qml/pages/nextcloudfolders/Settings.qml:169`, `qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:188`, `qml/pages/notes/NextcloudNotes.qml:68`, `qml/pages/Kodi.qml:200`, `qml/pages/kodi/Settings.qml:240`, `qml/pages/kodi/TvGrid.qml:70`, `qml/pages/TvHeadend.qml:101`, `qml/pages/tvheadend/Settings.qml:104` | 0 (10 au constat du 27 décembre) |
+| Construction d'URL WebDAV (`davUrl`) — **centralisée le 28 décembre** dans `qml/helpers/WebDav.js` (tâche 3.3) | `qml/pages/NextcloudFolders.qml:333`, `qml/pages/notes/NextcloudNotes.qml:185`, `qml/pages/nextcloudfolders/Settings.qml:125` (délèguent toutes à `WebDav.davUrl`) | 0 (3 au constat) |
+| Parsing de réponse PROPFIND — **centralisé le 28 décembre** dans `qml/helpers/WebDav.js:130` (`parsePropfind`), testé sur fixtures représentatives ; capture réelle restant à faire | `qml/pages/NextcloudFolders.qml:400`, `qml/pages/notes/NextcloudNotes.qml:276` | 0 (2 au constat) |
 | Pattern LocalStorage (open + init + modèle miroir) | `rss/RssModel.qml:8`, `todo/TodoModel.qml:6`, `notes/NotesModel.qml:9`, `music/PlaylistManager.qml:18` | 4, toutes synchrones |
-| Instantanés JSON maison dans les réglages | `NextcloudCalendarModel.qml:101-143`, `NextcloudFolders.qml:306-319` | 2 |
+| Instantanés JSON maison dans les réglages | `NextcloudCalendarModel.qml:101-143`, `NextcloudFolders.qml:307-320` | 2 |
 | Triplet « FolderListModel + copie + debounce 200 ms » | `Folders.qml:61/140/241`, `Music.qml:158/165/191`, `Videos.qml:44/51/77` | 3 copies quasi identiques |
-| Composant d'état vide partagé existant (`EmptyStateMessage`) utilisé / état maison | utilisé dans 8 pages ; états maison dans `Rss.qml:393-420` et `NextcloudFolders.qml:801-806` | 8 / 2 |
+| Composant d'état vide partagé existant (`EmptyStateMessage`) utilisé / état maison | utilisé dans 8 pages ; états maison dans `Rss.qml:393-420` et `NextcloudFolders.qml:744-749` | 8 / 2 |
 | Indicateur de chargement | `ActivityIndicator` dans 6 endroits, `ProgressBar` indéterminée dans `Rss.qml:383-406` | 2 styles |
 | Minuteurs | 30 `Timer {}` dans le dépôt, dont permanents : horloge globale (`Main.qml:1043`), pompe du moteur (`DataSync.qml:440`), aperçu des réglages d'horloge (`qml/pages/clock/Settings.qml:87`). Les deux minuteurs « maintenant » des guides TV **ne sont plus permanents** : `running: tvGuide.visible` (`TvGuide.qml:810`) et `running: tvheadend.visible` (`TvHeadend.qml:562`) — la ligne de diagnostic de ce tableau avait été écrite avant cette correction (constaté le 27 décembre) | 30 / 4 (dont 2 ne sont plus permanents) |
 | Souscrits au moteur / chargeurs hors moteur | 7 clés (`NextcloudCalendar`, `Event`, `Rss`, `Weather`, `NextcloudFolders`, `TvGuide`, `TvHeadend`) contre Kodi et sa grille TV, notes Nextcloud, inventaire applicatif, contacts, historique, alarmes, fichiers, modèles locaux | 7 / 8 familles |
@@ -108,10 +108,10 @@ déjà par un `WorkerScript` ; `Lastcall.qml:95` utilise `Qt.callLater`.
 | Rendu du calendrier en année | `NextcloudCalendar.qml:1186` (504 cellules, chacune avec un scan d'événements) | le plus gros rendu synchrone identifié |
 | Rendu du mois | `NextcloudCalendar.qml:806-816` (42 cellules × scan complet) | idem, moindre |
 | Relecture de la configuration à chaque visibilité | `NextcloudCalendar.qml:133-231` (boucle sur le modèle de pages, `JSON.parse`, révélation des secrets) | synchrone à chaque arrivée sur la page |
-| Parsing WebDAV / m3u sur le GUI | `NextcloudFolders.qml:364-397`, `TvGuide.qml:298-315` | proportionnel à la taille de la réponse |
+| Parsing WebDAV / m3u sur le GUI | `qml/helpers/WebDav.js:130`, `TvGuide.qml:298-315` | proportionnel à la taille de la réponse |
 | Tri des flux avec `JSON.parse`/`stringify` par élément | **supprimé le 27 décembre** (5bis.10, décision D10) : `qml/components/FeedsModel.qml` ne déclare plus qu'un `ListModel` en `dynamicRoles` | quadratique à gros volume — n'existe plus |
 | Ouverture de bases locales | `rss/RssModel.qml`, `todo/TodoModel.qml`, `notes/NotesModel.qml`, `music/PlaylistManager.qml` | SQL synchrone à l'ouverture |
-| Appels de sélection dans des bindings | `NextcloudFolders.qml:779/806/815` (au lieu de `:731/752/761`, qui désignaient des ancres : citation fausse dans la base, corrigée le 28 décembre) | coût répété à chaque rendu de ligne |
+| Appels de sélection dans des bindings | `NextcloudFolders.qml:722/749/758` (au lieu de `:731/752/761`, qui désignaient des ancres : citation fausse dans la base, corrigée le 28 décembre) | coût répété à chaque rendu de ligne |
 | Listes non virtualisées | `Home.qml:980-1038` (grille de hauteur `contentHeight`, sans `cacheBuffer`), grilles EPG par `Repeater` (`TvHeadend.qml:607-673`, `kodi/TvGrid.qml`) | tous les délégués instanciés d'un coup |
 
 ## 5. Navigation telle qu'elle est (revue UI/UX, recoupée)
@@ -320,7 +320,7 @@ la documentation.
 | 4 | `SecureStore` (plugin C++) | chiffrement **AES‑256‑GCM** des secrets avant qu'ils atteignent la voie 1 ; clé dans un fichier `0600` du répertoire de configuration | même fichier (valeur chiffrée) + fichier de clé | `plugins/SecureStore/securestore.h`, `Main.qml:140-252` |
 | 5 | LocalStorage (SQLite) | **4 bases** : flux et articles RSS, tâches, notes, playlists | `Databases/` sous la donnée de l'app | `rss/RssModel.qml:8`, `todo/TodoModel.qml:6`, `notes/NotesModel.qml:9`, `music/PlaylistManager.qml:18` |
 | 6 | U1db | cache HTTP (`cached-requests-db`), instance unique | racine de la donnée de l'app | `CachedHttpRequest.qml:88-90` |
-| 7 | Fichiers | caches musique et images, octets téléchargés | `~/.cache/launchermodular.lut11/` | `MusicPlayer.qml:42`, `NextcloudFolders.qml:73` |
+| 7 | Fichiers | caches musique et images, octets téléchargés | `~/.cache/launchermodular.lut11/` | `MusicPlayer.qml:42`, `NextcloudFolders.qml:74` |
 | 8 | Dans le **code** | notes de version (`qml/ChangeLogs.qml`, texte via `i18n.tr`, `.po` gérés par Weblate), catalogue des pages et de leurs capacités, valeurs par défaut | paquet | `qml/ChangeLogs.qml`, `qml/helpers/PageRequirements.js` |
 **Tailles mesurées sur l'appareil (28 décembre, profil réel du mainteneur).**
 Ce que « trop gros » voulait dire, chiffré :
@@ -411,7 +411,7 @@ existants.
 credentials are stored in clear text ») : les secrets passent par
 `SecureStore` (AES‑256‑GCM, clé dans un fichier `0600` séparé, `keyReady()`
 **refuse** de stocker en clair si la clé est indisponible — `kodi/Settings.qml:80`,
-`nextcloudfolders/Settings.qml:62`, `tvheadend/Settings.qml:60`,
+`nextcloudfolders/Settings.qml:63`, `tvheadend/Settings.qml:60`,
 `weather/Settings.qml:95`). Limite, documentée dans le plugin : ce n'est pas un
 trousseau du système, un attaquant local qui lit les deux fichiers déchiffre.
 Deux faiblesses structurelles : le secret **chiffré vit dans le même fichier
@@ -602,14 +602,14 @@ elles, déplacer les six propriétés de la classe C reste une hypothèse de gai
 | `selectedCalendarIds` (`:948`) | var | widgets/event/Settings.qml:37 (1) | la sélection d'un agenda | A | liste d'identifiants d'agendas | configuration |
 | `selectedCalendarPageIds` (`:949`) | var | pages/calendar/Settings.qml:58 (1) | la sélection d'un agenda | A | liste d'identifiants d'agendas | configuration |
 | `fullScreen` (`:951`) | bool | pages/Clock.qml:111; pages/Picture.qml:67 +2 (4) | double-tap sur les pages plein écran, plus l'état au démarrage | B | scalaire | configuration |
-| `nextcloudUser` (`:953`) | string | pages/nextcloudcalendar/Settings.qml:224; pages/nextcloudfolders/Settings.qml:83 (2) | l'enregistrement des réglages de la page | A | scalaire | configuration |
+| `nextcloudUser` (`:953`) | string | pages/nextcloudcalendar/Settings.qml:224; pages/nextcloudfolders/Settings.qml:84 (2) | l'enregistrement des réglages de la page | A | scalaire | configuration |
 | `nextcloudPassword` (`:954`) | string | Main.qml:226 (1) | `setNextcloudPassword` (chiffre avant d'écrire) | C | scalaire | configuration (secret chiffré) |
-| `nextcloudUrl` (`:955`) | string | pages/nextcloudcalendar/Settings.qml:223; pages/nextcloudfolders/Settings.qml:82 (2) | l'enregistrement des réglages de la page | A | scalaire | configuration |
-| `nextcloudBasePath` (`:956`) | string | pages/nextcloudfolders/Settings.qml:85 (1) | l'enregistrement des réglages de la page | A | scalaire | configuration |
+| `nextcloudUrl` (`:955`) | string | pages/nextcloudcalendar/Settings.qml:223; pages/nextcloudfolders/Settings.qml:83 (2) | l'enregistrement des réglages de la page | A | scalaire | configuration |
+| `nextcloudBasePath` (`:956`) | string | pages/nextcloudfolders/Settings.qml:86 (1) | l'enregistrement des réglages de la page | A | scalaire | configuration |
 | `nextcloudCalendarHref` (`:959`) | string | — | jamais | — | scalaire figé à `''` : le repli qu'on en fait est inerte | configuration |
 | `nextcloudAccountsJson` (`:962`) | string | Main.qml:290 (1) | `setNextcloudAccountsJson` (chiffre avant d'écrire) | C | liste JSON, une entrée par compte (valeur chiffrée) | configuration (secret chiffré) |
 | `nextcloudCalendarCacheJson` (`:965`) | string | pages/NextcloudCalendar.qml:256 (1) | à chaque réponse du serveur d'agenda | C | liste JSON de **tous** les événements lus, descriptions comprises ; **aucune borne** | **donnée** (cache) |
-| `nextcloudFoldersCacheJson` (`:971`) | string | pages/NextcloudFolders.qml:310; pages/NextcloudFolders.qml:315 (2) | à chaque `persistCache`, après une réponse du serveur | C | liste JSON plafonnée à 400 entrées | **donnée** (cache) |
+| `nextcloudFoldersCacheJson` (`:971`) | string | pages/NextcloudFolders.qml:311; pages/NextcloudFolders.qml:316 (2) | à chaque `persistCache`, après une réponse du serveur | C | liste JSON plafonnée à 400 entrées | **donnée** (cache) |
 | `rssFeedChanged` (`:974`) | bool | pages/Rss.qml:149; pages/rss/Settings.qml:135 +1 (3) | ajout ou suppression d'un flux (trois écritures pour une opération) | C | scalaire | configuration |
 | `pageConfigsJson` (`:977`) | string | Main.qml:270; Main.qml:311 (2) | à chaque enregistrement des réglages d'une page (sept fichiers appellent `setPageConfig`) | C | objet JSON, une entrée par uid de page ; **jamais purgée** à la suppression d'une page | **donnée** (réglages par page) |
 | `nextcloudCalendarName` (`:978`) | string | — | jamais | — | scalaire | **morte** : ni lue ni écrite |
@@ -740,11 +740,11 @@ constatation, pas une décision). Deux axes sont distincts et doivent l'être :
 | Mécanisme (occurrences) | Uniformisable ? | Cible | Coût | Si ce n'est pas possible : la raison, et ce qui la lèverait |
 |---|---|---|---|---|
 | En-tête d'authentification Basic (10 constructions initiales ; centralisées le 28 décembre dans `qml/helpers/HttpAuth.js`, tâche 3.2) | **oui, fait** | un utilitaire | S | — |
-| URL WebDAV (3), parsing PROPFIND (2) | **oui** | un module WebDAV partagé | M | — |
+| URL WebDAV (3), parsing PROPFIND (2) — **fait le 28 décembre** (tâche 3.3) : `qml/helpers/WebDav.js`, testé par `tools/tests/webdav.test.mjs` ; capture réelle d'un PROPFIND restant à faire | **oui, fait** | un module WebDAV partagé | M | — |
 | Pattern LocalStorage (4 : RSS, tâches, notes, playlists) | **en partie, et pas maintenant** | deux corrections ponctuelles faites (voir §10.2) ; helper commun **sur sursis motivé** | M | comparées une à une (27 décembre), les quatre implémentations divergent sur sept points : nature de l'objet (trois `pragma Singleton`, un composant instancié par `Music.qml:45`), ouverture (immédiate en initialiseur de propriété, vs différée avec gardes `if (!db)`), cardinalité du schéma (une table, vs **deux avec clé étrangère et clé TEXT** dans `PlaylistManager`), granularité des transactions (une instruction, vs **lots multi-`executeSql`**), stratégie d'erreur (`try/catch` à l'init seulement, vs par opération, vs aucun), resynchronisation du modèle (`insert`/`remove` chirurgical, vs `buildModel()` complet), et déclencheur de la lecture (`Component.onCompleted` du singleton, de la page, ou du composant). Un helper qui n'aurait ni les lots ni les gardes aurait uniformisé trois fichiers sur quatre **en en annonçant quatre**. L'API `LocalStorage` reste de plus synchrone sur le thread GUI : l'uniformisation ne porterait jamais que sur la façon de coder. **Ce qui lèverait le sursis** : (a) la tâche 5bis.4 (numéro de schéma et migration au démarrage), qui impose déjà un point d'entrée d'ouverture ; (b) un cinquième magasin local ; (c) la correction de l'atomicité de `PlaylistManager` (`docs/KNOWN_ISSUES.md` §2.18, défaut mesuré) — le helper porterait alors la discipline d'erreur, pas le SQL |
 | Triplet recherche fichiers (3) | **oui** | helper partagé | M | — |
 | État vide / indicateur d'activité / couleur d'erreur | **oui** | `EmptyStateMessage` + `ActivityIndicator` + jeton d'erreur unique | S-M | — |
-| `XMLHttpRequest` brut (3 : `NextcloudFolders.qml:409` et `:533`, `nextcloudfolders/Settings.qml:106`) | **oui** | `NetworkHelper` | S | la troisième voie n'a aucune raison d'être : pas de cache, pas de délai borné, pas d'erreurs normalisées. Le verbe `PROPFIND` passe par `NetworkHelper` (verbe personnalisé) sans difficulté |
+| `XMLHttpRequest` brut (1 site de page restant : `NextcloudFolders.qml:528`, téléchargement binaire ; les deux autres du constat sont passés par `NetworkHelper`) | **oui** | `NetworkHelper` | S | la troisième voie n'a aucune raison d'être : pas de cache, pas de délai borné, pas d'erreurs normalisées. Le verbe `PROPFIND` passe par `NetworkHelper` (verbe personnalisé) sans difficulté |
 | `CachedHttpRequest` hors du moteur (cache des flux) | **oui, déjà à moitié** | une seule instance (`launchermodular.feedCache`), fenêtre alignée sur la période, **décision de servir prise avant le corps** (`CachePolicy.serveDecision`) | fait | l'accès `u1db` reste synchrone sur le thread GUI et **ne peut pas en sortir** : vérifié le 27 décembre dans les deux images (`tools/debug/worker-capabilities-check.sh`), `Qt.createComponent` est absent d'un `WorkerScript`, donc aucun module QML n'y est atteignable. Le transport n'était pas en cause — il est **déjà** dans un `WorkerScript` (`qml/helpers/CachedHttpRequest.js`) et une requête y va jusqu'au bout sur les deux cibles. Ce qui reste sur le fil graphique est la **lecture du store suivie de son parse**, et c'est une limite d'architecture, pas un choix : le plafond de 4 Mio est la seule protection de ce chemin |
 | XMLTV (`XmltvHelper`, C++) | **en partie** | conserver le filtrage hors GUI (`xmltvhelper.cpp:296`), **aligner le cache et la politique d'échéance** sur ceux du moteur | M | ce qui n'est pas uniformisable : `XmltvHelper` possède son propre cache fichier et ses propres octets en mémoire (guides de plusieurs centaines de Mo). Le faire passer par le cache HTTP u1db signifierait **stocker deux fois** un corps géant. Le bon compromis : une politique d'échéance commune, deux supports de stockage.
 **Et ce qui n'est pas aligné, avec sa raison (D9, 27 décembre)** : l'âge maximum
@@ -1059,7 +1059,7 @@ toujours X » doit d'abord vérifier que le destinataire lit X.
 
 | Affirmation | État réel | Correction |
 |---|---|---|
-| `docs/ARCHITECTURE.md:510` : « les aperçus Kodi/TvHeadend en flux continu (3 s) » | **n'existe plus** : `Kodi.qml:116` dit « no probe on display », la connexion ne se fait qu'au tap (`openInstance()` → `refreshStatus()`) ; aucun minuteur de 3 s dans `Kodi.qml` ni `TvHeadend.qml` | corrigé dans `ARCHITECTURE.md` |
+| `docs/ARCHITECTURE.md:512` : « les aperçus Kodi/TvHeadend en flux continu (3 s) » | **n'existe plus** : `Kodi.qml:116` dit « no probe on display », la connexion ne se fait qu'au tap (`openInstance()` → `refreshStatus()`) ; aucun minuteur de 3 s dans `Kodi.qml` ni `TvHeadend.qml` | corrigé dans `ARCHITECTURE.md` |
 | `docs/KNOWN_ISSUES.md` item 15 : horloge pixelisée « sans mipmaps » | **déjà corrigé** : `qml/widgets/Clock.qml:49-50` pose `smooth: true` et `mipmap: true` | marqué corrigé |
 | `docs/QT6.md:42-44` : l'ombrage `QtQuick.Controls` touche `Main.qml` | **29 fichiers** mixtes non aliasés | corrigé |
 | `docs/QT6.md:36` : `QtGraphicalEffects` dans « 25 QML files » | **27** fichiers | corrigé |
@@ -1238,7 +1238,7 @@ un uid vide et fabriquaient alors `"tvheadend:"`, `"tvguide:"`,
 `"nextcloud-folders:"` — une clé plate partagée — pendant que le commentaire du
 bloc `subscribers` affirmait que ces clés « portent l'uid de la page ». Trois
 pages se gardaient d'enregistrer sans uid
-(`qml/pages/NextcloudFolders.qml:156`, `qml/pages/TvGuide.qml:703`,
+(`qml/pages/NextcloudFolders.qml:157`, `qml/pages/TvGuide.qml:703`,
 `qml/pages/TvHeadend.qml:485`), mais la clé plate restait constructible : le
 bouton Rechargement lisait `syncKey` sans condition et `now()` perdait alors la
 demande avec un simple log `DEBUG_MODE`.
@@ -1256,10 +1256,10 @@ demande de l'utilisateur.
 dans les pages : un Rechargement pressé sans clé ne doit pas *perdre* la demande.
 Les actions d'en-tête des trois pages sont donc `enabled` seulement si la page
 tient sa clé (`qml/pages/TvHeadend.qml:42`, `qml/pages/TvGuide.qml:45`,
-`qml/pages/NextcloudFolders.qml:43`) — une action grisée se voit, une pression
+`qml/pages/NextcloudFolders.qml:44`) — une action grisée se voit, une pression
 inopérante se lit « bouton mort » (leçon du 27 décembre sur la page d'actualités).
 Celle des dossiers passait déjà par `requestListing()`, dont le test est devenu
-`syncKey.length === 0` (`qml/pages/NextcloudFolders.qml:135-144`) : comparer la
+`syncKey.length === 0` (`qml/pages/NextcloudFolders.qml:136-145`) : comparer la
 clé à `subscribedKey` ne voyait plus rien, les deux étant vides sans uid.
 
 **Le défaut que la sonde a trouvé avant l'appareil.** `activity("")` répondait
@@ -1267,7 +1267,7 @@ clé à `subscribedKey` ne voyait plus rien, les deux étant vides sans uid.
 de n'importe quelle page sans clé une page en cours de resynchronisation forcée.
 Avant cette correction, aucune page ne manipulait de clé vide — le chemin était
 mort ; après, il devient le chemin normal d'une page dont l'uid n'est pas arrivé,
-et `qml/pages/NextcloudFolders.qml:757` lit `activity(syncKey)` sans condition. Au
+et `qml/pages/NextcloudFolders.qml:700` lit `activity(syncKey)` sans condition. Au
 bout : une barre de chargement éternelle sur une page non configurée. `activity()`
 rend donc `none` pour une clé vide (`qml/helpers/DataSync.qml:311-320`). Consigné
 ici parce que c'est une régression qu'aucune relecture n'aurait vue et qu'une

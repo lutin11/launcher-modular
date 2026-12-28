@@ -270,7 +270,7 @@ desktop prouve le comportement) :
      expected / Statement expected ») : fait ;
    - paramètres inutilisés (`body` tvheadend/Settings 89, `fileName`
      MusicPlayer 261) : préfixer `_` ou retirer ;
-   - `nextcloudfolders/Settings.qml:167` : balise HTML **obsolète** dans une
+   - `nextcloudfolders/Settings.qml:209` : balise HTML **obsolète** dans une
      chaîne — viole aussi la règle AGENTS « pas de HTML dans les chaînes
      traduites » → correction réelle ;
    - `fileIsDir ? true : false` → `!!fileIsDir` ; variable locale redondante

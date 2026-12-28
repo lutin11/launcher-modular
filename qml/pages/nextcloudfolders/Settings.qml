@@ -11,6 +11,7 @@ import NetworkHelper 1.0
 import "../../components"
 import "../../helpers/UrlGuard.js" as UrlGuard
 import "../../helpers/HttpAuth.js" as HttpAuth
+import "../../helpers/WebDav.js" as WebDav
 
 // Settings of one "Nextcloud folders" page.
 //
@@ -121,7 +122,7 @@ Page {
     }
 
     function davUrl() {
-        return HttpAuth.davUrl(serverUrlField.text, usernameField.text, "/")
+        return WebDav.davUrl(serverUrlField.text, usernameField.text, "/")
     }
 
     function testConnexion() {
@@ -144,7 +145,7 @@ Page {
         pageSettingsNextcloudFolders.callbacks[tag] = function(status, text) {
             pageSettingsNextcloudFolders.loading = false
 
-            if (status === 207 && text && text.indexOf("response") !== -1) {
+            if (status === 207 && WebDav.isMultistatus(text)) {
                 pageSettingsNextcloudFolders.testSucced = i18n.tr("Success !")
             } else if (status === 207) {
                 // 207 with no body, or one that is not a WebDAV multistatus:

@@ -369,7 +369,9 @@ pages/
   des pages Nextcloud qui demandent un compte. Les pages déjà présentes et
   celles dont un module manque ne sont pas proposées.
   `qml/helpers/` : `CachedHttpRequest` (worker + cache U1db),
-  `PageRequirements.js` (table page embarquée → modules extérieurs requis).
+  `PageRequirements.js` (table page embarquée → modules extérieurs requis),
+  `WebDav.js` (URL WebDAV et lecture d'une réponse PROPFIND, testé par
+  `tools/tests/webdav.test.mjs`).
 - Bibliothèques JavaScript pures (`.pragma library`, aucune dépendance QML),
   notamment `pages/nextcloudcalendar/CalDav.js` (corps de requêtes, lecture et
   écriture de l'iCalendar, dont les événements journée entière à fin

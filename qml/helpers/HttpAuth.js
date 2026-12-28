@@ -1,7 +1,7 @@
 .pragma library
 
-// Central builders for the HTTP Basic authentication header and for the
-// WebDAV address of a Nextcloud account.
+// Central builders for the HTTP Basic authentication header. The WebDAV
+// address of a Nextcloud account and the PROPFIND parser live in WebDav.js.
 //
 // The Basic header used to be spelled out in about ten places of the
 // launcher, most of them "Basic " + Qt.btoa(user + ":" + password). Since
@@ -91,35 +91,4 @@ function basicAuthHeader(user, password) {
 // what basicAuthHeader() returns.
 function authLine(user, password) {
     return "Authorization: " + basicAuthHeader(user, password)
-}
-
-// One path segment, percent-encoded once. A segment that is already a
-// valid percent-encoded form (an href taken from a WebDAV answer, "caf%C3%A9")
-// is left as it is, so it is not encoded twice into "caf%25C3%25A9"; a
-// stray "%" that no decoder could read ("100%") is encoded normally.
-function encodeSegment(segment) {
-    try {
-        if (encodeURIComponent(decodeURIComponent(segment)) === segment)
-            return segment
-    } catch (error) {
-        // Not percent-encoded (or a broken escape): encode the raw text.
-    }
-    return encodeURIComponent(segment)
-}
-
-// The WebDAV path of a file inside an account, as Nextcloud exposes it:
-// /remote.php/dav/files/<user>/<path>. Common to the full URL (davUrl) and
-// to the "self" path the listing compares the hrefs against.
-function davPath(user, path) {
-    var clean = String(path === undefined || path === null ? "/" : path)
-            .split("/").map(encodeSegment).join("/")
-    if (clean.charAt(0) !== "/")
-        clean = "/" + clean
-    return "/remote.php/dav/files/" + encodeURIComponent(user) + clean
-}
-
-// Full WebDAV URL: server base (with or without trailing slashes) + davPath.
-function davUrl(serverBase, user, path) {
-    return String(serverBase === undefined || serverBase === null ? "" : serverBase)
-            .replace(/\/+$/, "") + davPath(user, path)
 }

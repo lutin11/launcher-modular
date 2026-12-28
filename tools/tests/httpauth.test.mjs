@@ -1,5 +1,6 @@
-// The Basic header and the WebDAV URL builder of qml/helpers/HttpAuth.js,
-// used by every Nextcloud request the QML sends through NetworkHelper.
+// The Basic header builder of qml/helpers/HttpAuth.js, used by every
+// Nextcloud request the QML sends through NetworkHelper. The WebDAV address
+// and the PROPFIND parser live in WebDav.js and are tested in webdav.test.mjs.
 //
 // The ground truth for the header is Buffer.from(text, "utf8"): the same
 // UTF-8 encoding RFC 7617 requires and the C++ plugin expects — Qt.btoa
@@ -13,7 +14,7 @@ import assert from "node:assert/strict"
 import { loadLibrary } from "./harnais.mjs"
 
 const HttpAuth = loadLibrary("qml/helpers/HttpAuth.js",
-                             ["basicAuthHeader", "authLine", "davPath", "davUrl"])
+                             ["basicAuthHeader", "authLine"])
 
 // Reverse of basicAuthHeader, as the plugin or a server would read it.
 function decodeHeader(header) {
@@ -78,48 +79,6 @@ export default {
             assert.equal(typeof header, "string")
             assert.match(header, /^Basic [A-Za-z0-9+/=]+$/)
         }
-    },
-
-    "the dav path of the account root": () => {
-        assert.equal(HttpAuth.davPath("bob", "/"), "/remote.php/dav/files/bob/")
-        // Absent path is the root, not the literal "undefined".
-        assert.equal(HttpAuth.davPath("bob", undefined), "/remote.php/dav/files/bob/")
-    },
-
-    "the dav url of the server root, base with or without trailing slashes": () => {
-        const expected = "https://cloud.example.com/remote.php/dav/files/bob/"
-        assert.equal(HttpAuth.davUrl("https://cloud.example.com", "bob", "/"), expected)
-        assert.equal(HttpAuth.davUrl("https://cloud.example.com/", "bob", "/"), expected)
-        assert.equal(HttpAuth.davUrl("https://cloud.example.com///", "bob", "/"), expected)
-    },
-
-    "a path without a leading slash is anchored at the account root": () => {
-        assert.equal(HttpAuth.davUrl("https://x", "bob", "Docs/a.txt"),
-                     "https://x/remote.php/dav/files/bob/Docs/a.txt")
-    },
-
-    "spaces and accents are percent-encoded as UTF-8": () => {
-        assert.equal(HttpAuth.davUrl("https://x", "bob", "/Mon Dossier/rapport final.pdf"),
-                     "https://x/remote.php/dav/files/bob/Mon%20Dossier/rapport%20final.pdf")
-        assert.equal(HttpAuth.davUrl("https://x", "bob", "/café/été.txt"),
-                     "https://x/remote.php/dav/files/bob/caf%C3%A9/%C3%A9t%C3%A9.txt")
-    },
-
-    "an already encoded path is not encoded twice": () => {
-        // hrefs read back from a WebDAV answer arrive encoded ("%20",
-        // "%C3%A9"); re-encoding them would ask for a file named "%20".
-        assert.equal(HttpAuth.davUrl("https://x", "bob", "/caf%C3%A9/a%20b"),
-                     "https://x/remote.php/dav/files/bob/caf%C3%A9/a%20b")
-        // A "%" no decoder can read is raw text and gets encoded normally.
-        assert.equal(HttpAuth.davUrl("https://x", "bob", "/100%"),
-                     "https://x/remote.php/dav/files/bob/100%25")
-    },
-
-    "a user with reserved characters is encoded in the path": () => {
-        // Same encoding as before this helper existed: the user goes into
-        // the path through encodeURIComponent.
-        assert.equal(HttpAuth.davUrl("https://x", "j.j@dom", "/"),
-                     "https://x/remote.php/dav/files/j.j%40dom/")
     },
 
     "the header line is named, as NetworkHelper splits it": () => {

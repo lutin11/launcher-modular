@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:">
+ <d:response>
+  <d:href>/remote.php/dav/files/bob/premier.txt</d:href>
+  <d:propstat>
+   <d:prop><d:resourcetype/><d:getlastmodified>Mon, 28 Dec 2026 08:00:00 GMT</d:getlastmodified></d:prop>
+   <d:status>HTTP/1.1 200 OK</d:status>
+  </d:propstat>
+ </d:response>
+ <d:response>
+  <d:href>/remote.php/dav/files/bob/deuxi%C3%A8me.txt</d:href>
+  <d:propstat>
+   <d:prop><d:resourcetype/><d:getlastmodified>Mon, 28 Dec 2026 08:01:00 GMT</d:getlastmodified></d:prop>
+   <d:status>HTTP/1.1 200 OK</d:status>
+  </d:propstat>
+ </d:response>
+ <d:response>
+  <d:href>/remote.php/dav/files/bob/tronqu%C3%A9.txt</d:href>
+  <d:propstat><d:prop><d:resourcetype/></d:prop>

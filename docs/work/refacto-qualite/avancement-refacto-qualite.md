@@ -1429,7 +1429,7 @@ de l'utilisateur ne soit mangée par ce refus**. D'où deux choses que je n'aura
 pas faites sans cette phrase : les refus sont en `console.warn` hors `DEBUG_MODE`
 (un refus muet est une demande perdue), et surtout les trois actions Rechargement
 sont `enabled` seulement si la page tient sa clé (`qml/pages/TvHeadend.qml:42`,
-`qml/pages/TvGuide.qml:45`, `qml/pages/NextcloudFolders.qml:43`). Un bouton grisé
+`qml/pages/TvGuide.qml:45`, `qml/pages/NextcloudFolders.qml:44`). Un bouton grisé
 se voit ; une pression qui ne fait rien se lit « bouton mort », et c'est
 exactement la plainte du 27 décembre sur la page d'actualités. Le moteur n'est
 plus qu'un filet sous cette décision des pages.
@@ -1440,7 +1440,7 @@ passes, `engine.running` vaut `""`, donc comparer une clé vide à l'état du mo
 donne `"" === ""` → vrai → « resynchronisation forcée en cours ». Avant mon
 changement, aucune page ne manipulait de clé vide (les fabricants en fabriquaient
 une plate), donc le chemin était mort. Après, il devient le chemin normal d'une
-page dont l'uid n'est pas encore arrivé — et `qml/pages/NextcloudFolders.qml:757`
+page dont l'uid n'est pas encore arrivé — et `qml/pages/NextcloudFolders.qml:700`
 lit `activity(syncKey)` sans condition. Le bout du chemin : une barre de
 chargement éternelle sur une page non configurée. La sonde l'a rendu à sa première
 exécution (`activite-vide:forced`), avant tout build sur appareil ; la garde est
@@ -1463,7 +1463,7 @@ preuve doit d'abord prouver qu'il fonctionne (l'autre fois : la version muette d
 `requestListing()` comparait `subscribedKey !== syncKey` pour détecter « pas encore
 d'uid ». Avec des fabricants qui rendent `""`, les deux sont vides : la comparaison
 ne voyait plus rien et la demande tombait jusqu'au moteur. Test réécrit sur la clé
-elle-même (`qml/pages/NextcloudFolders.qml:135-144`).
+elle-même (`qml/pages/NextcloudFolders.qml:136-145`).
 
 **Ce qui sert de preuve.** `tools/debug/datasync-key-check.sh` charge le
 `DataSync.qml` que le build livre (copié à côté de la sonde, instancié sous le nom
@@ -1536,8 +1536,8 @@ désignée.
 - tâches 3.2 : l'inventaire annonçait **10 constructions** de l'en-tête Basic. Trois
   étaient déjà centralisées depuis `b2ac2f7` (`qml/helpers/HttpAuth.js` : le
   téléchargement binaire appelle `HttpAuth.basicAuthHeader` à
-  `qml/pages/NextcloudFolders.qml:588-589`, les réglages `HttpAuth.authLine` à
-  `qml/pages/nextcloudfolders/Settings.qml:168` — la ligne citée ne contenait plus
+  `qml/pages/NextcloudFolders.qml:531-532`, les réglages `HttpAuth.authLine` à
+  `qml/pages/nextcloudfolders/Settings.qml:169` — la ligne citée ne contenait plus
   d'en-tête), et deux numéros ne désignaient ni un en-tête ni même du code : la
   ligne 94 de `qml/pages/TvHeadend.qml` était une accolade, la ligne 412 de
   `qml/pages/NextcloudFolders.qml` un commentaire.
@@ -1592,16 +1592,16 @@ d'exemptions), donc les builds et les sondes acquis au passage précédent le re
 Les sept constructions inline qui restaient le 28 décembre appellent désormais
 `HttpAuth.authLine(user, password)` de `qml/helpers/HttpAuth.js` :
 `qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:188`,
-`qml/pages/notes/NextcloudNotes.qml:67` (son `authHeader()` local est supprimé),
+`qml/pages/notes/NextcloudNotes.qml:68` (son `authHeader()` local est supprimé),
 `qml/pages/Kodi.qml:200`, `qml/pages/kodi/Settings.qml:240`,
 `qml/pages/kodi/TvGrid.qml:70`, `qml/pages/TvHeadend.qml:101` et
 `qml/pages/tvheadend/Settings.qml:104`, chacun avec l'import relatif ajouté.
 Les deux appels déjà centralisés depuis `b2ac2f7` restent
-`NextcloudFolders.qml:588-589` (`basicAuthHeader`, pour l'`XMLHttpRequest` de
-téléchargement binaire) et `nextcloudfolders/Settings.qml:168` (`authLine`).
+`NextcloudFolders.qml:531-532` (`basicAuthHeader`, pour l'`XMLHttpRequest` de
+téléchargement binaire) et `nextcloudfolders/Settings.qml:169` (`authLine`).
 `grep -rn "Qt\.btoa\|Basic " qml/` ne rend plus rien hors
 `qml/helpers/HttpAuth.js`, sinon deux commentaires
-(`NextcloudFolders.qml:429`, `nextcloudfolders/Settings.qml:138`).
+(`NextcloudFolders.qml:367`, `nextcloudfolders/Settings.qml:139`).
 
 Ce que le passage change sur le fil : `Qt.btoa` disparaît des pages, au profit
 de l'encodage UTF-8 explicite de `HttpAuth.js` (RFC 7617). Pour des identifiants
@@ -1634,3 +1634,78 @@ identifiants ASCII ; le cas non ASCII (corrigé) demande un serveur Nextcloud
 réel pour être constaté de bout en bout, et la sonde jetable n'a pas été
 ajoutée aux dispositifs versionnés — c'est une vérification de structure
 ponctuelle, pas un garde-fou permanent.
+
+### WebDAV : une seule URL, un seul parseur PROPFIND (tâche 3.3, code fait, capture réelle en attente)
+
+`qml/helpers/WebDav.js` rassemble désormais l'adresse WebDAV et la lecture
+d'une réponse `PROPFIND`. `davPath` et `davUrl` sortent de `HttpAuth.js` (qui
+ne garde que l'authentification Basic) ; les trois pages qui construisaient
+l'URL délèguent par un mince appel (`NextcloudFolders.qml:333`,
+`NextcloudNotes.qml:185`, `nextcloudfolders/Settings.qml:125`). Les deux
+parseurs maison, celui de `NextcloudFolders.qml` et la boucle de `listRemote`
+dans `NextcloudNotes.qml`, sont supprimés : la page Fichiers appelle
+`WebDav.parsePropfind` (`NextcloudFolders.qml:400`), la synchro Notes aussi
+(`NextcloudNotes.qml:276`), et les deux tests « 207 lisible » passent par
+`WebDav.isMultistatus` (`NextcloudFolders.qml:399`,
+`nextcloudfolders/Settings.qml:148`).
+
+Le parseur partagé change trois choses par rapport aux copies :
+
+- **un défaut de l'ancien parseur Fichiers tombe.** Il coupait la réponse sur
+  `response` avec `split()`, ce qui coupait aussi la balise fermante, puis sa
+  boucle partait de l'indice 1 : la première réponse était toujours sautée.
+  Cela ne se voyait pas sur Nextcloud, où l'entrée du dossier demandé vient
+  en premier et sert de première entrée à sauter ; une réponse à **un seul
+  objet** ressortait vide. Un test sur `single.xml` couvre ce cas ;
+- **les hrefs sont décodés dans le bon ordre** (entités XML puis
+  percent-decoding, avec repli si l'échappement est cassé) et comparés au
+  dossier demandé après retrait du préfixe `/remote.php/dav/files/<user>`,
+  ce qui marche aussi pour une installation sous sous-chemin ou un href
+  absolu ; `getlastmodified` illisible rend 0, jamais `NaN` ;
+- **un bloc `<response>` incomplet en fin de réponse tronquée est ignoré**
+  au lieu d'être à moitié lu, et les préfixes de namespace omis ou en
+  majuscules sont acceptés.
+
+**Vérifications réellement exécutées.** `node tools/tests/run.mjs` : **113/113**
+(les 6 tests d'URL déplacés de `httpauth.test.mjs` vers
+`tools/tests/webdav.test.mjs`, plus 14 nouveaux cas : entités XML, réponse
+vide, un seul objet, espaces et accents, réponse tronquée, sous-chemin,
+namespace omis, date invalide, `stripDavPrefix`). Builds
+`ubuntu-touch-24.04-1.x` et `ubuntu-sdk-20.04` en amd64 : sortie 0, `po/`
+restauré après chacun, `WebDav.js` présent dans les deux arbres installés.
+`qml-compile-check.sh` sur les trois fichiers touchés dans les deux images :
+3 compilent, 0 erreur. `grep -rn "remote\.php/dav/files" qml/` ne trouve plus
+de construction que dans `qml/helpers/WebDav.js` (plus un commentaire de
+rappel dans `NextcloudFolders.qml:330`), et plus aucun parseur
+`<...:response>` hors de ce fichier dans les pages Nextcloud.
+`connections-syntax-check.sh` : 0.
+
+**Citations et outil de dérive.** Le déplacement de lignes dans
+`NextcloudFolders.qml`, `nextcloudfolders/Settings.qml` et
+`NextcloudNotes.qml` a fait tourner `tools/debug/doc-line-drift.py` sur toutes
+les pages. Deux défauts de l'outil sont apparus et corrigés le même jour :
+d'abord une citation était rapprochée par simple suffixe, si bien que
+`Notes.qml:175` était déplacée selon `NextcloudNotes.qml` et `Folders.qml:61`
+selon `NextcloudFolders.qml` (deux pages intactes) — le rapprochement exige
+désormais une frontière de chemin ; ensuite la garde « citation absente de la
+base » comparait la chaîne seule, et une citation déjà déplacée vers un numéro
+présent ailleurs dans la base était déplacée une seconde fois — la garde
+compare maintenant la ligne entière. Contrôle : sur un document d'essai, l'ancien
+outil déplaçait les trois citations (dont les deux fausses), le corrigé ne
+déplace que `NextcloudNotes.qml:180` ; sur le dépôt, il rapporte 0 déplacement
+et refuse les citations écrites à la main dans ce lot. La relecture humaine des
+lignes a aussi corrigé deux citations déjà fausses dans la base : la balise HTML
+obsolète de `nextcloudfolders/Settings.qml` est à `:209` (et non `:167`) et le
+seul `XMLHttpRequest` de page restant est à `NextcloudFolders.qml:528` (les
+lignes citées au constat initial visaient des commentaires ou une autre ligne).
+
+**Ce qui manque pour cocher la tâche.** Le critère dit « testé par un test
+Node sur un **PROPFIND réel capturé** ». Les fixtures de
+`tools/tests/fixtures/webdav/` suivent le format Nextcloud mais ne sont pas
+une capture d'un serveur réel ; leur `README.md` le dit explicitement.
+L'appareil est débranché et aucune réponse réelle n'avait été enregistrée dans
+le dépôt. La tâche reste donc `[ ]` : il faut enregistrer une vraie réponse
+`PROPFIND Depth: 1` (dossier avec espaces et accents), la passer aux tests, et
+constater sur l'appareil la liste Fichiers et la synchro Notes. Non vérifié :
+le comportement des pages sur l'appareil et le job `verify` de CI, toujours
+jamais exécuté sur GitHub Actions.

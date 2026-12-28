@@ -8,6 +8,7 @@ import Terminalaccess 1.0
 import NetworkHelper 1.0
 import "../components"
 import "../helpers/HttpAuth.js" as HttpAuth
+import "../helpers/WebDav.js" as WebDav
 
 Item {
     id: nextcloudFolders
@@ -329,70 +330,7 @@ Item {
      * /remote.php/dav/files/<username>/<chemin>
      */
     function davUrl(path) {
-        return HttpAuth.davUrl(accountUrl, accountUser, path)
-    }
-
-    function decodeXmlEntities(s) {
-        return s.replace(/&amp;/g, "&")
-                .replace(/&lt;/g, "<")
-                .replace(/&gt;/g, ">")
-                .replace(/&quot;/g, "\"")
-                .replace(/&#39;/g, "'")
-    }
-
-    function expectedSelfPath(path) {
-        return HttpAuth.davPath(accountUser, path)
-    }
-
-    /**
-     * Remove th WebDAV prefix (/remote.php/dav/files/<user>)
-     **/
-    function stripDavPrefix(href) {
-        var decoded = decodeURIComponent(href)
-        var prefix = "/remote.php/dav/files/" + accountUser
-        var idx = decoded.indexOf(prefix)
-        if (idx !== -1) {
-            return decoded.substring(idx + prefix.length) || "/"
-        }
-        return decoded
-    }
-
-    /**
-     * Extract folder
-     **/
-    function parseWebDavEntries(xml, requestedPath) {
-        var entries = []
-        var blocks = xml.split(/<[^:>]*:?response[ >]/i).slice(1)
-        var selfPath = expectedSelfPath(requestedPath).replace(/\/+$/, "")
-
-        for (var i = 1; i < blocks.length; i++) {
-            var block = blocks[i]
-            var isCollection = /<[^:>]*:?collection\s*\/?>/i.test(block)
-            //if (!isCollection) continue
-
-            var hrefMatch = block.match(/<[^:>]*:?href[^>]*>([^<]*)<\/[^:>]*:?href>/i)
-            if (!hrefMatch) continue
-
-            var href = hrefMatch[1]
-            var normalizedHref = decodeURIComponent(href).replace(/\/+$/, "")
-
-            // Entrée correspondant au dossier demandé lui-même : pas un enfant, on l'ignore.
-            if (normalizedHref === selfPath) continue
-            var name = decodeXmlEntities(normalizedHref.split("/").pop())
-            if (name.length === 0) continue
-            var hrefPath = stripDavPrefix(href)
-            // Last modification date, shown on the row (epoch 0 when the
-            // server omits the property).
-            var dateMatch = block.match(/<[^:>]*:?getlastmodified[^>]*>([^<]*)<\/[^:>]*:?getlastmodified>/i)
-            var mtime = dateMatch ? new Date(dateMatch[1]).getTime() : 0
-            entries.push({ name: name, path: hrefPath, isFolder: isCollection, mtime: mtime })
-        }
-        // Folder first, then ordered files
-        entries.sort(function(a, b) {
-            if (a.isFolder !== b.isFolder) return a.isFolder ? -1 : 1
-            return a.name.localeCompare(b.name)
-        })
-        return entries
+        return WebDav.davUrl(accountUrl, accountUser, path)
     }
 
     // Callbacks of the NetworkHelper requests, by tag: the pattern of the
@@ -458,8 +396,13 @@ Item {
                                  "Depth: 1\nContent-Type: application/xml; charset=utf-8",
                                  function(status, text) {
             nextcloudFolders.loading = false
-            if (status === 207 && text && text.indexOf("response") !== -1) {
-                var entries = nextcloudFolders.parseWebDavEntries(text, path)
+            if (status === 207 && WebDav.isMultistatus(text)) {
+                var entries = WebDav.parsePropfind(text, nextcloudFolders.accountUser, path)
+                // Folder first, then ordered files
+                entries.sort(function(a, b) {
+                    if (a.isFolder !== b.isFolder) return a.isFolder ? -1 : 1
+                    return a.name.localeCompare(b.name)
+                })
                 folderModel.clear()
                 for (var i = 0; i < entries.length; i++) {
                     folderModel.append(entries[i])

@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:">
+ <d:response>
+  <d:href>/remote.php/dav/files/bob/seul.txt</d:href>
+  <d:propstat>
+   <d:prop>
+    <d:getlastmodified>Wed, 30 Dec 2026 12:00:00 GMT</d:getlastmodified>
+    <d:resourcetype/>
+   </d:prop>
+   <d:status>HTTP/1.1 200 OK</d:status>
+  </d:propstat>
+ </d:response>
+</d:multistatus>

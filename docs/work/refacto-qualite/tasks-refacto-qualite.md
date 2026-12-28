@@ -89,18 +89,18 @@ choix et peuvent avancer seules.
   annonçait 10) appellent désormais `HttpAuth.authLine(user, password)` de
   `qml/helpers/HttpAuth.js`, l'utilitaire **existant** (ajouté par `b2ac2f7` :
   `basicAuthHeader()`, `authLine()`), avec l'import relatif ajouté dans chaque
-  fichier : `NextcloudCalendarModel.qml:188`, `NextcloudNotes.qml:67` (son
+  fichier : `NextcloudCalendarModel.qml:188`, `NextcloudNotes.qml:68` (son
   `authHeader()` local est supprimé), `Kodi.qml:200`,
   `kodi/Settings.qml:240`, `kodi/TvGrid.qml:70`, `TvHeadend.qml:101`,
   `tvheadend/Settings.qml:104`. Les deux entrées déjà centralisées restent
-  `NextcloudFolders.qml:588-589` (`basicAuthHeader`, pour le téléchargement
-  binaire) et `nextcloudfolders/Settings.qml:168` (`authLine`) ; les citations
-  fausses de l'inventaire (`TvHeadend.qml:94`, `NextcloudFolders.qml:412`) ont
+  `NextcloudFolders.qml:531-532` (`basicAuthHeader`, pour le téléchargement
+  binaire) et `nextcloudfolders/Settings.qml:169` (`authLine`) ; les citations
+  fausses de l'inventaire (`TvHeadend.qml:94`, `NextcloudFolders.qml:350`) ont
   été corrigées la veille.
   → vérif : `grep -rn "Qt\.btoa\|Basic " qml/` ne rend plus aucune
   construction inline hors `qml/helpers/HttpAuth.js` (seuls deux commentaires
-  subsistent, `NextcloudFolders.qml:429` et
-  `nextcloudfolders/Settings.qml:138`) ; `node tools/tests/run.mjs` :
+  subsistent, `NextcloudFolders.qml:367` et
+  `nextcloudfolders/Settings.qml:139`) ; `node tools/tests/run.mjs` :
   99/99, dont les tests `HttpAuth` sur les deux-points, les accents, les
   paires de substitution et l'absence d'identifiants ; builds 24.04 et 20.04 ;
   `qml-compile-check.sh` sur les 6 fichiers ordinaires dans les deux images ;
@@ -111,13 +111,38 @@ choix et peuvent avancer seules.
   l'appareil : pour des identifiants ASCII l'en-tête produit est identique à
   l'ancien, pour des identifiants non ASCII il passe en UTF-8 (RFC 7617) au
   lieu de `Qt.btoa`, ce qu'un serveur réel reste à confirmer.
-- [ ] 3.3 Centraliser la construction d'URL WebDAV (`NextcloudFolders.qml:329`,
-  `NextcloudNotes.qml:181`, `nextcloudfolders/Settings.qml:95`) et le
-  parsing de réponse PROPFIND (`NextcloudFolders.qml:364-397`,
-  `NextcloudNotes.qml` ~281).
-  → vérif : un seul fichier de parsing, **testé par un test Node sur un
-  PROPFIND réel capturé** (jeux : réponse vide, un seul objet, noms avec
-  espaces et accents, réponse tronquée).
+- [ ] 3.3 Centraliser la construction d'URL WebDAV et le parsing de réponse
+  PROPFIND — **code et tests faits le 28 décembre, case laissée ouverte pour
+  la capture réelle.** Nouveau module `qml/helpers/WebDav.js` :
+  `davPath`/`davUrl` (sortis de `HttpAuth.js`, qui ne garde que
+  l'authentification), `parsePropfind` (`qml/helpers/WebDav.js:130`),
+  `isMultistatus` (`:109`) et `stripDavPrefix` (`:101`). Les trois
+  constructions d'URL délèguent : `NextcloudFolders.qml:333`,
+  `NextcloudNotes.qml:185`, `nextcloudfolders/Settings.qml:125` ; les deux
+  parseurs maison (`parseWebDavEntries` et la boucle de `listRemote`) sont
+  supprimés au profit de `NextcloudFolders.qml:400` et
+  `NextcloudNotes.qml:276`, et les deux tests « 207 lisible » passent par
+  `WebDav.isMultistatus` (`NextcloudFolders.qml:399`,
+  `nextcloudfolders/Settings.qml:148`). Le parseur rend les entrées dans
+  l'ordre du document, sans l'entrée du dossier demandé, `path` décodé,
+  `mtime` à 0 si absent ou illisible ; la page Fichiers trie toujours dossiers
+  puis noms.
+  Le passage corrige au passage un défaut de l'ancien parseur de la page
+  Fichiers : `split()` coupait aussi la balise fermante et la boucle partait
+  de l'indice 1, donc une réponse à **un seul objet** était avalée (le test
+  `single.xml` le couvre). Les hrefs XML-entités puis percent-décodés sont
+  lus sans lever sur un `%` cassé, et les installations sous sous-chemin ou
+  les hrefs absolus ramènent bien au chemin du compte.
+  → vérif : `node tools/tests/run.mjs` rend 113/113, dont
+  `tools/tests/webdav.test.mjs` (20 tests : URL, entités XML, réponse vide,
+  un seul objet, noms avec espaces et accents, réponse tronquée, sous-chemin,
+  préfixe de namespace omis, date invalide, `stripDavPrefix`). **Il manque le
+  PROPFIND réellement capturé** exigé par le critère : les fixtures de
+  `tools/tests/fixtures/webdav/` sont représentatives du format Nextcloud,
+  pas une capture d'un serveur réel (leur `README.md` le dit), et l'appareil
+  reste débranché. Reste donc à enregistrer une vraie réponse et à refaire le
+  test dessus, puis à voir sur l'appareil la liste Fichiers et la synchro
+  Notes.
 - [ ] 3.4 Factoriser le triplet « FolderListModel + copie du modèle +
   debounce 200 ms » (`Folders.qml:61/140/241`, `Music.qml:158/165/191`,
   `Videos.qml:44/51/77`) en un helper partagé.
@@ -159,8 +184,8 @@ choix et peuvent avancer seules.
   supplementaires, qui n'existaient pas dans la version precedente (classees
   « hors moteur » sans justification) :
   - [x] 3.8.a Plier les 3 usages d'`XMLHttpRequest` brut vers
-    `NetworkHelper` (`NextcloudFolders.qml:409` et `:533`,
-    `nextcloudfolders/Settings.qml:109`) : la troisieme voie n'a ni cache, ni
+    `NetworkHelper` (`NextcloudFolders.qml` et `nextcloudfolders/Settings.qml`,
+    3 sites ; un seul reste, `NextcloudFolders.qml:528`) : la troisieme voie n'a ni cache, ni
     delai borne, ni erreurs normalisees. Coût : S.
     **Fait le 27 decembre, plie a 2 sur 3.** Les deux PROPFIND (liste de
     dossiers, « Save and test ») passent desormais par
@@ -554,7 +579,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   le fichier de configuration) ; sinon `SecureStore` est **conservé** avec ses
   limites documentées. Dans les deux cas : **aucun repli en clair**, la
   sauvegarde est refusée si le chiffrement est indisponible (comportement
-  actuel, `kodi/Settings.qml:80`, `nextcloudfolders/Settings.qml:62`,
+  actuel, `kodi/Settings.qml:80`, `nextcloudfolders/Settings.qml:63`,
   `tvheadend/Settings.qml:60`, `weather/Settings.qml:95` — à conserver).
   → vérif : inventaire DBus dans les deux conteneurs **puis** sur l'appareil ;
   en cas de migration, test de reprise des secrets déjà chiffrés.
@@ -896,15 +921,15 @@ lancé par la CI.
     hors `DEBUG_MODE` (`qml/helpers/DataSync.qml:142-150`, `:189-194`,
     `:235-244`), et les trois boutons Rechargement sont grisés tant que la page ne
     tient pas sa clé (`qml/pages/TvHeadend.qml:42`, `qml/pages/TvGuide.qml:45`,
-    `qml/pages/NextcloudFolders.qml:43`) — un refus muet aurait perdu la demande
+    `qml/pages/NextcloudFolders.qml:44`) — un refus muet aurait perdu la demande
     de l'utilisateur, ce qui est une désynchronisation, pas un détail. Trois
     choses trouvées en route, par la sonde et non à la relecture : `activity("")`
     répondait `forced` (entre deux passes `engine.running` vaut `""`, donc
     `"" === ""`), ce qui aurait fait tourner un spinner éternel sur une page sans
     clé — la règle nouvelle rendait ce chemin atteignable
-    (`qml/pages/NextcloudFolders.qml:757`) ; et le test de `requestListing()`, qui
+    (`qml/pages/NextcloudFolders.qml:700`) ; et le test de `requestListing()`, qui
     comparait la clé à `subscribedKey`, ne voyait plus l'uid absent puisque les
-    deux sont vides (`qml/pages/NextcloudFolders.qml:135-144`). Vérifié par
+    deux sont vides (`qml/pages/NextcloudFolders.qml:136-145`). Vérifié par
     `tools/debug/datasync-key-check.sh` (deux images maintenues, deux cibles,
     monté capable de tomber) ; **non vérifié sur l'appareil** : le bouton grisé et
     l'absence réelle de passe sous une clé plate demandent l'écran.

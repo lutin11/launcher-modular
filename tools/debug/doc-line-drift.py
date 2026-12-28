@@ -44,9 +44,18 @@ citation the base version of the document did not contain was written by hand in
 this lot, so its number already points at the working tree, and the tool refuses
 to derive it (measured on 28 December: relaunched after a manual pass, it asked
 to move TvGuide.qml:108 to :113, i.e. a second time, and 79 citations in all -
-the tool reads numbers, not intentions). Citations listed in
-tools/debug/doc-line-check.ignore are refused too, with the same reason as the
-checker: each one is a written decision, not a drift.
+the tool reads numbers, not intentions). The test is made on the whole line
+holding the citation, not on the bare "file:line" string: the same citation can
+already appear elsewhere in the base document for another row, and after a first
+--apply the remapped number would then be taken for a base citation and moved a
+second time (measured on 28 December: pages/nextcloudfolders/Settings.qml:83 in
+the nextcloudUrl row, after moving from :82, collided with the base citation of
+that file in the nextcloudUser row, which asked for :84). A citation name also
+matches only on a path boundary: "Notes.qml" used to select
+"NextcloudNotes.qml", and "Folders.qml" selected "NextcloudFolders.qml",
+moving citations of untouched pages (measured on 28 December on both). Citations
+listed in tools/debug/doc-line-check.ignore are refused too, with the same
+reason as the checker: each one is a written decision, not a drift.
 
 Both refusals are PRINTED, never silent: a citation that stops moving must be
 visible, otherwise the tool looks green while doing nothing.
@@ -161,7 +170,7 @@ def main():
     for doc in documents(args.docs):
         text = io.open(os.path.join(REPO, doc), encoding="utf-8").read()
         base_doc = lines_of(doc, args.base)
-        base_text = None if base_doc is None else "\n".join(base_doc)
+        base_lines_set = None if base_doc is None else set(base_doc)
         log = []
 
         def sub(match):
@@ -173,11 +182,22 @@ def main():
                 return cite
             # A citation the base document did not contain was written by hand in
             # this lot, so its number already names the working tree: deriving it
-            # again would move it a second time.
-            if base_text is not None and cite not in base_text:
-                refuses.append((doc, cite, "absente de %s" % args.base))
+            # again would move it a second time. The whole line is compared, not
+            # the bare citation: the same file:line may exist in the base document
+            # on another row (measured 28 December with nextcloudfolders/Settings),
+            # and a remapped line no longer matches its base line either.
+            line_start = text.rfind("\n", 0, match.start()) + 1
+            line_end = text.find("\n", match.end())
+            if line_end == -1:
+                line_end = len(text)
+            current_line = text[line_start:line_end]
+            if base_lines_set is not None and current_line not in base_lines_set:
+                refuses.append((doc, cite, "ligne absente de %s" % args.base))
                 return cite
-            targets = [f for f in changed if f.endswith(name)]
+            # Match on a path boundary: "Notes.qml" must not select
+            # "NextcloudNotes.qml", nor "Folders.qml" select
+            # "NextcloudFolders.qml" (measured 28 December).
+            targets = [f for f in changed if f == name or f.endswith("/" + name)]
             if not targets:
                 return match.group(0)
             if len(targets) > 1:
