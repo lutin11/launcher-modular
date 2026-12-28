@@ -301,7 +301,9 @@ choix et peuvent avancer seules.
     `buildModel` après update) et nouveau `tools/debug/todo-model-check.sh`
     (update vide/valide/index invalide + persistance), verts sur 24.04 et
     20.04 ; `qml-compile-check.sh` 89 fichiers / 0 erreur ; builds amd64 des
-    deux cibles. Reste à confirmer le geste à l'écran (desktop/appareil).
+    deux cibles. Geste validé sur le desktop toolkit `lm-demo` (crayon Flux
+    → fiche Édition → Save ; glissement Tâches → Edit → fiche → Save, sans
+    erreur au journal) ; reste l'appareil.
   - [ ] 3.8.c Piloter l'inventaire applicatif par le moteur et en persister
     une copie (`Home.qml:1057-1072` et `:340-367`, scan C++
     `apphandler.cpp:82-85`), comme l'agenda et les dossiers. Bénéfice :

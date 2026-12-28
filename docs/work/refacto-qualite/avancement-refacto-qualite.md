@@ -2098,8 +2098,15 @@ l'ajout, via une action en attente), action de glissement « Edit » et
 étendu (update refusé/valide/index invalide, `populateModel`, `buildModel`
 après update) et nouveau `tools/debug/todo-model-check.sh`, verts dans les
 deux images ; `qml-compile-check.sh` 89 fichiers / 0 erreur sur les deux
-images ; builds amd64 24.04 et 20.04 sortie 0. Le geste d'édition n'a pas
-encore été cliqué à l'écran.
+images ; builds amd64 24.04 et 20.04 sortie 0. **Validation toolkit
+(`lm-demo`, image 24.04)** : la page de réglages Flux montre la nouvelle
+icône crayon et le sélecteur « Articles » à 7 ; la fiche « Edit feed »
+s'ouvre avec l'URL, « Save » sur une URL inchangée passe par
+`NetworkHelper` puis `RssModel.update` et referme la fiche sans erreur. La
+page Tâches montre l'action « Edit » au glissement ; la fiche « Edit task »
+s'ouvre sur « Easter eggs », « Save » met à jour et referme sans erreur.
+Aucune `ReferenceError`/`TypeError`/`Cannot assign` dans `/work/app.log`.
+Reste à contrôler sur l'appareil.
 
 **Tâche 5bis.11 — propriétés jamais écrites.** Cinq propriétés mortes
 supprimées (`playlistNames`, `clockFontWordSpacing`, `clockTimeFormat`,
@@ -2115,7 +2122,11 @@ propriétés, 0 jamais écrite** (134 écritures statiques). Vérifié : `grep`
 sans référence aux noms/lectures retirés, compilation des deux images,
 builds amd64 des deux cibles, démarrage de l'application toolkit sans
 erreur de propriété. Aucune préférence utilisateur réelle n'est perdue
-(aucune de ces propriétés n'avait de site d'écriture).
+(aucune de ces propriétés n'avait de site d'écriture). Sur le toolkit,
+les réglages Flux affichent le sélecteur « Articles » à 7 (valeur par
+défaut) et le démarrage/la navigation Home, Flux, TVHeadend, Tâches ne
+journalisent aucune erreur de propriété supprimée ; le test d'un
+interrupteur 12 h dans le widget Horloge reste à faire à l'écran.
 
 **Appareil.** Le relevé batterie 24.04 en lecture seule est consigné au
 §11.5 du design (`/sys/class/power_supply`, `upowerd` et arbre UPower).

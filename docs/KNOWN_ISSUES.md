@@ -813,8 +813,9 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
     card (with reachability check) that updates the URL, and the Tasks page has
     an Edit swipe action and a rename card. Tests: `rss-model-guard-check.sh`
     (extended) and `tools/debug/todo-model-check.sh` (new), green on both
-    images; builds amd64 on both frameworks. The in-app gesture remains to be
-    checked on desktop/device.
+    images; builds amd64 on both frameworks. The in-app gestures (RSS edit
+    card and Tasks edit card, Save closing without error) were checked in the
+    `lm-demo` desktop toolkit; the device remains to be checked.
 12. **Four local stores, four dialects**: `rss/RssModel.qml`,
     `todo/TodoModel.qml`, `notes/NotesModel.qml` and `music/PlaylistManager.qml`
     differ in object type (three singletons, one instantiated item), database
