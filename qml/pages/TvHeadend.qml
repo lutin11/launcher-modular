@@ -4,6 +4,7 @@ import Lomiri.Components 1.3
 import Lomiri.Components.Popups 1.3
 import NetworkHelper 1.0
 import "../components"
+import "../helpers/HttpAuth.js" as HttpAuth
 
 // TVHeadend 4.3 guide and recordings, accessed through its HTTP API.
 Item {
@@ -97,8 +98,7 @@ Item {
         var config = pageConfig()
         if ((config.tvheadendUser && config.tvheadendUser.length > 0)
                 || (config.tvheadendPassword && config.tvheadendPassword.length > 0))
-            return "\nAuthorization: Basic "
-                    + Qt.btoa((config.tvheadendUser || "") + ":" + (config.tvheadendPassword || ""))
+            return "\n" + HttpAuth.authLine(config.tvheadendUser, config.tvheadendPassword)
         return ""
     }
 

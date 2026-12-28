@@ -1,5 +1,6 @@
 import QtQuick 2.12
 import NetworkHelper 1.0
+import "../../helpers/HttpAuth.js" as HttpAuth
 import "."
 
 // Sending notes to a Nextcloud folder.
@@ -63,7 +64,8 @@ QtObject {
         var tag = "notes-" + instanceTag + ":" + method + ":" + requestCounter
         callbacks[tag] = callback
         NetworkHelper.sendRequest(tag, method, url, body ? body : "",
-                                  "Authorization: " + authHeader(account) + headers)
+                                  HttpAuth.authLine(account.user, account.password)
+                                  + headers)
     }
 
     function configuredAccount(account) {
@@ -184,10 +186,6 @@ QtObject {
         if (clean.charAt(0) !== "/")
             clean = "/" + clean
         return base + "/remote.php/dav/files/" + encodeURIComponent(account.user) + clean
-    }
-
-    function authHeader(account) {
-        return "Basic " + Qt.btoa(account.user + ":" + account.password)
     }
 
     function ensureFolder(account, folder, callback, attempt) {

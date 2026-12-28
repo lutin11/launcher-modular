@@ -1586,3 +1586,51 @@ quatre fichiers de ce lot, pas sur les 460 du dépôt ; une citation fausse dans
 base **et** hors de ces quatre fichiers n'est toujours vue par personne. Aucun code
 n'a changé dans ce passage (documents, `tools/debug/doc-line-drift.py`, le fichier
 d'exemptions), donc les builds et les sondes acquis au passage précédent le restent.
+
+### L'en-tête Basic n'est plus construit qu'à un endroit (tâche 3.2)
+
+Les sept constructions inline qui restaient le 28 décembre appellent désormais
+`HttpAuth.authLine(user, password)` de `qml/helpers/HttpAuth.js` :
+`qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:188`,
+`qml/pages/notes/NextcloudNotes.qml:67` (son `authHeader()` local est supprimé),
+`qml/pages/Kodi.qml:200`, `qml/pages/kodi/Settings.qml:240`,
+`qml/pages/kodi/TvGrid.qml:70`, `qml/pages/TvHeadend.qml:101` et
+`qml/pages/tvheadend/Settings.qml:104`, chacun avec l'import relatif ajouté.
+Les deux appels déjà centralisés depuis `b2ac2f7` restent
+`NextcloudFolders.qml:588-589` (`basicAuthHeader`, pour l'`XMLHttpRequest` de
+téléchargement binaire) et `nextcloudfolders/Settings.qml:168` (`authLine`).
+`grep -rn "Qt\.btoa\|Basic " qml/` ne rend plus rien hors
+`qml/helpers/HttpAuth.js`, sinon deux commentaires
+(`NextcloudFolders.qml:429`, `nextcloudfolders/Settings.qml:138`).
+
+Ce que le passage change sur le fil : `Qt.btoa` disparaît des pages, au profit
+de l'encodage UTF-8 explicite de `HttpAuth.js` (RFC 7617). Pour des identifiants
+ASCII, l'en-tête produit est identique à l'ancien ; pour des accents ou des
+paires de substitution, il est désormais correct au lieu de dépendre de la
+conversion interne du moteur.
+
+**Vérifications réellement exécutées.** `node tools/tests/run.mjs` : 99/99,
+dont les tests `HttpAuth` (deux-points, accents, paires de substitution,
+identifiants absents, forme `authLine` relue comme le parseur du plugin) ;
+`connections-syntax-check.sh` : 0 ; `doc-line-check.sh` : sortie 0. Builds
+`ubuntu-touch-24.04-1.x` et `ubuntu-sdk-20.04` (amd64) : sortie 0 tous les
+deux. `qml-compile-check.sh` sur les sept fichiers dans les deux images :
+6 compilent, 0 erreur, et `NextcloudCalendarModel.qml` est **hors portée** de
+la sonde (`QQmlComponent` refuse un `pragma Singleton`), comme prévu.
+
+Ce singleton a donc été vérifié à part, par une sonde jetable hors dépôt :
+le fichier est chargé par un **module** (`qmldir` dans un répertoire, comme
+pour `rss-model-guard-check.sh`) sous `qmlscene` hors écran (`-platform
+offscreen`), avec un module `NetworkHelper` factice qui capture les en-têtes.
+Dans les deux images, la cible « arbre » charge le singleton, appelle `request`
+et rend `Authorization: Basic Ym9iOm1vdCBkZSBwYXNzZQ==` (soit `bob` / `mot de
+passe` en UTF-8). Le **mutant** du chemin d'import
+(`../../helpers/HttpAuth.js` → `../helpers/HttpAuth.js`) échoue dans les deux
+images avec `Script file .../helpers/HttpAuth.js unavailable` : la sonde est
+capable de voir précisément le défaut qu'elle devait couvrir.
+
+**Non vérifié** : l'appareil. L'en-tête est strictement le même pour des
+identifiants ASCII ; le cas non ASCII (corrigé) demande un serveur Nextcloud
+réel pour être constaté de bout en bout, et la sonde jetable n'a pas été
+ajoutée aux dispositifs versionnés — c'est une vérification de structure
+ponctuelle, pas un garde-fou permanent.

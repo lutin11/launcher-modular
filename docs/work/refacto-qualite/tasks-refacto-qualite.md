@@ -84,20 +84,33 @@ choix et peuvent avancer seules.
   distante ne rafraîchit en continu depuis que Kodi ne sonde plus à
   l'affichage (`Kodi.qml:116`) ; les minuteurs « maintenant » des pages de
   guide TV ne sont pas des synchronisations (traités en 4.2).
-- [ ] 3.2 Centraliser l'en-tête d'authentification Basic (**7 constructions
-  restantes**, vérifiées au grep le 28 décembre :
-  `NextcloudCalendarModel.qml:187`, `NextcloudNotes.qml:190`,
-  `Kodi.qml:200`, `kodi/Settings.qml:239`, `kodi/TvGrid.qml:70`,
-  `TvHeadend.qml:100`, `tvheadend/Settings.qml:103`) dans
+- [x] 3.2 **Centraliser l'en-tête d'authentification Basic — fait le
+  28 décembre.** Les 7 constructions inline relevées la veille (l'inventaire en
+  annonçait 10) appellent désormais `HttpAuth.authLine(user, password)` de
   `qml/helpers/HttpAuth.js`, l'utilitaire **existant** (ajouté par `b2ac2f7` :
-  `basicAuthHeader()`, `authLine()`). L'inventaire de départ en comptait dix :
-  trois entrées étaient déjà centralisées (`NextcloudFolders.qml:588-589` appelle
-  `HttpAuth.basicAuthHeader` pour le téléchargement binaire,
-  `nextcloudfolders/Settings.qml:168` appelle `HttpAuth.authLine`) et deux
-  numéros ne désignaient ni un en-tête ni même du code (citation fausse dans la base, corrigée le 28 décembre : `TvHeadend.qml:94`
-  tombait sur une accolade, `NextcloudFolders.qml:412` sur un commentaire).
-  → vérif : plus aucune construction inline du schéma Basic dans `qml/` ;
-  test Node sur les deux-points, les accents et les caractères échappés.
+  `basicAuthHeader()`, `authLine()`), avec l'import relatif ajouté dans chaque
+  fichier : `NextcloudCalendarModel.qml:188`, `NextcloudNotes.qml:67` (son
+  `authHeader()` local est supprimé), `Kodi.qml:200`,
+  `kodi/Settings.qml:240`, `kodi/TvGrid.qml:70`, `TvHeadend.qml:101`,
+  `tvheadend/Settings.qml:104`. Les deux entrées déjà centralisées restent
+  `NextcloudFolders.qml:588-589` (`basicAuthHeader`, pour le téléchargement
+  binaire) et `nextcloudfolders/Settings.qml:168` (`authLine`) ; les citations
+  fausses de l'inventaire (`TvHeadend.qml:94`, `NextcloudFolders.qml:412`) ont
+  été corrigées la veille.
+  → vérif : `grep -rn "Qt\.btoa\|Basic " qml/` ne rend plus aucune
+  construction inline hors `qml/helpers/HttpAuth.js` (seuls deux commentaires
+  subsistent, `NextcloudFolders.qml:429` et
+  `nextcloudfolders/Settings.qml:138`) ; `node tools/tests/run.mjs` :
+  99/99, dont les tests `HttpAuth` sur les deux-points, les accents, les
+  paires de substitution et l'absence d'identifiants ; builds 24.04 et 20.04 ;
+  `qml-compile-check.sh` sur les 6 fichiers ordinaires dans les deux images ;
+  le singleton `NextcloudCalendarModel`, hors portée de la sonde
+  (`QQmlComponent` refuse `pragma Singleton`), vérifié par une sonde jetable
+  `qmlscene` hors écran par module `qmldir` dans les deux images, avec un
+  mutant de chemin d'import qui échoue comme attendu. Non vérifié sur
+  l'appareil : pour des identifiants ASCII l'en-tête produit est identique à
+  l'ancien, pour des identifiants non ASCII il passe en UTF-8 (RFC 7617) au
+  lieu de `Qt.btoa`, ce qu'un serveur réel reste à confirmer.
 - [ ] 3.3 Centraliser la construction d'URL WebDAV (`NextcloudFolders.qml:329`,
   `NextcloudNotes.qml:181`, `nextcloudfolders/Settings.qml:95`) et le
   parsing de réponse PROPFIND (`NextcloudFolders.qml:364-397`,

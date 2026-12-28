@@ -5,6 +5,7 @@ import NetworkHelper 1.0
 import SecureStore 1.0
 import "../../components"
 import "../../helpers/UrlGuard.js" as UrlGuard
+import "../../helpers/HttpAuth.js" as HttpAuth
 
 // Settings of one TVHeadend page. Passwords are encrypted by SecureStore when
 // setPageConfig() writes the page configuration.
@@ -100,7 +101,7 @@ SettingsPage {
         }
         var headers = ""
         if (userField.text.length > 0 || passwordField.text.length > 0)
-            headers = "Authorization: Basic " + Qt.btoa(userField.text + ":" + passwordField.text)
+            headers = HttpAuth.authLine(userField.text, passwordField.text)
         NetworkHelper.sendRequest(tag, "GET",
             serverField.text.trim().replace(/\/+$/, "") + "/api/serverinfo", "", headers)
     }

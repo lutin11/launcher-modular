@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick 2.12
 import Lomiri.Components 1.3
 import NetworkHelper 1.0
+import "../../helpers/HttpAuth.js" as HttpAuth
 import "CalDav.js" as CalDav
 
 // Events of the Nextcloud calendars used by the launcher.
@@ -184,7 +185,7 @@ QtObject {
         requestCounter++
         var tag = method + ":" + requestCounter
         callbacks[tag] = callback
-        var headers = "Authorization: Basic " + Qt.btoa(account.user + ":" + account.password)
+        var headers = HttpAuth.authLine(account.user, account.password)
         if (extraHeaders)
             headers += "\n" + extraHeaders
         var target

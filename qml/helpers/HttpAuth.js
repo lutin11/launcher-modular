@@ -3,11 +3,13 @@
 // Central builders for the HTTP Basic authentication header and for the
 // WebDAV address of a Nextcloud account.
 //
-// The Basic header was spelled out in about ten places of the launcher
-// (grep "Authorization" in qml/), most of them "Basic " + Qt.btoa(user +
-// ":" + password). Qt.btoa converts a JS string through the engine's own
-// string-to-bytes conversion: the result for non-ASCII credentials is not
-// guaranteed, differs between engine versions and cannot be checked here.
+// The Basic header used to be spelled out in about ten places of the
+// launcher, most of them "Basic " + Qt.btoa(user + ":" + password). Since
+// task 3.2 every QML call goes through authLine() or basicAuthHeader(), so
+// this file is the only place that builds it. Qt.btoa converts a JS string
+// through the engine's own string-to-bytes conversion: the result for
+// non-ASCII credentials is not guaranteed, differs between engine versions
+// and cannot be checked here.
 // The UTF-8 encoding required by RFC 7617 is therefore done explicitly in
 // this file: plain ECMAScript only, so the same bytes come out of QJSEngine
 // under Qt 5.12 (ubuntu-sdk-20.04), Qt 5.15 (ubuntu-touch-24.04-1.x) and
