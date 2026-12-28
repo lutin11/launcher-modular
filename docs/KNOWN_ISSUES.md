@@ -570,6 +570,44 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      one look at the order on the Flux page (desktop or device) is what closes
      the equivalence, not a build.
 
+23. **The clock page's settings cannot scroll to their bottom, and they print
+     292 warnings in thirty-five seconds** (measured on the device 28 December, build
+     identified by md5 as `1f4a6fb`, reported and **not fixed**):
+     `qml/pages/clock/Settings.qml:61` puts its content in a `Column`, gives that
+     Column `anchors.fill: parent` (`:63`) inside a `Flickable`, and anchors the
+     children onto their siblings (`:72`, `:100`). Qt refuses both halves, in the
+     same sentence it repeats for every polish: « Cannot specify top, bottom,
+     verticalCenter, fill or centerIn anchors for items inside Column. Column
+     will not function. » **What is verified**: the three lines in the file, and
+     the journal of the phone counting 292 occurrences between 01:19:38 and
+     01:20:13 - thirty-five seconds, and the whole session's total, the app having
+     started at 01:12.
+     **What is inferred, and not claimed**: that the bottom of the page is
+     unreachable — `contentHeight: settingsColumn.height` (`:57`) is then the
+     viewport height, which is how a `Flickable` stops scrolling, but no
+     screenshot was taken and no finger was moved on the screen. **What is not
+     known**: whether the page renders acceptably today despite the anchors — the
+     warning says the Column will not function, it does not say what the user
+     sees instead. → one file, class A, but it needs a look at the screen (the
+     warning tells the layout is wrong, not what the right layout should look
+     like next to the other pages' settings). The same file also runs its preview
+     timer unconditionally (`:87`), which is the case lot 4 exists for.
+24. **Six `startTimer` and five `killTimer` cross-thread warnings with no name
+     attached** (observed on the device 28 December, reported, deliberately not
+     attributed): the journal of the app prints `QObject::startTimer: Timers
+     cannot be started from another thread` and the matching `killTimer`, with no
+     file and no line, six and five times in twelve minutes of real use, near
+     virtual-keyboard and `ofonod` events. The only `QTimer` uses in the plugins
+     are `plugins/NetworkHelper/networkhelper.cpp:97` and
+     `plugins/XmltvHelper/xmltvhelper.cpp:374`, both reached from
+     `QNetworkReply` handlers on the object's own thread — reading the code does
+     **not** establish that either one is the source, and this entry does not say
+     it is. What is verified is only the count and the wording of the messages.
+     → before any change: a targeted reproduction (open the pages a timer could
+     belong to, watch the journal), not a guess. A timer started from the wrong
+     thread does nothing at all, which is exactly the class of defect that stays
+     invisible in the UI.
+
 ## 3. Portability and framework compliance
 
 1. **Hard-coded import path in `main.cpp`**:
@@ -803,3 +841,5 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 | 20 | Feed handler read an undeclared name: every feed reported « unknown URL » and every article the domain « unknown » (see §2.21) — **fixed 2026-12-27**, probed in both images | Medium | Very low |
 | 21 | A `send()` that served a stale copy and then failed on the network answered twice and could drop another feed's batch (see §2.22) — **fixed 2026-12-27**, one device run left on a phone | Medium | Low |
 | 22 | `AppHandler` declares `hideFav()` with no definition; the symbol is undefined in the shipped plugin, so a first QML call is a runtime lookup failure (see §4.15) | Low | Very low |
+| 23 | The clock page's settings print 292 layout warnings in thirty-five seconds and its `Flickable` cannot reach the bottom of its content (see §2.23) | Medium | Low |
+| 24 | Six cross-thread `startTimer` and five `killTimer` warnings in twelve minutes of real use, source not identified (see §2.24) | Medium | Unknown |

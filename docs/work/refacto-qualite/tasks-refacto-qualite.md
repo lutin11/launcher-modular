@@ -61,7 +61,12 @@ Règles de suivi :
   6 pages, revenir) avec le mode débogage, puis sans.
   → vérif : compte consigné ; le surcoût du mode débogage est chiffré.
 - [ ] Recenser les frames lentes (`Last frame took`) d'une tournée de pages
-  type.
+  type. **Capture fortuite le 28 decembre** (§6.1 du design), build identifie
+  `1f4a6fb` : 29 lignes en 12 minutes d'usage reel, de 34 a **116 ms**, puis le
+  moniteur du scene graph s'arrete de lui-meme (`Too many warnings were given`).
+  This bounds the method: a run slower than ~30 hitches prints nothing more.
+  La tache reste ouverte parce que l'etat de l'ecran n'etait pas controle et
+  qu'aucune tournee definie n'a ete suivie.
 - [ ] Établir la même base sur le bureau (`clickable desktop`) pour ce qui
   s'y transpose, en écrivant explicitement ce qui ne s'y transpose pas
   (réseau, confinement, mémoire, rendu).
@@ -222,9 +227,27 @@ choix et peuvent avancer seules.
     Un defaut adjacent signale au passage : `AppHandler` declare `hideFav()` sans
     la definir — symbole non defini dans le module livre,
     `docs/KNOWN_ISSUES.md` §4.15.
+    **Decide le 28 decembre (D11) et mesure le meme jour** : copie **hors du
+    profil**, rafraichissement **evenementiel** (la periode globale ne balaye pas
+    le disque — exception ecrite au §13.4), regle d'uid vide rendue
+    mecaniquement vraie, copie aux champs d'affichage. La mesure appareil donne
+    79 `.desktop` (40 systeme + 39 utilisateur, **aucun doublon**), 214 336
+    octets, 0 conteneur Libertine : le balayage est un parsing d'environ 210 kB,
+    pas un aller-retour reseau. **La duree reelle du balayage manque** (elle
+    demande de relancer l'application avec le journal, action sur l'appareil) ;
+    sans elle le cout « M » de la tache n'est pas confronte a son gain, et le §13.4
+    le dit au lieu de le supposer favorable. Un bruit de l'inventaire note au
+    passage : le journal de l'appareil rend `No path for: "X support"
+    "xwayland.qtmir.desktop"` (`plugins/AppHandler/apphandler.cpp:153`) — une
+    entree sans `Exec` passe par la boucle.
   - [ ] 3.8.d Aligner la **politique d'echeance** du cache XMLTV sur celle du
     moteur (`xmltvhelper.cpp`, cache fichier propre), sans remonter les corps
     de guides geants dans le cache HTTP u1db (double stockage). Coût : M.
+    **Empreinte mesuree le 28 decembre** sur l'appareil : `xmltv` 9,6 Mio en
+    3 fichiers (7 902 361 + 1 043 550 + 1 027 908 octets), `xmltv-icons` 2,5 Mio —
+    soit le **premier poste disque** de l'application (devant `qmlcache` 3,4 Mio).
+    Le calcul fait sur l'absence de purge reste donc entier, avec un chiffre a la
+    place d'une crainte.
     **Analyse faite le 27 decembre, code non ecrit — bloque appareil, pas
     conception** (§14 du design). Ce que l'etablissement en code a donne :
     - **rien ne supprime jamais rien.** L'interface publique
@@ -314,7 +337,14 @@ choix et peuvent avancer seules.
     annonce un resultat faux est un defaut comme un autre - d'ou la garde ajoutee
     dans le comparateur (les trois constantes doivent exister).
   - [ ] 3.8.g **Decider (sur la base appareil) si le parse du chemin RESEAU
-    passe dans le `WorkerScript` existant.** Ce que la mesure du 27 decembre a
+    passe dans le `WorkerScript` existant.** **Un premier releve appareil existe
+    le 28 decembre** (§7.3 du design) : VmRSS de 238 a 389 Mio, mediane ~312 Mio
+    sur 5,3 Gio, non monotone, `RssAnon` seul mouvant (138 a 242 Mio) — donc pas
+    une fuite dans cette fenetre, mais une empreinte qui monte et redescend, avec
+    le guide TV (fichier de 7,9 Mio) et l'apercoit d'horloge comme candidats non
+    etablis. La base du §7.1 (3 relances, 30 s apres le rendu, repos) reste a
+    faire : elle demande une action sur l'appareil. Cette decision-ci reste
+    suspendue a cette base. Ce que la mesure du 27 decembre a
     etabli, sur bureau (conteneur, donc chiffres indicatifs mais meme machine
     pour les deux routes, corpus de 4 000 entrees / 1,46 Mio) : parse 20 ms,
     clonage de l'objet vers le fil principal **moins de 1 ms**, clonage de la
@@ -398,6 +428,15 @@ choix et peuvent avancer seules.
   (`:133-231`), tri des flux avec `JSON.parse`/`stringify` par élément
   (`components/FeedsModel.qml`, **supprimé le 27 décembre**, décision D10).
   → vérif : mesure avant/après sur un même scénario (même compte, même mois).
+- [ ] 4.6 Regler la page de reglages de l'horloge : un `Column` ancre
+  (`anchors.fill: parent`) dans un `Flickable`, avec des enfants ancores sur leurs
+  freres (`qml/pages/clock/Settings.qml:61`, `:63`, `:72`, `:100`) — Qt refuse et
+  le repete 292 fois en 35 secondes sur l'appareil ; et son minuteur d'apercoit
+  tourne sans condition de visibilite (`:87`). Voir `docs/KNOWN_ISSUES.md` §2.23.
+  Couts : 1 fichier, classe A. **Prealable ecrit** : l'avertissement dit que la
+  mise en page est fausse, pas ce que l'utilisateur voit ni ce qu'il devrait
+  voir — une validation visuelle (desktop puis appareil) est obligatoire avant de
+  considerer la tache faite.
 - [ ] 4.6 Alléger les délégués et borner les listes non virtualisées :
   grille d'accueil (`Home.qml:980-1038`), grilles EPG par `Repeater`
   (`TvHeadend.qml:601-667`, `kodi/TvGrid.qml`). **Contrainte absolue** :
@@ -447,10 +486,20 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   `clock/Settings.qml` 16. Deux pièges relevés au passage : un motif
   `=[^=]` **rate 11 écritures sur 131** (le `=` finit la ligne) ; et le champ du
   tri RSS n'existe pas (5bis.10).
-- [ ] 5bis.2 **Mesurer sur l'appareil** la taille du fichier de profil, des 4
-  blobs et du store u1db (téléphone rebranché). C'est le préalable à toute
-  décision de seuil : sans le chiffre, « le fichier est trop gros » reste une
-  hypothèse.
+- [x] 5bis.2 **Mesurer sur l'appareil** la taille du fichier de profil, des 4
+  blobs et du store u1db — **mesuré le 28 decembre**, telephone branche, build
+  identifie par md5 (`1f4a6fb`). Chiffres au §8.1 du design : profil de
+  35 559 octets dont **une ligne de 14 930** (`nextcloudCalendarCacheJson`, 42 %
+  du fichier), store u1db de 118 784 octets pour **2 documents** et 49 902 octets
+  de corps, LocalStorage 44 kB (flux 2 lignes dont **0 vide**, taches 1, notes 1,
+  playlists 0), cache 16 Mio dont **xmltv 9,6 Mio en 3 fichiers**. Ce que le
+  chiffre tranche : l'argument de 5bis.3 n'est **pas** la taille mais
+  l'amplification d'ecriture (chaque reglage reecrit les 35 kB, dont 42 % de
+  cache qui change a chaque passe de l'agenda) ; et le cache u1db, petit sur ce
+  profil, ne se justifie pas comme cible de reduction aujourd'hui. Ce qu'il ne
+  tranche **pas** : une borne d'instantane — 14,9 kB pour un compte ne dit rien
+  de la croissance, donc aucune limite d'entrees ne sera inventee sur cet
+  echantillon.
 - [ ] 5bis.3 **Sortir les caches du fichier de profil** :
   `nextcloudCalendarCacheJson` et `nextcloudFoldersCacheJson` vont dans
   `~/.cache/launchermodular.lut11/` (chemin déjà utilisé et inscriptible,

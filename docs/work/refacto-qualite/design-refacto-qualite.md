@@ -184,6 +184,55 @@ depuis les réglages d'accueil), minuteur d'instrumentation temporaire,
 pour les capacités. **Jamais juste après une installation** : le cache
 octet-code QML (~172 fichiers, ~100 s mesurées sur le N10) écrase toute
 mesure de démarrage.
+### 6.1 Première télémétrie appareil (28 décembre)
+
+Le téléphone du mainteneur était branché et l'application ouverte. Le build
+installé a été **identifié par empreinte** : les quatre fichiers touchés par le
+lot 3.9 ont le même md5 sur l'appareil
+(`/opt/click.ubuntu.com/launchermodular.lut11/2.5.0/`) et dans l'arbre de
+`1f4a6fb`. Les chiffres qui suivent sont donc imputables à ce commit, et non à
+`develop`.
+
+Ce que le journal de l'appareil rend sans instrumentation (`journalctl`,
+accessible en lecture à l'utilisateur `phablet`) :
+
+- **frames lentes** : 29 lignes `[PERFORMANCE]: Last frame took N ms to render`
+  entre 01:12 et 01:24, N de **34 à 116 ms** (le pire à 01:13:53), puis
+  `Too many warnings were given. Performance monitoring stops.` Le moniteur du
+  scene graph s'arrête donc de lui-même au bout de ~30 avertissements : **un
+  nombre de frames lentes plus grand que ça ne sera jamais visible au journal**,
+  ce qui borne ce que la tâche « recenser les frames lentes » peut rendre.
+- **un flot d'avertissements d'un seul fichier** : **292 occurrences en 35
+  secondes** (premiere a 01:19:38, derniere a 01:20:13, et c'est tout ce que la
+  session en compte depuis le demarrage a 01:12), soit ~8 par seconde, de
+  `Cannot specify top, bottom, verticalCenter, fill or centerIn
+  anchors for items inside Column. Column will not function.` La source est
+  écrite dans le code : `qml/pages/clock/Settings.qml:61` ouvre un `Column`
+  avec `anchors.fill: parent` (`:63`) et ses enfants s'ancrent sur leurs frères
+  (`:72`, `:100`). Deux défauts en un, dont un de rendu : `anchors.fill` dans un
+  `Flickable` rend `contentHeight` (`:57`) égal à la hauteur du viewport, donc le
+  contenu bas de la page n'est pas atteignable. Consigné
+  `docs/KNOWN_ISSUES.md` §2.23. Le minuteur de cet aperçu (`:87`) tourne sans
+  condition de visibilité, ce qui est le cas que le lot 4 devait traiter.
+- **minuteurs inter-threads** : 6 × `QObject::startTimer: Timers cannot be
+  started from another thread` et 5 × `killTimer` correspondant, sans fichier ni
+  ligne dans le message, et sans que le voisinage du journal (événements de
+  clavier virtuel et d'`ofonod`) permette de les attribuer. Les deux seuls
+  `QTimer` des plugins sont `plugins/NetworkHelper/networkhelper.cpp:97` et
+  `plugins/XmltvHelper/xmltvhelper.cpp:374`, tous deux créés depuis des
+  gestionnaires de `QNetworkReply` ; rien dans le code ne **prouve** que
+  l'un des deux soit en cause, et l'affirmation n'est pas écrite. Observé, non
+  attribué : `docs/KNOWN_ISSUES.md` §2.24.
+- ce que le journal ne montre **pas** : aucune activité des minuteurs des guides
+  TV hors page visible, cohérent avec `running: tvGuide.visible`
+  (`qml/pages/TvGuide.qml:805`) et `running: tvheadend.visible`
+  (`qml/pages/TvHeadend.qml:556`). Le point 1 de la liste de ce §6 est donc
+  éteint aussi sur l'appareil.
+
+Ce que ces chiffres **ne valent pas** : l'état de l'écran n'était pas contrôlé
+(le mainteneur naviguait ; la page de réglages de l'horloge et la page TvHeadend
+étaient ouvertes pendant la fenêtre). Ils désignent où regarder, ils ne prouvent
+pas une cause.
 
 ## 7. Emprise mémoire
 
@@ -201,6 +250,46 @@ mesure de démarrage.
    avec le hash du build.
 5. Deux points secondaires utiles : RSS après un tour complet des pages puis
    retour à l'accueil (fuite), et RSS après 10 minutes au repos.
+### 7.3 Premier relevé appareil (28 décembre) — et ce qui manque pour la base
+
+Neuf lectures de `/proc/<pid>/status` sur le téléphone, en continuant à utiliser
+l'application (build `1f4a6fb`, ~55 minutes après l'installation, donc hors de la
+fenêtre de recompilation QML) :
+
+|heure|VmRSS (kB)|RssAnon (kB)|Notes|
+|---|---|---|---|
+|01:15:55|336 492|171 880|`VmHWM` 340 640 ; 26 threads|
+|01:16:36|310 908|138 332|`RssFile` 172 440|
+|01:17:21|390 400|221 284|page TvHeadend ouverte|
+|01:18:06|398 184|230 216|`VmHWM` 398 792|
+|01:19:07|243 488|214 452|34 threads|
+|01:20:07|275 144|242 464|25 threads|
+|01:21:07|287 356|210 456|35 threads|
+|01:22:07|319 360|242 460|—|
+|01:23:07|319 360|242 460|—|
+
+Sur 5 587 892 kB de RAM totale, la médiane fait **≈ 312 Mio, soit ~6 % de la
+mémoire de la machine**, pour un lanceur. Le minimum observé est 238 Mio, le
+maximum 389 Mio.
+
+Ce que la forme des données dit, et ce qu'elle ne dit pas :
+
+- la courbe **n'est pas monotone** : +88 Mio en deux minutes, puis −155 Mio. Ce
+  n'est donc pas, dans cette fenêtre, une fuite au sens strict ; c'est une
+  empreinte qui monte et redescend, avec un plancher qui se situe autour de
+  240 Mio. `RssFile` est stable (~165-172 Mio : bibliothèques et QML projetés) ;
+  c'est `RssAnon` qui bouge (138 → 242 Mio), donc la mémoire allouée par le
+  processus lui-même.
+- **ce que ça ne prouve pas** : une cause. Le guide TV parse un fichier de
+  7,9 Mio (§8.1) et la page TvHeadend était ouverte ; l'aperçu des réglages de
+  l'horloge tournait, avec son minuteur à 1 s et son flot d'avertissements
+  (§6.1). Les deux sont des candidats, aucun n'est établi.
+- **ce qui manque pour que ça devienne la base de référence** (§7.1) : trois
+  relances normales de l'application, lecture 30 s après le rendu de l'accueil,
+  écran au repos, `debugLoggingEnabled = false`, profil fixé. Un relancement est
+  une action sur l'appareil : elle est faite par le mainteneur, ou avec son
+  accord explicite. La tâche 5.1 reste donc ouverte, avec cette observation
+  comme point de départ.
 
 ### 7.2 Les 5 pistes, par gain attendu (**estimations non mesurées**)
 
@@ -233,6 +322,43 @@ la documentation.
 | 6 | U1db | cache HTTP (`cached-requests-db`), instance unique | racine de la donnée de l'app | `CachedHttpRequest.qml:88-90` |
 | 7 | Fichiers | caches musique et images, octets téléchargés | `~/.cache/launchermodular.lut11/` | `MusicPlayer.qml:42`, `NextcloudFolders.qml:70` |
 | 8 | Dans le **code** | notes de version (`qml/ChangeLogs.qml`, texte via `i18n.tr`, `.po` gérés par Weblate), catalogue des pages et de leurs capacités, valeurs par défaut | paquet | `qml/ChangeLogs.qml`, `qml/helpers/PageRequirements.js` |
+**Tailles mesurées sur l'appareil (28 décembre, profil réel du mainteneur).**
+Ce que « trop gros » voulait dire, chiffré :
+
+| Magasin | Taille mesurée | Détail |
+|---|---|---|
+| fichier de profil `Qt.labs.settings` | **35 559 octets**, 85 lignes | dont **une seule ligne de 14 930 octets** (`nextcloudCalendarCacheJson`), soit **42 % du fichier** ; `favoriteApps` 6 693 ; `page` 5 843 ; `pageConfigsJson` 2 524 ; `nextcloudFoldersCacheJson` 1 977 ; `nextcloudAccountsJson` 1 390 |
+| store u1db du cache HTTP | fichier 118 784 octets | **2 documents**, 49 902 octets de corps cumulés |
+| LocalStorage (4 bases) | 44 kB au total | flux 2 lignes (dont **0 ligne d'adresse vide**), tâches 1, notes 1, playlists 0, pistes 0 |
+| `~/.cache/launchermodular.lut11/` | **16 Mio** | `xmltv` 9,6 Mio en **3 fichiers** (7 902 361 + 1 043 550 + 1 027 908 octets), `xmltv-icons` 2,5 Mio, `qmlcache` 3,4 Mio, `nextcloud-downloads` 12 kB |
+
+Ce que ces chiffres changent aux décisions du lot 5bis, et ce qu'ils ne changent
+pas :
+
+- **l'argument de 5bis.3 n'est pas la taille, c'est l'amplification d'écriture.**
+  35 kB, ce n'est pas gros. Mais chaque écriture de réglage réécrit le fichier
+  entier, dont 42 % est un cache qui change à chaque passe de synchronisation de
+  l'agenda. Le gain attendu d'une sortie des caches hors du profil est donc en
+  écritures évitées, pas en octets gagnés — c'est ce que la tâche 5.3 disait en
+  supposant, et ce n'est plus une supposition.
+- **la borne des instantanés ne se décide pas sur l'existant.** L'instantané
+  d'agenda mesure 14,9 kB pour un compte et un agenda ; il n'a aucune borne et
+  rien ne dit jusqu'où il ira. Fixer aujourd'hui un plafond d'entrées sur la foi
+  de ce seul échantillon serait un chiffre inventé. La borne utile reste à écrire
+  comme **règle de croissance** (par exemple « au-delà de N entrées, on ne
+  persiste pas », comme les dossiers à 400), pas comme une taille atteinte.
+- **le cache u1db est petit sur ce profil** (2 documents). La piste « rendre son
+  volume mesurable avant d'agir » a sa première valeur, et elle ne justifie pas
+  de le réduire aujourd'hui ; elle justifie de surveiller, ce que dit déjà D2.
+- **l'empreinte XMLTV est le premier poste disque** (9,6 Mio, dont un fichier de
+  7,9 Mio) et rien ne la purge (§14) : 3 fichiers présents, donc 1 par URL ou
+  fenêtre demandée, sans que rien ne supprime les anciens.
+- l'inventaire applicatif, lui, est **mesuré** : 79 fichiers `.desktop` vus
+  (40 sous `/usr/share/applications`, 39 sous `~/.local/share/applications`,
+  **aucun doublon**), 214 336 octets au total, 0 conteneur Libertine. Le coût
+  d'un balayage est donc un parsing de ~210 kB, pas un aller-retour réseau — ce
+  qui oblige la tâche 3.8.c à chiffrer son bénéfice (§13.4) au lieu de le tenir
+  pour évident.
 
 À ne pas s'y tromper : le plugin `MySettings` (17 imports) **n'est pas un
 troisième magasin de réglages** — c'est un wrapper DBus (`org.freedesktop.Accounts`,
@@ -962,6 +1088,7 @@ inconvénients, coûts) sont dans `avancement-refacto-qualite.md`, entrée du
 | D7 | T35 et T36 **validés sur l'appareil** par le mainteneur | chantier `rafraichissement-periodique` soldé sur ces deux points |
 | D8 | Cibles : **rester compatible `ubuntu-sdk-20.04`** (Qt 5.12) | §13.3 ; la contrainte est tenue par un dispositif, plus par la seule documentation |
 | D9 | Guide XMLTV : **un âge à lui, vingt-quatre heures**, et un rechargement manuel qui force | §14 (appliqué le 27 décembre) ; exception portée à la ligne XMLTV du §10.1 |
+| D11 | Inventaire applicatif (3.8.c) : copie **hors du profil**, rafraîchissement **événementiel** (exception d'uniformisation actée), règle d'uid vide à rendre mécaniquement vraie, borne de copie à écrire sans chiffre inventé | §13.4 répondu le 28 décembre ; 3.8.c concevable, la mesure du bénéfice reste à faire |
 | D10 | Tri du flux principal : **supprimé** (option B), plutôt que déclaré puis exposé | 5bis.10 close, `docs/KNOWN_ISSUES.md` §2.20 close, carte §8.5 ramenée à 84 propriétés |
 
 ### 13.1 Ce que la décision D2 a donné (mémoire du cache)
@@ -1118,6 +1245,25 @@ vide quand l'uid est vide, `register` et `now` refusent une clé vide avec un lo
 non `DEBUG_MODE`, et les pages n'exposent un `syncKey` que si l'uid existe. Coût :
 trois fabricants, trois pages, trois boutons. Ce point est indépendant de la
 copie d'inventaire et peut être décidé avant elle.
+**Réponses du mainteneur (28 décembre), normatives.** Q1 : **hors du profil**.
+Q2 : l'appareil est disponible → la mesure a été faite le 28 décembre
+(79 `.desktop`, 214 336 octets, §8.1), donc la copie est dimensionnée sur un
+chiffre et non sur une estimation ; le `VmRSS` du lot 2 reste à établir
+correctement (§7.3). Q3 : **accord sur l'exception** — la période globale ne
+balaye pas le disque. Q4 : **accord sur la règle mécanique** (fabricants rendant
+une chaîne vide, `register`/`now` refusant une clé vide avec un log
+non `DEBUG_MODE`, pages n'exposant un `syncKey` que si l'uid existe) ; ce point
+est indépendant de la copie et traite en passant l'observation consignée du
+passage périodique sous `tvheadend:`.
+
+Une conséquence de la mesure de Q2, à ne pas contourner : 79 entrées à ~2,7 kB,
+ça fait un parsing de l'ordre de 210 kB. Le bénéfice attendu de 3.8.c
+(« accueil utilisable sans balayage à chaque création de page ») n'est donc
+**pas** de la même nature que pour l'agenda ou les dossiers, où l'alternative est
+un aller-retour réseau. La durée réelle du balayage sur l'appareil n'est pas
+mesurée (elle suppose de relancer l'application avec le journal, action sur
+l'appareil) ; tant qu'elle manque, le coût « M » de la tâche n'est pas confronté à
+son gain, et c'est écrit ici plutôt que laissé à une hypothèse favorable.
 
 **Ce qui est déjà établi, et ne demande donc pas de décision.** Un seul balayage
 synchrone à la construction du plugin (`apphandler.cpp:39-43, 57-68`), et à chaque

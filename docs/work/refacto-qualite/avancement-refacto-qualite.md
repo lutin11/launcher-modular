@@ -1298,3 +1298,114 @@ d'`AppHandler` par fichier ; emplacements relus (`DataSync.qml:367`,
 Non vérifié : tout le reste de la cartographie qui demande l'appareil (coût du
 scan, nombre de `.desktop`, `VmRSS`) ; et le comportement d'un appel à `hideFav()`,
 volontairement pas provoqué.
+
+### L'appareil est revenu : premieres mesures, quatre decisions gravees, et deux
+### defauts que seul un journal d'appareil montre
+
+Le telephone etait branche et l'application ouverte. J'ai pris ce qui etait
+prenable en **lecture seule** (aucune installation, aucun relancement, aucune
+ecriture sur l'appareil), et le mainteneur a tranche les quatre questions que la
+cartographie de 3.8.c posait (D11).
+
+**La premiere chose utile etait d'identifier le build.** Le paquet installe est
+`2.5.0`, et les quatre fichiers que j'avais touches dans le lot 3.9 ont le **même
+md5** sur l'appareil et dans l'arbre de `1f4a6fb`. Sans ça, aucun des chiffres qui
+suivent ne serait imputable à quelque chose : la documentation dit souvent
+« mesuré sur l'appareil » sans dire quelle machine et quel code.
+
+**Ce que je pensais savoir sur la taille des choses était faux dans le sens
+intéressant.** Le fichier de profil fait 35 559 octets — il n'est pas gros. Mais
+**une seule de ses 85 lignes en fait 14 930** (l'instantané d'agenda), donc 42 %
+du fichier est réécrit à chaque passe de synchronisation alors qu'il s'agit d'un
+cache. L'argument de la tâche 5bis.3 change de nature : ce n'est pas « le fichier
+est trop gros » (il ne l'est pas), c'est l'amplification d'écriture. Et à
+l'inverse, l'empreinte XMLTV, que je décrétais en « centaines de Mo par URL
+abandonnée », est de 9,6 Mo sur ce profil — 3 fichiers, dont un de 7,9 Mo — donc
+le premier poste disque de l'application, mais à une échelle qui ne demande pas
+d'agir en panique. J'écris les deux chiffres, y compris celui qui fait moins
+grave que prévu.
+
+**Deux défauts que je n'aurais pas trouvés en lisant le code.** D'abord
+`qml/pages/clock/Settings.qml:61` : un `Column` avec `anchors.fill: parent` dans
+un `Flickable`, et des enfants ancrés sur leurs frères. Qt l'annonce mot pour mot
+— « Column will not function » — et le téléphone en a imprimé **292 en
+trente-cinq secondes** (01:19:38 → 01:20:13, le reste de la session etant silencieux sur
+ce point), soit ~8 par seconde. Le mécanisme est lisible dans le fichier (`:63` l'ancre, `:72` et
+`:100` les enfants, `:57` le `contentHeight` qui devient la hauteur du
+viewport) ; en revanche **je n'affirme pas que le bas de la page soit
+inatteignable**, je l'infère, faute d'avoir pris une capture d'écran ni touché
+l'écran. C'est consigné §2.23 avec la frontière écrite, et la tâche 4.6 porte en
+préalable qu'une validation visuelle est obligatoire — un avertissement de
+mise en page ne dit pas à quoi la page doit ressembler.
+
+Sur ce flot, **j'ai écrit deux chiffres faux avant d'avoir le bon**. La première
+comptabilisation, agrégée par seconde dans le journal, montrait des groupes de
+11 à 30 lignes entre 01:19 et 01:20 ; j'en ai déduit « 292 en 8 minutes », puis,
+en voyant que ma fenêtre de recherche commençait à 01:12, « 292 en 12 minutes ».
+La commande qui a tranché, lancée en dernier parce qu'elle était la plus lente,
+dit : 292 au total, première à 01:19:38, dernière à 01:20:13. **Trente-cinq
+secondes.** Les deux chiffres précédents n'étaient pas imprécis, ils changeaient
+la nature du fait : 292 avertissements en 8 minutes décrit un bruit de fond ; 292
+en 35 secondes décrit un burst à ~8 par seconde pendant une visite de page, ce
+n'est pas le même diagnostic ni la même urgence. Leçon tenue : sur un comptage,
+la requête qui donne le premier et le dernier horodatage fait partie de la mesure,
+pas de la précision après coup — et une correction déjà écrite dans trois fichiers
+se corrige six fois dans quatre fichiers (design, trois fois dans
+`KNOWN_ISSUES.md`, tâche, journal) : corriger une mesure, c'est refaire le tour de
+ses citations, pas seulement le paragraphe où on l'a lue.
+
+Ensuite six `QObject::startTimer: Timers cannot be started from another thread`
+et cinq `killTimer` en douze minutes d'usage réel, sans nom de fichier ni ligne.
+Les deux seuls `QTimer` des plugins (`networkhelper.cpp:97`,
+`xmltvhelper.cpp:374`) sont atteints depuis des gestionnaires de `QNetworkReply`
+sur le thread de l'objet : **rien ne prouve que l'un des deux soit en cause**, et
+§2.24 ne le dit pas. Ce que vaut l'observation : un minuteur démarré du mauvais
+thread ne se déclenche jamais, donc le symptôme est une fonctionnalité silencieuse
+en panne — précisément la classe de défaut invisible dans l'interface et
+indétectable à la lecture. Le consigner sans l'attribuer, c'est laisser le point
+de départ d'une reproduction ciblée.
+
+**Le `VmRSS` n'est pas la base de référence et je ne l'appelle pas ainsi.** Neuf
+lectures, 238 à 389 Mio, médiane ≈ 312 Mio pour 5,3 Gio de RAM, soit ~6 % de la
+mémoire pour un lanceur. La courbe n'est pas monotone (+88 Mio en deux minutes,
+puis −155 Mio) : dans cette fenêtre ce n'est pas une fuite. `RssFile` est stable
+(165-172 Mio), c'est `RssAnon` qui bouge — donc la mémoire que le processus
+alloue lui-même. Mais l'état de l'écran n'était pas contrôlé (le mainteneur
+naviguait, TvHeadend et les réglages d'horloge ouverts), et le protocole §7.1
+veut trois relances au repos, 30 s après le rendu. Une relance est une action sur
+l'appareil : la tâche 5.1 reste ouverte, avec ce relevé comme point de départ, et
+j'écris les deux ce qui manque plutôt que de faire passer 9 nombres pour une
+base.
+
+**D11, et une conséquence qui ne m'arrange pas.** Copie hors du profil,
+rafraîchissement événementiel (l'exception d'uniformisation est actée et écrite),
+règle d'uid vide rendue mécaniquement vraie. La mesure de Q2 donne 79 `.desktop`
+(40 système + 39 utilisateur, aucun doublon), 214 336 octets, 0 conteneur
+Libertine. Donc le balayage est un **parsing d'environ 210 kB**, pas un
+aller-retour réseau : le bénéfice de 3.8.c n'est pas de la même nature que pour
+l'agenda ou les dossiers, et la durée réelle du scan — qui seule permettrait de
+confronter le coût « M » de la tâche à son gain — n'est pas mesurée, car elle
+exige de relancer l'application avec le journal. Je l'écris au §13.4 au lieu de
+laisser l'hypothèse favorable tenir la tâche.
+
+**Également noté, en bas de page** : le moniteur de performance du scene graph
+s'arrête tout seul après ~30 avertissements de frame lente (`Too many warnings
+were given`), ce qui **borne la méthode** de la tâche de recensement des frames
+lentes — un usage plus saccadé que ça n'imprime plus rien. Et `AppHandler` passe
+par sa boucle pour une entrée sans `Exec` (`No path for: "X support"
+"xwayland.qtmir.desktop"`, `apphandler.cpp:153`).
+
+Vérifié : identification du build par md5 (4 fichiers, appareil contre `1f4a6fb`) ;
+comptages et tailles lus sur l'appareil en lecture seule (`du`, `wc`,
+`sqlite3 -readonly`, `/proc/<pid>/status`) ; mécanismes relus dans le code
+(`qml/pages/clock/Settings.qml:57/61/63/72/87/100`, `networkhelper.cpp:97`,
+`xmltvhelper.cpp:374`, `apphandler.cpp:153`) ; `sh tools/debug/doc-line-check.sh`
+après les ajouts, sortie 0 ; `git diff` relu.
+
+Non vérifié : la base §7.1 (3 relances au repos — action sur l'appareil
+nécessaire) ; la durée du balayage d'inventaire sur l'appareil ; la cause des
+minuteurs inter-threads (aucune reproduction ciblée faite) ; ce que voit
+l'utilisateur sur la page de réglages de l'horloge (aucune capture) ; les frames
+lentes en scénario défini (la capture était fortuite) ; et tout ce qui demande un
+profil différent de celui du mainteneur (le cache u1db à 2 documents est un état
+donné, pas une moyenne).
