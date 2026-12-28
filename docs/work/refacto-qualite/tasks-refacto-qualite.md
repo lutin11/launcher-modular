@@ -221,8 +221,9 @@ choix et peuvent avancer seules.
   `TvGuide.qml` et `NextcloudFolders.qml` passent par `currentSyncKey()`
   dans `subscribe()` et `requestListing()` ; sonde `datasync-key-check.sh`
   étendue ; validation toolkit `lm-demo` (6 chaînes TVHeadend, retour après
-  deux pages sans refus). Paquet arm64 installé sur l'appareil ; lancement et
-  contrôle du journal à refaire quand ADB sera reconnecté.
+  deux pages sans refus). Paquet arm64 installé et lancé sur l'appareil
+  (pid 23881, 23:18) : le journal ne montre plus aucun refus de clé vide au
+  démarrage ; le retour manuel sur TVHeadend à l'écran reste à faire.
 - [ ] 3.8 **Aucune non-uniformisation sans justification écrite.** La règle
   du mainteneur (27 décembre) : dès que c'est possible, on uniformise ; si ce
   n'est pas possible, la raison est consignée avec **ce qui la lèverait**. Le

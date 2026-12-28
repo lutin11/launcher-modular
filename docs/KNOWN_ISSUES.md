@@ -694,9 +694,11 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      both images (89 files, 0 error), builds amd64 24.04/20.04, and the
      `lm-demo` toolkit showing TVHeadend's 6 channels, leaving two pages
      away and returning with no refusal in the log. The arm64 click was
-     installed on the phone (`clickable install`, exit 0) but its launch was
-     interrupted by an ADB disconnect: the device journal check remains to
-     be redone once the phone is reconnected.
+     installed on the phone (`clickable install`, exit 0) and launched
+     (pid 23881, 23:18): the journal no longer contains any
+     `DataSync: enregistrement refuse, cle vide` line after startup. A
+     manual return to TVHeadend on the screen remains to be observed (the
+     application was suspended by the device shortly after launch).
 
 ## 3. Portability and framework compliance
 

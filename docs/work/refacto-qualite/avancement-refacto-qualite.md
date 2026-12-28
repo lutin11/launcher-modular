@@ -2130,9 +2130,14 @@ interrupteur 12 h dans le widget Horloge reste à faire à l'écran.
 
 **Appareil.** Le relevé batterie 24.04 en lecture seule est consigné au
 §11.5 du design (`/sys/class/power_supply`, `upowerd` et arbre UPower).
-Le paquet arm64 `2.5.0` contenant le correctif TVHeadend a été installé
-avec `clickable install` (exit 0, profil conservé) ; le lancement qui a
-suivi a échoué parce que l'appareil a disparu d'ADB
-(`adb: no devices/emulators found`) avant le redémarrage de l'application.
-Le contrôle du journal appareil (`plus aucun enregistrement refuse`, guide
-TVHeadend conservé) reste donc à faire dès que le téléphone est reconnecté.
+Le paquet arm64 `2.5.0` contenant le correctif TVHeadend et le second lot
+(md5 des fichiers installés identiques à l'arbre) a été installé avec
+`clickable install` (exit 0, profil conservé). Un premier lancement a
+échoué parce que l'appareil a disparu d'ADB ; après reconnexion, le
+lancement via `clickable launch` a démarré l'application (pid 23881 à
+23:18, l'erreur `Lost our connection with the registry` de
+`lomiri-app-launch` n'empêchant pas le démarrage). Le journal de
+l'appareil ne contient **plus aucun**
+`DataSync: enregistrement refuse, cle vide` depuis ce démarrage ; le
+retour manuel sur la page TVHeadend à l'écran n'a pas pu être observé
+(l'application a été suspendue par l'appareil peu après).
