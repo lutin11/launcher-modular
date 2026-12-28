@@ -148,7 +148,7 @@ focus et le nom accessible ; vérifier Tab/Entrée sur chaque page modifiée.
 (`TvGuide.qml:108`, `TvHeadend.qml:77` ; les numéros cités le 27 décembre
 désignaient des commentaires, citation fausse dans la base, corrigée le 28 décembre) mais **l'en-tête d'heures et les
 cellules gardent une largeur fixe `hourWidth = gu(9)`** (`TvGuide.qml:105`,
-Repeater `TvGuide.qml:1010-1023`, délégué à `width: tvGuide.hourWidth` à
+Repeater `TvGuide.qml:1019-1032`, délégué à `width: tvGuide.hourWidth` à
 `:1013`, lignes de programmes à `:1029`) ; quand la page est plus large que `hours × 9gu`, les
 programmes (positionnés à l'échelle `timeWidth`) se désalignent de la grille
 horaires et la droite paraît vide.

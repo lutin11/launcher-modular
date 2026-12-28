@@ -50,6 +50,23 @@ Item {
 
     property var appelee: []
 
+    // Reproduit l'ordre de mise a jour d'une page quand Main.qml injecte son
+    // uid: a l'interieur de onPageUidChanged, la liaison readonly syncKey lit
+    // encore l'ancienne valeur vide (mesure), alors qu'une fonction qui relit
+    // pageUid rend deja la cle. Les pages appellent currentSyncKey() dans
+    // subscribe() pour cette raison.
+    property string pageUid: ""
+    readonly property string syncKey: currentSyncKey()
+    property string handlerSyncKey: ""
+    property string handlerCurrentKey: ""
+    function currentSyncKey() {
+        return pageUid ? "tvheadend:" + pageUid : ""
+    }
+    onPageUidChanged: {
+        handlerSyncKey = syncKey
+        handlerCurrentKey = currentSyncKey()
+    }
+
     // Une propriete « var » contenant une fermeture, et non une fonction declaree:
     // la premiere sonde passait « moteur.refreshStub » (fonction declaree sur
     // l'objet) et le moteur la traitait comme absente — register() sortait sur
@@ -166,6 +183,18 @@ Item {
         sonde("desabonnement", function () {
             moteur.unregister("tvguide:abc", proprietaire)
             return moteur.keys.length
+        })
+
+        // 4. Ordre de la liaison syncKey dans onPageUidChanged.
+        pageUid = "abc"
+        sonde("handler-syncKey-vide", function () {
+            return handlerSyncKey.length === 0
+        })
+        sonde("handler-key-fraiche", function () {
+            return handlerCurrentKey
+        })
+        sonde("binding-apres", function () {
+            return syncKey
         })
 
         Qt.quit()

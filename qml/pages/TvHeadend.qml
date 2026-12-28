@@ -460,7 +460,13 @@ Item {
     // there all day. "loading" ends when the answer arrived, which is where the
     // engine is told about it. The key carries the uid, which only shows up
     // after the page is created.
-    readonly property string syncKey: launchermodular.dataSync.tvHeadendKey(pageUid)
+    // Inside onPageUidChanged the syncKey binding has not been re-evaluated
+    // yet (measured with qmlscene: the handler still reads ""): subscribe()
+    // rebuilds the key from pageUid instead of reading syncKey.
+    function currentSyncKey() {
+        return launchermodular.dataSync.tvHeadendKey(tvheadend.pageUid)
+    }
+    readonly property string syncKey: currentSyncKey()
     property string subscribedKey: ""
     property var syncFinir: null
 
@@ -484,10 +490,13 @@ Item {
         // that belongs to a key the final page does not hold.
         if (tvheadend.pageUid.length === 0)
             return
+        var key = tvheadend.currentSyncKey()
+        if (key.length === 0)
+            return
         if (tvheadend.subscribedKey.length > 0
-                && tvheadend.subscribedKey !== tvheadend.syncKey)
+                && tvheadend.subscribedKey !== key)
             launchermodular.dataSync.unregister(tvheadend.subscribedKey, tvheadend)
-        launchermodular.dataSync.register(tvheadend.syncKey, tvheadend,
+        launchermodular.dataSync.register(key, tvheadend,
                                           function (finir) {
                                               tvheadend.syncFinir = finir
                                               // See TvGuide.qml: a run has to be
@@ -507,7 +516,7 @@ Item {
                                               if (!tvheadend.loading)
                                                   tvheadend.finishSync()
                                           }, 0)
-        tvheadend.subscribedKey = tvheadend.syncKey
+        tvheadend.subscribedKey = key
     }
 
     Component.onCompleted: {

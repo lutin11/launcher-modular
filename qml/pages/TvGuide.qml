@@ -675,7 +675,13 @@ Item {
     // guide pages apart. "loading" is what says a fetch is going on, so the
     // answer to the engine follows it wherever the flow ends (no guide
     // configured, download failure, models filled).
-    readonly property string syncKey: launchermodular.dataSync.tvGuideKey(pageUid)
+    // Inside onPageUidChanged the syncKey binding has not been re-evaluated
+    // yet (measured with qmlscene: the handler still reads ""): subscribe()
+    // rebuilds the key from pageUid instead of reading syncKey.
+    function currentSyncKey() {
+        return launchermodular.dataSync.tvGuideKey(tvGuide.pageUid)
+    }
+    readonly property string syncKey: currentSyncKey()
     property string subscribedKey: ""
     property bool forced: false
     property var syncFinir: null
@@ -702,9 +708,12 @@ Item {
         // a key the final page does not hold.
         if (tvGuide.pageUid.length === 0)
             return
-        if (tvGuide.subscribedKey.length > 0 && tvGuide.subscribedKey !== tvGuide.syncKey)
+        var key = tvGuide.currentSyncKey()
+        if (key.length === 0)
+            return
+        if (tvGuide.subscribedKey.length > 0 && tvGuide.subscribedKey !== key)
             launchermodular.dataSync.unregister(tvGuide.subscribedKey, tvGuide)
-        launchermodular.dataSync.register(tvGuide.syncKey, tvGuide,
+        launchermodular.dataSync.register(key, tvGuide,
                                           function (finir, isForced) {
                                               // Asking for the guide, not reporting
                                               // on it. Until now this handler closed
@@ -740,7 +749,7 @@ Item {
                                               if (!tvGuide.loading)
                                                   tvGuide.finishSync()
                                           }, 0)
-        tvGuide.subscribedKey = tvGuide.syncKey
+        tvGuide.subscribedKey = key
     }
 
     Component.onCompleted: {

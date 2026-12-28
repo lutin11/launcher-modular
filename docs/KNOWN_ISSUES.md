@@ -621,7 +621,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
       `tvHeadendKey` (`qml/helpers/DataSync.qml:53-63`) accepted an empty uid and
       returned `"tvheadend:"` — a flat name shared by every page of that kind —
       while the comment above the `subscribers` map claimed these keys carried the
-      uid. Pages guard their own registration (`qml/pages/TvHeadend.qml:485`), so
+      uid. Pages guard their own registration (`qml/pages/TvHeadend.qml:491`), so
       the flat key was never a subscription, but two reachable paths were left:
       the Reload action read `syncKey` unconditionally, so a press in the short
       window before `Main.qml` injects the uid reached `now()` with an empty key
@@ -672,6 +672,29 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      timer runs unconditionally (`qml/pages/clock/Settings.qml:87-90`, see
      §2.23). These belong to tasks 3.5, 4.2, 4.5, 4.6 and the UI/UX proposals
      recorded in `docs/work/refacto-qualite/avancement-refacto-qualite.md`.
+
+28. **A page key built from `pageUid` was subscribed empty after the uid
+     injection** (reported on the device 28 December as repeated
+     `DataSync: enregistrement refuse, cle vide (uid de page manquant)` and
+     TVHeadend not keeping its loaded guide; **fixed 2026-12-28**):
+     `TvHeadend.qml`, `TvGuide.qml` and `NextcloudFolders.qml` guarded their
+     `subscribe()` with `pageUid.length > 0` and then passed the readonly
+     binding `syncKey` to `register()`. Measured with `qmlscene` in the Qt
+     5.15 image: when `pageUid` is assigned, the `onPageUidChanged` handler
+     runs before the derived binding `syncKey` is re-evaluated, so the
+     handler still reads `""` (`handler-syncKey-vide:true` in the probe),
+     while a function reading `pageUid` directly already returns the key.
+     `register()` therefore refused every page whose uid arrives after
+     creation, and `subscribedKey` stayed empty, so the page was never
+     scheduled and lost its data on return. The three pages now expose
+     `currentSyncKey()` and use it in `subscribe()` and
+     `requestListing()`; the probe `tools/debug/datasync-key-check.sh`
+     checks the ordering contract (`handler-key-fraiche:tvheadend:abc`,
+     `binding-apres:tvheadend:abc`). Verified: `qml-compile-check.sh` on
+     both images (89 files, 0 error), builds amd64 24.04/20.04, and the
+     `lm-demo` toolkit showing TVHeadend's 6 channels, leaving two pages
+     away and returning with no refusal in the log. Not verified: device
+     installation of the fixed build.
 
 ## 3. Portability and framework compliance
 

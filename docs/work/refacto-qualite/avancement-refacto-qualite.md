@@ -495,8 +495,8 @@ Relu et repris :
   référence à `CachePolicy.js` ;
 - même tableau, « Ce qu'il ne fait pas » affirmait que les minuteurs « maintenant »
   des deux guides « tournent sans condition de visibilité » : c'est l'inverse
-  depuis le lot lumière, et les lignes de code citées (`TvGuide.qml:765`,
-  `TvHeadend.qml:532`) avaient bougé — la phrase renvoie maintenant aux
+  depuis le lot lumière, et les lignes de code citées (`TvGuide.qml:774`,
+  `TvHeadend.qml:541`) avaient bougé — la phrase renvoie maintenant aux
   propriétés `running:` ;
 - `docs/KNOWN_ISSUES.md` item 5 faisait suivre la fenêtre de cache de
   `rssAutoRefresh`/`rssRefreshMinutes` : c'était vrai sur la branche `ergonomie`,
@@ -1293,7 +1293,7 @@ symbole n'a pas été provoquée volontairement).
 
 Vérifié : `nm -D` sur le module construit (aarch64) ; comptage des usages
 d'`AppHandler` par fichier ; emplacements relus (`DataSync.qml:415`,
-`TvGuide.qml:810`, `TvHeadend.qml:562`, `Main.qml:962/965/971/977`,
+`TvGuide.qml:819`, `TvHeadend.qml:571`, `Main.qml:962/965/971/977`,
 `Home.qml:1050`, `apphandler.cpp:39-43/57-68/426-435`) ; après corrections,
 `sh tools/debug/doc-line-check.sh` sortie 0 et `git diff` relu.
 
@@ -1440,7 +1440,7 @@ passes, `engine.running` vaut `""`, donc comparer une clé vide à l'état du mo
 donne `"" === ""` → vrai → « resynchronisation forcée en cours ». Avant mon
 changement, aucune page ne manipulait de clé vide (les fabricants en fabriquaient
 une plate), donc le chemin était mort. Après, il devient le chemin normal d'une
-page dont l'uid n'est pas encore arrivé — et `qml/pages/NextcloudFolders.qml:700`
+page dont l'uid n'est pas encore arrivé — et `qml/pages/NextcloudFolders.qml:711`
 lit `activity(syncKey)` sans condition. Le bout du chemin : une barre de
 chargement éternelle sur une page non configurée. La sonde l'a rendu à sa première
 exécution (`activite-vide:forced`), avant tout build sur appareil ; la garde est
@@ -1463,7 +1463,7 @@ preuve doit d'abord prouver qu'il fonctionne (l'autre fois : la version muette d
 `requestListing()` comparait `subscribedKey !== syncKey` pour détecter « pas encore
 d'uid ». Avec des fabricants qui rendent `""`, les deux sont vides : la comparaison
 ne voyait plus rien et la demande tombait jusqu'au moteur. Test réécrit sur la clé
-elle-même (`qml/pages/NextcloudFolders.qml:136-145`).
+elle-même (`qml/pages/NextcloudFolders.qml:141-156`).
 
 **Ce qui sert de preuve.** `tools/debug/datasync-key-check.sh` charge le
 `DataSync.qml` que le build livre (copié à côté de la sonde, instancié sous le nom
@@ -1524,7 +1524,7 @@ désignée.
   ligne 56 de `qml/pages/TvHeadend.qml` pour `timeWidth = Math.max(…)` : c'étaient
   des commentaires. La déclaration est à
   `qml/pages/TvGuide.qml:108` et `qml/pages/TvHeadend.qml:77`, et le `Repeater` de
-  l'en-tête d'heures à `qml/pages/TvGuide.qml:1010-1023` (délégué à
+  l'en-tête d'heures à `qml/pages/TvGuide.qml:1019-1032` (délégué à
   `width: tvGuide.hourWidth` à `:1013`), pas à `:727-740`.
 - `design-refacto-qualite.md` §4 (« appels de sélection dans des bindings ») citait
   les lignes 731, 752 et 761 de `qml/pages/NextcloudFolders.qml` : des ancres et une
@@ -1536,7 +1536,7 @@ désignée.
 - tâches 3.2 : l'inventaire annonçait **10 constructions** de l'en-tête Basic. Trois
   étaient déjà centralisées depuis `b2ac2f7` (`qml/helpers/HttpAuth.js` : le
   téléchargement binaire appelle `HttpAuth.basicAuthHeader` à
-  `qml/pages/NextcloudFolders.qml:531-532`, les réglages `HttpAuth.authLine` à
+  `qml/pages/NextcloudFolders.qml:542-543`, les réglages `HttpAuth.authLine` à
   `qml/pages/nextcloudfolders/Settings.qml:169` — la ligne citée ne contenait plus
   d'en-tête), et deux numéros ne désignaient ni un en-tête ni même du code : la
   ligne 94 de `qml/pages/TvHeadend.qml` était une accolade, la ligne 412 de
@@ -1544,16 +1544,16 @@ désignée.
   Liste réécrite à **7**, chaque entrée vérifiée au grep.
 - tâches 4.2 citait la ligne 760 de `qml/pages/TvGuide.qml` et la ligne 526 de
   `qml/pages/TvHeadend.qml` pour « caler les minuteurs maintenant sur la visibilité » :
-  les deux minuteurs sont à `qml/pages/TvGuide.qml:807-814` et
-  `qml/pages/TvHeadend.qml:559-566`, et ils portent **déjà** `running: <page>.visible` avec
+  les deux minuteurs sont à `qml/pages/TvGuide.qml:816-823` et
+  `qml/pages/TvHeadend.qml:568-575`, et ils portent **déjà** `running: <page>.visible` avec
   `triggeredOnStart: true` depuis `1077833`. La case reste ouverte pour la seule
   raison qui manque — la preuve par journal — et la phrase le dit, au lieu d'un
   « fait » qu'aucun journal ne soutient.
 - tâches 4.6 ouvrait sa plage EPG sur un `EmptyStateMessage` (ligne 601 en base) ;
-  les trois `Repeater` de la grille sont à `qml/pages/TvHeadend.qml:634`, `:679` et
-  `:692` dans le Flickable ouvert à `qml/pages/TvHeadend.qml:616`.
+  les trois `Repeater` de la grille sont à `qml/pages/TvHeadend.qml:643`, `:679` et
+  `:692` dans le Flickable ouvert à `qml/pages/TvHeadend.qml:625`.
 - tâches 6.7 ouvrait sur le minuteur « maintenant » ; les deux flèches de fenêtre
-  sont à `qml/pages/TvGuide.qml:832-890` (icônes `go-previous` à `:851`, `go-next` à
+  sont à `qml/pages/TvGuide.qml:841-899` (icônes `go-previous` à `:851`, `go-next` à
   `:886`, chacune sous un `MouseArea`).
 
 **Le piège du second passage est fermé dans l'outil, pas seulement dans la
@@ -1597,11 +1597,11 @@ Les sept constructions inline qui restaient le 28 décembre appellent désormais
 `qml/pages/kodi/TvGrid.qml:70`, `qml/pages/TvHeadend.qml:101` et
 `qml/pages/tvheadend/Settings.qml:104`, chacun avec l'import relatif ajouté.
 Les deux appels déjà centralisés depuis `b2ac2f7` restent
-`NextcloudFolders.qml:531-532` (`basicAuthHeader`, pour l'`XMLHttpRequest` de
+`NextcloudFolders.qml:542-543` (`basicAuthHeader`, pour l'`XMLHttpRequest` de
 téléchargement binaire) et `nextcloudfolders/Settings.qml:169` (`authLine`).
 `grep -rn "Qt\.btoa\|Basic " qml/` ne rend plus rien hors
 `qml/helpers/HttpAuth.js`, sinon deux commentaires
-(`NextcloudFolders.qml:367`, `nextcloudfolders/Settings.qml:139`).
+(`NextcloudFolders.qml:378`, `nextcloudfolders/Settings.qml:139`).
 
 Ce que le passage change sur le fil : `Qt.btoa` disparaît des pages, au profit
 de l'encodage UTF-8 explicite de `HttpAuth.js` (RFC 7617). Pour des identifiants
@@ -1640,13 +1640,13 @@ ponctuelle, pas un garde-fou permanent.
 `qml/helpers/WebDav.js` rassemble désormais l'adresse WebDAV et la lecture
 d'une réponse `PROPFIND`. `davPath` et `davUrl` sortent de `HttpAuth.js` (qui
 ne garde que l'authentification Basic) ; les trois pages qui construisaient
-l'URL délèguent par un mince appel (`NextcloudFolders.qml:333`,
+l'URL délèguent par un mince appel (`NextcloudFolders.qml:344`,
 `NextcloudNotes.qml:185`, `nextcloudfolders/Settings.qml:125`). Les deux
 parseurs maison, celui de `NextcloudFolders.qml` et la boucle de `listRemote`
 dans `NextcloudNotes.qml`, sont supprimés : la page Fichiers appelle
-`WebDav.parsePropfind` (`NextcloudFolders.qml:400`), la synchro Notes aussi
+`WebDav.parsePropfind` (`NextcloudFolders.qml:411`), la synchro Notes aussi
 (`NextcloudNotes.qml:276`), et les deux tests « 207 lisible » passent par
-`WebDav.isMultistatus` (`NextcloudFolders.qml:399`,
+`WebDav.isMultistatus` (`NextcloudFolders.qml:410`,
 `nextcloudfolders/Settings.qml:148`).
 
 Le parseur partagé change trois choses par rapport aux copies :
@@ -1676,7 +1676,7 @@ restauré après chacun, `WebDav.js` présent dans les deux arbres installés.
 `qml-compile-check.sh` sur les trois fichiers touchés dans les deux images :
 3 compilent, 0 erreur. `grep -rn "remote\.php/dav/files" qml/` ne trouve plus
 de construction que dans `qml/helpers/WebDav.js` (plus un commentaire de
-rappel dans `NextcloudFolders.qml:330`), et plus aucun parseur
+rappel dans `NextcloudFolders.qml:341`), et plus aucun parseur
 `<...:response>` hors de ce fichier dans les pages Nextcloud.
 `connections-syntax-check.sh` : 0.
 
@@ -1696,7 +1696,7 @@ déplace que `NextcloudNotes.qml:180` ; sur le dépôt, il rapporte 0 déplaceme
 et refuse les citations écrites à la main dans ce lot. La relecture humaine des
 lignes a aussi corrigé deux citations déjà fausses dans la base : la balise HTML
 obsolète de `nextcloudfolders/Settings.qml` est à `:209` (et non `:167`) et le
-seul `XMLHttpRequest` de page restant est à `NextcloudFolders.qml:528` (les
+seul `XMLHttpRequest` de page restant est à `NextcloudFolders.qml:539` (les
 lignes citées au constat initial visaient des commentaires ou une autre ligne).
 
 **Ce qui manque pour cocher la tâche.** Le critère dit « testé par un test
@@ -1978,3 +1978,60 @@ changements ci-dessous (résultats en fin d'entrée).
   brancher `rootAvailable`/`loading` dans `FolderSearch` déjà fait, mais
   décider du mode `lazy` pour Musique/Vidéos ; `QtQuick.XmlListModel` à
   couvrir par `Platform` ou documenter comme dépendance dure.
+
+## 28 décembre (soir) — TVHeadend ne gardait pas son guide : la clé d'une
+## page était lue avant la réévaluation de son binding
+
+Signalement du mainteneur, appareil connecté : la page TVHeadend ne garde pas
+les informations chargées et le journal répète `qml: DataSync: enregistrement
+refuse, cle vide (uid de page manquant)` (22:08 à 22:11). Le paquet installé a
+été identifié par `md5sum` : `TvHeadend.qml`, `TvGuide.qml`,
+`NextcloudFolders.qml`, `DataSync.qml` et `Main.qml` sont identiques à
+l'arbre de travail (build du 28 décembre).
+
+**Cause racine, mesurée.** `TvHeadend.qml` (et les deux autres pages à clé
+par uid) garde bien `if (pageUid.length === 0) return` dans `subscribe()`,
+mais passe ensuite le binding readonly `syncKey` à
+`DataSync.register()`. Une sonde `qmlscene` minimale dans l'image Qt 5.15
+montre l'ordre réel quand `pageUid` est assigné :
+
+```
+SONDE initial uid= key=
+SONDE handler uid=abc key=
+SONDE after uid=abc key=tvheadend:abc
+```
+
+Le handler `onPageUidChanged` s'exécute **avant** la réévaluation du binding :
+il passait donc une chaîne vide, `register()` la refusait, `subscribedKey`
+restait vide, la page n'était jamais inscrite auprès du moteur et perdait son
+état au retour. Le même motif existait dans `TvGuide.qml` et
+`NextcloudFolders.qml`.
+
+**Correction.** Les trois pages exposent `currentSyncKey()` (qui relit
+`pageUid` à l'appel) et `subscribe()` / `requestListing()` l'utilisent pour
+l'inscription, le désabonnement et la demande ; `syncKey` reste le binding
+pour l'interface. La sonde `tools/debug/datasync-key-check.sh` vérifie
+désormais l'ordre (`handler-syncKey-vide:true`,
+`handler-key-fraiche:tvheadend:abc`, `binding-apres:tvheadend:abc`).
+
+**Validation demandée avec l'outillage existant.**
+- Toolkit `clickable_debut_tool_kit` / `lm-demo` (image 24.04, faux serveur
+  TvHeadend) : build copié avec `APP=… build.sh`, lancement sans profil
+  vidé, capture de la page TVHeadend montrant ses **6 chaînes**, passage par
+  navigation clavier à deux pages voisines puis retour : le guide est
+  toujours affiché et `/work/app.log` ne contient **plus aucun**
+  `DataSync: enregistrement refuse`. Le contrôle a aussi été fait sur Home,
+  Flux RSS et le retour TVHeadend.
+- `qml-compile-check.sh` sur les deux images : 89 fichiers compilent,
+  2 hors portée (`pragma Singleton`), 0 échec ; builds amd64 24.04 et 20.04
+  sortie 0 ; `datasync-key-check.sh` vert sur les deux images ; `node
+  tools/tests/run.mjs` 143/143 ; `connections-syntax-check.sh` 0.
+- `po/` restauré après les builds, aucun `.po` modifié à la main.
+- **Non fait** : installation du build corrigé sur le téléphone (l'appareil
+  porte encore le build d'avant la correction) ; le journal ne sera
+  recontrôlé qu'après cette installation. La validation toolkit est un
+  bureau, pas un appareil.
+
+Le premier lot de la journée a été commité avant ce correctif (`41abd19`) ;
+le correctif TVHeadend, sa sonde et sa documentation font l'objet du commit
+suivant.

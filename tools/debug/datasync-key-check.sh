@@ -113,7 +113,10 @@ for cible in arbre mutant; do
                    "unregister-vide-cles:0" \
                    "age-vide:-1" \
                    "activite-vide:none" \
-                   "erreur-vide:''"; do
+                   "erreur-vide:''" \
+                   "handler-syncKey-vide:true" \
+                   "handler-key-fraiche:tvheadend:abc" \
+                   "binding-apres:tvheadend:abc"; do
         if ! printf '%s\n' "$REPORT" | grep -q "^SONDE $cible $attente\$"; then
             echo "--- ECHEC: $cible ne rend pas « $attente »"
             FAILED=1

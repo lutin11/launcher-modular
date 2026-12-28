@@ -55,7 +55,14 @@ Item {
     // page exists), so a key built from it would be registered as empty and the
     // reload button would then look for a key nobody holds (measured on the
     // device: the files page never loaded).
-    readonly property string syncKey: launchermodular.dataSync.foldersKey(pageUid)
+    // Inside onPageUidChanged the syncKey binding has not been re-evaluated
+    // yet (measured with qmlscene: the handler still reads ""): subscribe()
+    // and requestListing() rebuild the key from pageUid instead of reading
+    // syncKey.
+    function currentSyncKey() {
+        return launchermodular.dataSync.foldersKey(nextcloudFolders.pageUid)
+    }
+    readonly property string syncKey: currentSyncKey()
     // The key the page is actually subscribed under, so that it can leave the
     // previous one when its uid shows up.
     property string subscribedKey: ""
@@ -133,7 +140,8 @@ Item {
     // register() keeps one entry per owner, so claiming again costs nothing.
     function requestListing() {
         nextcloudFolders.subscribe()
-        if (nextcloudFolders.syncKey.length === 0) {
+        var key = nextcloudFolders.currentSyncKey()
+        if (key.length === 0) {
             // No uid yet: Main.qml injects it after the page exists, and until
             // then there is no key to ask for (foldersKey returns ""). Saying so
             // is what the log is for. Reading the key rather than comparing it
@@ -144,7 +152,7 @@ Item {
             return
         }
         nextcloudFolders.listingRequested = true
-        launchermodular.dataSync.now(nextcloudFolders.syncKey)
+        launchermodular.dataSync.now(key)
     }
 
     // The key carries the uid, so the subscription moves when the uid shows up.
@@ -156,15 +164,18 @@ Item {
         // instead of this page's own.
         if (nextcloudFolders.pageUid.length === 0)
             return
+        var key = nextcloudFolders.currentSyncKey()
+        if (key.length === 0)
+            return
         if (nextcloudFolders.subscribedKey.length > 0
-                && nextcloudFolders.subscribedKey !== nextcloudFolders.syncKey)
+                && nextcloudFolders.subscribedKey !== key)
             launchermodular.dataSync.unregister(nextcloudFolders.subscribedKey,
                                                 nextcloudFolders)
-        launchermodular.dataSync.register(nextcloudFolders.syncKey,
+        launchermodular.dataSync.register(key,
                                           nextcloudFolders,
                                           nextcloudFolders.fetchListing,
                                           nextcloudFolders.cachedAt)
-        nextcloudFolders.subscribedKey = nextcloudFolders.syncKey
+        nextcloudFolders.subscribedKey = key
     }
 
     Component.onCompleted: {

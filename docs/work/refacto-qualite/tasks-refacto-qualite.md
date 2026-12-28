@@ -93,13 +93,13 @@ choix et peuvent avancer seules.
   `authHeader()` local est supprimé), `Kodi.qml:200`,
   `kodi/Settings.qml:240`, `kodi/TvGrid.qml:70`, `TvHeadend.qml:101`,
   `tvheadend/Settings.qml:104`. Les deux entrées déjà centralisées restent
-  `NextcloudFolders.qml:531-532` (`basicAuthHeader`, pour le téléchargement
+  `NextcloudFolders.qml:542-543` (`basicAuthHeader`, pour le téléchargement
   binaire) et `nextcloudfolders/Settings.qml:169` (`authLine`) ; les citations
-  fausses de l'inventaire (`TvHeadend.qml:94`, `NextcloudFolders.qml:350`) ont
+  fausses de l'inventaire (`TvHeadend.qml:94`, `NextcloudFolders.qml:361`) ont
   été corrigées la veille.
   → vérif : `grep -rn "Qt\.btoa\|Basic " qml/` ne rend plus aucune
   construction inline hors `qml/helpers/HttpAuth.js` (seuls deux commentaires
-  subsistent, `NextcloudFolders.qml:367` et
+  subsistent, `NextcloudFolders.qml:378` et
   `nextcloudfolders/Settings.qml:139`) ; `node tools/tests/run.mjs` :
   99/99, dont les tests `HttpAuth` sur les deux-points, les accents, les
   paires de substitution et l'absence d'identifiants ; builds 24.04 et 20.04 ;
@@ -117,12 +117,12 @@ choix et peuvent avancer seules.
   `davPath`/`davUrl` (sortis de `HttpAuth.js`, qui ne garde que
   l'authentification), `parsePropfind` (`qml/helpers/WebDav.js:130`),
   `isMultistatus` (`:109`) et `stripDavPrefix` (`:101`). Les trois
-  constructions d'URL délèguent : `NextcloudFolders.qml:333`,
+  constructions d'URL délèguent : `NextcloudFolders.qml:344`,
   `NextcloudNotes.qml:185`, `nextcloudfolders/Settings.qml:125` ; les deux
   parseurs maison (`parseWebDavEntries` et la boucle de `listRemote`) sont
-  supprimés au profit de `NextcloudFolders.qml:400` et
+  supprimés au profit de `NextcloudFolders.qml:411` et
   `NextcloudNotes.qml:276`, et les deux tests « 207 lisible » passent par
-  `WebDav.isMultistatus` (`NextcloudFolders.qml:399`,
+  `WebDav.isMultistatus` (`NextcloudFolders.qml:410`,
   `nextcloudfolders/Settings.qml:148`). Le parseur rend les entrées dans
   l'ordre du document, sans l'entrée du dossier demandé, `path` décodé,
   `mtime` à 0 si absent ou illisible ; la page Fichiers trie toujours dossiers
@@ -212,6 +212,16 @@ choix et peuvent avancer seules.
   `NextcloudFolders.qml`, `Weather.qml`, `Event.qml`, `NextcloudCalendar.qml`) :
   ils appellent bien leur chargement. A confirmer sur l'appareil : l'age de la
   derniere passe visible apres un « Reload ».
+- [x] 3.7ter **Corrigé le 28 décembre : une page dont la clé dérive de
+  `pageUid` s'inscrivait sous une clé vide.** L'appareil journalisait
+  `DataSync: enregistrement refuse, cle vide (uid de page manquant)` et
+  TVHeadend ne gardait pas son guide. Mesure `qmlscene` : dans
+  `onPageUidChanged`, le binding `syncKey` lit encore `""` alors qu'une
+  fonction relisant `pageUid` rend déjà la clé. `TvHeadend.qml`,
+  `TvGuide.qml` et `NextcloudFolders.qml` passent par `currentSyncKey()`
+  dans `subscribe()` et `requestListing()` ; sonde `datasync-key-check.sh`
+  étendue ; validation toolkit `lm-demo` (6 chaînes TVHeadend, retour après
+  deux pages sans refus). Reste l'installation sur l'appareil.
 - [ ] 3.8 **Aucune non-uniformisation sans justification écrite.** La règle
   du mainteneur (27 décembre) : dès que c'est possible, on uniformise ; si ce
   n'est pas possible, la raison est consignée avec **ce qui la lèverait**. Le
@@ -220,7 +230,7 @@ choix et peuvent avancer seules.
   « hors moteur » sans justification) :
   - [x] 3.8.a Plier les 3 usages d'`XMLHttpRequest` brut vers
     `NetworkHelper` (`NextcloudFolders.qml` et `nextcloudfolders/Settings.qml`,
-    3 sites ; un seul reste, `NextcloudFolders.qml:528`) : la troisieme voie n'a ni cache, ni
+    3 sites ; un seul reste, `NextcloudFolders.qml:539`) : la troisieme voie n'a ni cache, ni
     delai borne, ni erreurs normalisees. Coût : S.
     **Fait le 27 decembre, plie a 2 sur 3.** Les deux PROPFIND (liste de
     dossiers, « Save and test ») passent desormais par
@@ -491,7 +501,7 @@ choix et peuvent avancer seules.
 
 - [ ] 4.1 Exécuter le lot 2 avant toute tâche de ce lot.
 - [ ] 4.2 Caler les minuteurs « maintenant » des pages de guide TV sur la
-  visibilité de leur page (`TvGuide.qml:807-814`, `TvHeadend.qml:559-566`), sur le
+  visibilité de leur page (`TvGuide.qml:816-823`, `TvHeadend.qml:568-575`), sur le
   modèle de `qml/widgets/Clock.qml:49-50`. **Le code est en place depuis
   `1077833`** : les deux minuteurs portent `running: <page>.visible` avec
   `triggeredOnStart: true` (vérifié dans l'arbre le 28 décembre ; les numéros
@@ -524,7 +534,7 @@ choix et peuvent avancer seules.
   considerer la tache faite.
 - [ ] 4.6 Alléger les délégués et borner les listes non virtualisées :
   grille d'accueil (`Home.qml:980-1038`), grilles EPG par `Repeater`
-  (`TvHeadend.qml:634`, `:679` et `:692` dans le Flickable ouvert à `:616`,
+  (`TvHeadend.qml:643`, `:679` et `:692` dans le Flickable ouvert à `:616`,
   `kodi/TvGrid.qml` ; la plage citée le 27 décembre commençait sur un
   `EmptyStateMessage`, citation fausse dans la base, corrigée le 28 décembre). **Contrainte absolue** :
   aucun changement des invariants du pager, jamais de
@@ -725,7 +735,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   avec captures avant/après en mode clair, jamais dans un seul commit.
 - [ ] 6.7 Accessibilité des contrôles internes des pages : `Accessible.name`,
   `activeFocusOnTab`, `FocusFrame` (composant existant, déjà aux actions
-  d'en-tête) sur les flèches de `TvGuide.qml:832-890` (icône `go-previous` à
+  d'en-tête) sur les flèches de `TvGuide.qml:841-899` (icône `go-previous` à
   `:851`, `go-next` à `:886`, chacune sous un `MouseArea` ; la plage citée le
   27 décembre ouvrait sur le minuteur « maintenant », citation fausse dans la base, corrigée le 28 décembre), les boutons de mode
   de `NextcloudCalendar.qml:709+`, les lignes des listes (Music, Videos,
@@ -1039,7 +1049,7 @@ lancé par la CI.
     base reste possible et reste à garder : tâche 3.9, réduite à cet énoncé.
   - [x] Passe périodique vue sous clé `tvheadend:` **sans uid** — **expliquée
     puis corrigée le 28 décembre** (décision D11, question 4 de 3.8.c). La clé
-    venait de `tvHeadendKey(pageUid)` (`qml/pages/TvHeadend.qml:463`) et
+    venait de `tvHeadendKey(pageUid)` (`qml/pages/TvHeadend.qml:469`) et
     `pageUid` vaut `""` par défaut (`qml/pages/TvHeadend.qml:16`) ; le fabricant
     acceptait l'uid vide et fabriquait une clé plate partagée, pendant que son
     propre commentaire du bloc `subscribers` affirmait le contraire. Désormais les
@@ -1054,9 +1064,9 @@ lancé par la CI.
     répondait `forced` (entre deux passes `engine.running` vaut `""`, donc
     `"" === ""`), ce qui aurait fait tourner un spinner éternel sur une page sans
     clé — la règle nouvelle rendait ce chemin atteignable
-    (`qml/pages/NextcloudFolders.qml:700`) ; et le test de `requestListing()`, qui
+    (`qml/pages/NextcloudFolders.qml:711`) ; et le test de `requestListing()`, qui
     comparait la clé à `subscribedKey`, ne voyait plus l'uid absent puisque les
-    deux sont vides (`qml/pages/NextcloudFolders.qml:136-145`). Vérifié par
+    deux sont vides (`qml/pages/NextcloudFolders.qml:141-156`). Vérifié par
     `tools/debug/datasync-key-check.sh` (deux images maintenues, deux cibles,
     monté capable de tomber) ; **non vérifié sur l'appareil** : le bouton grisé et
     l'absence réelle de passe sous une clé plate demandent l'écran.
