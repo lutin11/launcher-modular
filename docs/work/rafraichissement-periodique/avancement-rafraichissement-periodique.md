@@ -126,7 +126,7 @@ vide).
 corrigé** :
 
 ```
-qml/Main.qml:997:5: Type Helpers.DataSync unavailable
+qml/Main.qml:991:5: Type Helpers.DataSync unavailable
 qml/helpers/DataSync.qml:267:5: Cannot assign to non-existent default property
         Timer {
 ```
@@ -187,7 +187,7 @@ L'utilisateur a installé la version avec le moteur sur le N10 et signalé :
    configuration, le chargement devrait avoir lieu »**. **Défaut de mon
    branchement** : la clé était construite à partir du compte lu dans la page,
    or `pageUid` est injecté par `Main.qml` **après** `Component.onCompleted`
-   (`Main.qml:1774`) — la page s'inscrivait donc sous une clé vide avec
+   (`Main.qml:1768`) — la page s'inscrivait donc sous une clé vide avec
    `configured()` faux, répondait « rien à faire », et le moteur notait une
    tentative : plus rien ne partait, et le bouton visait une clé que plus
    personne ne tenait. Corrigé : clé assise sur l'**uid de page**
@@ -231,7 +231,7 @@ causes est dans `tasks-…md` (T17 à T23). Résumé de ce qui compte pour la su
   en `stamp` à la réinscription. C'est aussi ce qui règle le deuxième défaut
   signalé (« un chargement à chaque changement de page ») pour les dossiers
   Nextcloud, qui n'avaient aucune copie durable.
-* **`pageUid` arrive après `Component.onCompleted`** (`Main.qml:1774`) : trois
+* **`pageUid` arrive après `Component.onCompleted`** (`Main.qml:1768`) : trois
   pages (dossiers, guide TV, TvHeadend) avaient une clé assise sur l'uid et
   s'inscrivaient donc d'abord sous une clé vide. Corrigé par une réinscription
   à l'arrivée de l'uid, et `subscribe()` refuse de s'exécuter avant (sinon la
@@ -338,7 +338,7 @@ dans le code : `Rectangle { id: background }` (`qml/Main.qml:1222`) n'a pas de
 `color`, donc blanc par défaut ; `components/SettingsPage.qml:52` pose
 `color: "#000000"` en écrivant « same base as Home » ; `backgroundTextColor`
 calcule la luminance à partir du seul voile, en supposant le fond sombre
-(`Main.qml:569-574`). Déduction : c'est ce qui fait différer le rendu réglages /
+(`Main.qml:574-579`). Déduction : c'est ce qui fait différer le rendu réglages /
 pages quand on baisse l'opacité du fond d'écran. Le correctif n'est **pas encore
 vu sur l'appareil** — il assombrit les pages pour tout le monde, donc le
 contrôle §4 (trois fonds, texte clair et sombre) n'est pas optionnel.

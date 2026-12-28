@@ -113,7 +113,7 @@ Item {
             id: searchFileBackground
 
             color:
-                launchermodular.settings.backgroundColor
+                launchermodular.surfaceColor
 
             radius: launchermodular.entryBarRadius
 

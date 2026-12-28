@@ -42,8 +42,9 @@ APIs or on a Qt 6-incompatible build system.
 
 `QtQuick.Controls 2.x` is imported **unaliased in 29 files** that also import
 `Lomiri.Components 1.3` (measured 2026-12-27: 37 mixed files, 8 already aliased
-with `as QControls`, e.g. `qml/components/LauncherTextField.qml:2`; 36/7 after
-`Rss.qml` dropped its unused Controls import on 28 December). In any of them the unaliased
+with `as QControls`, e.g. `qml/components/LauncherTextField.qml:2`; on
+28 December `Rss.qml` dropped its unused Controls import and `Todo.qml` was
+aliased: 36 files, 28 unaliased, 8 aliased). In any of them the unaliased
 import shadows Lomiri types such as `Label` (`fontSize`) wherever a type name
 collides (`Label` appears in 58 files, `Dialog` in 17). This is independent of
 Qt 6, but the port must fix it file by file (import as `QControls`), with a

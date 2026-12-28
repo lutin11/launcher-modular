@@ -1,6 +1,6 @@
 import QtQuick 2.12
 import Lomiri.Components 1.3
-import QtQuick.Controls 2.2
+import QtQuick.Controls 2.2 as QControls
 import "todo"
 import Qt.labs.settings 1.0
 import "../components"
@@ -19,11 +19,57 @@ Item {
     // Shared header contract (see Main.qml).
     readonly property string headerTitle: i18n.tr("Tasks")
 
-    // The delete Action must live outside the delegate, like the ListItemActions
-    // container it belongs to: the Lomiri popover (context menu / swipe) keeps a
-    // raw pointer to it and would dereference freed memory when a deletion
-    // destroys the delegate (same crash as the favorites list, see
-    // qml/pages/home/Settings.qml).
+    property int editingIndex: -1
+
+    function beginEdit(index) {
+        if (index < 0 || index >= TodoModel.itemModel.count)
+            return
+        editingIndex = index
+        editTodoField.text = TodoModel.itemModel.get(index).name
+        editTodoError.text = ""
+        editTodoDialog.open()
+    }
+
+    function submitEdit() {
+        var name = editTodoField.text.trim()
+        if (name.length === 0) {
+            editTodoError.text = i18n.tr("The task name cannot be empty")
+            return
+        }
+        if (TodoModel.update(editingIndex, name)) {
+            editTodoDialog.close()
+        } else {
+            editTodoError.text = i18n.tr("That task could not be saved")
+        }
+    }
+
+    // The edit and delete Actions must live outside the delegate, like the
+    // ListItemActions container they belong to: the Lomiri popover (context
+    // menu / swipe) keeps a raw pointer to it and would dereference freed
+    // memory when a deletion destroys the delegate (same crash as the
+    // favorites list, see qml/pages/home/Settings.qml).
+    Action {
+        id: actionEdit
+        text: i18n.tr("Edit")
+        iconName: "edit"
+        property real lastTriggerMs: 0
+        onTriggered: {
+            var now = Date.now()
+            var target = -1
+            if (now - lastTriggerMs >= 600
+                    && typeof value === "number" && value >= 0
+                    && value < TodoModel.itemModel.count) {
+                target = value
+            }
+            if (target >= 0) {
+                lastTriggerMs = now
+                todoPage.beginEdit(target)
+            } else {
+                console.warn("edit task: no valid row index, ignored")
+            }
+        }
+    }
+
     Action {
         id: actionDelete
         text: i18n.tr("Delete")
@@ -71,7 +117,7 @@ Item {
             // would dim the icon and the text as well.
             Rectangle {
                 id: colortodo
-                color: launchermodular.settings.backgroundColor
+                color: launchermodular.surfaceColor
                 radius: launchermodular.entryBarRadius
                 opacity: launchermodular.entryBarWashOpacity
                 anchors.fill: parent
@@ -149,7 +195,7 @@ Item {
                 title.font.strikeout: checkbox.checked
                 title.textSize: Label.Large
 
-                CheckBox {
+                QControls.CheckBox {
                     id: checkbox
                     SlotsLayout.position: SlotsLayout.Trailing
                     checked: done
@@ -162,7 +208,7 @@ Item {
             }
 
             leadingActions: ListItemActions {
-                actions: [actionDelete]
+                actions: [actionEdit, actionDelete]
             }
 
             MouseArea {
@@ -180,5 +226,45 @@ Item {
     EmptyStateMessage {
         visible: TodoModel.itemModel.count === 0
         text: i18n.tr("No todo yet. Write one in the field above.")
+    }
+
+    CardDialog {
+        id: editTodoDialog
+        title: i18n.tr("Edit task")
+
+        onVisibleChanged: {
+            if (!visible)
+                todoPage.editingIndex = -1
+        }
+
+        LauncherTextField {
+            id: editTodoField
+            width: parent.width
+            maximumLength: 25
+            inputMethodHints: Qt.ImhNoPredictiveText
+            Accessible.name: i18n.tr("Task name")
+            onAccepted: todoPage.submitEdit()
+        }
+
+        Label {
+            id: editTodoError
+            width: parent.width
+            visible: text.length > 0
+            color: "#E95420"
+            font.pixelSize: units.gu(1.4)
+            wrapMode: Text.WordWrap
+        }
+
+        buttons: [
+            Button {
+                text: i18n.tr("Save")
+                color: "#0E8420"
+                onClicked: todoPage.submitEdit()
+            },
+            Button {
+                text: i18n.tr("Cancel")
+                onClicked: editTodoDialog.close()
+            }
+        ]
     }
 }

@@ -190,7 +190,7 @@ Item {
             stored.push({ url: launchermodular.settings.nextcloudUrl,
                           user: launchermodular.settings.nextcloudUser,
                           password: launchermodular.getNextcloudPassword(),
-                          href: launchermodular.settings.nextcloudCalendarHref || "", name: "" })
+                          href: "", name: "" })
         }
         var list = expandAccounts(stored)
         if (list.length > 0)

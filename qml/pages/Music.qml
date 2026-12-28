@@ -177,7 +177,7 @@ Item {
 
         Rectangle {
             id: searchMusicBackground
-            color: launchermodular.settings.backgroundColor
+            color: launchermodular.surfaceColor
             radius: launchermodular.entryBarRadius
             opacity: launchermodular.entryBarWashOpacity
             anchors.fill: parent

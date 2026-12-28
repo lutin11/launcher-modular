@@ -68,7 +68,7 @@ Item {
 
             Rectangle {
                 id: colorHeader
-                color: launchermodular.settings.backgroundColor
+                color: launchermodular.surfaceColor
                 radius: units.gu(1)
                 opacity: 0.3
                 anchors.fill: parent

@@ -91,7 +91,7 @@ viendront du lot 2 (mesures).
 | Triplet « FolderListModel + copie + debounce 200 ms » — **factorisé le 28 décembre (tâche 3.4)** | `qml/components/FolderSearch.qml`, utilisé par `Folders.qml:38`, `Music.qml:136`, `Videos.qml:36` (la preuve est `tools/debug/folder-search-check.sh`) | 1 composant partagé au lieu de 3 copies |
 | Composant d'état vide partagé existant (`EmptyStateMessage`) utilisé / état maison | utilisé dans 8 pages (+ `Folders`/`Music`/`Videos` complétés le 28 décembre) ; états maison restants dans `Rss.qml:408-463`, `NextcloudFolders.qml:669-672` et `:792-797` | 8 / 2 |
 | Indicateur de chargement | `ActivityIndicator` dans 8 endroits ; plus aucune `ProgressBar` (`Rss.qml:414` remplace l'ancienne, 28 décembre) | 1 style |
-| Minuteurs | 30 `Timer {}` dans le dépôt, dont permanents : horloge globale (`Main.qml:1043`), pompe du moteur (`DataSync.qml:440`), aperçu des réglages d'horloge (`qml/pages/clock/Settings.qml:87`). Les deux minuteurs « maintenant » des guides TV **ne sont plus permanents** : `running: tvGuide.visible` (`TvGuide.qml:819`) et `running: tvheadend.visible` (`TvHeadend.qml:571`) — la ligne de diagnostic de ce tableau avait été écrite avant cette correction (constaté le 27 décembre) | 30 / 4 (dont 2 ne sont plus permanents) |
+| Minuteurs | 30 `Timer {}` dans le dépôt, dont permanents : horloge globale (`Main.qml:1037`), pompe du moteur (`DataSync.qml:440`), aperçu des réglages d'horloge (`qml/pages/clock/Settings.qml:87`). Les deux minuteurs « maintenant » des guides TV **ne sont plus permanents** : `running: tvGuide.visible` (`TvGuide.qml:819`) et `running: tvheadend.visible` (`TvHeadend.qml:571`) — la ligne de diagnostic de ce tableau avait été écrite avant cette correction (constaté le 27 décembre) | 30 / 4 (dont 2 ne sont plus permanents) |
 | Souscrits au moteur / chargeurs hors moteur | 7 clés (`NextcloudCalendar`, `Event`, `Rss`, `Weather`, `NextcloudFolders`, `TvGuide`, `TvHeadend`) contre Kodi et sa grille TV, notes Nextcloud, inventaire applicatif, contacts, historique, alarmes, fichiers, modèles locaux | 7 / 8 familles |
 
 Sain et à ne pas « uniformiser » pour rien : `NetworkHelper` est
@@ -107,7 +107,7 @@ déjà par un `WorkerScript` ; `Lastcall.qml:95` utilise `Qt.callLater`.
 | Inventaire applicatif complet | `Home.qml:1057-1072` à la création, `:340-367` au rafraîchissement ; scan C++ `apphandler.cpp:82-85` et recherche d'icônes `:196-225` | synchrone, proportionnel au nombre d'applications |
 | Rendu du calendrier en année | `NextcloudCalendar.qml:1186` (504 cellules, chacune avec un scan d'événements) | le plus gros rendu synchrone identifié |
 | Rendu du mois | `NextcloudCalendar.qml:806-816` (42 cellules × scan complet) | idem, moindre |
-| Relecture de la configuration à chaque visibilité | `NextcloudCalendar.qml:133-231` (boucle sur le modèle de pages, `JSON.parse`, révélation des secrets) | synchrone à chaque arrivée sur la page |
+| Relecture de la configuration à chaque visibilité | `NextcloudCalendar.qml:133-136` et `:185-231` (boucle sur le modèle de pages, `JSON.parse`, révélation des secrets) | synchrone à chaque arrivée sur la page |
 | Parsing WebDAV / m3u sur le GUI | `qml/helpers/WebDav.js:130`, `TvGuide.qml:298-315` | proportionnel à la taille de la réponse |
 | Tri des flux avec `JSON.parse`/`stringify` par élément | **supprimé le 27 décembre** (5bis.10, décision D10) : `qml/components/FeedsModel.qml` ne déclare plus qu'un `ListModel` en `dynamicRoles` | quadratique à gros volume — n'existe plus |
 | Ouverture de bases locales | `rss/RssModel.qml`, `todo/TodoModel.qml`, `notes/NotesModel.qml`, `music/PlaylistManager.qml` | SQL synchrone à l'ouverture |
@@ -118,20 +118,20 @@ déjà par un `WorkerScript` ; `Lastcall.qml:95` utilise `Qt.callLater`.
 
 ### 5.1 Aller d'une page à l'autre : un seul chemin, sain
 
-Pager horizontal circulaire (`qml/Main.qml:1597`), barre du bas (cible = un
-pitch entier, `qml/Main.qml:2168-2179`), glissement sur la barre ou sur la
+Pager horizontal circulaire (`qml/Main.qml:1591`), barre du bas (cible = un
+pitch entier, `qml/Main.qml:2162-2173`), glissement sur la barre ou sur la
 page, flèches clavier. **Rien à signaler.**
 
 ### 5.2 Ouvrir les réglages d'une page : 6 chemins, dont 3 hors contrat
 
 | # | Entrée | Code | Conforme |
 |---|---|---|---|
-| 1 | Engrenage de l'en-tête partagé | `Main.qml:1514-1568` → `openCurrentPageSettings()` `Main.qml:532-544` | oui |
+| 1 | Engrenage de l'en-tête partagé | `Main.qml:1508-1562` → `openCurrentPageSettings()` `Main.qml:537-549` | oui |
 | 2 | Engrenage dans la recherche d'accueil | `Home.qml:570` | oui |
-| 3 | Modale « Gérer les pages » | `PagesModal.qml:454-465` → `openPageSettings()` `Main.qml:488` | oui |
+| 3 | Modale « Gérer les pages » | `PagesModal.qml:454-465` → `openPageSettings()` `Main.qml:493` | oui |
 | 4 | Tiroir du bas → Gérer les pages → carte | `Pagemanagement.qml:565` | **oui depuis le 28 décembre** : appelle `launchermodular.openPageSettings(index)` |
 | 5 | Fin de visite guidée | `PagesSetup.qml:265` | **oui depuis le 28 décembre** : appelle `launchermodular.openPageSettings(pageIndex)` |
-| 6 | Bouton « Add a feed » de l'état vide Flux | `Rss.qml:459` | **oui depuis le 28 décembre** : appelle `launchermodular.openCurrentPageSettings()` ; les deux ouvertures vérifient désormais `pageHasSettings()` (`Main.qml:471-497`, `:532-543`) |
+| 6 | Bouton « Add a feed » de l'état vide Flux | `Rss.qml:459` | **oui depuis le 28 décembre** : appelle `launchermodular.openCurrentPageSettings()` ; les deux ouvertures vérifient désormais `pageHasSettings()` (`Main.qml:476-502`, `:532-543`) |
 
 Le point d'entrée canonique existe donc déjà (`openPageSettings()`,
 `pageHasSettings()`) : c'est une question de **recasage**, pas de création.
@@ -314,9 +314,9 @@ la documentation.
 
 | # | Voie | Contenu réel | Emplacement | Preuve |
 |---|---|---|---|---|
-| 1 | `Qt.labs.settings` (`Settings {}` de `Main.qml`) | **84 propriétés** (petites valeurs de préférence + 3 listes `var` + 4 blobs JSON) | fichier de profil (QSettings, organisation non définie) | `Main.qml:845` (`property var settings: Settings {`), recompté le 27 décembre sur le bloc seul, accolades suivies |
+| 1 | `Qt.labs.settings` (`Settings {}` de `Main.qml`) | **75 propriétés** (84 au constat du 27 décembre ; 9 retirées par 5bis.11 le 28 décembre) | fichier de profil (QSettings, organisation non définie) | `Main.qml:850` (`property var settings: Settings {`), recompté sur le bloc seul, accolades suivies |
 | 2 | les 4 **blobs JSON** logés dans la voie 1 | `nextcloudAccountsJson` (`:962`), `nextcloudCalendarCacheJson` (`:965`), `nextcloudFoldersCacheJson` (`:971`), `pageConfigsJson` (`:977`) | même fichier que les préférences | même tableau |
-| 3 | 3 listes `var` | `page` (`:928`), `customIcon` (`:929`), `favoriteApps` (`:930`) — sauvegardées en `Component.onDestruction` | même fichier | `Main.qml:928-930`, `:1225-1235` |
+| 3 | 3 listes `var` | `page` (`:928`), `customIcon` (`:929`), `favoriteApps` (`:930`) — sauvegardées en `Component.onDestruction` | même fichier | `Main.qml:927-929`, `:1225-1235` |
 | 4 | `SecureStore` (plugin C++) | chiffrement **AES‑256‑GCM** des secrets avant qu'ils atteignent la voie 1 ; clé dans un fichier `0600` du répertoire de configuration | même fichier (valeur chiffrée) + fichier de clé | `plugins/SecureStore/securestore.h`, `Main.qml:140-252` |
 | 5 | LocalStorage (SQLite) | **4 bases** : flux et articles RSS, tâches, notes, playlists | `Databases/` sous la donnée de l'app | `rss/RssModel.qml:8`, `todo/TodoModel.qml:6`, `notes/NotesModel.qml:9`, `music/PlaylistManager.qml:18` |
 | 6 | U1db | cache HTTP (`cached-requests-db`), instance unique | racine de la donnée de l'app | `CachedHttpRequest.qml:88-90` |
@@ -426,7 +426,7 @@ enregistrés.
 |---|---|---|---|---|
 | **A — Ranger sans déménager** | on garde les 7 voies, on écrit la règle « quoi va où », on corrige la doc | XS | la confusion documentaire | rien des problèmes d'efficacité ni de modularité |
 | **B — Trois aires selon la nature de la donnée** | **(1) configuration** = petites préférences durables + secret chiffré, dans `Qt.labs.settings`, avec un **numéro de schéma** et des migrations ; **(2) données** = tout ce qui est recalculable ou resynchronisable (instantanés d'agenda et de dossiers, cache HTTP, bases RSS/tâches/notes/playlists) **hors du fichier de profil**, avec TTL et seuils ; **(3) code** = ce qui est livré avec la version (notes de version, catalogue, valeurs par défaut, traductions) | M, par tranches réversibles | efficacité (le fichier de profil redevient petit), modularité (fin des blobs qui grossissent dans les préférences), évolution (version + migrations), sécurité (le secret n'est plus mêlé aux copies de travail) | le caractère synchrone de `LocalStorage` et d'`u1db` (contrainte de plateforme, pas un choix) |
-| **C — Tout dans SQLite** | une base par application, une couche d'accès unique, abandon de `Qt.labs.settings` | L | l'unité de magasin | casse l'interopérabilité avec le bureau et les outils (`dconf`/`QSettings`), réécrit les 4 bases et les 94 propriétés, risque de régression sur les deux cibles, **aucun bénéfice utilisateur visible** | à écarter : coût maximal, gain esthétique |
+| **C — Tout dans SQLite** | une base par application, une couche d'accès unique, abandon de `Qt.labs.settings` | L | l'unité de magasin | casse l'interopérabilité avec le bureau et les outils (`dconf`/`QSettings`), réécrit les 4 bases et les 75 propriétés, risque de régression sur les deux cibles, **aucun bénéfice utilisateur visible** | à écarter : coût maximal, gain esthétique |
 
 **Recommandation : B**, par tranches. Elle respecte ce qui existe (SQLite pour
 les lignes, U1db pour le cache HTTP, `Qt.labs.settings` pour les préférences)
@@ -448,16 +448,18 @@ base de données.
 
 ### 8.5 Carte des écritures du fichier de profil (5bis.1, 27 décembre)
 
-**Méthode.** Les propriétés sont lues dans le bloc `Main.qml:845-992` en suivant
+**Méthode.** Les propriétés sont lues dans le bloc `Main.qml:850-986` en suivant
 les accolades — pas par un `grep` large sur `Main.qml`, qui contient 134 lignes
 `property` et avait donné le « ~94 » corrigé au §8.1. Pour chacune, toute
 écriture `settings.<nom> =` ou `appSettings.<nom> =` de `qml/`, en excluant `==`
 et `=>`, **y compris quand le `=` termine la ligne** : le motif `=[^=]` en rate
-11 sur 131 (il donne 120). Deux extractions indépendantes ont convergé :
-**131 écritures, 73 propriétés écrites, 12 jamais écrites** sur 85 propriétés. La
-table est **tenue à jour de ce que le chantier a retiré depuis** : le tri du flux
-principal est parti avec sa propriété le 27 décembre (5bis.10), il reste
-**84 propriétés et 11 jamais écrites**, et c'est ce que la table compte.
+11 sur 131 (il donne 120). Le relevé historique du 27 décembre était :
+**131 écritures, 73 propriétés écrites, 12 jamais écrites** sur 85 propriétés ;
+la table ci-dessous garde ce relevé et ses numéros de ligne du jour-là (mise à
+jour du 28 décembre : le tri du flux principal est parti avec sa propriété
+(5bis.10), puis 5bis.11 a supprimé les cinq propriétés mortes et traité les six
+figées — le bloc compte désormais **75 propriétés et 0 jamais écrite**, pour
+**134 écritures** statiques ; les lignes retirées sont marquées ci-dessous).
 
 **Quatre classes de fréquence**, déduites du contexte de chaque site d'écriture :
 
@@ -473,8 +475,9 @@ principal est parti avec sa propriété le 27 décembre (5bis.10), il reste
 - **D — la démonstration du tutoriel** (1) : `widgetVisibleWeather`.
 
 « ? » = le site n'est dans aucune fonction ni handler nommé (`version`,
-`Main.qml:1160`, dans le `Component.onCompleted` de la page d'accueil).
-« — » = les 11 jamais écrites.
+`Main.qml:1154`, dans le `Component.onCompleted` de la page d'accueil).
+« — » = les 11 jamais écrites au relevé du 27 décembre ; les propriétés
+retirées ou traitées le 28 décembre (5bis.11) sont marquées dans la table.
 
 À lire avec cette limite : `Qt.labs.settings` réécrit le fichier de profil à
 chaque changement de propriété (comportement documenté de Qt, **non mesuré
@@ -484,18 +487,23 @@ donc trois écritures du fichier pour une opération.
 **Ce que la carte change. Elle ne renverse pas la recommandation B (trois
 aires) : elle en réduit la portée à six propriétés et trois grossissements.**
 
-1. **Cinq propriétés sont mortes** — une seule occurrence dans tout le dépôt,
-   leur déclaration : `playlistNames` (`:906`), `clockFontWordSpacing` (`:918`),
-   `clockTimeFormat` (`:919`), `newsBackgroundOpacity` (`:932`),
-   `nextcloudCalendarName` (`:978`). À supprimer, pas à déplacer.
-2. **Six propriétés sont lues mais jamais écrites**, donc figées à leur défaut,
-   et l'interface ne le dit nulle part : `iconSize` (32 lectures, figée à
-   `'0.866525720666956'` — la taille des icônes n'est plus réglable),
-   `backgroundColor` (11 lectures), `clockFontFamily`, `formatHours` (le mode
-   12 h testé dans `qml/widgets/Clock.qml:122` est inatteignable),
-   `itemsToLoadPerChannel`, `nextcloudCalendarHref` (le repli
-   `config.href || settings.href` donne toujours une chaîne vide depuis que
-   l'href vit dans la configuration de page).
+1. **Cinq propriétés étaient mortes** — une seule occurrence dans tout le
+   dépôt, leur déclaration : `playlistNames`, `clockFontWordSpacing`,
+   `clockTimeFormat`, `newsBackgroundOpacity`, `nextcloudCalendarName`.
+   **Supprimées le 28 décembre** (5bis.11).
+2. **Six propriétés étaient lues mais jamais écrites**, donc figées à leur
+   défaut, et l'interface ne le disait nulle part : `iconSize` (32 lectures,
+   figée à `'0.866525720666956'`), `backgroundColor` (11 lectures),
+   `clockFontFamily`, `formatHours` (le mode 12 h testé dans
+   `qml/widgets/Clock.qml:122` était inatteignable), `itemsToLoadPerChannel`,
+   `nextcloudCalendarHref` (le repli `config.href || settings.href` donnait
+   toujours une chaîne vide depuis que l'href vit dans la configuration de
+   page). **Traitées le 28 décembre** (5bis.11) : `iconSize`,
+   `backgroundColor` et `clockFontFamily` sont devenues des constantes
+   (`launchermodular.iconScale`, `surfaceColor`, `clockFontFamily`) ;
+   `formatHours` est exposé dans les réglages du widget Horloge ;
+   `itemsToLoadPerChannel` dans les réglages RSS ; `nextcloudCalendarHref`
+   n'est plus lu.
 3. **Un tri qui ne triait pas a été supprimé** (5bis.10, option B, décision du
    mainteneur le 27 décembre) : `qml/components/FeedsModel.qml` lisait
    `appSettings.mainFeedSortField` 15 fois sur 8 lignes alors qu'aucune propriété
@@ -532,20 +540,20 @@ elles, déplacer les six propriétés de la classe C reste une hypothèse de gai
 
 | Propriété (`Main.qml`) | Type | Sites d'écriture | Déclencheur | Fréq. | Taille possible | Aire |
 |---|---|---|---|---|---|---|
-| `firstRun` (`:848`) | bool | Main.qml:2506; Main.qml:3043 (2) | une fois : première ouverture du dock, dès qu'une seconde page existe | B | scalaire | configuration |
-| `firstRunNew` (`:849`) | bool | Main.qml:1155 (1) | une fois, au démarrage | B | scalaire | configuration |
-| `tutorialSeen` (`:850`) | bool | Main.qml:3005 (1) | une fois, à la fin du tutoriel | B | scalaire | configuration |
+| `firstRun` (`:848`) | bool | Main.qml:2500; Main.qml:3037 (2) | une fois : première ouverture du dock, dès qu'une seconde page existe | B | scalaire | configuration |
+| `firstRunNew` (`:849`) | bool | Main.qml:1149 (1) | une fois, au démarrage | B | scalaire | configuration |
+| `tutorialSeen` (`:850`) | bool | Main.qml:2999 (1) | une fois, à la fin du tutoriel | B | scalaire | configuration |
 | `developerModeEnabled` (`:851`) | bool | pages/home/Settings.qml:1052 (1) | un tap (réglages) | A | scalaire | configuration |
 | `debugLoggingEnabled` (`:853`) | bool | pages/home/Settings.qml:1087 (1) | un tap (réglages) | A | scalaire | configuration |
-| `version` (`:854`) | string | Main.qml:1160 (1) | une fois par montée de version (`Versions.isOlder`), au démarrage | ? | scalaire | configuration (marqueur de version) |
+| `version` (`:854`) | string | Main.qml:1154 (1) | une fois par montée de version (`Versions.isOlder`), au démarrage | ? | scalaire | configuration (marqueur de version) |
 | `apiOpenWeatherMap` (`:856`) | string | widgets/weather/Settings.qml:88; widgets/weather/Settings.qml:97 +1 (3) | saisie de la clé (réglages), plus une fois par la migration des secrets | B | scalaire | configuration |
 | `unitsFormat` (`:857`) | string | widgets/weather/Settings.qml:174 (1) | un choix dans une liste (réglages) | A | scalaire | configuration |
 | `cityName` (`:858`) | string | widgets/weather/Settings.qml:162 (1) | une saisie (réglages) | A | scalaire | configuration |
 | `backgroundAnalogHours` (`:860`) | string | widgets/clock/Settings.qml:35; widgets/clock/Settings.qml:37 (2) | un tap (réglages) | A | scalaire | configuration |
 | `iconStyle` (`:862`) | string | pages/home/Settings.qml:610 (1) | un choix dans une liste (réglages) | A | scalaire | configuration |
-| `iconSize` (`:863`) | string | — | jamais | — | scalaire figé à `'0.866525720666956'` (aucune écriture, donc aucun réglage) | configuration |
+| `iconSize` (`:863`) | string | — | jamais | — | scalaire figé à `'0.866525720666956'` — **retiré du profil le 28/12, constante `iconScale`** | configuration |
 | `textColor` (`:865`) | color | pages/home/Settings.qml:863; pages/home/Settings.qml:887 +1 (3) | réglages, plus un correctif au démarrage si la couleur est devenue transparente | B | scalaire | configuration |
-| `backgroundColor` (`:866`) | color | — | jamais | — | scalaire figé à `'#000000'` | configuration |
+| `backgroundColor` (`:866`) | color | — | jamais | — | scalaire figé à `'#000000'` — **retiré du profil le 28/12, constante `surfaceColor`** | configuration |
 | `backgroundMode` (`:869`) | string | pages/home/Settings.qml:660; pages/home/Settings.qml:713 +3 (5) | un tap (réglages), le choix d'un fond d'écran | A | scalaire | configuration |
 | `backgroundImage` (`:870`) | string | pages/home/Settings.qml:659; pages/home/SelectBackgroundPage.qml:40 (2) | un tap (réglages), le choix d'un fond d'écran | A | scalaire | configuration |
 | `backgroundCustomColor` (`:875`) | color | pages/home/Settings.qml:712 (1) | un tap (réglages) | A | scalaire | configuration |
@@ -564,27 +572,27 @@ elles, déplacer les six propriétés de la classe C reste une hypothèse de gai
 | `videoFontSize` (`:902`) | real | pages/videos/Settings.qml:66 (1) | une glissière (réglages) | A | scalaire | configuration |
 | `musicFontSize` (`:903`) | real | pages/music/Settings.qml:66 (1) | une glissière (réglages) | A | scalaire | configuration |
 | `folderFontSize` (`:904`) | real | pages/folders/Settings.qml:49 (1) | une glissière (réglages) | A | scalaire | configuration |
-| `playlistNames` (`:906`) | var | — | jamais | — | liste `var`, jamais alimentée | **morte** : ni lue ni écrite |
+| `playlistNames` (`:906`) | var | — | jamais | — | liste `var`, jamais alimentée | **morte — supprimée le 28/12** |
 | `musicFontColor` (`:907`) | color | pages/music/Settings.qml:87 (1) | un tap (réglages) | A | scalaire | configuration |
 | `videoFontColor` (`:908`) | color | pages/videos/Settings.qml:87 (1) | un tap (réglages) | A | scalaire | configuration |
 | `folderFontColor` (`:909`) | color | pages/folders/Settings.qml:70 (1) | un tap (réglages) | A | scalaire | configuration |
 | `clockFontColor` (`:911`) | string | pages/clock/Settings.qml:129 (1) | un tap (réglages) | A | scalaire | configuration |
-| `clockFontFamily` (`:912`) | string | — | jamais | — | scalaire figé à `"DSEG7Classic"` | configuration |
+| `clockFontFamily` (`:912`) | string | — | jamais | — | scalaire figé à `"DSEG7Classic"` — **retiré du profil le 28/12, constante `clockFontFamily`** | configuration |
 | `clockFontItalic` (`:913`) | bool | pages/clock/Settings.qml:158; pages/clock/Settings.qml:161 +4 (6) | un choix dans une liste (réglages) | A | scalaire | configuration |
 | `clockFontWeight` (`:914`) | int | pages/clock/Settings.qml:157; pages/clock/Settings.qml:160 +4 (6) | un choix dans une liste (réglages) | A | scalaire | configuration |
 | `clockHHMMSS` (`:915`) | bool | pages/clock/Settings.qml:229; pages/clock/Settings.qml:231 (2) | un choix dans une liste (réglages) | A | scalaire | configuration |
 | `clockFontSize` (`:917`) | string | pages/clock/Settings.qml:107 (1) | une glissière (réglages) | A | scalaire | configuration |
-| `clockFontWordSpacing` (`:918`) | string | — | jamais | — | scalaire | **morte** : ni lue ni écrite |
-| `clockTimeFormat` (`:919`) | string | — | jamais | — | scalaire | **morte** : ni lue ni écrite |
-| `formatHours` (`:920`) | string | — | jamais | — | scalaire figé à `'24h'` : le mode 12 h est inatteignable | configuration |
+| `clockFontWordSpacing` (`:918`) | string | — | jamais | — | scalaire | **morte — supprimée le 28/12** |
+| `clockTimeFormat` (`:919`) | string | — | jamais | — | scalaire | **morte — supprimée le 28/12** |
+| `formatHours` (`:920`) | string | — | jamais | — | scalaire figé à `'24h'` — **exposé dans les réglages du widget Horloge le 28/12** | configuration |
 | `searchEngine` (`:922`) | string | pages/home/Settings.qml:451 (1) | un choix dans une liste (réglages) | A | scalaire | configuration |
 | `limiteDaysCalendar` (`:924`) | int | pages/calendar/Settings.qml:124 (1) | une saisie (réglages) | A | scalaire | configuration |
 | `limiteDaysWidgetEvent` (`:925`) | int | widgets/event/Settings.qml:116 (1) | une saisie (réglages) | A | scalaire | configuration |
 | `limiteItemWidgetEvent` (`:926`) | int | widgets/event/Settings.qml:158 (1) | une saisie (réglages) | A | scalaire | configuration |
 | `page` (`:928`) | var | Pagemanagement.qml:38; components/PagesModal.qml:43 +5 (7) | gestes de gestion des pages (retour, fermeture du panneau, `PagesSetup`) ; réécrit au démarrage (liste par défaut, attribution des uid) et à la destruction | B | liste, une entrée par page (`name`, `icon`, `data`) ; **jamais purgée** | configuration |
-| `customIcon` (`:929`) | var | pages/Home.qml:925; Main.qml:1171 +2 (4) | retrait d'une icône personnalisée ; réécrit au démarrage si absent et à la destruction | B | liste, une entrée par icône (`name`, `icon`, `action`) ; **jamais purgée** | configuration |
+| `customIcon` (`:929`) | var | pages/Home.qml:925; Main.qml:1165 +2 (4) | retrait d'une icône personnalisée ; réécrit au démarrage si absent et à la destruction | B | liste, une entrée par icône (`name`, `icon`, `action`) ; **jamais purgée** | configuration |
 | `favoriteApps` (`:930`) | var | pages/home/Settings.qml:136; pages/home/Settings.qml:144 +2 (4) | ajout ou retrait d'un favori ; réécrit au démarrage si absent et à la destruction | B | liste, une entrée par favori | configuration |
-| `newsBackgroundOpacity` (`:932`) | bool | — | jamais | — | scalaire | **morte** : ni lue ni écrite |
+| `newsBackgroundOpacity` (`:932`) | bool | — | jamais | — | scalaire | **morte — supprimée le 28/12** |
 | `widgetMessageClick` (`:933`) | string | widgets/lastmessage/Settings.qml:137 (1) | un choix dans une liste (réglages) | A | scalaire | configuration |
 | `widgetMessageSummary` (`:934`) | bool | widgets/lastmessage/Settings.qml:99; widgets/lastmessage/Settings.qml:101 (2) | un tap (réglages) | A | scalaire | configuration |
 | `widgetMessageFilterOnReceivedMessages` (`:935`) | bool | widgets/lastmessage/Settings.qml:112; widgets/lastmessage/Settings.qml:114 (2) | un tap (réglages) | A | scalaire | configuration |
@@ -598,7 +606,7 @@ elles, déplacer les six propriétés de la classe C reste une hypothèse de gai
 | `widgetVisibleLastcall` (`:944`) | bool | pages/home/Settings.qml:983 (1) | un tap (réglages) | A | scalaire | configuration |
 | `widgetVisibleLastmessage` (`:945`) | bool | pages/home/Settings.qml:1002 (1) | un tap (réglages) | A | scalaire | configuration |
 | `widgetVisibleEvent` (`:946`) | bool | pages/home/Settings.qml:1021 (1) | un tap (réglages) | A | scalaire | configuration |
-| `itemsToLoadPerChannel` (`:947`) | int | — | jamais | — | scalaire figé à `7` | configuration |
+| `itemsToLoadPerChannel` (`:947`) | int | — | jamais | — | scalaire figé à `7` — **exposé dans les réglages RSS le 28/12** | configuration |
 | `selectedCalendarIds` (`:948`) | var | widgets/event/Settings.qml:37 (1) | la sélection d'un agenda | A | liste d'identifiants d'agendas | configuration |
 | `selectedCalendarPageIds` (`:949`) | var | pages/calendar/Settings.qml:58 (1) | la sélection d'un agenda | A | liste d'identifiants d'agendas | configuration |
 | `fullScreen` (`:951`) | bool | pages/Clock.qml:111; pages/Picture.qml:67 +2 (4) | double-tap sur les pages plein écran, plus l'état au démarrage | B | scalaire | configuration |
@@ -606,13 +614,13 @@ elles, déplacer les six propriétés de la classe C reste une hypothèse de gai
 | `nextcloudPassword` (`:954`) | string | Main.qml:226 (1) | `setNextcloudPassword` (chiffre avant d'écrire) | C | scalaire | configuration (secret chiffré) |
 | `nextcloudUrl` (`:955`) | string | pages/nextcloudcalendar/Settings.qml:223; pages/nextcloudfolders/Settings.qml:83 (2) | l'enregistrement des réglages de la page | A | scalaire | configuration |
 | `nextcloudBasePath` (`:956`) | string | pages/nextcloudfolders/Settings.qml:86 (1) | l'enregistrement des réglages de la page | A | scalaire | configuration |
-| `nextcloudCalendarHref` (`:959`) | string | — | jamais | — | scalaire figé à `''` : le repli qu'on en fait est inerte | configuration |
+| `nextcloudCalendarHref` (`:959`) | string | — | jamais | — | scalaire figé à `''` — **lecture supprimée le 28/12** | configuration |
 | `nextcloudAccountsJson` (`:962`) | string | Main.qml:290 (1) | `setNextcloudAccountsJson` (chiffre avant d'écrire) | C | liste JSON, une entrée par compte (valeur chiffrée) | configuration (secret chiffré) |
 | `nextcloudCalendarCacheJson` (`:965`) | string | pages/NextcloudCalendar.qml:256 (1) | à chaque réponse du serveur d'agenda | C | liste JSON de **tous** les événements lus, descriptions comprises ; **aucune borne** | **donnée** (cache) |
 | `nextcloudFoldersCacheJson` (`:971`) | string | pages/NextcloudFolders.qml:322; pages/NextcloudFolders.qml:327 (2) | à chaque `persistCache`, après une réponse du serveur | C | liste JSON plafonnée à 400 entrées | **donnée** (cache) |
-| `rssFeedChanged` (`:974`) | bool | pages/Rss.qml:159; pages/rss/Settings.qml:135 +1 (3) | ajout ou suppression d'un flux (trois écritures pour une opération) | C | scalaire | configuration |
+| `rssFeedChanged` (`:974`) | bool | pages/Rss.qml:159; pages/rss/Settings.qml:240 +1 (3) | ajout ou suppression d'un flux (trois écritures pour une opération) | C | scalaire | configuration |
 | `pageConfigsJson` (`:977`) | string | Main.qml:270; Main.qml:311 (2) | à chaque enregistrement des réglages d'une page (sept fichiers appellent `setPageConfig`) | C | objet JSON, une entrée par uid de page ; **jamais purgée** à la suppression d'une page | **donnée** (réglages par page) |
-| `nextcloudCalendarName` (`:978`) | string | — | jamais | — | scalaire | **morte** : ni lue ni écrite |
+| `nextcloudCalendarName` (`:978`) | string | — | jamais | — | scalaire | **morte — supprimée le 28/12** |
 | `launcher_markdown_help` (`:981`) | bool | pages/Notes.qml:179; pages/Notes.qml:190 (2) | fermeture de l'aide Markdown de la page Notes | B | scalaire | configuration |
 | `launcher_notes_sample` (`:984`) | bool | pages/Notes.qml:146 (1) | première ouverture de la page Notes | B | scalaire | configuration |
 | `dataRefreshMinutes` (`:990`) | int | pages/home/Settings.qml:1140 (1) | un choix dans une liste (réglages) | A | scalaire | configuration |
@@ -684,7 +692,7 @@ traduisent pas une régression du code de l'application.
 | 2 | Alias `QControls` dans les 29 fichiers mixtes, fichier par fichier, avec contrôle visuel par page | M | moyen-élevé | faible |
 | 3 | Harmoniser les versions d'imports (`QtQuick 2.12`, `Window 2.12`, `Popups 1.3`, `Controls 2.12`) | XS-S | faible-moyen | faible (tout résolu sur les deux cibles) |
 | 4 | Croiser l'inventaire d'imports avec `PageRequirements.js` et les booléens `Platform.has*Module` | S | moyen | nul |
-| 5 | Consigner la couture musique : `QtMultimedia` confiné à `music/MusicPlayer.qml` (l'`Audio` impose le `keepAlive` du pager, `Main.qml:1759`) | XS | moyen | nul |
+| 5 | Consigner la couture musique : `QtMultimedia` confiné à `music/MusicPlayer.qml` (l'`Audio` impose le `keepAlive` du pager, `Main.qml:1753`) | XS | moyen | nul |
 | 6 | Compile-check Qt 6 des **seuls plugins C++** en job annexe (`-DUSE_QT6=ON` dans une image bureau Qt6) | M | moyen | nul (builds 20.04/24.04 inchangés) |
 | 7 | Recenser les 27 imports de `QtGraphicalEffects` (18 instances dans 10 fichiers ; 17 imports inutilisés) par effet et **documenter** le remplacement 1-pour-1, sans toucher les imports | S | moyen | nul |
 | 8 | Le jour où Lomiri Qt6 sort : importer module par module en gardant le build Qt5 vert | L | — | — |
@@ -871,7 +879,7 @@ occupe l'espace)
 d'écran, verrouillage)
 
 - Ce ne sont pas des pages, mais c'est ce que les utilisateurs cherchent le
-  plus dans un launcher, et le tiroir existe (`Main.qml:2499+`).
+  plus dans un launcher, et le tiroir existe (`Main.qml:2493+`).
 - **Classe : A** pour ce qui passe par le lancement d'application
   (`application:///…desktop`, mécanisme déjà utilisé par `AppHandler` et
   `Lastcall.qml:182`). **Classe B** pour la lanterne (DBus `org.lumirie`
@@ -967,9 +975,9 @@ GPL‑3.0 pour une distribution. Il faudrait `libqzxing-dev` dans
 `dependencies_target` de `clickable.yaml` (4 dépendances aujourd'hui).
 
 **Le vrai risque de cette page n'est pas le décodage, c'est le cycle de vie.**
-Le pager garde les pages **voisines vivantes** (`Main.qml:1782`,
+Le pager garde les pages **voisines vivantes** (`Main.qml:1776`,
 `active: displayDistance <= 1 || keepAlive`) tandis que `visible` n'est vrai
-que pour la page courante (`Main.qml:1802`). Une page caméra pilotée par le
+que pour la page courante (`Main.qml:1796`). Une page caméra pilotée par le
 seul `Loader` laisserait **un flux caméra ouvert hors écran** : plusieurs
 dizaines de mégaoctets, du CPU, et — l'application étant `unconfined`, donc sans
 invite système — une caméra active **sans signe visible pour l'utilisateur**.
@@ -1107,7 +1115,7 @@ inconvénients, coûts) sont dans `avancement-refacto-qualite.md`, entrée du
 | D8 | Cibles : **rester compatible `ubuntu-sdk-20.04`** (Qt 5.12) | §13.3 ; la contrainte est tenue par un dispositif, plus par la seule documentation |
 | D9 | Guide XMLTV : **un âge à lui, vingt-quatre heures**, et un rechargement manuel qui force | §14 (appliqué le 27 décembre) ; exception portée à la ligne XMLTV du §10.1 |
 | D11 | Inventaire applicatif (3.8.c) : copie **hors du profil**, rafraîchissement **événementiel** (exception d'uniformisation actée), règle d'uid vide à rendre mécaniquement vraie, borne de copie à écrire sans chiffre inventé | §13.4 répondu le 28 décembre ; 3.8.c concevable, la mesure du bénéfice reste à faire |
-| D10 | Tri du flux principal : **supprimé** (option B), plutôt que déclaré puis exposé | 5bis.10 close, `docs/KNOWN_ISSUES.md` §2.20 close, carte §8.5 ramenée à 84 propriétés |
+| D10 | Tri du flux principal : **supprimé** (option B), plutôt que déclaré puis exposé | 5bis.10 close, `docs/KNOWN_ISSUES.md` §2.20 close, carte §8.5 ramenée à 84 propriétés (puis 75 avec 5bis.11 le 28 décembre) |
 
 ### 13.1 Ce que la décision D2 a donné (mémoire du cache)
 
@@ -1115,7 +1123,7 @@ La question posée (« le cache est‑il en RAM ou sur disque ? ») a une répon
 mesurée : **sur disque**. `qml/helpers/CachedHttpRequest.qml` stocke chaque
 réponse dans un store **u1db** (`cached-requests-db`, sous la donnée de
 l'application), une document par URL (`docId = Qt.md5(url)`), fenêtre déjà
-alignée sur la période du moteur (`Main.qml:1038`). Ce qui vit en RAM n'existe
+alignée sur la période du moteur (`Main.qml:1032`). Ce qui vit en RAM n'existe
 que le temps d'un affichage : le corps relu est `JSON.parse`, tenu par la page
 qui l'affiche, puis libéré.
 
@@ -1234,7 +1242,7 @@ et §4.2 reste ce qu'il dit : « constaté, non mesuré ».
 
 **Q3 — Ce qui déclenche le rafraîchissement d'une source locale.** Recommandation :
 **copie lue au démarrage, balayage gardé sur ses déclencheurs existants** —
-création de la page (une fois par session, Home restant en vie, `Main.qml:1752-1779`),
+création de la page (une fois par session, Home restant en vie, `Main.qml:1746-1773`),
 tire-vers (`Home.qml:388`), minuteur de après-désinstallation (`Home.qml:71-75`),
 et le bouton Rechargement via `now()` pour que l'état affiché (`activity`) soit
 partagé avec les autres sources. En revanche **la période globale

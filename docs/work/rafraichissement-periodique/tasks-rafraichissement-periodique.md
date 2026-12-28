@@ -35,7 +35,7 @@ que là, avec un vrai compte).
 - [x] **T3 — Ajouter la période dans `qml/pages/home/Settings.qml`** : section
   « Données à distance », `ListItemHeader.ItemSelector` (15 min, 30 min, 1 h,
   3 h, 6 h, Jamais), restauration de la valeur enregistrée au
-  `Component.onCompleted` comme `rss/Settings.qml:40-44`, texte qui dit ce qui
+  `Component.onCompleted` comme `rss/Settings.qml:129-133`, texte qui dit ce qui
   va se passer, plus l'état « dernière mise à jour / échec » par source lu par
   fonction. Toutes les chaînes via `i18n.tr`.
   Validation : `lint` ; `bureau` — ouvrir la page de réglages de la page

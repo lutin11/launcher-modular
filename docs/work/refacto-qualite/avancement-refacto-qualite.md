@@ -326,7 +326,7 @@ critères : efficacité, modularité, évolution, sécurité. Elle est au §8 du
 design et au lot 5bis des tâches. Ce que l'inventaire a donné, mesuré dans le
 dépôt :
 
-- **~94 propriétés** dans le bloc `Settings` de `Main.qml:852` (la documentation
+- **~94 propriétés** dans le bloc `Settings` de `Main.qml:857` (la documentation
   en annonce « ≈65 »), dont **4 blobs JSON** et 3 listes ;
 - **7 voies de stockage** coexistent (profil QSettings, 4 bases SQLite, store
   u1db, fichiers de cache, secrets chiffrés, code, et le plugin `MySettings`
@@ -1005,7 +1005,7 @@ documents (contenu de la ligne, puis contexte de cinq lignes quand le contenu es
 commun), et en a signalé **dix** dont le code n'existe plus — réécrites à la main
 : le hotspot « tri avec `JSON.parse`/`stringify` » du §4 du design, la ligne du
 journal du matin sur `FeedsModel`, les deux lignes du §2.20 de `KNOWN_ISSUES.md`,
-et une du chantier clos `rafraichissement-periodique` (`qml/Main.qml:1224` →
+et une du chantier clos `rafraichissement-periodique` (`qml/Main.qml:1218` →
 `1222`).
 
 Deux choses apprises en l'écrivant :
@@ -1293,7 +1293,7 @@ symbole n'a pas été provoquée volontairement).
 
 Vérifié : `nm -D` sur le module construit (aarch64) ; comptage des usages
 d'`AppHandler` par fichier ; emplacements relus (`DataSync.qml:415`,
-`TvGuide.qml:819`, `TvHeadend.qml:571`, `Main.qml:962/965/971/977`,
+`TvGuide.qml:819`, `TvHeadend.qml:571`, `Main.qml:957/965/971/977`,
 `Home.qml:1050`, `apphandler.cpp:39-43/57-68/426-435`) ; après corrections,
 `sh tools/debug/doc-line-check.sh` sortie 0 et `git diff` relu.
 
@@ -1553,8 +1553,8 @@ désignée.
   les trois `Repeater` de la grille sont à `qml/pages/TvHeadend.qml:643`, `:679` et
   `:692` dans le Flickable ouvert à `qml/pages/TvHeadend.qml:625`.
 - tâches 6.7 ouvrait sur le minuteur « maintenant » ; les deux flèches de fenêtre
-  sont à `qml/pages/TvGuide.qml:841-899` (icônes `go-previous` à `:851`, `go-next` à
-  `:886`, chacune sous un `MouseArea`).
+  sont à `qml/pages/TvGuide.qml:856-863` et `:891-898` (icônes `go-previous` à
+  `:860`, `go-next` à `:895`, chacune sous un `MouseArea`).
 
 **Le piège du second passage est fermé dans l'outil, pas seulement dans la
 procédure.** Relancé après ma reprise manuelle, le dérive demandait de déplacer
@@ -1854,11 +1854,11 @@ changements ci-dessous (résultats en fin d'entrée).
 1. **6.1 — chemins uniques vers les réglages** : `Pagemanagement.qml:565`,
    `PagesSetup.qml:265` et `Rss.qml:459` passent par
    `launchermodular.openPageSettings()` / `openCurrentPageSettings()` ;
-   `Main.qml:532-543` vérifie désormais aussi `pageHasSettings()` (l'autre
+   `Main.qml:537-548` vérifie désormais aussi `pageHasSettings()` (l'autre
    chemin le faisait déjà). `Kodi.qml:175`/`:181` gardent un push direct
    justifié par `requestEditId`/`requestAdd`.
 2. **Actions d'en-tête désactivées inertes au clavier** :
-   `Main.qml:1438-1452` — `activeFocusOnTab` et les gestionnaires
+   `Main.qml:1432-1446` — `activeFocusOnTab` et les gestionnaires
    Entrée/Espace vérifient `actionData.enabled !== false`, comme la
    `MouseArea`. Corrigé dans le même lot que 6.3.
 3. **États de la page Flux** (`Rss.qml:99-110`, `:174-180`, `:408-463`) :
@@ -1948,11 +1948,10 @@ changements ci-dessous (résultats en fin d'entrée).
   Qt 5.15.13 et Qt 5.12.8, XmltvHelper **2/2** et ContactHelper **2/2** à
   chaque fois (le C++ n'est pas modifié, les tests sont relancés pour la
   règle des deux cibles).
-- Versions d'imports harmonisées (tâche 7.3 partielle) : `PlaylistManager`
-  en `QtQuick 2.12`, les 7 `QtQuick.Window 2.10` en `2.12`, les 2
-  `Popups 1.0` en `1.3` ; `QtQuick.Controls` reste mixte (36 × `2.2`,
-  1 × `2.12` dans `pages/Clock.qml:2`) car l'énoncé de 7.3 est ambigu, à
-  trancher.
+- Versions d'imports harmonisées (tâche 7.3) : `PlaylistManager` en
+  `QtQuick 2.12`, les 7 `QtQuick.Window 2.10` en `2.12`, les 2 `Popups 1.0`
+  en `1.3` ; `pages/Clock.qml` est aligné ensuite sur `QtQuick.Controls 2.2`
+  (réponse du mainteneur), tous les imports `Controls` sont en `2.2`.
 - Sonde `tools/debug/folder-search-check.sh` relancée sur l'arbre 20.04 :
   59 contrôles PASS dans le rapport réel, mutants refusés (13 échecs
   attendus) ; l'arbre du composant n'a pas changé.
@@ -2045,8 +2044,8 @@ suivant.
    builds suivants du chantier suivraient la même autorisation si tu la
    donnes.
 2. **Tâche 7.3 — cible de `QtQuick.Controls`** : l'énoncé donne 2.12 comme
-   cible tout en citant `pages/Clock.qml:2` en 2.12 comme exception ; les 36
-   autres imports sont en 2.2. Recommandation : aligner `Clock.qml:2` sur
+   cible tout en citant `pages/Clock.qml` en 2.12 comme exception ; les 36
+   autres imports sont en 2.2. Recommandation : aligner `pages/Clock.qml` sur
    `2.2` (un fichier, contrôle visuel d'une page), plutôt que passer les
    36 fichiers en 2.12.
 3. **Tâche 3.8.j — fonctions sans appelant** : `RssModel.update`,
@@ -2059,3 +2058,70 @@ suivant.
    pour les six figées (`iconSize`, `backgroundColor`, `clockFontFamily`,
    `formatHours`, `itemsToLoadPerChannel`, `nextcloudCalendarHref`), rendre
    le réglage accessible quand il a un intérêt ou supprimer la lecture ?
+
+### Réponses du mainteneur (28 décembre)
+
+- **Q1 — installation sur le téléphone** : **oui**, et les builds suivants
+  du chantier suivent la même autorisation.
+- **Q2 — tâche 7.3** : **ok** pour aligner `pages/Clock.qml` sur
+  `QtQuick.Controls 2.2`, à condition que cet import existe dans tous les
+  frameworks ciblés (à vérifier sur les deux images et dans les builds).
+- **Q3 — tâche 3.8.j** : **réparer et tester** les fonctions
+  `RssModel.update`, `TodoModel.update` et `RssModel.populateModel` (avec le
+  geste utilisateur prévu : modifier l'URL d'un flux, modifier une tâche).
+- **Q4 — tâche 5bis.11** : **ok**, supprimer les cinq propriétés mortes et,
+  pour les six figées, trancher cas par cas entre rendre le réglage
+  accessible et supprimer la lecture ; **tester**.
+
+Ces réponses sont actées dans `tasks-refacto-qualite.md` aux tâches
+correspondantes.
+
+### Réponses appliquées (28 décembre, second lot)
+
+**Tâche 7.3 — imports.** `pages/Clock.qml` passe de
+`QtQuick.Controls 2.12` à `2.2` ; tous les imports `QtQuick.Controls` sont
+maintenant en `2.2` (36 imports : 28 non aliasés, 8 `as QControls`),
+`QtQuick` en `2.12` (89 fichiers), `QtQuick.Window` en `2.12` (9),
+`Lomiri.Components.Popups` en `1.3` (14). Les imports existent dans les deux
+images (compilation 5.12.8 et 5.15.13) et les builds amd64 des deux cibles
+sortent 0. Au passage `Todo.qml` aliasé (`QControls.CheckBox`) : 28 fichiers
+restent pour 7.2.
+
+**Tâche 3.8.j — réparer et tester.** `RssModel.update` et
+`TodoModel.update` utilisent `data.id`, refusent une entrée invalide ou un
+index hors modèle et ne mettent à jour le modèle miroir que si
+`rowsAffected > 0` ; `RssModel.populateModel` est devenu le corps de
+`buildModel()`. Côté interface : icône d'édition et `CardDialog` dans les
+réglages Flux (avec le même contrôle de format et de joignabilité que
+l'ajout, via une action en attente), action de glissement « Edit » et
+`CardDialog` dans Tâches. Tests : `tools/debug/rss-model-guard-check.sh`
+étendu (update refusé/valide/index invalide, `populateModel`, `buildModel`
+après update) et nouveau `tools/debug/todo-model-check.sh`, verts dans les
+deux images ; `qml-compile-check.sh` 89 fichiers / 0 erreur sur les deux
+images ; builds amd64 24.04 et 20.04 sortie 0. Le geste d'édition n'a pas
+encore été cliqué à l'écran.
+
+**Tâche 5bis.11 — propriétés jamais écrites.** Cinq propriétés mortes
+supprimées (`playlistNames`, `clockFontWordSpacing`, `clockTimeFormat`,
+`newsBackgroundOpacity`, `nextcloudCalendarName`). Les six figées traitées :
+`iconSize` → `launchermodular.iconScale`, `backgroundColor` →
+`launchermodular.surfaceColor`, `clockFontFamily` →
+`launchermodular.clockFontFamily` (constantes, plus de lecture du profil) ;
+`formatHours` → interrupteur « Use 12-hour clock » dans les réglages du
+widget Horloge ; `itemsToLoadPerChannel` → sélecteur « Articles » (3/5/7/10/20)
+dans les réglages Flux ; `nextcloudCalendarHref` → lecture supprimée
+(`config.href`/`data.href` seulement). Le bloc `Settings` compte **75
+propriétés, 0 jamais écrite** (134 écritures statiques). Vérifié : `grep`
+sans référence aux noms/lectures retirés, compilation des deux images,
+builds amd64 des deux cibles, démarrage de l'application toolkit sans
+erreur de propriété. Aucune préférence utilisateur réelle n'est perdue
+(aucune de ces propriétés n'avait de site d'écriture).
+
+**Appareil.** Le relevé batterie 24.04 en lecture seule est consigné au
+§11.5 du design (`/sys/class/power_supply`, `upowerd` et arbre UPower).
+Le paquet arm64 `2.5.0` contenant le correctif TVHeadend a été installé
+avec `clickable install` (exit 0, profil conservé) ; le lancement qui a
+suivi a échoué parce que l'appareil a disparu d'ADB
+(`adb: no devices/emulators found`) avant le redémarrage de l'application.
+Le contrôle du journal appareil (`plus aucun enregistrement refuse`, guide
+TVHeadend conservé) reste donc à faire dès que le téléphone est reconnecté.

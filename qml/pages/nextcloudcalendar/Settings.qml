@@ -65,7 +65,7 @@ Page {
                 url: config.nextcloudUrl || launchermodular.settings.nextcloudUrl || "",
                 user: config.nextcloudUser || launchermodular.settings.nextcloudUser || "",
                 password: config.nextcloudPassword || launchermodular.getNextcloudPassword() || "",
-                href: config.nextcloudCalendarHref || launchermodular.settings.nextcloudCalendarHref || "",
+                href: config.nextcloudCalendarHref || "",
                 name: ""
             }]
         }

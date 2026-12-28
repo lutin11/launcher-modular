@@ -646,7 +646,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
        `synced` signal (`qml/pages/Rss.qml:99-110`, `:174-180`, `:408-463`);
      - header actions declared `enabled: false` (Reload while loading or
        without uid) still took keyboard focus and reacted to Enter/Space
-       (`qml/Main.qml:1438-1452`); focus and key handlers now honour
+       (`qml/Main.qml:1432-1446`); focus and key handlers now honour
        `enabled`;
      - Files, Music and Videos never passed `rootAvailable` to
        `FolderSearch`, so a missing folder was reported as an empty one, and
@@ -655,7 +655,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
        `:454-472`, `Videos.qml:39`, `:242-259`). They now bind
        `MySettings.isDirectory()`, hide the empty state while loading and
        name the missing folder. `openCurrentPageSettings()` also verifies
-       `pageHasSettings()` now (`qml/Main.qml:532-543`).
+       `pageHasSettings()` now (`qml/Main.qml:537-548`).
      Verified: `node tools/tests/run.mjs` 143/143, `qml-compile-check.sh`
      89 files / 0 error in both images, builds amd64 24.04 and 20.04 exit 0.
      **Not verified**: visual rendering and gestures on desktop/device.
@@ -693,8 +693,10 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      `binding-apres:tvheadend:abc`). Verified: `qml-compile-check.sh` on
      both images (89 files, 0 error), builds amd64 24.04/20.04, and the
      `lm-demo` toolkit showing TVHeadend's 6 channels, leaving two pages
-     away and returning with no refusal in the log. Not verified: device
-     installation of the fixed build.
+     away and returning with no refusal in the log. The arm64 click was
+     installed on the phone (`clickable install`, exit 0) but its launch was
+     interrupted by an ADB disconnect: the device journal check remains to
+     be redone once the phone is reconnected.
 
 ## 3. Portability and framework compliance
 
@@ -726,13 +728,12 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
    inventory on a 24.04 device and migrate progressively.
 4. **Contact backend `"galera"` hard-coded** in `ContactHelper`: breaks if
    the default contacts provider changes; provide a fallback.
-5. **Inconsistent import versions** across QML files: `QtQuick` is now
-   uniformly `2.12`, `QtQuick.Window` `2.12`, `Popups` `1.3` (harmonised
-   2026-12-28); only `QtQuick.Controls` still mixes `2.2` (36 imports) and
-   `2.12` (`qml/pages/Clock.qml:2`), and `QtQml.Models 2.2` is isolated in
-   `qml/pages/Rss.qml:4`. Harmless while the modules exist, but blurs
-   multi-framework support; the Controls target has to be confirmed (see
-   task 7.3).
+5. **Inconsistent import versions** across QML files — **resolved
+   2026-12-28** except the alias phase: `QtQuick` is `2.12` (89 files),
+   `QtQuick.Window` `2.12` (9), `Lomiri.Components.Popups` `1.3` (14),
+   `QtQuick.Controls` `2.2` (36 imports: 28 unaliased, 8 `as QControls`;
+   task 7.2 still aliases the remaining 28 for Qt 6). `QtQml.Models 2.2`
+   is isolated in `qml/pages/Rss.qml:4`.
  6. **Icons come from the icon theme of the session**: about fifty
     `Icon { name: "..." }` in `qml/` (navigation `go-previous`/`go-next`,
     `delete`, `tick`, `system-settings-symbolic`, `call-start`, media controls,
@@ -802,17 +803,18 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 10. **`skip_review: true`** in `clickable.yaml`: packaging review is
     disabled — acceptable for development, re-enable before publication.
 
-11. **Three functions of the local stores cannot work, and no caller shows it**:
-    `RssModel.update()` (`qml/pages/rss/RssModel.qml:121`) and `TodoModel.update()`
-    (`qml/pages/todo/TodoModel.qml:85`) build their SQL parameters from a `rss` /
-    `todo` name that does not exist in their scope (each is the only occurrence of
-    that name in its file, and no `id: rss` / `id: todo` exists), so a call throws
-    a `ReferenceError` while the SQL parameters are built — before any statement of
-    that transaction runs, which is the only thing spare here given item 18.
-    `RssModel.populateModel()` (`:24`) has no caller either.
-    None of the three is called anywhere in `qml/` (verified with `grep`), which
-    is why they have never failed in front of a user. → Fix or delete, with the
-    maintainer: an "edit a feed URL" or "edit a todo" gesture may be intended.
+11. **Three functions of the local stores could not work** (found 27 December,
+    **fixed 2026-12-28**): `RssModel.update()` and `TodoModel.update()` built
+    their SQL parameters from a `rss` / `todo` name that did not exist in their
+    scope, and `RssModel.populateModel()` had no caller. They now use `data.id`,
+    refuse invalid input/out-of-range index and check `rowsAffected`;
+    `populateModel()` is the body of `buildModel()`. The maintainer chose to
+    repair rather than delete: the feed settings page has an edit icon and a
+    card (with reachability check) that updates the URL, and the Tasks page has
+    an Edit swipe action and a rename card. Tests: `rss-model-guard-check.sh`
+    (extended) and `tools/debug/todo-model-check.sh` (new), green on both
+    images; builds amd64 on both frameworks. The in-app gesture remains to be
+    checked on desktop/device.
 12. **Four local stores, four dialects**: `rss/RssModel.qml`,
     `todo/TodoModel.qml`, `notes/NotesModel.qml` and `music/PlaylistManager.qml`
     differ in object type (three singletons, one instantiated item), database
@@ -822,22 +824,20 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
     insert/remove vs full rebuild). A shared helper is deliberately **not** built
     yet, with the seven divergences and the conditions that would lift it written
     in `docs/work/refacto-qualite/design-refacto-qualite.md` §10.1.
-13. **Eleven persisted settings are never written** (mapped 27 December,
+13. **Eleven persisted settings were never written** (mapped 27 December,
      property by property, in `docs/work/refacto-qualite/design-refacto-qualite.md`
      §8.5; twelve at the first mapping — the twelfth, `mainFeedSortAsc`, was
-     deleted the same day with the sort it existed for, see §2.20): five are
-     **dead** — their declaration is the only occurrence in the repository
-     (`playlistNames` `qml/Main.qml:906`, `clockFontWordSpacing` `:918`,
-     `clockTimeFormat` `:919`, `newsBackgroundOpacity` `:932`,
-     `nextcloudCalendarName` `:978`) — and six are **read but frozen at their
-     default**, which no interface says: `iconSize` (32 reads, fixed at
-     `'0.866525720666956'`, so icon size is no longer adjustable),
-     `backgroundColor` (11 reads), `clockFontFamily`, `formatHours` (the `12h`
-     branch of `qml/widgets/Clock.qml:122` is unreachable),
-     `itemsToLoadPerChannel`, `nextcloudCalendarHref` (the
-     `config.href || settings.href` fallback is always an empty string now that
-     the href lives in the page configuration). → Delete the five, and for the
-     six either expose the control again or drop the read.
+     deleted the same day with the sort it existed for, see §2.20). **Fixed
+     2026-12-28** by task 5bis.11: the five dead properties (`playlistNames`,
+     `clockFontWordSpacing`, `clockTimeFormat`, `newsBackgroundOpacity`,
+     `nextcloudCalendarName`) are deleted; `iconSize`, `backgroundColor` and
+     `clockFontFamily` became readonly constants on `Main.qml`
+     (`iconScale`, `surfaceColor`, `clockFontFamily`) instead of profile
+     values; `formatHours` is exposed in the clock widget settings
+     (`Use 12-hour clock`); `itemsToLoadPerChannel` is exposed in the RSS
+     settings (`Articles`, 3/5/7/10/20); `nextcloudCalendarHref` is no longer
+     read (page config `href` only). Profile now has 75 declared settings and
+     no never-written one.
 
 14. **A public host name shaped like a private address silenced the
     unencrypted-http warning, and an IPv6 loopback server got it** (found

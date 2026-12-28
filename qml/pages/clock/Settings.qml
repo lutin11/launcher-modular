@@ -74,7 +74,7 @@ Page {
                     anchors.horizontalCenter: parent.horizontalCenter;
                     anchors.leftMargin: units.gu(1)
                     anchors.rightMargin: units.gu(1)
-                    font.family: launchermodular.settings.clockFontFamily
+                    font.family: launchermodular.clockFontFamily
                     font.pixelSize: launchermodular.settings.clockFontSize * pixelDensityFactor
                     font.italic: launchermodular.settings.clockFontItalic
                     font.weight: launchermodular.settings.clockFontWeight

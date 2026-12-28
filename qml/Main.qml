@@ -395,6 +395,11 @@ MainView {
     readonly property real entryBarFontSize: units.gu(1.5)
     readonly property color entryBarPlaceholderColor: "#aaaaaa"
     readonly property real entryBarWashOpacity: 0.3
+    // Formerly frozen settings (never written by any UI): kept as single
+    // constants so the pages do not read a profile value that cannot change.
+    readonly property color surfaceColor: "#000000"
+    readonly property real iconScale: 0.866525720666956
+    readonly property string clockFontFamily: "DSEG7Classic"
     // Height of the bottom bar of the launcher (bottomBarLayout below). The
     // page area is anchored above the bar, so pages never dock through it;
     // the Tutorial and the settings bar use this to stay clear of it.
@@ -561,7 +566,7 @@ MainView {
     readonly property color backgroundOverlayColor:
         effectiveBackgroundMode === "color"
         ? settings.backgroundCustomColor
-        : (settings.backgroundOverlayLight ? "#FFFFFF" : settings.backgroundColor)
+        : (settings.backgroundOverlayLight ? "#FFFFFF" : surfaceColor)
 
     // Text colour readable above that layer: dark when the layer, seen at its
     // own opacity, lifts the background enough, white otherwise. The layer is
@@ -860,10 +865,8 @@ MainView {
         property string backgroundAnalogHours: ''
 
         property string iconStyle: 'rounded'
-        property string iconSize: '0.866525720666956'
 
         property color textColor: '#FFFFFF'
-        property color backgroundColor: '#000000'
         // Empty means the setting predates the explicit mode; Main.qml then
         // derives it from backgroundImage.
         property string backgroundMode: ''
@@ -903,20 +906,16 @@ MainView {
         property real musicFontSize: 2.0
         property real folderFontSize: 2.0
 
-        property var playlistNames: []
         property color musicFontColor: "#E95420"
         property color videoFontColor: "#E95420"
         property color folderFontColor: "#E95420"
 
         property string clockFontColor: "#E95420"
-        property string clockFontFamily: "DSEG7Classic"
         property bool clockFontItalic: false
         property int clockFontWeight: Font.Normal
         property bool clockHHMMSS: true
 
         property string clockFontSize: "48"
-        property string clockFontWordSpacing: "1.0"
-        property string clockTimeFormat: "hh:mm:ss"
         property string formatHours: '24h'
 
         property string searchEngine: "https://duckduckgo.com/?q="
@@ -929,7 +928,6 @@ MainView {
         property var customIcon: []
         property var favoriteApps: []
 
-        property bool newsBackgroundOpacity: false
         property string widgetMessageClick: 'message'
         property bool widgetMessageSummary: true
         property bool widgetMessageFilterOnReceivedMessages: true
@@ -954,9 +952,6 @@ MainView {
         property string nextcloudPassword: ''
         property string nextcloudUrl: ''
         property string nextcloudBasePath: '/'
-        // Calendar chosen on the Nextcloud calendar page: path of the
-        // collection on the server, and its display name for the UI.
-        property string nextcloudCalendarHref: ''
         // Accounts of the Nextcloud calendar page(s), as JSON: nested lists in
         // the page data are not serialised by the settings backend.
         property string nextcloudAccountsJson: ''
@@ -975,7 +970,6 @@ MainView {
         // Per-page configurations, indexed by the stable page uid and stored as
         // JSON because the settings backend does not serialise nested maps.
         property string pageConfigsJson: '{}'
-        property string nextcloudCalendarName: ''
         // Set once the Markdown help of the Notes page has been closed: the
         // lightbox then only opens from the "?" button.
         property bool launcher_markdown_help: false

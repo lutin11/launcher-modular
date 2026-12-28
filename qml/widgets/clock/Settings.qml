@@ -38,6 +38,27 @@ SettingsPage {
                     }
                 }
             }
+
+            RowLayout {
+                width: parent.width
+                height: units.gu(4.5)
+                spacing: units.gu(1)
+
+                Label {
+                    text: i18n.tr("Use 12-hour clock")
+                    color: "#FFFFFF"
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
+                    wrapMode: Text.WordWrap
+                }
+
+                Switch {
+                    checked: launchermodular.settings.formatHours == "12h"
+                    Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
+                    onClicked: launchermodular.settings.formatHours =
+                               checked ? "12h" : "24h"
+                }
+            }
         }
     }
 }

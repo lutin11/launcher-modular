@@ -221,7 +221,8 @@ choix et peuvent avancer seules.
   `TvGuide.qml` et `NextcloudFolders.qml` passent par `currentSyncKey()`
   dans `subscribe()` et `requestListing()` ; sonde `datasync-key-check.sh`
   étendue ; validation toolkit `lm-demo` (6 chaînes TVHeadend, retour après
-  deux pages sans refus). Reste l'installation sur l'appareil.
+  deux pages sans refus). Paquet arm64 installé sur l'appareil ; lancement et
+  contrôle du journal à refaire quand ADB sera reconnecté.
 - [ ] 3.8 **Aucune non-uniformisation sans justification écrite.** La règle
   du mainteneur (27 décembre) : dès que c'est possible, on uniformise ; si ce
   n'est pas possible, la raison est consignée avec **ce qui la lèverait**. Le
@@ -285,16 +286,22 @@ choix et peuvent avancer seules.
     **Bloque appareil** : la sonde a mesure le moteur, pas la page Musique —
     reproduire l'echec et valider la reprise se fait sur un telephone (ajouter
     une piste, couper la requete au milieu, rouvrir la page).
-  - [ ] 3.8.j **Sortir les trois fonctions locales qui ne peuvent pas marcher**
-    (`RssModel.update` `:99` et `TodoModel.update` `:85`, qui construisent leurs
-    parametres SQL depuis un nom `rss`/`todo` inexistant dans leur portee —
-    seule occurrence de ce nom dans leur fichier, aucun `id:` correspondant —,
-    et `RssModel.populateModel` `:24`, sans appelant). Aucune n'est appelee
-    dans `qml/` (grep) : c'est pourquoi elles n'ont jamais echoue devant un
-    utilisateur. Decision attendue du mainteneur : **reparer ou supprimer** —
-    « modifier l'URL d'un flux » et « modifier une tache » sont peut-etre des
-    gestes prevus, auquel cas il faut les coder. Consigne dans
-    `docs/KNOWN_ISSUES.md` §4.11.
+  - [x] 3.8.j **Réparer les trois fonctions locales** — **fait le 28 décembre**
+    sur décision du mainteneur. `RssModel.update` et `TodoModel.update`
+    utilisent `data.id` (le nom `rss`/`todo` n'existait pas), refusent une
+    adresse sans hôte / un nom vide / un index hors modèle et vérifient
+    `rowsAffected` avant de mettre à jour le modèle miroir ; ils rendent un
+    booléen. `RssModel.populateModel` est désormais le corps de
+    `buildModel()` (plus de copie sans appelant). Côté gestes :
+    `rss/Settings.qml` gagne une icône d'édition et une `CardDialog`
+    (validation de format + vérification `NetworkHelper` via une action
+    en attente), `Todo.qml` une action de glissement « Edit » et une
+    `CardDialog` de renommage. Tests : `tools/debug/rss-model-guard-check.sh`
+    étendu (update refusé/valide/index invalide, `populateModel`,
+    `buildModel` après update) et nouveau `tools/debug/todo-model-check.sh`
+    (update vide/valide/index invalide + persistance), verts sur 24.04 et
+    20.04 ; `qml-compile-check.sh` 89 fichiers / 0 erreur ; builds amd64 des
+    deux cibles. Reste à confirmer le geste à l'écran (desktop/appareil).
   - [ ] 3.8.c Piloter l'inventaire applicatif par le moteur et en persister
     une copie (`Home.qml:1057-1072` et `:340-367`, scan C++
     `apphandler.cpp:82-85`), comme l'agenda et les dossiers. Bénéfice :
@@ -465,13 +472,11 @@ choix et peuvent avancer seules.
   et la table ne contraint pas `rss_uri` (`qml/pages/rss/RssModel.qml:18`,
   `rss_uri TEXT`), donc une ligne vide est possible.
   - **À l'entrée** : `save()` refuse une adresse qui ne nomme aucun hôte,
-    n'insère rien et rend `false` (`qml/pages/rss/RssModel.qml:85`) ;
-    `qml/pages/rss/Settings.qml:132` lit ce rendu et affiche
+    n'insère rien et rend `false` (`qml/pages/rss/RssModel.qml:74`) ;
+    `qml/pages/rss/Settings.qml:237` lit ce rendu et affiche
     « That address could not be saved » au lieu de laisser l'utilisateur sans
-    réponse. La garde est posée sur `save()` seul : `update()`, l'autre écriture
-    de la colonne, meurt avant d'y parvenir et n'a aucun appelant
-    (`docs/KNOWN_ISSUES.md` §4.11) — la raison est écrite au-dessus de la
-    fonction plutôt que d'ajouter une ligne qu'aucun chemin ne court.
+    réponse. Depuis le 28 décembre, `update()` (réparé, tâche 3.8.j) applique
+    le même garde d'hôte et rend aussi un booléen lu par la fiche d'édition.
   - **À la boucle** : `qml/pages/Rss.qml:264-298` juge chaque ligne **avant** de
     toucher à l'écran, n'envoie que les adresses envoyables, et ne compte dans
     `pendingFeeds` que les requêtes parties — une ligne sautée ne retient donc
@@ -562,7 +567,7 @@ choix et peuvent avancer seules.
 - [ ] 5.5 Mesurer le coût réel du clonage de pages par le pager (deux
   instances coexistent pendant l'enroulement) : ce qui est dupliqué, ce qui
   pourrait être partagé. **Ne pas toucher `keepAlive` sans preuve** :
-  l'`Audio` de la musique meurt sans lui (`Main.qml:1759`).
+  l'`Audio` de la musique meurt sans lui (`Main.qml:1753`).
 
 ## 5 bis. Persistance (paramètres, données, secrets)
 
@@ -577,7 +582,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   d'écriture, le déclencheur, la classe de fréquence, la taille que la structure
   permet et l'aire. Chiffres mesurés par deux extractions indépendantes :
   **131 écritures**, 73 propriétés écrites, 12 jamais écrites. Le comptage de
-  départ est repris : **85 propriétés** (`Main.qml:845-992`, deux méthodes), et
+  départ est repris : **85 propriétés** (`Main.qml:850-986`, deux méthodes), et
   non « ~94 » — les 134 lignes `property` de `Main.qml` incluent celles hors
   bloc. Top écritures : `home/Settings.qml` 30, `Main.qml` 24,
   `clock/Settings.qml` 16. Deux pièges relevés au passage : un motif
@@ -666,15 +671,24 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   (87 fichiers), builds des deux cibles, `tools/tests/run.mjs` 84/84. **Reste sur
   l'appareil** : un coup d'œil sur l'ordre de la page Flux (le « il ne triait pas »
   reste un raisonnement statique).
-- [ ] 5bis.11 **Trier les 11 propriétés jamais écrites** (§8.5 du design,
-  `docs/KNOWN_ISSUES.md` §4.13) : supprimer les cinq mortes (`playlistNames`,
-  `clockFontWordSpacing`, `clockTimeFormat`, `newsBackgroundOpacity`,
-  `nextcloudCalendarName`) et, pour les six figées, **soit rendre le réglage
-  accessible, soit supprimer la lecture** — laisser une valeur figée que
-  l'interface prétend réglable est un défaut d'honnêteté, pas un détail.
-  → vérif : `grep` ne trouve plus les noms supprimés ; `qml-compile-check.sh`
-  vert sur les deux images ; aucune préférence de l'utilisateur perdue (un
-  profil réel existant doit se charger avec les mêmes valeurs).
+- [x] 5bis.11 **Trier les 11 propriétés jamais écrites** — **fait le
+  28 décembre** sur décision du mainteneur. Cinq mortes supprimées :
+  `playlistNames`, `clockFontWordSpacing`, `clockTimeFormat`,
+  `newsBackgroundOpacity`, `nextcloudCalendarName`. Les six figées :
+  `iconSize` → constante `launchermodular.iconScale` (plus de lecture du
+  profil) ; `backgroundColor` → constante `launchermodular.surfaceColor`
+  (lavis des barres et voile sombre par défaut) ; `clockFontFamily` →
+  constante `launchermodular.clockFontFamily` ; `formatHours` → exposé par
+  un interrupteur « Use 12-hour clock » dans `widgets/clock/Settings.qml` ;
+  `itemsToLoadPerChannel` → exposé par un sélecteur « Articles » dans
+  `rss/Settings.qml` ; `nextcloudCalendarHref` → lecture supprimée (seules
+  les configurations de page `config.href`/`data.href` restent).
+  Profil : **75 propriétés déclarées, 0 jamais écrite** (134 écritures
+  statiques). Vérifié : `grep` ne trouve plus les noms supprimés ;
+  `qml-compile-check.sh` vert sur les deux images ; builds amd64 24.04 et
+  20.04 ; démarrage toolkit sans erreur de propriété. Aucune préférence
+  utilisateur réelle supprimée : ces propriétés n'avaient aucun site
+  d'écriture.
 
 ## 6. Navigation et UX
 
@@ -682,7 +696,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   28 décembre**. `Pagemanagement.qml:565` et `PagesSetup.qml:265` appellent
   `launchermodular.openPageSettings(index)`, `Rss.qml:459` appelle
   `openCurrentPageSettings()` ; les deux fonctions vérifient désormais
-  `pageHasSettings()` (`Main.qml:471-497`, `:532-543`) et injectent
+  `pageHasSettings()` (`Main.qml:476-502`, `:532-543`) et injectent
   `pageIndex/pageName/pageUid`. → vérif : relecture des six entrées, aucune
   ne pousse plus `Settings.qml` directement ; `qml-compile-check.sh` vert
   sur les 89 fichiers dans les deux images ; builds amd64 24.04 et 20.04
@@ -706,7 +720,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   et TvHeadend, sur le modèle exact de `Rss.qml:24-26`. **Code en place**
   (`TvGuide.qml:39-49`, `TvHeadend.qml:36-47`) et **actions d'en-tête
   désormais inertes au clavier quand elles sont désactivées**
-  (`Main.qml:1438-1452`, corrigé le 28 décembre : focus et Entrée/Espace
+  (`Main.qml:1432-1446`, corrigé le 28 décembre : focus et Entrée/Espace
   étaient encore actifs). Vérifié par lecture et compilation des deux
   cibles ; clic/touche réel et clavier externe restent à confirmer.
 - [ ] 6.4 Harmoniser l'indicateur d'activité sur `ActivityIndicator`
@@ -730,13 +744,14 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   validation visuelle de 4.6.
 - [ ] 6.6 Chantier « encre » : remplacer les blancs et gris codés en dur des
   pages par l'encre thématique (`launchermodular.backgroundTextColor`,
-  `settings.textColor`, `Main.qml:572-577`). **207 occurrences de
+  `settings.textColor`, `Main.qml:577-582`). **207 occurrences de
   `#ffffff`/`#FFFFFF` mesurées le 27 décembre** → à dérouler page par page,
   avec captures avant/après en mode clair, jamais dans un seul commit.
 - [ ] 6.7 Accessibilité des contrôles internes des pages : `Accessible.name`,
   `activeFocusOnTab`, `FocusFrame` (composant existant, déjà aux actions
-  d'en-tête) sur les flèches de `TvGuide.qml:841-899` (icône `go-previous` à
-  `:851`, `go-next` à `:886`, chacune sous un `MouseArea` ; la plage citée le
+  d'en-tête) sur les flèches de `TvGuide.qml:856-863` et `:891-898` (icône
+  `go-previous` à `:860`, `go-next` à `:895`, chacune sous un `MouseArea` ;
+  la plage citée le
   27 décembre ouvrait sur le minuteur « maintenant », citation fausse dans la base, corrigée le 28 décembre), les boutons de mode
   de `NextcloudCalendar.qml:709+`, les lignes des listes (Music, Videos,
   Folders, Rss).
@@ -746,7 +761,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   (`docs/KNOWN_ISSUES.md` §2.11). Le tirage-pour-rafraîchir étendu aux
   pages synchronisées est **suspendu** à cette seconde décision.
 - [ ] 6.9 **Tiroir du bas : geste et accessibilité** (audit UI/UX du
-  28 décembre) : les entrées (`Main.qml:2571`, `:2606`, `:2647`, `:2682`,
+  28 décembre) : les entrées (`Main.qml:2565`, `:2606`, `:2647`, `:2682`,
   `:2717`) déclenchent sur `onPressed`, donc un glissement commencé sur une
   entrée navigue déjà ; les passer sur `onClicked` (relâchement), ajouter
   `Accessible.role/name`, l'accès clavier et `FocusFrame` comme sur les
@@ -863,20 +878,17 @@ qu'elle remplace (lancer l'application depuis la grille).
 - [ ] 7.2 Alias `QControls` dans les **29 fichiers** qui importent
   `QtQuick.Controls 2.x` sans alias à côté de `Lomiri.Components 1.3`,
   fichier par fichier, avec contrôle visuel de chaque page (le rendu de
-  `Controls` est parfois celui qui est voulu).
-- [ ] 7.3 Harmoniser les versions d'imports (`QtQuick 2.12`, `Window 2.12`,
-  `Popups 1.3`, `Controls 2.12` ; exceptions constatées : `QtQuick 2.4` de
-  `music/PlaylistManager.qml:1`, `Window 2.10` dans 7 fichiers, `Popups 1.0`
-  dans `widgets/Lastcall.qml:4` et `widgets/Lastmessage.qml:4`,
-  `Controls 2.12` dans `pages/Clock.qml:2`).
-  **Fait le 28 décembre** : `PlaylistManager.qml:1` en `QtQuick 2.12`, les
-  7 `QtQuick.Window` en `2.12`, `Lastcall.qml:4` et `Lastmessage.qml:4` en
-  `Popups 1.3`. **Ambiguïté restante à trancher** : l'énoncé cite
-  `Controls 2.12` comme cible tout en le listant comme exception dans
-  `Clock.qml` ; en réalité 36 imports sont en `2.2` et 1 en `2.12`. Le choix
-  minimal (aligner `pages/Clock.qml:2` sur `2.2`) est recommandé, mais il
-  touche une page à contrôle visuel ; en attente de décision. `QtQml.Models 2.2`
-  de `Rss.qml:4` reste isolé.
+  `Controls` est parfois celui qui est voulu). **Fait pour `Todo.qml` le
+  28 décembre** : `import QtQuick.Controls 2.2 as QControls`, seul
+  `QControls.CheckBox` reste utilisé ; 28 fichiers restent.
+- [x] 7.3 Harmoniser les versions d'imports — **fait le 28 décembre** sur
+  décision du mainteneur. `PlaylistManager.qml` en `QtQuick 2.12`, les 7
+  `QtQuick.Window` en `2.12`, `Lastcall.qml`/`Lastmessage.qml` en
+  `Popups 1.3`, et **`pages/Clock.qml` en `QtQuick.Controls 2.2`** (tous
+  les imports `QtQuick.Controls` sont désormais en `2.2`, vérifié par
+  compilation sur les images 5.12.8 et 5.15.13 et par les builds amd64 des
+  deux cibles). `QtQml.Models 2.2` de `Rss.qml` reste isolé (version
+  standard Qt, sans divergence de cible).
 - [ ] 7.4 Croiser l'inventaire d'imports réel avec `PageRequirements.js` et
   les booléens `Platform.has*Module`, et compléter les trous. → vérif : tout
   module importé est connu de l'un ou de l'autre.
@@ -990,7 +1002,7 @@ lancé par la CI.
   change une mécanique (§8.1 moteur, §8 persistance, chargement des pages).
 - [x] 9.9 Appliquer au §8 de `docs/ARCHITECTURE.md` la même relecture qu'au §8
   du design : **fait le 27 décembre**. Le §8 annonce les propriétés du bloc
-  `Main.qml:845-992`, nomme les quatre bases LocalStorage avec leur identifiant,
+  `Main.qml:850-986`, nomme les quatre bases LocalStorage avec leur identifiant,
   sort les playlists de « Fichiers », énonce les trois comportements mesurés de
   `QtQuick.LocalStorage` et renvoie à la carte des écritures (§8.5 du design).
   Le « ≈65 réglages » qui restait au §6.1 est corrigé, et suit le même nombre

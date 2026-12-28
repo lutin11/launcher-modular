@@ -848,7 +848,7 @@ Item {
                 // properties in Main.qml), kept behind the glyph.
                 Rectangle {
                     anchors.fill: parent
-                    color: launchermodular.settings.backgroundColor
+                    color: launchermodular.surfaceColor
                     opacity: launchermodular.entryBarWashOpacity
                     radius: launchermodular.entryBarRadius
                 }
@@ -883,7 +883,7 @@ Item {
                 // Same translucent wash as the entry bars, kept behind the glyph.
                 Rectangle {
                     anchors.fill: parent
-                    color: launchermodular.settings.backgroundColor
+                    color: launchermodular.surfaceColor
                     opacity: launchermodular.entryBarWashOpacity
                     radius: launchermodular.entryBarRadius
                 }
@@ -907,7 +907,7 @@ Item {
                 // Same translucent wash as the entry bars, kept behind the label.
                 Rectangle {
                     anchors.fill: parent
-                    color: launchermodular.settings.backgroundColor
+                    color: launchermodular.surfaceColor
                     opacity: launchermodular.entryBarWashOpacity
                     radius: launchermodular.entryBarRadius
                 }

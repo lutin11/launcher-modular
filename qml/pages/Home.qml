@@ -421,7 +421,7 @@ Item {
                 // the gear is beside the bar, not inside it.
                 Rectangle {
                     id: searchBackground
-                    color: launchermodular.settings.backgroundColor
+                    color: launchermodular.surfaceColor
                     opacity: launchermodular.entryBarWashOpacity
                     radius: launchermodular.entryBarRadius
                     anchors {
@@ -790,7 +790,7 @@ Item {
 
                 // Shared cell metrics: the flat grid and the grids of the
                 // grouped view lay the icons out identically.
-                property real iconbasesize: units.gu(10)*launchermodular.settings.iconSize
+                property real iconbasesize: units.gu(10)*launchermodular.iconScale
                 readonly property real cellW: Math.floor(width/Math.floor(width/iconbasesize))
 
                 // One application cell (icon, shape, dialogs, labels), used
@@ -806,8 +806,8 @@ Item {
 
                         Item {
                             id: itemApp
-                            width: units.gu(8)*launchermodular.settings.iconSize
-                            height: units.gu(8)*launchermodular.settings.iconSize
+                            width: units.gu(8)*launchermodular.iconScale
+                            height: units.gu(8)*launchermodular.iconScale
                             anchors.horizontalCenter: parent.horizontalCenter
 
                             Image {

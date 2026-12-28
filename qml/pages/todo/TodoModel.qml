@@ -84,15 +84,24 @@ QtObject {
 
     function update(index, name)
     {
+        if (index < 0 || index >= itemModel.count)
+            return false
+        var value = String(name || "").trim()
+        if (value.length === 0)
+            return false
         var data = itemModel.get(index)
-
+        var updated = false
         db.transaction(function (tx) {
-            tx.executeSql(
-                        'update todo set name=? where todo_id = ?', [todo.name, todo.id])
+            var result = tx.executeSql(
+                        'update todo set name=? where todo_id = ?', [value, data.id])
+            // A wrong row id stays silent (rowsAffected = 0), so only report
+            // success after the row was really touched.
+            updated = result.rowsAffected > 0
         })
-
-        data.name = name
-
+        if (!updated)
+            return false
+        data.name = value
+        return true
     }
 
     function done(index , done)

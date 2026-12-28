@@ -69,7 +69,7 @@ Column {
         // gu(13)×iconSize while the unfolded cell was gu(10)×iconSize+gu(5),
         // so the widget grew by the difference and pushed the application
         // list down even when all favorites already fitted on one row.
-        property var heightgrid: (launchermodular.favoriteAppsModel.count !== 0) ? units.gu(13)*launchermodular.settings.iconSize : units.gu(0)
+        property var heightgrid: (launchermodular.favoriteAppsModel.count !== 0) ? units.gu(13)*launchermodular.iconScale : units.gu(0)
 
         model: launchermodular.favoriteAppsModel
 
@@ -84,8 +84,8 @@ Column {
         // icon tile (gu(10)×iconSize) plus the room of its label. The label
         // (gu(1) margin, at most two wrapped lines) fits within the gu(3)
         // left under the 13×iconSize pitch down to iconSize ≈ 0.5.
-        cellHeight: units.gu(13)*launchermodular.settings.iconSize
-        property real iconbasesize: units.gu(10)*launchermodular.settings.iconSize
+        cellHeight: units.gu(13)*launchermodular.iconScale
+        property real iconbasesize: units.gu(10)*launchermodular.iconScale
         cellWidth: Math.floor(width/Math.floor(width/iconbasesize))
 
         flickableDirection: appFavoriteView.typegrid == "horizontal" ? Flickable.HorizontalFlick : GridView.FlowLeftToRight;
@@ -103,8 +103,8 @@ Column {
             Image {
                 id: screenshotAppFavorite
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: units.gu(8)*launchermodular.settings.iconSize
-                height: units.gu(8)*launchermodular.settings.iconSize
+                width: units.gu(8)*launchermodular.iconScale
+                height: units.gu(8)*launchermodular.iconScale
                 asynchronous: true
                 // See the icon grid of Home: decode at device resolution, and
                 // filter when the source size does not match the tile.
@@ -146,8 +146,8 @@ Column {
                 source: screenshotAppFavorite
                 anchors.horizontalCenter: parent.horizontalCenter
                 aspect: LomiriShape.Flat
-                width: if (launchermodular.settings.iconStyle == "default") { units.gu(8)*launchermodular.settings.iconSize;}else{ units.gu(0);}
-                height: if (launchermodular.settings.iconStyle == "default") { units.gu(8)*launchermodular.settings.iconSize;}else{ units.gu(0);}
+                width: if (launchermodular.settings.iconStyle == "default") { units.gu(8)*launchermodular.iconScale;}else{ units.gu(0);}
+                height: if (launchermodular.settings.iconStyle == "default") { units.gu(8)*launchermodular.iconScale;}else{ units.gu(0);}
                 radius : "medium"
            }
 

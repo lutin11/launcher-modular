@@ -1,5 +1,5 @@
 import QtQuick 2.12
-import QtQuick.Controls 2.12
+import QtQuick.Controls 2.2
 import Lomiri.Components 1.3
 import QtQuick.Window 2.12
 import QtSensors 5.12
@@ -85,7 +85,7 @@ Item {
             anchors.leftMargin: units.gu(1)
             anchors.rightMargin: units.gu(1)
             width:parent.width
-            font.family: launchermodular.settings.clockFontFamily
+            font.family: launchermodular.clockFontFamily
             font.pixelSize: clock.fittedFontSize
             font.italic: launchermodular.settings.clockFontItalic
             font.weight: launchermodular.settings.clockFontWeight

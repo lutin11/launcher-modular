@@ -89,6 +89,8 @@ Item {
 
     property var noms: ["arbre", "mutant"]
 
+    ListModel { id: copieModele }
+
     // Chaque appel est seul dans son try: une exception dans un appel ne doit
     // pas emporter les autres, sinon la moitie du rapport manque et le diagnostic
     // devient « rien ne vient » au lieu de « cet appel leve ». Mesure du
@@ -131,6 +133,26 @@ Item {
                   function() { return modele.save("http://exemple.org/feed.xml") })
             rendu(nom, "lignes-apres-insertion",
                   function() { return modele.itemModel.count })
+            rendu(nom, "update-invalide",
+                  function() { return modele.update(0, "") })
+            rendu(nom, "update-invalide-modele",
+                  function() { return modele.itemModel.get(0).rss_uri })
+            rendu(nom, "update-valide",
+                  function() { return modele.update(0, "http://exemple.org/new.xml") })
+            rendu(nom, "update-valide-modele",
+                  function() { return modele.itemModel.get(0).rss_uri })
+            rendu(nom, "update-index-invalide",
+                  function() { return modele.update(9, "http://exemple.org/x.xml") })
+            rendu(nom, "populate-copie",
+                  function() {
+                      modele.populateModel(copieModele)
+                      return copieModele.count + ":" + copieModele.get(0).rss_uri
+                  })
+            rendu(nom, "build-apres-update",
+                  function() {
+                      modele.buildModel()
+                      return modele.itemModel.count + ":" + modele.itemModel.get(0).rss_uri
+                  })
         }
     }
 
@@ -202,6 +224,18 @@ if ! printf '%s\n' "$OUT" | grep -q '^SONDE mutant lignes-apres-insertion:1$'; t
     echo "--- ECHEC: l'insertion d'une adresse valide n'a pas atteint le modele"
     FAILED=1
 fi
+for attente in "update-invalide:false" \
+               "update-invalide-modele:http://exemple.org/feed.xml" \
+               "update-valide:true" \
+               "update-valide-modele:http://exemple.org/new.xml" \
+               "update-index-invalide:false" \
+               "populate-copie:1:http://exemple.org/new.xml" \
+               "build-apres-update:1:http://exemple.org/new.xml"; do
+    if ! printf '%s\n' "$OUT" | grep -q "^SONDE mutant $attente\$"; then
+        echo "--- ECHEC: le mutant ne rend pas « $attente » (update/populateModel)"
+        FAILED=1
+    fi
+done
 
 if [ "$FAILED" -eq 0 ]; then
     echo "--- rapport conforme: import resolu, quatre adresses refusees, insertion valide faite"

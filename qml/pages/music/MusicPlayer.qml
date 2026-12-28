@@ -27,7 +27,7 @@ Rectangle {
     // musicPlayer itself would also dim its labels and buttons.
     Rectangle {
         anchors.fill: parent
-        color: launchermodular.settings.backgroundColor
+        color: launchermodular.surfaceColor
         opacity: launchermodular.entryBarWashOpacity
         radius: launchermodular.entryBarRadius
     }

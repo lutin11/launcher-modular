@@ -284,16 +284,16 @@ images; nothing else is required on the host).
 - Do not assume that a desktop build validates the package for the device or
   for all target architectures.
 - **Tests: a QtTest harness exists, but CI does not run it.** The repository
-  has `tests/run.sh` with two suites (`tests/xmltvhelper/tst_xmltvhelper.cpp`,
-  `tests/xmltvhelper/tst_xmltvcore.cpp`) over real XMLTV fixtures, executed
+  has `tests/run.sh` with two QtTest suites (`tests/xmltvhelper/` over real
+  XMLTV fixtures and `tests/contacthelper/` for the log guard), executed
   inside the Clickable container:
   `CLICKABLE_FRAMEWORK=ubuntu-touch-24.04-1.x clickable run tests/run.sh`
-  (and `ubuntu-sdk-20.04` for the second target). They cover the C++ helper
+  (and `ubuntu-sdk-20.04` for the second target). They cover the C++ helpers
   only: no QML test, and nothing checks the QML imports before runtime. A green
   CI proves neither correct behavior nor the presence of QML modules at runtime.
   Always distinguish "compiles", "tested by `tests/run.sh`", "tested on
   desktop", and "tested on device".
-- **Eleven more verification devices exist and must be used too:**
+- **Twelve more verification devices exist and must be used too:**
   - `tools/tests/run.mjs` runs the pure-JavaScript tests of the QML the app
     loads at runtime (`node tools/tests/run.mjs`, e.g. `CalDav.js`,
     `Duration.js`); it needs Node, not Docker, and CI does not run it either.
@@ -373,19 +373,26 @@ images; nothing else is required on the host).
     nothing.
   - `tools/debug/rss-model-guard-check.sh` runs the `RssModel` singleton and
     what its address guard decides (empty row, spaces, `file:`, `https://`), plus
-    the insertion of a valid address. It exists because a `pragma Singleton` is
-    invisible to the compile probe above, and because `save()` cannot be tested
-    in the Node harness (LocalStorage). It loads the singleton through a
-    directory module with a `qmldir`: `QQmlComponent` refuses a singleton file
-    ("pragma Singleton files cannot be used by QQmlComponent", measured). One
-    target is the built file as shipped, the other the same file with `DEBUG_MODE`
-    replaced by `false` — a context property recorded by C++ (`debugflags.cpp:33`)
-    that `qmlscene` does not provide, so without the mutant the insertion path
-    cannot be reached. Needs Docker and a build tree, no network; it exits 1 on no
-    report, on a refused address turning true, on a row written despite the guard,
-    and on any call raising. Shown able to fail on 2026-12-27 with two copies: a
-    missing `UrlGuard.js` (no report at all) and a neutralised guard (four
-    addresses accepted, four rows written).
+    the insertion of a valid address, `update()` (refused/valid/invalid index)
+    and `populateModel()`/`buildModel()` after an update. It exists because a
+    `pragma Singleton` is invisible to the compile probe above, and because
+    `save()`/`update()` cannot be tested in the Node harness (LocalStorage). It
+    loads the singleton through a directory module with a `qmldir`:
+    `QQmlComponent` refuses a singleton file ("pragma Singleton files cannot be
+    used by QQmlComponent", measured). One target is the built file as shipped,
+    the other the same file with `DEBUG_MODE` replaced by `false` — a context
+    property recorded by C++ (`debugflags.cpp:33`) that `qmlscene` does not
+    provide, so without the mutant the insertion path cannot be reached. Needs
+    Docker and a build tree, no network; it exits 1 on no report, on a refused
+    address turning true, on a row written despite the guard, and on any call
+    raising. Shown able to fail on 2026-12-27 with two copies: a missing
+    `UrlGuard.js` (no report at all) and a neutralised guard (four addresses
+    accepted, four rows written).
+  - `tools/debug/todo-model-check.sh` runs the `TodoModel` singleton (same
+    directory-module technique as `RssModel`, `DEBUG_MODE` replaced by `false`)
+    and proves that `update()` changes both the database and the mirror model
+    for a valid name, refuses an empty name or an out-of-range index, and
+    survives `buildModel()`. Needs Docker and a build tree, no network.
   - `tools/debug/datasync-key-check.sh` runs the refresh engine
     (`qml/helpers/DataSync.qml`) and what it decides about an **empty key**: the
     three per-page key builders must return `""` without a uid, and
