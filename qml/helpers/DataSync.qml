@@ -38,16 +38,28 @@ QtObject {
     // configuration). They are built here rather than spelled out in each page
     // because the page settings write the configuration and have to ask for the
     // same key afterwards.
+    //
+    // A page whose uid has not arrived yet has NO key, rather than a flat one.
+    // Main.qml injects pageUid after the page is created, so every page of these
+    // three kinds starts empty, and a key built then was "tvguide:" - one name
+    // shared by all of them, where the engine wakes the last subscriber of the
+    // key, so one page would have refreshed another one's data. The periodic
+    // pass observed on the device under "tvheadend:" is that key (see the note
+    // in the tasks file). Returning "" makes the contract on "subscribers"
+    // ("these keys carry the uid") true by construction instead of written down,
+    // and register(), unregister() and now() refuse an empty key: an uid-less
+    // page is simply not scheduled, which is also what its own subscribe() does
+    // today.
     function foldersKey(uid) {
-        return "nextcloud-folders:" + (uid || "")
+        return uid ? "nextcloud-folders:" + uid : ""
     }
 
     function tvGuideKey(uid) {
-        return "tvguide:" + (uid || "")
+        return uid ? "tvguide:" + uid : ""
     }
 
     function tvHeadendKey(uid) {
-        return "tvheadend:" + (uid || "")
+        return uid ? "tvheadend:" + uid : ""
     }
 
     // Set by Main.qml to the launchermodular settings block. Read rather than
@@ -75,8 +87,9 @@ QtObject {
     //     home page (qml/pages/Home.qml:608, and PagesModal.qml:63 refuses a
     //     second home). A second weather widget, or any second view loading
     //     into its own model, would go stale silently;
-    //   - foldersKey / tvGuideKey / tvHeadendKey carry the page uid, so they
-    //     have exactly one subscriber each by construction.
+    //   - foldersKey / tvGuideKey / tvHeadendKey carry the page uid, and return
+    //     "" while it is missing, so they have exactly one subscriber each by
+    //     construction — and none at all before the page knows who it is.
     //
     // A view that keeps its own data therefore must NOT claim the key: it
     // listens to synced(key) instead (the signal is emitted for the key, so
@@ -124,7 +137,18 @@ QtObject {
     // A page (or a widget) claims a key. "stamp" is the time of a fetch that
     // already happened and survived a restart, in milliseconds, or 0.
     function register(key, owner, refresh, stamp) {
-        if (!key || !refresh)
+        // The key first, on purpose: a page that asks for nothing by name has to
+        // hear about it whether or not it brought a handler.
+        if (!key) {
+            // An empty key here is a page without an uid (the three builders
+            // above return ""), and a page registered under no name is a page on
+            // the screen that the engine cannot name. Returning quietly was
+            // already reported once as "nothing happens" (27 December, see
+            // now()), so this one prints whatever the debug mode.
+            console.warn("DataSync: enregistrement refuse, cle vide (uid de page manquant)")
+            return
+        }
+        if (!refresh)
             return
         var list = (subscribers[key] || []).slice()
         // The same object may register twice (a delegate recreated while its
@@ -163,6 +187,11 @@ QtObject {
     }
 
     function unregister(key, owner) {
+        if (!key)
+            // Handing back no key is handing back nothing. Without this the call
+            // below would print « plus aucun abonne pour , cle rendue » and take
+            // apart the state map under the empty name.
+            return
         var list = (engine.subscribers[key] || []).slice()
         var kept = []
         for (var index = 0; index < list.length; index++) {
@@ -203,6 +232,16 @@ QtObject {
     // run is forced, so that a source with a cache of its own (the news feeds)
     // does not answer "Reload" with the copy of an hour ago.
     function now(key) {
+        if (!key) {
+            // Nothing can serve an ask with no name, and inventing one is what
+            // put every uid-less page of a kind under "tvguide:" (see the key
+            // builders). Dropping it here would though lose a request the user
+            // just made — which is a desynchronisation, not a detail — so no
+            // page offers this call without a key: the Reload actions check
+            // syncKey. This line is the safety net under that, and it prints.
+            console.warn("DataSync: rafraichissement ignore, cle vide (aucune page inscrite)")
+            return
+        }
         if (engine.keys.indexOf(key) === -1) {
             // Dropping the ask is the right answer (nobody is there to serve
             // it), but it used to be invisible: a configuration saved from the
@@ -270,6 +309,15 @@ QtObject {
     // button that shows nothing while its run is queued behind another source
     // looks dead (files page, same day) — which is why the waiting state counts.
     function activity(key) {
+        // An empty key names no source at all. Both engine.running and
+        // engine.runningForced are "" between two runs, so comparing them with
+        // an empty key would answer "forced" — and a page that has no key yet
+        // (its uid has not landed) would then spin on a refresh that does not
+        // exist. Reached by qml/pages/NextcloudFolders.qml, which reads
+        // activity(syncKey) unconditionally; measured by
+        // tools/debug/datasync-key-check.sh, which is what caught it.
+        if (!key)
+            return "none"
         if (engine.running === key)
             return engine.runningForced === key ? "forced" : "auto"
         if (engine.queued.indexOf(key) !== -1)

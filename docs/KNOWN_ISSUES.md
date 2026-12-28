@@ -607,6 +607,26 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      belong to, watch the journal), not a guess. A timer started from the wrong
      thread does nothing at all, which is exactly the class of defect that stays
      invisible in the UI.
+ 25. **A page could be handed another page's refresh, through a key built without
+      its uid** (found 27 December while reading the device journal, **fixed 28
+      December** by making the rule mechanical): `foldersKey`/`tvGuideKey`/
+      `tvHeadendKey` (`qml/helpers/DataSync.qml:53-63`) accepted an empty uid and
+      returned `"tvheadend:"` — a flat name shared by every page of that kind —
+      while the comment above the `subscribers` map claimed these keys carried the
+      uid. Pages guard their own registration (`qml/pages/TvHeadend.qml:485`), so
+      the flat key was never a subscription, but two reachable paths were left:
+      the Reload action read `syncKey` unconditionally, so a press in the short
+      window before `Main.qml` injects the uid reached `now()` with an empty key
+      and was dropped with a `DEBUG_MODE`-only log (a request the user made and
+      the engine silently lost); and `activity("")` answered `forced`, because
+      between two runs `engine.running` is `""`. **What is verified**: the key
+      builders and both call sites in the code, the periodic pass seen under
+      `tvheadend:` in the device journal, and the `activity` answer, which
+      `tools/debug/datasync-key-check.sh` measured (`activite-vide:forced`) before
+      the guard was added. **What is not verified on a device**: what a user saw —
+      the greyed Reload button and the absence of a flat-key pass both need a
+      screen. Fix and proof: `docs/work/refacto-qualite/design-refacto-qualite.md`
+      §13.4 (Q4).
 
 ## 3. Portability and framework compliance
 
@@ -843,3 +863,4 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 | 22 | `AppHandler` declares `hideFav()` with no definition; the symbol is undefined in the shipped plugin, so a first QML call is a runtime lookup failure (see §4.15) | Low | Very low |
 | 23 | The clock page's settings print 292 layout warnings in thirty-five seconds and its `Flickable` cannot reach the bottom of its content (see §2.23) | Medium | Low |
 | 24 | Six cross-thread `startTimer` and five `killTimer` warnings in twelve minutes of real use, source not identified (see §2.24) | Medium | Unknown |
+| 25 | A page could be handed another page's refresh: the three per-page keys accepted an empty uid, and `activity("")` answered `forced` (see §2.25) — **fixed 2026-12-28**, tested by `tools/debug/datasync-key-check.sh` on both targets | Low | Low |

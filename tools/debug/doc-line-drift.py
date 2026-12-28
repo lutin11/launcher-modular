@@ -39,10 +39,17 @@ with the WORKING TREE:
   4. sh tools/debug/doc-line-check.sh;
   5. commit the code and the documents TOGETHER.
 
-Step 5 is mandatory: once the documents are corrected but not committed, running
-the tool again shifts the same citations a second time. A table already
-regenerated from the working tree is in the same case - the tool compares line
-numbers, so it cannot know that a citation is already up to date.
+Step 5 stays the rule, but step 2 is no longer dangerous when it is repeated: a
+citation the base version of the document did not contain was written by hand in
+this lot, so its number already points at the working tree, and the tool refuses
+to derive it (measured on 28 December: relaunched after a manual pass, it asked
+to move TvGuide.qml:108 to :113, i.e. a second time, and 79 citations in all -
+the tool reads numbers, not intentions). Citations listed in
+tools/debug/doc-line-check.ignore are refused too, with the same reason as the
+checker: each one is a written decision, not a drift.
+
+Both refusals are PRINTED, never silent: a citation that stops moving must be
+visible, otherwise the tool looks green while doing nothing.
 """
 import argparse
 import io
@@ -57,6 +64,22 @@ REPO = subprocess.run(
 DEFAULT_DOCS = ["docs", "AGENTS.md", "SECU.md", "README.md"]
 CITATION = re.compile(r"([\w./-]+\.(?:qml|js|mjs|cpp|h|py|sh|md|yaml|in)):(\d+)(?:-(\d+))?")
 SKIP_DIRS = {".git", "build", "po"}
+IGNORE = os.path.join("tools", "debug", "doc-line-check.ignore")
+
+
+def waived():
+    """Citations that tools/debug/doc-line-check.sh no longer verifies, each one
+    with its written reason. A waived number is a decision, not a drift: the
+    drift tool must not silently undo what the checker was told to accept."""
+    path = os.path.join(REPO, IGNORE)
+    out = set()
+    if not os.path.isfile(path):
+        return out
+    for line in io.open(path, encoding="utf-8"):
+        line = line.strip()
+        if line and not line.startswith("#"):
+            out.add(line.split("#")[0].strip())
+    return out
 
 
 def git(*args):
@@ -133,13 +156,27 @@ def main():
         return cache[(path, ref)]
 
     remapped, unresolved, touched = 0, [], []
+    refuses = []
+    skip = waived()
     for doc in documents(args.docs):
         text = io.open(os.path.join(REPO, doc), encoding="utf-8").read()
+        base_doc = lines_of(doc, args.base)
+        base_text = None if base_doc is None else "\n".join(base_doc)
         log = []
 
         def sub(match):
             nonlocal remapped
             name, num, last = match.group(1), int(match.group(2)), match.group(3)
+            cite = match.group(0)
+            if cite in skip:
+                refuses.append((doc, cite, IGNORE))
+                return cite
+            # A citation the base document did not contain was written by hand in
+            # this lot, so its number already names the working tree: deriving it
+            # again would move it a second time.
+            if base_text is not None and cite not in base_text:
+                refuses.append((doc, cite, "absente de %s" % args.base))
+                return cite
             targets = [f for f in changed if f.endswith(name)]
             if not targets:
                 return match.group(0)
@@ -188,6 +225,10 @@ def main():
 
     print("\nCitations repositionnees : %d, dans %d document(s)"
           % (remapped, len(touched)))
+    if refuses:
+        print("Citations refusees (leur numero est deja un choix, pas une derive) :")
+        for d, cite, why in refuses:
+            print("   %s  %s  (%s)" % (d, cite, why))
     if unresolved:
         print("Non resolus - a reecrire a la main (le code cite n'existe plus, "
               "ou reste ambigu) :")

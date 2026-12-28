@@ -101,6 +101,12 @@ jobs:
       - name: Run the RssModel singleton and its address guard
         run: RSS_GUARD_IMAGE=${{ matrix.image }} sh tools/debug/rss-model-guard-check.sh
 
+      # 2ter. The refresh engine's empty-key rule (no flat "tvguide:" key, and no
+      # silent refusal). Same reason as the guard above: it is engine behaviour
+      # under Qt, and a silent refusal would drop a request the user made.
+      - name: Run the refresh engine and its empty-key rule
+        run: DATASYNC_KEY_IMAGE=${{ matrix.image }} sh tools/debug/datasync-key-check.sh
+
       # 3. The C++ helper suites, against the Qt of the framework (the script
       # prints the version it ran with). clickable run expects a terminal;
       # script -qec gives it a pty, which is how the suite is run by hand too.

@@ -84,23 +84,29 @@ choix et peuvent avancer seules.
   distante ne rafraîchit en continu depuis que Kodi ne sonde plus à
   l'affichage (`Kodi.qml:116`) ; les minuteurs « maintenant » des pages de
   guide TV ne sont pas des synchronisations (traités en 4.2).
-- [ ] 3.2 Centraliser l'en-tête d'authentification Basic (**10
-  constructions** : `NextcloudCalendarModel.qml:187`,
-  `NextcloudFolders.qml:406` et `:535`, `NextcloudNotes.qml:190`,
+- [ ] 3.2 Centraliser l'en-tête d'authentification Basic (**7 constructions
+  restantes**, vérifiées au grep le 28 décembre :
+  `NextcloudCalendarModel.qml:187`, `NextcloudNotes.qml:190`,
   `Kodi.qml:200`, `kodi/Settings.qml:239`, `kodi/TvGrid.qml:70`,
-  `TvHeadend.qml:88`, `tvheadend/Settings.qml:103`,
-  `nextcloudfolders/Settings.qml:109`) dans un seul utilitaire.
+  `TvHeadend.qml:100`, `tvheadend/Settings.qml:103`) dans
+  `qml/helpers/HttpAuth.js`, l'utilitaire **existant** (ajouté par `b2ac2f7` :
+  `basicAuthHeader()`, `authLine()`). L'inventaire de départ en comptait dix :
+  trois entrées étaient déjà centralisées (`NextcloudFolders.qml:588-589` appelle
+  `HttpAuth.basicAuthHeader` pour le téléchargement binaire,
+  `nextcloudfolders/Settings.qml:168` appelle `HttpAuth.authLine`) et deux
+  numéros ne désignaient ni un en-tête ni même du code (citation fausse dans la base, corrigée le 28 décembre : `TvHeadend.qml:94`
+  tombait sur une accolade, `NextcloudFolders.qml:412` sur un commentaire).
   → vérif : plus aucune construction inline du schéma Basic dans `qml/` ;
   test Node sur les deux-points, les accents et les caractères échappés.
-- [ ] 3.3 Centraliser la construction d'URL WebDAV (`NextcloudFolders.qml:323`,
+- [ ] 3.3 Centraliser la construction d'URL WebDAV (`NextcloudFolders.qml:329`,
   `NextcloudNotes.qml:181`, `nextcloudfolders/Settings.qml:95`) et le
-  parsing de réponse PROPFIND (`NextcloudFolders.qml:358-391`,
+  parsing de réponse PROPFIND (`NextcloudFolders.qml:364-397`,
   `NextcloudNotes.qml` ~281).
   → vérif : un seul fichier de parsing, **testé par un test Node sur un
   PROPFIND réel capturé** (jeux : réponse vide, un seul objet, noms avec
   espaces et accents, réponse tronquée).
 - [ ] 3.4 Factoriser le triplet « FolderListModel + copie du modèle +
-  debounce 200 ms » (`Folders.qml:58/140/241`, `Music.qml:158/165/191`,
+  debounce 200 ms » (`Folders.qml:61/140/241`, `Music.qml:158/165/191`,
   `Videos.qml:44/51/77`) en un helper partagé.
   → vérif : les trois pages gardent leur comportement (recherche,
   miniatures, message vide nommé), contrôlé sur l'appareil.
@@ -140,7 +146,7 @@ choix et peuvent avancer seules.
   supplementaires, qui n'existaient pas dans la version precedente (classees
   « hors moteur » sans justification) :
   - [x] 3.8.a Plier les 3 usages d'`XMLHttpRequest` brut vers
-    `NetworkHelper` (`NextcloudFolders.qml:403` et `:533`,
+    `NetworkHelper` (`NextcloudFolders.qml:409` et `:533`,
     `nextcloudfolders/Settings.qml:109`) : la troisieme voie n'a ni cache, ni
     delai borne, ni erreurs normalisees. Coût : S.
     **Fait le 27 decembre, plie a 2 sur 3.** Les deux PROPFIND (liste de
@@ -217,8 +223,8 @@ choix et peuvent avancer seules.
     derogent), contenu et borne de la copie, ce qui declenche le rafraichissement
     d'une source **locale** (recommandation : exception d'uniformisation ecrite —
     la periode globale ne doit pas balayer le disque), et la cle, avec la question
-    deja signalee de l'uid vide (`DataSync.qml:49-51` fabrique `tvheadend:` alors
-    que le commentaire `:78-79` dit le contraire). Les deux mesures sont
+    deja signalee de l'uid vide, **soldee le 28 decembre** (`DataSync.qml:53-63`
+    rendent une chaine vide sans uid, voir 10.3). Les deux mesures sont
     appareil : nombre de `.desktop` vus sur l'appareil de reference, et `VmRSS` du
     lot 2 (§7.1). Sans elles, ni le benefice ni la borne ne sont chiffres.
     Ce que la cartographie a etabli sans decision attendre est au meme §13.4
@@ -230,7 +236,9 @@ choix et peuvent avancer seules.
     **Decide le 28 decembre (D11) et mesure le meme jour** : copie **hors du
     profil**, rafraichissement **evenementiel** (la periode globale ne balaye pas
     le disque — exception ecrite au §13.4), regle d'uid vide rendue
-    mecaniquement vraie, copie aux champs d'affichage. La mesure appareil donne
+    mecaniquement vraie, copie aux champs d'affichage. **La question 4 est codee le
+    28 decembre** (garde d'uid vide dans le moteur et aux trois boutons
+    Rechargement, defaut trouve par la sonde : voir 10.3). La mesure appareil donne
     79 `.desktop` (40 systeme + 39 utilisateur, **aucun doublon**), 214 336
     octets, 0 conteneur Libertine : le balayage est un parsing d'environ 210 kB,
     pas un aller-retour reseau. **La duree reelle du balayage manque** (elle
@@ -410,10 +418,14 @@ choix et peuvent avancer seules.
 
 - [ ] 4.1 Exécuter le lot 2 avant toute tâche de ce lot.
 - [ ] 4.2 Caler les minuteurs « maintenant » des pages de guide TV sur la
-  visibilité de leur page (`TvGuide.qml:760`, `TvHeadend.qml:526`), sur le
-  modèle de `qml/widgets/Clock.qml:49-50`. Coût : 2 fichiers. → vérif : journal prouvant
-  l'arrêt du tic hors page visible, et la ligne « maintenant » toujours
-  juste au retour sur la page.
+  visibilité de leur page (`TvGuide.qml:807-814`, `TvHeadend.qml:559-566`), sur le
+  modèle de `qml/widgets/Clock.qml:49-50`. **Le code est en place depuis
+  `1077833`** : les deux minuteurs portent `running: <page>.visible` avec
+  `triggeredOnStart: true` (vérifié dans l'arbre le 28 décembre ; les numéros
+  cités le 27 décembre ne désignaient pas ces minuteurs, citation fausse dans la base, corrigée le 28 décembre). La case reste
+  ouverte pour la seule raison qui manque : la preuve par journal.
+  → vérif : journal prouvant l'arrêt du tic hors page visible, et la ligne
+  « maintenant » toujours juste au retour sur la page.
 - [ ] 4.3 Lightbox de la galerie : `asynchronous: true` et `sourceSize`
   multiplié par `Screen.devicePixelRatio` (`Picture.qml:46-57`, motif déjà
   utilisé `Home.qml:827`, `Weather.qml:182`). → vérif : netteté et attente
@@ -439,7 +451,9 @@ choix et peuvent avancer seules.
   considerer la tache faite.
 - [ ] 4.6 Alléger les délégués et borner les listes non virtualisées :
   grille d'accueil (`Home.qml:980-1038`), grilles EPG par `Repeater`
-  (`TvHeadend.qml:601-667`, `kodi/TvGrid.qml`). **Contrainte absolue** :
+  (`TvHeadend.qml:634`, `:679` et `:692` dans le Flickable ouvert à `:616`,
+  `kodi/TvGrid.qml` ; la plage citée le 27 décembre commençait sur un
+  `EmptyStateMessage`, citation fausse dans la base, corrigée le 28 décembre). **Contrainte absolue** :
   aucun changement des invariants du pager, jamais de
   `Loader { asynchronous: true }` (deadlock mesuré sur le N10).
 - [ ] 4.7 Contrôler à chaque livraison l'absence de régression de
@@ -611,7 +625,9 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   avec captures avant/après en mode clair, jamais dans un seul commit.
 - [ ] 6.7 Accessibilité des contrôles internes des pages : `Accessible.name`,
   `activeFocusOnTab`, `FocusFrame` (composant existant, déjà aux actions
-  d'en-tête) sur les flèches de `TvGuide.qml:802-844`, les boutons de mode
+  d'en-tête) sur les flèches de `TvGuide.qml:832-890` (icône `go-previous` à
+  `:851`, `go-next` à `:886`, chacune sous un `MouseArea` ; la plage citée le
+  27 décembre ouvrait sur le minuteur « maintenant », citation fausse dans la base, corrigée le 28 décembre), les boutons de mode
   de `NextcloudCalendar.qml:709+`, les lignes des listes (Music, Videos,
   Folders, Rss).
 - [ ] 6.8 **Décisions à rendre, pas du code** : le titre tronqué qui rend
@@ -856,16 +872,29 @@ lancé par la CI.
     lisant le paramètre déclaré (`qml/pages/Rss.qml:526`), consigne écrite dans
     `AGENTS.md`, défaut consigné à `docs/KNOWN_ISSUES.md` §2.21. La ligne vide en
     base reste possible et reste à garder : tâche 3.9, réduite à cet énoncé.
-  - Passe périodique vue sous clé `tvheadend:` **sans uid** — **expliquée**. La
-    clé vient de `tvHeadendKey(pageUid)` (`qml/pages/TvHeadend.qml:457`) et
-    `pageUid` vaut `""` par défaut (`qml/pages/TvHeadend.qml:16`) ;
-    `tvHeadendKey()` accepte un uid vide (`qml/helpers/DataSync.qml:49-51`)
-    alors que son propre commentaire affirme que ces clés « portent l'uid de la
-    page » (`qml/helpers/DataSync.qml:78`). Deux pages TvHeadend héritant d'un
-    uid vide partageraient donc une clé, et l'une des deux écrirait l'état de
-    resynchronisation de l'autre. → la clé doit refuser le vide, ou la page ne
-    pas s'enregistrer sans uid : à trancher avec 3.8.c, qui met déjà les
-    instances à plat.
+  - [x] Passe périodique vue sous clé `tvheadend:` **sans uid** — **expliquée
+    puis corrigée le 28 décembre** (décision D11, question 4 de 3.8.c). La clé
+    venait de `tvHeadendKey(pageUid)` (`qml/pages/TvHeadend.qml:463`) et
+    `pageUid` vaut `""` par défaut (`qml/pages/TvHeadend.qml:16`) ; le fabricant
+    acceptait l'uid vide et fabriquait une clé plate partagée, pendant que son
+    propre commentaire du bloc `subscribers` affirmait le contraire. Désormais les
+    trois fabricants rendent une chaîne vide (`qml/helpers/DataSync.qml:53-63`),
+    `register()`, `unregister()` et `now()` refusent une clé vide et le disent
+    hors `DEBUG_MODE` (`qml/helpers/DataSync.qml:142-150`, `:189-194`,
+    `:235-244`), et les trois boutons Rechargement sont grisés tant que la page ne
+    tient pas sa clé (`qml/pages/TvHeadend.qml:42`, `qml/pages/TvGuide.qml:45`,
+    `qml/pages/NextcloudFolders.qml:43`) — un refus muet aurait perdu la demande
+    de l'utilisateur, ce qui est une désynchronisation, pas un détail. Trois
+    choses trouvées en route, par la sonde et non à la relecture : `activity("")`
+    répondait `forced` (entre deux passes `engine.running` vaut `""`, donc
+    `"" === ""`), ce qui aurait fait tourner un spinner éternel sur une page sans
+    clé — la règle nouvelle rendait ce chemin atteignable
+    (`qml/pages/NextcloudFolders.qml:757`) ; et le test de `requestListing()`, qui
+    comparait la clé à `subscribedKey`, ne voyait plus l'uid absent puisque les
+    deux sont vides (`qml/pages/NextcloudFolders.qml:135-144`). Vérifié par
+    `tools/debug/datasync-key-check.sh` (deux images maintenues, deux cibles,
+    monté capable de tomber) ; **non vérifié sur l'appareil** : le bouton grisé et
+    l'absence réelle de passe sous une clé plate demandent l'écran.
   - Coût de la première ouverture de Kodi (T29) : **attend l'appareil**.
 - [x] 10.4 **`UrlGuard.isLocalHostUrl()` jugé sur des préfixes de nom — corrigé
   le 27 décembre**, trouvé en écrivant sa première suite de tests : la règle

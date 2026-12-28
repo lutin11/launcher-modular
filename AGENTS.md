@@ -293,7 +293,7 @@ images; nothing else is required on the host).
   CI proves neither correct behavior nor the presence of QML modules at runtime.
   Always distinguish "compiles", "tested by `tests/run.sh`", "tested on
   desktop", and "tested on device".
-- **Nine more verification devices exist and must be used too:**
+- **Ten more verification devices exist and must be used too:**
   - `tools/tests/run.mjs` runs the pure-JavaScript tests of the QML the app
     loads at runtime (`node tools/tests/run.mjs`, e.g. `CalDav.js`,
     `Duration.js`); it needs Node, not Docker, and CI does not run it either.
@@ -338,17 +338,30 @@ images; nothing else is required on the host).
     then `--apply`) re-maps the citations that adding or removing lines has
     shifted — the one drift class `doc-line-check.sh` cannot see, because a
     shifted line still exists. Run it in the same lot as the code change, on the
-    files that changed, and commit code and documents together: after correcting,
-    a second run moves the same citations again (measured 2026-12-27: it repositioned
-    36 citations for a 15-line deletion, and re-running it then asked to move 22
-    of them a second time — report mode, nothing written). Citations whose code no
-    longer exists are reported for a human to rewrite, never guessed. A range
+    files that changed, and commit code and documents together. A second run is no
+    longer the trap it was: since 2026-12-28 the tool refuses a citation the base
+    version of the document did not contain (it was written by hand and already
+    points at the tree) and a citation listed in
+    `tools/debug/doc-line-check.ignore`, and it prints every refusal rather than
+    staying silent. Measured the same day: relaunched after a manual pass, the
+    guards in place asked to move 0 citations and listed the refusals; with the
+    guards removed it asked to move 79, including numbers already correct —
+    `docs/UX_ROADMAP.md` cited line 108 of `qml/pages/TvGuide.qml` and it asked for
+    113. The guards were shown not to blind it: a control document absent from the
+    base still had line 64 of that file repositioned to 69, and the same control
+    carrying an exempted citation printed the refusal instead. Citations whose code
+    no longer exists are reported for a human to rewrite, never guessed. A range
     (two numbers separated by a hyphen, e.g. 706 to 719 in
     `qml/pages/TvGuide.qml`) moves as a block, both endpoints together: remapping
     only the first produced an inverted range (722 to 719) that the checker
     accepts because both numbers exist (measured 2026-12-27). A citation already
-    wrong in the base is out of scope — no base-to-tree comparison sees a mistake
-    both sides share, only the human review does.
+    wrong in the base is still out of scope — no base-to-tree comparison sees a
+    mistake both sides share, only the human review does, and it is not a
+    hypothetical: on 2026-12-28 it found eight sentences in three documents whose
+    numbers existed but said something else (a comment where `timeWidth` is
+    declared, anchors where a delegate calls `isFileSelected()`, a closing brace
+    where the Basic header is built, an `EmptyStateMessage` where the EPG grid
+    starts, the "now" timer where the window arrows are).
   - `tools/debug/signal-param-probe-check.sh` answers what a signal handler
     actually sees, which no reading of QML can settle: an identifier that neither
     the signal nor the file declares raises nothing — measured on 2026-12-27 in
@@ -373,6 +386,28 @@ images; nothing else is required on the host).
     and on any call raising. Shown able to fail on 2026-12-27 with two copies: a
     missing `UrlGuard.js` (no report at all) and a neutralised guard (four
     addresses accepted, four rows written).
+  - `tools/debug/datasync-key-check.sh` runs the refresh engine
+    (`qml/helpers/DataSync.qml`) and what it decides about an **empty key**: the
+    three per-page key builders must return `""` without a uid, and
+    `register`/`unregister`/`now` must refuse an empty key without creating any
+    state — and the refusal must be printed, because a silent refusal loses a user
+    request, which is a desynchronisation. It loads the `DataSync.qml` the build
+    ships, in two targets: the file as shipped, and the same file with `DEBUG_MODE`
+    replaced by `false` — without that mutation `register()` raises on the context
+    property and the path of a **valid** subscription (key recorded, `forced` flag
+    delivered, answer timestamped) can never be reached, so a probe checking only
+    refusals would let through an engine that refuses everything. Needs Docker and
+    a build tree, no network; exits 1 on no report, on a flat key coming back, on
+    state written for an empty key, and on a missing refusal log. Shown able to
+    fail on 2026-12-28 with two copies: a flat key builder restored
+    (`cle-guide-vide:'tvguide:'`) and the empty-key guard of `activity()` removed
+    (`activite-vide:forced`). That last guard exists because the probe found the
+    defect before any device: between two runs `running` is `""`, so `activity("")`
+    answered `forced`, which would spin a page that has no key (measured). A probe
+    must also prove its own harness first: passing a *declared* function as the
+    refresh handler made `register()` treat it as absent, and the report then said
+    the engine refused a valid key — so the probe prints `typeof` its handler
+    before any expectation.
   - The `verify` job of `.github/workflows/main.yml` is written to run the
     guard, the JavaScript tests, the QML probe and the QtTest suites on both
     frameworks, but **it has never run on GitHub Actions**: until it is green,

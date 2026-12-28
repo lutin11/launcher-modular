@@ -495,8 +495,8 @@ Relu et repris :
   référence à `CachePolicy.js` ;
 - même tableau, « Ce qu'il ne fait pas » affirmait que les minuteurs « maintenant »
   des deux guides « tournent sans condition de visibilité » : c'est l'inverse
-  depuis le lot lumière, et les lignes de code citées (`TvGuide.qml:760`,
-  `TvHeadend.qml:526`) avaient bougé — la phrase renvoie maintenant aux
+  depuis le lot lumière, et les lignes de code citées (`TvGuide.qml:765`,
+  `TvHeadend.qml:532`) avaient bougé — la phrase renvoie maintenant aux
   propriétés `running:` ;
 - `docs/KNOWN_ISSUES.md` item 5 faisait suivre la fenêtre de cache de
   `rssAutoRefresh`/`rssRefreshMinutes` : c'était vrai sur la branche `ergonomie`,
@@ -536,7 +536,7 @@ icônes — et pour l'image affichée — une seule ; il ne l'est pas pour une g
 ### Une hypothèse de défaut vérifiée puis abandonnée (moteur de rafraîchissement)
 
 En préparant la page « Aujourd'hui », j'avais repéré que `subscriber()`
-(`qml/helpers/DataSync.qml:340`) ne réveille que **le dernier** abonné d'une
+(`qml/helpers/DataSync.qml:415`) ne réveille que **le dernier** abonné d'une
 clé, et j'en concluais un défaut : deux vues météo vivantes en même temps, et
 l'une des deux ne se rafraîchirait plus. **Vérifié fichier par fichier, et
 faux** : les widgets sont des `Loader` uniques de l'unique page d'accueil
@@ -1261,8 +1261,10 @@ et le bénéfice attendu restent des estimations — §4.2 du design le dit déj
 (« constaté, non mesuré ») et je ne l'ai pas chiffré davantage.
 
 **3. Trois lignes de documentation disaient faux, corrigées.** `ARCHITECTURE.md`
-plaçait `subscriber()` à `DataSync.qml:340` (cette ligne est un `return` dans
-`start()` ; la fonction est à 367) et listait `FavoriteApp` comme utilisateur
+plaçait `subscriber()` à la ligne 340 de `DataSync.qml` (cette ligne est un
+`return` dans `start()` ; la fonction est ailleurs dans le fichier,
+`qml/helpers/DataSync.qml:415` au 28 décembre) et listait `FavoriteApp` comme
+utilisateur
 d'`AppHandler` alors que ce fichier n'en a **que l'import** (comptage : 0 usage) —
 tandis que `components/Tutorial.qml` l'utilise et n'y figurait pas. Le design §4.1
 décrivait encore les minuteurs « maintenant » des guides TV « sans condition de
@@ -1290,8 +1292,8 @@ pas (ce que fait le chargeur au moment de l'appel — une erreur de recherche de
 symbole n'a pas été provoquée volontairement).
 
 Vérifié : `nm -D` sur le module construit (aarch64) ; comptage des usages
-d'`AppHandler` par fichier ; emplacements relus (`DataSync.qml:367`,
-`TvGuide.qml:805`, `TvHeadend.qml:556`, `Main.qml:962/965/971/977`,
+d'`AppHandler` par fichier ; emplacements relus (`DataSync.qml:415`,
+`TvGuide.qml:810`, `TvHeadend.qml:562`, `Main.qml:962/965/971/977`,
 `Home.qml:1050`, `apphandler.cpp:39-43/57-68/426-435`) ; après corrections,
 `sh tools/debug/doc-line-check.sh` sortie 0 et `git diff` relu.
 
@@ -1409,3 +1411,178 @@ l'utilisateur sur la page de réglages de l'horloge (aucune capture) ; les frame
 lentes en scénario défini (la capture était fortuite) ; et tout ce qui demande un
 profil différent de celui du mainteneur (le cache u1db à 2 documents est un état
 donné, pas une moyenne).
+### La règle d'uid vide est codée, et la sonde a trouvé la régression avant
+l'appareil
+
+Quatre décisions du mainteneur (D11) portaient sur l'inventaire applicatif ; la
+quatrième — rendre mécaniquement vraie la règle « ces clés portent l'uid de la
+page » — était indépendante de la copie d'inventaire et donc codable séance
+tenante. Elle est codée. Ce qui s'est passé pendant qu'on la codait vaut d'être
+écrit, parce que ce n'est pas ce qu'une relecture aurait donné.
+
+**La consigne du mainteneur a changé le design de la garde, pas seulement sa
+formulation.** Sa réponse à ma question était : pas de clé vide, « sinon tu
+désynchronise ». J'avais écrit un moteur qui refuse une clé vide. Lui a lu ce que
+ça voulait dire pour l'utilisateur : une demande perdue. La nuance est réelle et
+le code en dépend — refuser une clé vide est juste **à condition qu'aucune demande
+de l'utilisateur ne soit mangée par ce refus**. D'où deux choses que je n'aurais
+pas faites sans cette phrase : les refus sont en `console.warn` hors `DEBUG_MODE`
+(un refus muet est une demande perdue), et surtout les trois actions Rechargement
+sont `enabled` seulement si la page tient sa clé (`qml/pages/TvHeadend.qml:42`,
+`qml/pages/TvGuide.qml:45`, `qml/pages/NextcloudFolders.qml:43`). Un bouton grisé
+se voit ; une pression qui ne fait rien se lit « bouton mort », et c'est
+exactement la plainte du 27 décembre sur la page d'actualités. Le moteur n'est
+plus qu'un filet sous cette décision des pages.
+
+**La sonde a trouvé une régression que mon propre changement introduisait.**
+`activity("")` répondait `forced`. Rien dans la relecture ne criait : entre deux
+passes, `engine.running` vaut `""`, donc comparer une clé vide à l'état du moteur
+donne `"" === ""` → vrai → « resynchronisation forcée en cours ». Avant mon
+changement, aucune page ne manipulait de clé vide (les fabricants en fabriquaient
+une plate), donc le chemin était mort. Après, il devient le chemin normal d'une
+page dont l'uid n'est pas encore arrivé — et `qml/pages/NextcloudFolders.qml:757`
+lit `activity(syncKey)` sans condition. Le bout du chemin : une barre de
+chargement éternelle sur une page non configurée. La sonde l'a rendu à sa première
+exécution (`activite-vide:forced`), avant tout build sur appareil ; la garde est
+maintenant dans `activity()` (`qml/helpers/DataSync.qml:311-320`) et l'attente
+`activite-vide:none` est dans le script.
+
+**La sonde s'est aussi trompée elle-même une fois, utilement.** Sa première
+version passait `moteur.refreshStub` — une fonction *déclarée* sur l'objet — comme
+gestionnaire de rafraîchissement. Le moteur l'a traitée comme absente :
+`register()` sortait sur `!refresh`, aucune clé n'était enregistrée, et le rapport
+concluait « le moteur refuse une clé valide ». C'était faux, et le diagnostic
+ressemblait à un défaut du moteur. Deux corrections : la sonde passe une fermeture
+tenue dans une propriété `var`, et elle rend `typeof` de son gestionnaire **avant**
+toute attente (`stub-appelable:function`) — sinon un harnais cassé se confond avec
+une décision du moteur. C'est la deuxième fois en trois jours qu'un dispositif de
+preuve doit d'abord prouver qu'il fonctionne (l'autre fois : la version muette de
+`rss-model-guard-check.sh`, qui acceptait tout et le disait aussi bien).
+
+**Un troisième défaut, ni à moi ni visible avant la garde.** Le test de
+`requestListing()` comparait `subscribedKey !== syncKey` pour détecter « pas encore
+d'uid ». Avec des fabricants qui rendent `""`, les deux sont vides : la comparaison
+ne voyait plus rien et la demande tombait jusqu'au moteur. Test réécrit sur la clé
+elle-même (`qml/pages/NextcloudFolders.qml:135-144`).
+
+**Ce qui sert de preuve.** `tools/debug/datasync-key-check.sh` charge le
+`DataSync.qml` que le build livre (copié à côté de la sonde, instancié sous le nom
+`Engine`), dans les deux images maintenues, sur deux cibles : le fichier tel que
+livré, et le même avec `DEBUG_MODE` remplacé par `false`. La mutation n'est pas un
+ornement : sans elle `register()` lève sur la propriété de contexte (fait déjà
+mesuré le 27 décembre) et le chemin d'une souscription **valide** — inscription,
+drapeau `forced`, horodatage de la réponse, désinscription — est inatteignable,
+donc une sonde qui ne vérifierait que les refus laisserait passer un moteur qui
+refuse tout. Dix-sept attentes rendues sur les deux cibles, six de plus sur la
+cible mutante.
+
+Vérifié : builds `ubuntu-touch-24.04-1.x` et `ubuntu-sdk-20.04` en amd64, sortie 0
+(`po/` restauré après chacun, `clickable build` réécrit les 64 fichiers) ;
+`tools/debug/datasync-key-check.sh` **sortie 0 dans les deux images** (Qt 5.15.13
+et 5.12.8), avec sur la cible mutante `register-valide-cles:1`, `now-valide:force`,
+`reponse-horodatee:horodate`, `cle-plate-absente:oui` ; **sortie 1 sur deux copies
+montées pour tomber** — fabricant plat restauré (`cle-guide-vide:'tvguide:'`,
+sortie 1) et garde d'activité retirée (`activite-vide:forced` dans les deux cibles,
+sortie 1) ; `tools/debug/qml-compile-check.sh` sur les quatre fichiers touchés,
+dans les deux images (4 compilent, 0 échec) ; `node tools/tests/run.mjs` 99/99 ;
+`sh tools/debug/connections-syntax-check.sh` : 0 handler en forme inline ;
+`python3 tools/debug/doc-line-drift.py --apply` sur les quatre fichiers de code —
+**58 citations repositionnées dans 7 documents**, et 8 non résolues reprises à la
+main parce que le code cité n'existe plus : les fabricants d'avant (`:49-51`), le
+commentaire du bloc `subscribers` (`:78-79`), et deux citations de `subscriber()`
+qui visaient déjà faux (la fonction est à `:415`) ; dont une phrase de ce journal
+qui *raconte* cette erreur et qui ne devait donc pas voir son numéro bouger — le
+drift l'a signalée comme ambigu `[387, 388]` au lieu de la déplacer, ce qui est le
+bon comportement mais ne se repère qu'à la lecture. Job `verify` de
+`.github/workflows/main.yml` recevant le nouveau dispositif (décision D4).
+Documentation : design §13.4 (Q4 réécrit : ce que la correction fait, les trois
+boutons, le défaut trouvé par la sonde), tâches 10.3 soldée et 3.8.c signalée,
+`docs/KNOWN_ISSUES.md` §2.25 + ligne 25 du backlog, `AGENTS.md` (dix dispositifs).
+
+Non vérifié : ce que voit l'utilisateur — l'action Rechargement grisée pendant le
+court instant sans uid, et l'absence réelle de passe périodique sous une clé plate
+— les deux demandent l'écran de l'appareil, toujours débranché ; et la
+non-régression des trois pages complètes (la sonde juge le moteur, pas les pages).
+Aucune chaîne traduisible ajoutée : les deux logs de refus sont des diagnostics
+moteur, hors `i18n.tr`, comme les autres lignes de `DataSync.qml`, donc `po/` n'a
+pas à bouger.
+
+### La revue humaine des citations : le dérive ne voit pas ce qui était déjà faux
+
+Le dérive a repositionné 58 citations, puis sa liste de « non résolus » en signalait
+huit à reprendre à la main. En les reprenant, une question s'est imposée : le dérive
+déplace une citation **sans juger son sens**, donc une citation déjà fausse dans la
+base a été déplacée comme les autres — et elle reste fausse avec un numéro qui
+existe. `doc-line-check.sh` ne la voit pas non plus : il prouve qu'une ligne
+existe, pas qu'elle dit ce qu'on avance. J'ai donc relu à la main, pour toutes les
+citations des quatre fichiers touchés par le lot, la phrase qui cite et la ligne
+désignée.
+
+**Huit phrases dans trois documents désignaient à côté depuis avant ce lot :**
+
+- `docs/UX_ROADMAP.md` §E citait la ligne 64 de `qml/pages/TvGuide.qml` et la
+  ligne 56 de `qml/pages/TvHeadend.qml` pour `timeWidth = Math.max(…)` : c'étaient
+  des commentaires. La déclaration est à
+  `qml/pages/TvGuide.qml:108` et `qml/pages/TvHeadend.qml:77`, et le `Repeater` de
+  l'en-tête d'heures à `qml/pages/TvGuide.qml:1010-1023` (délégué à
+  `width: tvGuide.hourWidth` à `:1013`), pas à `:727-740`.
+- `design-refacto-qualite.md` §4 (« appels de sélection dans des bindings ») citait
+  les lignes 731, 752 et 761 de `qml/pages/NextcloudFolders.qml` : des ancres et une
+  ligne vide. Les appels de
+  `isFileSelected()` dans des bindings de délégué sont à `:779`, `:806`, `:815`.
+- `design-refacto-qualite.md` §11.3 citait la ligne 340 de
+  `qml/helpers/DataSync.qml` pour `subscriber()` : ce numéro était un `return` de
+  `start()` ; la fonction est à `qml/helpers/DataSync.qml:415`.
+- tâches 3.2 : l'inventaire annonçait **10 constructions** de l'en-tête Basic. Trois
+  étaient déjà centralisées depuis `b2ac2f7` (`qml/helpers/HttpAuth.js` : le
+  téléchargement binaire appelle `HttpAuth.basicAuthHeader` à
+  `qml/pages/NextcloudFolders.qml:588-589`, les réglages `HttpAuth.authLine` à
+  `qml/pages/nextcloudfolders/Settings.qml:168` — la ligne citée ne contenait plus
+  d'en-tête), et deux numéros ne désignaient ni un en-tête ni même du code : la
+  ligne 94 de `qml/pages/TvHeadend.qml` était une accolade, la ligne 412 de
+  `qml/pages/NextcloudFolders.qml` un commentaire.
+  Liste réécrite à **7**, chaque entrée vérifiée au grep.
+- tâches 4.2 citait la ligne 760 de `qml/pages/TvGuide.qml` et la ligne 526 de
+  `qml/pages/TvHeadend.qml` pour « caler les minuteurs maintenant sur la visibilité » :
+  les deux minuteurs sont à `qml/pages/TvGuide.qml:807-814` et
+  `qml/pages/TvHeadend.qml:559-566`, et ils portent **déjà** `running: <page>.visible` avec
+  `triggeredOnStart: true` depuis `1077833`. La case reste ouverte pour la seule
+  raison qui manque — la preuve par journal — et la phrase le dit, au lieu d'un
+  « fait » qu'aucun journal ne soutient.
+- tâches 4.6 ouvrait sa plage EPG sur un `EmptyStateMessage` (ligne 601 en base) ;
+  les trois `Repeater` de la grille sont à `qml/pages/TvHeadend.qml:634`, `:679` et
+  `:692` dans le Flickable ouvert à `qml/pages/TvHeadend.qml:616`.
+- tâches 6.7 ouvrait sur le minuteur « maintenant » ; les deux flèches de fenêtre
+  sont à `qml/pages/TvGuide.qml:832-890` (icônes `go-previous` à `:851`, `go-next` à
+  `:886`, chacune sous un `MouseArea`).
+
+**Le piège du second passage est fermé dans l'outil, pas seulement dans la
+procédure.** Relancé après ma reprise manuelle, le dérive demandait de déplacer
+**79 citations** : celles que je venais d'écrire à la main (`docs/UX_ROADMAP.md`
+attendait la ligne 113 pour une citation de `qml/pages/TvGuide.qml` déjà juste à la
+ligne 108) et les six citations des journaux du chantier clos
+« rafraîchissement périodique », qui ne sont pas une dérive mais l'état du
+26 décembre. Un `--apply` de trop avait d'ailleurs déjà touché ces deux documents ;
+ils sont ramenés à HEAD dans ce lot. Le dérive compare des numéros, pas des
+intentions : il lisait mon `108` comme un numéro de la base. Deux garde-fous ont été
+ajoutés à `tools/debug/doc-line-drift.py` : refuser une citation absente de la
+version de base du document (elle a été écrite dans ce lot et pointe déjà l'arbre),
+refuser celles listées dans `tools/debug/doc-line-check.ignore`, et **rendre chaque
+refus**, sinon l'outil paraît vert en ne faisant rien. Six citations de journal ont
+été ajoutées à ce fichier d'exemptions, chacune avec ce qu'elle désignait ce jour-là
+et où le lire aujourd'hui.
+
+**Ce qui sert de preuve pour les garde-fous.** Un document de contrôle absent de la
+base (créé pour la mesure, détruit après) : le dérive a toujours repositionné la
+ligne 64 de `qml/pages/TvGuide.qml` à la ligne 69, la détection est intacte ; le même
+document portant une citation exemptée (ligne 113 et plage 155-160 de
+`qml/pages/TvHeadend.qml`) a rendu les deux refus. Sur l'arbre réel : **0 repositionnée**, les refus listés un par un, et plus
+aucun « non résolu ». `sh tools/debug/doc-line-check.sh` : 460 références testées,
+11 exemptées, sortie 0. `AGENTS.md` dit maintenant la même chose que le comportement
+mesuré.
+
+Non vérifié : la revue humaine reste humaine — elle a porté sur les citations des
+quatre fichiers de ce lot, pas sur les 460 du dépôt ; une citation fausse dans la
+base **et** hors de ces quatre fichiers n'est toujours vue par personne. Aucun code
+n'a changé dans ce passage (documents, `tools/debug/doc-line-drift.py`, le fichier
+d'exemptions), donc les builds et les sondes acquis au passage précédent le restent.

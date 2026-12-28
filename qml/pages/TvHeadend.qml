@@ -34,8 +34,14 @@ Item {
     readonly property string headerTitle: i18n.tr("TVHeadend")
     readonly property var headerActions: [
         { icon: "reload", name: i18n.tr("Reload"),
-          enabled: !tvheadend.loading,
-          activeColor: tvheadend.loading ? "#80AEA79F" : "#E95420",
+          // And not before the page holds its key: Main.qml injects pageUid
+          // after the page exists, so an ask pressed in that window has no name
+          // and the engine would drop it. A greyed button says that; a press
+          // that does nothing reads as a dead button (see the news page, 27
+          // December).
+          enabled: !tvheadend.loading && tvheadend.syncKey.length > 0,
+          activeColor: (tvheadend.loading || tvheadend.syncKey.length === 0)
+                       ? "#80AEA79F" : "#E95420",
           action: function() { launchermodular.dataSync.now(tvheadend.syncKey) } }
     ]
 

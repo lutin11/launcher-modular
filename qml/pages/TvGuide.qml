@@ -38,8 +38,13 @@ Item {
     readonly property string headerTitle: i18n.tr("TV guide")
     readonly property var headerActions: [
         { icon: "reload", name: i18n.tr("Reload"),
-          enabled: !tvGuide.loading,
-          activeColor: tvGuide.loading ? "#80AEA79F" : "#E95420",
+          // Not before the page holds its key (see TvHeadend.qml): the uid is
+          // injected after the page exists, and an ask with no name is dropped
+          // by the engine rather than served under a key shared with the other
+          // guide pages.
+          enabled: !tvGuide.loading && tvGuide.syncKey.length > 0,
+          activeColor: (tvGuide.loading || tvGuide.syncKey.length === 0)
+                       ? "#80AEA79F" : "#E95420",
           action: function() { launchermodular.dataSync.now(tvGuide.syncKey) } }
     ]
 

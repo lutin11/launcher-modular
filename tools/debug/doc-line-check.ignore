@@ -11,10 +11,23 @@
 # Chantier « rafraichissement periodique » : clos le 26 decembre 2026. Ses
 # documents sont le journal de ce qui a ete decide et verifie CE JOUR-LA ; ils
 # ont ete ecrits contre l'etat du code de ce jour, et corriger leurs numeros de
-# lignes ferait croire qu'ils decrivent l'etat courant. Les quatre citations
-# ci-dessous designent donc un instant passe, pas une contrevérite presente.
+# lignes ferait croire qu'ils decrivent l'etat courant. Les citations ci-dessous
+# designent donc un instant passe, pas une contrevérite presente. Elles sont
+# exemptees ici pour les deux outils : doc-line-check.sh ne verifie plus leur
+# ligne, et doc-line-drift.py refuse de les repositionner.
 contacthelper.cpp:66       # ContactHelper::getContacts, methode renomme depuis (getContactById, plugins/ContactHelper/contacthelper.cpp:12)
 NotesModel.qml:281         # creation de la table notes, aujourd'hui qml/pages/notes/NotesModel.qml:15
 NotesModel.qml:416-447     # balayage des lignes cote GUI, aujourd'hui qml/pages/notes/NotesModel.qml:31-51
 RssModel.qml:543           # le parsing des articles est dans qml/Jslibs/Processing/FeedItemsParser.js depuis (appele par qml/pages/Rss.qml:196)
 qml/pages/rss/Settings.qml:309-345   # le choix de periode est devenu global : qml/pages/home/Settings.qml:55-60 et :1140 (dataRefreshMinutes)
+# Six citations des memes documents, ajoutees le 28 decembre : relance apres un
+# lot qui avait deplace du code, doc-line-drift.py demandait de les repositionner
+# (par exemple TvHeadend.qml:155-160 -> 161-166). Un numero de journal n'est pas
+# une derive : chaque ligne dit ce que la citation designait ce jour-la et ou le
+# lire aujourd'hui.
+qml/pages/NextcloudFolders.qml:61-67   # proprietes d'etat du dossier courant (re-PROPFIND a chaque arrivee), aujourd'hui qml/pages/NextcloudFolders.qml:64-70
+NextcloudFolders.qml:61-67             # meme citation dans le tableau de conception du meme chantier, aujourd'hui qml/pages/NextcloudFolders.qml:64-70
+qml/helpers/DataSync.qml:267           # ligne ou le compilateur refusait un Timer dans activity() le 26 decembre ; commentaire correspondant aujourd'hui qml/helpers/DataSync.qml:306
+TvHeadend.qml:155-160                  # codes reponse HTTP du fetch des chaines, aujourd'hui qml/pages/TvHeadend.qml:161-166
+TvGuide.qml:213                        # commentaire gzip/zip des fichiers XMLTV (cache XMLTV, 20 min), aujourd'hui qml/pages/TvGuide.qml:218
+TvHeadend.qml:113                      # apercu TvHeadend (pageConfig puis fetch), aujourd'hui qml/pages/TvHeadend.qml:119

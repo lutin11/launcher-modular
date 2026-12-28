@@ -82,16 +82,16 @@ viendront du lot 2 (mesures).
 
 | Constat | Où | Combien |
 |---|---|---|
-| Voies HTTP parallèles | `NetworkHelper` (C++, async, timeout 30 s), `XMLHttpRequest` brut (`NextcloudFolders.qml:403` et `:533`, `nextcloudfolders/Settings.qml:106`), `CachedHttpRequest` (WorkerScript + cache u1db) | 3 |
-| En-tête d'authentification Basic reconstruit | `NextcloudCalendarModel.qml:187`, `NextcloudFolders.qml:406` et `:535`, `NextcloudNotes.qml:190`, `Kodi.qml:200`, `kodi/Settings.qml:239`, `kodi/TvGrid.qml:70`, `TvHeadend.qml:88`, `tvheadend/Settings.qml:103`, `nextcloudfolders/Settings.qml:109` | 10 |
-| Construction d'URL WebDAV (`davUrl`) | `NextcloudFolders.qml:323`, `NextcloudNotes.qml:181`, `nextcloudfolders/Settings.qml:95` | 3 |
-| Parsing de réponse PROPFIND | `NextcloudFolders.qml:358-391` (regex/split), `NextcloudNotes.qml` (~281) | 2 |
+| Voies HTTP parallèles | `NetworkHelper` (C++, async, timeout 30 s), `XMLHttpRequest` brut (`NextcloudFolders.qml:409` et `:533`, `nextcloudfolders/Settings.qml:106`), `CachedHttpRequest` (WorkerScript + cache u1db) | 3 |
+| En-tête d'authentification Basic reconstruit | `NextcloudCalendarModel.qml:187`, `NextcloudFolders.qml:412` et `:535`, `NextcloudNotes.qml:190`, `Kodi.qml:200`, `kodi/Settings.qml:239`, `kodi/TvGrid.qml:70`, `TvHeadend.qml:94`, `tvheadend/Settings.qml:103`, `nextcloudfolders/Settings.qml:109` | 10 |
+| Construction d'URL WebDAV (`davUrl`) | `NextcloudFolders.qml:329`, `NextcloudNotes.qml:181`, `nextcloudfolders/Settings.qml:95` | 3 |
+| Parsing de réponse PROPFIND | `NextcloudFolders.qml:364-397` (regex/split), `NextcloudNotes.qml` (~281) | 2 |
 | Pattern LocalStorage (open + init + modèle miroir) | `rss/RssModel.qml:8`, `todo/TodoModel.qml:6`, `notes/NotesModel.qml:9`, `music/PlaylistManager.qml:18` | 4, toutes synchrones |
-| Instantanés JSON maison dans les réglages | `NextcloudCalendarModel.qml:101-143`, `NextcloudFolders.qml:300-313` | 2 |
-| Triplet « FolderListModel + copie + debounce 200 ms » | `Folders.qml:58/140/241`, `Music.qml:158/165/191`, `Videos.qml:44/51/77` | 3 copies quasi identiques |
-| Composant d'état vide partagé existant (`EmptyStateMessage`) utilisé / état maison | utilisé dans 8 pages ; états maison dans `Rss.qml:393-420` et `NextcloudFolders.qml:795-800` | 8 / 2 |
+| Instantanés JSON maison dans les réglages | `NextcloudCalendarModel.qml:101-143`, `NextcloudFolders.qml:306-319` | 2 |
+| Triplet « FolderListModel + copie + debounce 200 ms » | `Folders.qml:61/140/241`, `Music.qml:158/165/191`, `Videos.qml:44/51/77` | 3 copies quasi identiques |
+| Composant d'état vide partagé existant (`EmptyStateMessage`) utilisé / état maison | utilisé dans 8 pages ; états maison dans `Rss.qml:393-420` et `NextcloudFolders.qml:801-806` | 8 / 2 |
 | Indicateur de chargement | `ActivityIndicator` dans 6 endroits, `ProgressBar` indéterminée dans `Rss.qml:383-406` | 2 styles |
-| Minuteurs | 30 `Timer {}` dans le dépôt, dont permanents : horloge globale (`Main.qml:1043`), pompe du moteur (`DataSync.qml:392`), aperçu des réglages d'horloge (`qml/pages/clock/Settings.qml:87`). Les deux minuteurs « maintenant » des guides TV **ne sont plus permanents** : `running: tvGuide.visible` (`TvGuide.qml:805`) et `running: tvheadend.visible` (`TvHeadend.qml:556`) — la ligne de diagnostic de ce tableau avait été écrite avant cette correction (constaté le 27 décembre) | 30 / 4 (dont 2 ne sont plus permanents) |
+| Minuteurs | 30 `Timer {}` dans le dépôt, dont permanents : horloge globale (`Main.qml:1043`), pompe du moteur (`DataSync.qml:440`), aperçu des réglages d'horloge (`qml/pages/clock/Settings.qml:87`). Les deux minuteurs « maintenant » des guides TV **ne sont plus permanents** : `running: tvGuide.visible` (`TvGuide.qml:810`) et `running: tvheadend.visible` (`TvHeadend.qml:562`) — la ligne de diagnostic de ce tableau avait été écrite avant cette correction (constaté le 27 décembre) | 30 / 4 (dont 2 ne sont plus permanents) |
 | Souscrits au moteur / chargeurs hors moteur | 7 clés (`NextcloudCalendar`, `Event`, `Rss`, `Weather`, `NextcloudFolders`, `TvGuide`, `TvHeadend`) contre Kodi et sa grille TV, notes Nextcloud, inventaire applicatif, contacts, historique, alarmes, fichiers, modèles locaux | 7 / 8 familles |
 
 Sain et à ne pas « uniformiser » pour rien : `NetworkHelper` est
@@ -108,11 +108,11 @@ déjà par un `WorkerScript` ; `Lastcall.qml:95` utilise `Qt.callLater`.
 | Rendu du calendrier en année | `NextcloudCalendar.qml:1186` (504 cellules, chacune avec un scan d'événements) | le plus gros rendu synchrone identifié |
 | Rendu du mois | `NextcloudCalendar.qml:806-816` (42 cellules × scan complet) | idem, moindre |
 | Relecture de la configuration à chaque visibilité | `NextcloudCalendar.qml:133-231` (boucle sur le modèle de pages, `JSON.parse`, révélation des secrets) | synchrone à chaque arrivée sur la page |
-| Parsing WebDAV / m3u sur le GUI | `NextcloudFolders.qml:358-391`, `TvGuide.qml:293-310` | proportionnel à la taille de la réponse |
+| Parsing WebDAV / m3u sur le GUI | `NextcloudFolders.qml:364-397`, `TvGuide.qml:298-315` | proportionnel à la taille de la réponse |
 | Tri des flux avec `JSON.parse`/`stringify` par élément | **supprimé le 27 décembre** (5bis.10, décision D10) : `qml/components/FeedsModel.qml` ne déclare plus qu'un `ListModel` en `dynamicRoles` | quadratique à gros volume — n'existe plus |
 | Ouverture de bases locales | `rss/RssModel.qml`, `todo/TodoModel.qml`, `notes/NotesModel.qml`, `music/PlaylistManager.qml` | SQL synchrone à l'ouverture |
-| Appels de sélection dans des bindings | `NextcloudFolders.qml:725/752/761` | coût répété à chaque rendu de ligne |
-| Listes non virtualisées | `Home.qml:980-1038` (grille de hauteur `contentHeight`, sans `cacheBuffer`), grilles EPG par `Repeater` (`TvHeadend.qml:601-667`, `kodi/TvGrid.qml`) | tous les délégués instanciés d'un coup |
+| Appels de sélection dans des bindings | `NextcloudFolders.qml:779/806/815` (au lieu de `:731/752/761`, qui désignaient des ancres : citation fausse dans la base, corrigée le 28 décembre) | coût répété à chaque rendu de ligne |
+| Listes non virtualisées | `Home.qml:980-1038` (grille de hauteur `contentHeight`, sans `cacheBuffer`), grilles EPG par `Repeater` (`TvHeadend.qml:607-673`, `kodi/TvGrid.qml`) | tous les délégués instanciés d'un coup |
 
 ## 5. Navigation telle qu'elle est (revue UI/UX, recoupée)
 
@@ -161,8 +161,8 @@ aucun `Loader { asynchronous: true }` (interdit, deadlock mesuré).
 Les points bloquants sont listés §4.2. L'ordre d'intervention proposé, du
 plus sûr au moins sûr :
 
-1. **Minuteurs qui tournent hors page visible** : `TvGuide.qml:760` et
-   `TvHeadend.qml:526` (`running: true`, sans condition de visibilité) →
+1. **Minuteurs qui tournent hors page visible** : `TvGuide.qml:765` et
+   `TvHeadend.qml:532` (`running: true`, sans condition de visibilité) →
    les caler sur la visibilité de la page, comme le fait déjà
    `qml/widgets/Clock.qml:49-50`. Classe A, 2 fichiers.
 2. **Index Fichiers paresseux** : corrigé (T36), **non validé sur l'appareil**.
@@ -225,8 +225,8 @@ accessible en lecture à l'utilisateur `phablet`) :
   attribué : `docs/KNOWN_ISSUES.md` §2.24.
 - ce que le journal ne montre **pas** : aucune activité des minuteurs des guides
   TV hors page visible, cohérent avec `running: tvGuide.visible`
-  (`qml/pages/TvGuide.qml:805`) et `running: tvheadend.visible`
-  (`qml/pages/TvHeadend.qml:556`). Le point 1 de la liste de ce §6 est donc
+  (`qml/pages/TvGuide.qml:810`) et `running: tvheadend.visible`
+  (`qml/pages/TvHeadend.qml:562`). Le point 1 de la liste de ce §6 est donc
   éteint aussi sur l'appareil.
 
 Ce que ces chiffres **ne valent pas** : l'état de l'écran n'était pas contrôlé
@@ -320,7 +320,7 @@ la documentation.
 | 4 | `SecureStore` (plugin C++) | chiffrement **AES‑256‑GCM** des secrets avant qu'ils atteignent la voie 1 ; clé dans un fichier `0600` du répertoire de configuration | même fichier (valeur chiffrée) + fichier de clé | `plugins/SecureStore/securestore.h`, `Main.qml:140-252` |
 | 5 | LocalStorage (SQLite) | **4 bases** : flux et articles RSS, tâches, notes, playlists | `Databases/` sous la donnée de l'app | `rss/RssModel.qml:8`, `todo/TodoModel.qml:6`, `notes/NotesModel.qml:9`, `music/PlaylistManager.qml:18` |
 | 6 | U1db | cache HTTP (`cached-requests-db`), instance unique | racine de la donnée de l'app | `CachedHttpRequest.qml:88-90` |
-| 7 | Fichiers | caches musique et images, octets téléchargés | `~/.cache/launchermodular.lut11/` | `MusicPlayer.qml:42`, `NextcloudFolders.qml:70` |
+| 7 | Fichiers | caches musique et images, octets téléchargés | `~/.cache/launchermodular.lut11/` | `MusicPlayer.qml:42`, `NextcloudFolders.qml:73` |
 | 8 | Dans le **code** | notes de version (`qml/ChangeLogs.qml`, texte via `i18n.tr`, `.po` gérés par Weblate), catalogue des pages et de leurs capacités, valeurs par défaut | paquet | `qml/ChangeLogs.qml`, `qml/helpers/PageRequirements.js` |
 **Tailles mesurées sur l'appareil (28 décembre, profil réel du mainteneur).**
 Ce que « trop gros » voulait dire, chiffré :
@@ -609,7 +609,7 @@ elles, déplacer les six propriétés de la classe C reste une hypothèse de gai
 | `nextcloudCalendarHref` (`:959`) | string | — | jamais | — | scalaire figé à `''` : le repli qu'on en fait est inerte | configuration |
 | `nextcloudAccountsJson` (`:962`) | string | Main.qml:290 (1) | `setNextcloudAccountsJson` (chiffre avant d'écrire) | C | liste JSON, une entrée par compte (valeur chiffrée) | configuration (secret chiffré) |
 | `nextcloudCalendarCacheJson` (`:965`) | string | pages/NextcloudCalendar.qml:256 (1) | à chaque réponse du serveur d'agenda | C | liste JSON de **tous** les événements lus, descriptions comprises ; **aucune borne** | **donnée** (cache) |
-| `nextcloudFoldersCacheJson` (`:971`) | string | pages/NextcloudFolders.qml:304; pages/NextcloudFolders.qml:309 (2) | à chaque `persistCache`, après une réponse du serveur | C | liste JSON plafonnée à 400 entrées | **donnée** (cache) |
+| `nextcloudFoldersCacheJson` (`:971`) | string | pages/NextcloudFolders.qml:310; pages/NextcloudFolders.qml:315 (2) | à chaque `persistCache`, après une réponse du serveur | C | liste JSON plafonnée à 400 entrées | **donnée** (cache) |
 | `rssFeedChanged` (`:974`) | bool | pages/Rss.qml:149; pages/rss/Settings.qml:135 +1 (3) | ajout ou suppression d'un flux (trois écritures pour une opération) | C | scalaire | configuration |
 | `pageConfigsJson` (`:977`) | string | Main.qml:270; Main.qml:311 (2) | à chaque enregistrement des réglages d'une page (sept fichiers appellent `setPageConfig`) | C | objet JSON, une entrée par uid de page ; **jamais purgée** à la suppression d'une page | **donnée** (réglages par page) |
 | `nextcloudCalendarName` (`:978`) | string | — | jamais | — | scalaire | **morte** : ni lue ni écrite |
@@ -709,7 +709,7 @@ Les pages candidates sont traitées à part, au §11.
 | 1 | Un seul chemin vers les réglages (`openPageSettings()` partout) | A | 3 fichiers | plus de page en erreur ni de réglages sans contexte | §5.2 |
 | 2 | `EmptyStateMessage` généralisé (message + bouton d'action) et utilisé par les pages restantes | A | 6-7 fichiers | « rien à afficher » explique et propose | §5.3, composant existant |
 | 3 | Bouton « Reload » désactivé pendant un fetch (TvGuide, TvHeadend) | A | 2 fichiers | pas de double demande | modèle `Rss.qml:25-27` |
-| 4 | Minuteurs de guide calés sur la visibilité | A | 2 fichiers | moins de réveils, batterie | `TvGuide.qml:760`, `TvHeadend.qml:526` |
+| 4 | Minuteurs de guide calés sur la visibilité | A | 2 fichiers | moins de réveils, batterie | `TvGuide.qml:765`, `TvHeadend.qml:532` |
 | 5 | Lightbox asynchrone + `sourceSize` × pixel ratio | A | 1 fichier | galerie plus réactive et plus nette | `Picture.qml:46-57` |
 | 6 | CalDAV dans un `WorkerScript` | A | 2-3 fichiers | plus de gel pendant la synchro d'agenda | §4.2, gabarit existant |
 | 7 | Centraliser les besoins recopiés : en-tête d'authentification (10), URL WebDAV (3), parsing PROPFIND (2), triplet de recherche fichiers (3), pattern LocalStorage (4) | A | 5 lots progressifs | cohérence, et un seul endroit à corriger | §4.1 |
@@ -744,7 +744,7 @@ constatation, pas une décision). Deux axes sont distincts et doivent l'être :
 | Pattern LocalStorage (4 : RSS, tâches, notes, playlists) | **en partie, et pas maintenant** | deux corrections ponctuelles faites (voir §10.2) ; helper commun **sur sursis motivé** | M | comparées une à une (27 décembre), les quatre implémentations divergent sur sept points : nature de l'objet (trois `pragma Singleton`, un composant instancié par `Music.qml:45`), ouverture (immédiate en initialiseur de propriété, vs différée avec gardes `if (!db)`), cardinalité du schéma (une table, vs **deux avec clé étrangère et clé TEXT** dans `PlaylistManager`), granularité des transactions (une instruction, vs **lots multi-`executeSql`**), stratégie d'erreur (`try/catch` à l'init seulement, vs par opération, vs aucun), resynchronisation du modèle (`insert`/`remove` chirurgical, vs `buildModel()` complet), et déclencheur de la lecture (`Component.onCompleted` du singleton, de la page, ou du composant). Un helper qui n'aurait ni les lots ni les gardes aurait uniformisé trois fichiers sur quatre **en en annonçant quatre**. L'API `LocalStorage` reste de plus synchrone sur le thread GUI : l'uniformisation ne porterait jamais que sur la façon de coder. **Ce qui lèverait le sursis** : (a) la tâche 5bis.4 (numéro de schéma et migration au démarrage), qui impose déjà un point d'entrée d'ouverture ; (b) un cinquième magasin local ; (c) la correction de l'atomicité de `PlaylistManager` (`docs/KNOWN_ISSUES.md` §2.18, défaut mesuré) — le helper porterait alors la discipline d'erreur, pas le SQL |
 | Triplet recherche fichiers (3) | **oui** | helper partagé | M | — |
 | État vide / indicateur d'activité / couleur d'erreur | **oui** | `EmptyStateMessage` + `ActivityIndicator` + jeton d'erreur unique | S-M | — |
-| `XMLHttpRequest` brut (3 : `NextcloudFolders.qml:403` et `:533`, `nextcloudfolders/Settings.qml:106`) | **oui** | `NetworkHelper` | S | la troisième voie n'a aucune raison d'être : pas de cache, pas de délai borné, pas d'erreurs normalisées. Le verbe `PROPFIND` passe par `NetworkHelper` (verbe personnalisé) sans difficulté |
+| `XMLHttpRequest` brut (3 : `NextcloudFolders.qml:409` et `:533`, `nextcloudfolders/Settings.qml:106`) | **oui** | `NetworkHelper` | S | la troisième voie n'a aucune raison d'être : pas de cache, pas de délai borné, pas d'erreurs normalisées. Le verbe `PROPFIND` passe par `NetworkHelper` (verbe personnalisé) sans difficulté |
 | `CachedHttpRequest` hors du moteur (cache des flux) | **oui, déjà à moitié** | une seule instance (`launchermodular.feedCache`), fenêtre alignée sur la période, **décision de servir prise avant le corps** (`CachePolicy.serveDecision`) | fait | l'accès `u1db` reste synchrone sur le thread GUI et **ne peut pas en sortir** : vérifié le 27 décembre dans les deux images (`tools/debug/worker-capabilities-check.sh`), `Qt.createComponent` est absent d'un `WorkerScript`, donc aucun module QML n'y est atteignable. Le transport n'était pas en cause — il est **déjà** dans un `WorkerScript` (`qml/helpers/CachedHttpRequest.js`) et une requête y va jusqu'au bout sur les deux cibles. Ce qui reste sur le fil graphique est la **lecture du store suivie de son parse**, et c'est une limite d'architecture, pas un choix : le plafond de 4 Mio est la seule protection de ce chemin |
 | XMLTV (`XmltvHelper`, C++) | **en partie** | conserver le filtrage hors GUI (`xmltvhelper.cpp:296`), **aligner le cache et la politique d'échéance** sur ceux du moteur | M | ce qui n'est pas uniformisable : `XmltvHelper` possède son propre cache fichier et ses propres octets en mémoire (guides de plusieurs centaines de Mo). Le faire passer par le cache HTTP u1db signifierait **stocker deux fois** un corps géant. Le bon compromis : une politique d'échéance commune, deux supports de stockage.
 **Et ce qui n'est pas aligné, avec sa raison (D9, 27 décembre)** : l'âge maximum
@@ -923,7 +923,7 @@ clé à ressaisir, aucune nouvelle voie réseau, 2‑3 fichiers.
 
 1. **ne pas enregistrer un second abonné à `weatherKey`** : le moteur ne
    réveille que **le dernier abonné** d'une clé
-   (`qml/helpers/DataSync.qml:340`-`:343`, `subscriber()` renvoie
+   (`qml/helpers/DataSync.qml:415`-`:417`, `subscriber()` renvoie
    `list[list.length - 1]`). Si la page « Aujourd'hui » s'abonne comme le
    widget, l'un des deux ne sera plus jamais rafraîchi. **Il faut une source
    unique partagée**, les autres vues écoutant le signal `synced`
@@ -1230,21 +1230,57 @@ entre appareils, la période redevient le bon levier. La consigne du mainteneur
 cette mention, pas par le silence.
 
 **Q4 — La clé, et la question de l'uid vide qui lui est liée.** L'inventaire est
-unique par appareil : pas d'uid, donc une clé plate du type `apps`. Mais la tâche
-porte aussi la question laissée ouverte en 10.3 : `tvHeadendKey(uid)`
-(`qml/helpers/DataSync.qml:49-51`) et ses deux voisins (`foldersKey`,
-`tvGuideKey`) acceptent un uid vide et fabriquent alors `"tvheadend:"`, clé plate
-aussi, pendant que le commentaire `DataSync.qml:78-79` affirme que ces clés
-« portent l'uid ». Trois pages se gardent d'enregistrer sans uid
-(`NextcloudFolders.qml:150-151`, `TvGuide.qml:698-699`, `TvHeadend.qml:479-480`),
-mais la clé plate reste constructible : `syncKey` est lu par le bouton
-Rechargement sans condition (`TvHeadend.qml:39`) et `now()` perd alors la demande
-avec un simple log `DEBUG_MODE` (`DataSync.qml:206-215`). Recommandation :
-**rendre la règle mécaniquement vraie** — les fabricants renvoient une chaîne
-vide quand l'uid est vide, `register` et `now` refusent une clé vide avec un log
-non `DEBUG_MODE`, et les pages n'exposent un `syncKey` que si l'uid existe. Coût :
-trois fabricants, trois pages, trois boutons. Ce point est indépendant de la
-copie d'inventaire et peut être décidé avant elle.
+unique par appareil : pas d'uid, donc une clé plate du type `apps`. La tâche
+portait aussi la question laissée ouverte en 10.3, **codée le 28 décembre** après
+accord du mainteneur (réponse Q4 plus bas). L'énoncé d'avant, qui est ce que les
+mesures de décembre avaient établi : les trois fabricants du moteur acceptaient
+un uid vide et fabriquaient alors `"tvheadend:"`, `"tvguide:"`,
+`"nextcloud-folders:"` — une clé plate partagée — pendant que le commentaire du
+bloc `subscribers` affirmait que ces clés « portent l'uid de la page ». Trois
+pages se gardaient d'enregistrer sans uid
+(`qml/pages/NextcloudFolders.qml:156`, `qml/pages/TvGuide.qml:703`,
+`qml/pages/TvHeadend.qml:485`), mais la clé plate restait constructible : le
+bouton Rechargement lisait `syncKey` sans condition et `now()` perdait alors la
+demande avec un simple log `DEBUG_MODE`.
+
+**Ce que la correction fait, et où.** Les fabricants rendent une chaîne vide
+quand l'uid est vide (`qml/helpers/DataSync.qml:53-63`), ce qui rend le contrat
+mécaniquement vrai au lieu de simplement écrit (`qml/helpers/DataSync.qml:90-92`) ;
+`register()` refuse une clé vide **en le disant** (`qml/helpers/DataSync.qml:142-150`),
+de même que `now()` (`qml/helpers/DataSync.qml:235-244`), et `unregister()` ne
+démonte rien pour une clé que personne n'a tenue (`qml/helpers/DataSync.qml:189-194`).
+Le refus est un `console.warn` hors `DEBUG_MODE` : un refus muet ferait perdre une
+demande de l'utilisateur.
+
+**Et les trois boutons.** Le garde-fou qui compte n'est pas dans le moteur mais
+dans les pages : un Rechargement pressé sans clé ne doit pas *perdre* la demande.
+Les actions d'en-tête des trois pages sont donc `enabled` seulement si la page
+tient sa clé (`qml/pages/TvHeadend.qml:42`, `qml/pages/TvGuide.qml:45`,
+`qml/pages/NextcloudFolders.qml:43`) — une action grisée se voit, une pression
+inopérante se lit « bouton mort » (leçon du 27 décembre sur la page d'actualités).
+Celle des dossiers passait déjà par `requestListing()`, dont le test est devenu
+`syncKey.length === 0` (`qml/pages/NextcloudFolders.qml:135-144`) : comparer la
+clé à `subscribedKey` ne voyait plus rien, les deux étant vides sans uid.
+
+**Le défaut que la sonde a trouvé avant l'appareil.** `activity("")` répondait
+`forced` : entre deux passes, `engine.running` vaut `""`, donc `"" === ""` faisait
+de n'importe quelle page sans clé une page en cours de resynchronisation forcée.
+Avant cette correction, aucune page ne manipulait de clé vide — le chemin était
+mort ; après, il devient le chemin normal d'une page dont l'uid n'est pas arrivé,
+et `qml/pages/NextcloudFolders.qml:757` lit `activity(syncKey)` sans condition. Au
+bout : une barre de chargement éternelle sur une page non configurée. `activity()`
+rend donc `none` pour une clé vide (`qml/helpers/DataSync.qml:311-320`). Consigné
+ici parce que c'est une régression qu'aucune relecture n'aurait vue et qu'une
+sonde, si.
+
+**Vérifié** : `tools/debug/datasync-key-check.sh` charge le `DataSync.qml` livré
+par le build dans les deux images maintenues, sur deux cibles (le fichier tel que
+livré, et le même avec `DEBUG_MODE` remplacé par `false` pour que le chemin d'une
+souscription **valide** aille au bout) ; 17 attentes sur les deux cibles, 6 de
+plus sur la cible mutante, dont « le drapeau forced est passé » et « la réponse
+est horodatée ». Monté capable de tomber sur deux copies : fabricant de clé plate
+restauré (`cle-guide-vide:'tvguide:'`, sortie 1) et garde d'activité retirée
+(`activite-vide:forced`, sortie 1).
 **Réponses du mainteneur (28 décembre), normatives.** Q1 : **hors du profil**.
 Q2 : l'appareil est disponible → la mesure a été faite le 28 décembre
 (79 `.desktop`, 214 336 octets, §8.1), donc la copie est dimensionnée sur un
@@ -1283,7 +1319,7 @@ Modèle établi **en code**, non mesuré sur appareil : `plugins/XmltvHelper/xml
 | Fichier | Clé | Ce qui le borne | Taille |
 |---|---|---|---|
 | guide décompressé | `xmltv/<sha1(sourceUrl)>.xml` (`:99`) | le nombre d'URL **vues**, jamais purgé | « hundreds of megabytes » pour un flux national, dit l'en-tête du plugin (`xmltvhelper.h:16`) |
-| copie filtrée par fenêtre | `xmltv/<sha1(url\|début\|fin)>.xml` (`:270`) | le pas réel de la page : `resetWindow()` arrête à l'heure (`TvGuide.qml:164`) et `shiftWindow()` décale d'heures entières → ≈ `24 / heures-par-fenêtre` par jour et par URL ; **jamais supprimées non plus** | petite devant le guide |
+| copie filtrée par fenêtre | `xmltv/<sha1(url\|début\|fin)>.xml` (`:270`) | le pas réel de la page : `resetWindow()` arrête à l'heure (`TvGuide.qml:169`) et `shiftWindow()` décale d'heures entières → ≈ `24 / heures-par-fenêtre` par jour et par URL ; **jamais supprimées non plus** | petite devant le guide |
 | icônes de chaîne | `xmltv-icons/<sha1(remoteUrl)>.<suffix>` (`:107`) | le nombre d'icônes rencontrées | quelques kilo-octets chacune |
 
 **L'application ne supprime jamais rien.** Les seuls `remove()` du fichier

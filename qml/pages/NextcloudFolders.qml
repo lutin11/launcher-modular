@@ -38,6 +38,9 @@ Item {
     readonly property string headerTitle: i18n.tr("Nextcloud files")
     readonly property var headerActions: [
         { icon: "reload", name: i18n.tr("Reload"),
+          // The same condition as every ask, shown rather than printed: no key
+          // yet, no press (see TvHeadend.qml).
+          enabled: nextcloudFolders.syncKey.length > 0,
           action: function() {
               // Not now(syncKey) directly: the button has the same condition as
               // every other ask, which is that this page holds its key.
@@ -129,9 +132,12 @@ Item {
     // register() keeps one entry per owner, so claiming again costs nothing.
     function requestListing() {
         nextcloudFolders.subscribe()
-        if (nextcloudFolders.subscribedKey !== nextcloudFolders.syncKey) {
+        if (nextcloudFolders.syncKey.length === 0) {
             // No uid yet: Main.qml injects it after the page exists, and until
-            // then there is no key to ask for. Saying so is what the log is for.
+            // then there is no key to ask for (foldersKey returns ""). Saying so
+            // is what the log is for. Reading the key rather than comparing it
+            // to subscribedKey is deliberate: both are empty without an uid, so
+            // the comparison would no longer catch this case.
             if (DEBUG_MODE)
                 console.log("NextcloudFolders: demande impossible, pas de cle")
             return
