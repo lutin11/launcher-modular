@@ -789,6 +789,12 @@ qu'elle remplace (lancer l'application depuis la grille).
   → vérif avant code : noms exacts du service et des propriétés sur **les deux
   cibles** (vérifiés dans les conteneurs puis sur l'appareil). Sans cette
   vérification, la page n'est pas codée.
+  **Relevé 24.04 du 28 décembre** (lecture seule) : `power_supply` expose
+  `battery` (`capacity`, `status`, `voltage_now`, `current_now`, `temp`,
+  `health`) et `bms` (`time_to_empty_avg`) ; `upowerd` et l'arbre
+  `org.freedesktop.UPower` (`DisplayDevice`, `battery_battery`) sont
+  présents (`busctl`, `qdbus`, `upower` installés). **Reste 20.04** avant
+  code ; détail au §11.5 du design.
 - [ ] 6bis.3 **P3 — Raccourcis du tiroir du bas** (lanterne, muet, capture
   d'écran, verrouillage) : découper selon la preuve. Classe A pour ce qui
   passe par `application:///…desktop` (mécanisme de `AppHandler`, déjà utilisé

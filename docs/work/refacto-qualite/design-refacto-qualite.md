@@ -998,6 +998,22 @@ dépôt (`plugins/MySettings/accountsservice.cpp:80`, `:114`, `:136`) sont des
 a une charte « aucun appel bloquant » (`platform.h:13`-`17`) à tenir avec
 `asyncCall` + `QDBusPendingCallWatcher`.
 
+**Relevé appareil 24.04 du 28 décembre (lecture seule, `adb shell`)**, en
+attendant un appareil 20.04 :
+
+- `/sys/class/power_supply/` contient `battery`, `bms`, `dc`, `main`,
+  `pc_port`, `usb` ; `battery` expose lisiblement `type=Battery`,
+  `status=Full`, `capacity=100`, `present=1`, `voltage_now`, `current_now`,
+  `temp`, `health`, `technology`, et un fichier `uevent` ; `bms` expose
+  `time_to_empty_avg=46` (minutes) et `time_to_full_avg=-1`. La lecture
+  directe sysfs est donc confirmée sur 24.04, sans DBus ni permission ;
+- `busctl --system list` montre `upowerd` (service `upower.service`, nom
+  `:1.20`), et `busctl --system tree org.freedesktop.UPower` expose
+  `/org/freedesktop/UPower/devices/DisplayDevice`, `battery_battery` et les
+  `line_power_*` ; `busctl`, `qdbus` et `upower` sont présents ;
+- reste à confirmer sur **20.04** avant de coder la page ; le stockage via
+  `QStorageInfo` reste la partie acquise.
+
 ## 12. Ce que les revues ont contredit (corrections de documentation)
 
 **Un dispositif empêche la dérive des citations de revenir** :
