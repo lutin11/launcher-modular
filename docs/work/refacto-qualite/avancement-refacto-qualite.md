@@ -1709,3 +1709,94 @@ le dépôt. La tâche reste donc `[ ]` : il faut enregistrer une vraie réponse
 constater sur l'appareil la liste Fichiers et la synchro Notes. Non vérifié :
 le comportement des pages sur l'appareil et le job `verify` de CI, toujours
 jamais exécuté sur GitHub Actions.
+
+### Recherche fichiers partagée : `FolderSearch` (tâche 3.4, code et sonde faits, appareil en attente)
+
+Le triplet « `FolderListModel` + copie du dossier courant dans le modèle
+affiché + debounce de 200 ms » n'existe plus qu'à un endroit,
+`qml/components/FolderSearch.qml`. Les trois pages gardent leurs `ListModel`
+(`searchResults` pour la vue, `searchModel` pour l'index) et leurs gestes, mais
+ne construisent plus ni `FolderListModel`, ni minuterie de debounce, ni
+fonctions d'index :
+
+- `Folders.qml:38` l'instancie en mode `lazy` : un `FolderListModel` liste le
+  dossier courant et remplit `searchResults` à chaque `Ready` ; l'index est un
+  second modèle, créé par un `Loader` inactif. La première recherche non vide
+  active le `Loader` ; un terme tapé pendant le balayage reste en
+  `pendingSearch` et est rejoué à la fin (`parseNextFolder`), comme avant.
+  L'index conserve les dossiers uniques et ne relit pas deux fois le même
+  chemin (`scannedFolders`), et le minuteur de reprise après `Qt.application`
+  n'existe que dans ce mode.
+- `Music.qml:136` et `Videos.qml:36` l'instancient en mode `eager` : un seul
+  modèle parcourt l'arbre une fois au chargement, puis les recherches filtrent
+  l'index ; le retour à la racine compare désormais les deux URL sans slash
+  final (la règle de `Music` étendue à `Videos`, là où `Videos` comparait la
+  chaîne exacte). Les messages vides nommés et les libellés de recherche
+  restent ceux des pages (`folderSearch.searchTerm`).
+
+Deux petits changements internes sans effet visible : la trace
+inconditionnelle `### *** FOUND 74C DURING INDEX ***` de l'ancien `parseForder`
+a disparu avec la factorisation, et les pages ne déclarent plus de propriété
+`parentFolder` morte (seule `FolderSearch.parentFolder` sert au bouton retour).
+Toutes les traces d'index passent par `debugMode`, que les pages relient à
+`DEBUG_MODE` : la sonde peut ainsi tourner sans la propriété de contexte.
+
+**Un défaut trouvé en chemin : T36 était incomplet.** Une sonde `qmlscene`
+hors dépôt a mesuré qu'un `FolderListModel` sans `folder` charge le répertoire
+courant du processus (`folder=file:///work`, `status=Ready`, `count=3` dans le
+conteneur) ; l'ancien `searchIndexModel` de `Folders.qml`, qui n'avait ni
+`folder` ni `rootFolder`, atteignait donc `Ready` à la création de la page, et
+son `onStatusChanged` appelait `parseForder()` sans regarder
+`searchIndexStarted`. Le retrait de `startSearchIndex()` de
+`Component.onCompleted` (commit `91aa815`, T36) n'avait pas rendu l'index
+paresseux : le journal sans `DEBUG_MODE` restait muet parce que les traces de
+`parseForder`/`parseNextFolder` sont gardées par `DEBUG_MODE`. Le mode `lazy`
+corrige cela par un `Loader` inactif, activé seulement par la première
+recherche non vide ; il n'y a plus de `FolderListModel` d'index vivant avant ce
+geste.
+
+**Vérifications réellement exécutées.** Sonde versionnée
+`tools/debug/folder-search-check.sh` (fixtures créées par le script, aucune
+dépendance hors Qt) :
+
+- dans `ubuntu-touch-24.04-1.x` avec l'arbre construit de la même cible :
+  **41 contrôles PASS, 0 échec** ; le mutant où le `Loader` est actif dès le
+  chargement est refusé (`lazy-idle-index-empty FAIL`, 7 fichiers déjà
+  indexés ; 17 échecs au total) ;
+- dans `ubuntu-sdk-20.04` avec l'arbre construit de la même cible : **41
+  contrôles PASS, 0 échec**, même refus du mutant ;
+- les contrôles couvrent les deux modes : index `eager` à 7 fichiers et liste
+  racine à 5 entrées, debounce non immédiat, recherche `mp3` à 4 résultats,
+  navigation sous-dossier/parent, retour hors racine à la racine, effacement
+  et recopie du dossier ; en `lazy`, index vide et `initialParsingDone` faux
+  au repos, liste racine prête, première recherche qui démarre le balayage
+  (7 fichiers, 5 dossiers, 4 résultats), seconde recherche sans nouveau
+  balayage, effacement sans perdre l'index, et terme `f` tapé pendant le
+  balayage rejoué en `f.txt`.
+
+Builds amd64 : `ubuntu-touch-24.04-1.x` et `ubuntu-sdk-20.04` sortie 0 tous les
+deux, `po/` restauré après chacun, `FolderSearch.qml` présent dans l'arbre
+installé. `tools/debug/qml-compile-check.sh` sur
+`components/FolderSearch.qml`, `pages/Folders.qml`, `pages/Music.qml` et
+`pages/Videos.qml` dans les deux images : 4 compilent, 0 échec.
+`tools/debug/connections-syntax-check.sh` : 0 — la sonde a d'abord signalé la
+fonction d'index du composant, nommée `onIndexStatusChanged` ; elle est
+devenue `handleIndexStatusChanged` pour ne pas se confondre avec un
+gestionnaire `Connections` écrit en forme inline. `node tools/tests/run.mjs` :
+113/113 (aucun JavaScript n'a changé ; le composant QML est couvert par la
+sonde, pas par le harnais Node). Le composant est inscrit dans
+`docs/ARCHITECTURE.md`, dans la liste des dispositifs de `AGENTS.md` (onze
+dispositifs) et dans le tableau du §9.3 du design. Deux citations historiques
+ont reçu une exemption motivée dans `tools/debug/doc-line-check.ignore` :
+`docs/ARCHITECTURE.md:512` (ligne du tableau §12 qui cite une affirmation
+retirée d'ARCHITECTURE.md, déplacée à 517 par ce lot) et `Folders.qml:61`
+(exemple historique du défaut de `doc-line-drift.py`, ancien Timer de debounce
+supprimé par la tâche 3.4). `doc-line-drift.py` ne repositionne plus rien
+(0 déplacement) et refuse ces deux citations ; `doc-line-check.sh` sort 0
+(501 références testées, 14 exemptées).
+
+**Non vérifié** : l'appareil. Le critère de la tâche 3.4 (« recherche,
+miniatures, message vide nommé des trois pages, contrôlé sur l'appareil »)
+reste donc à faire, ainsi que le geste T36/T35 de la tâche 10.1 ; la tâche 3.4
+reste `[ ]`. Le job `verify` de CI n'a toujours jamais tourné sur GitHub
+Actions.

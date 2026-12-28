@@ -515,15 +515,23 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
       invalidated whenever the QML files change, i.e. on every install. Any launch
       time measured just after `clickable` therefore measures compilation, not the
       application: compare starts that do not follow an installation.
-    - **`qml/pages/Folders.qml` indexes the filesystem in `Component.onCompleted`**
-      (`startSearchIndex()`, line 249), with no condition on visibility. Measured
-      during a start: `### SEARCH INDEX COMPLETE files: 1928 folders: 173`, about
-      three and a half minutes after the process appeared and while the pager was
-      already usable. The page is created by the pager (and recreated whenever the
-      wrap rebuilds it), so the walk runs again on each creation. Not fixed here:
-      the Files page is outside the periodic-refresh feature, and indexing at
-      `onCompleted` may be deliberate — a lazy index (on first visit, or on first
-      use of the search field) is a decision to take with the maintainer.
+    - **`qml/pages/Folders.qml` indexed the filesystem at page creation**
+      (`startSearchIndex()` in `Component.onCompleted`), with no condition on
+      visibility. Measured during a start: `### SEARCH INDEX COMPLETE files: 1928
+      folders: 173`, about three and a half minutes after the process appeared and
+      while the pager was already usable. The page is created by the pager (and
+      recreated whenever the wrap rebuilds it), so the walk ran again on each
+      creation. **Fixed on 28 December (task 3.4)**: `qml/components/FolderSearch.qml`
+      in `lazy` mode (Files) creates the index `FolderListModel` in an inactive
+      `Loader`, activated only by the first non-empty search. The earlier T36
+      change (removing `startSearchIndex()` from `Component.onCompleted`) was
+      incomplete: the old `searchIndexModel`, created without a `folder`, loaded
+      the process working directory and reached `Ready`, which still called
+      `parseForder()`; the walk's logs are gated by `DEBUG_MODE`, so a journal
+      without debug showed nothing. `tools/debug/folder-search-check.sh` proves
+      the new behaviour in both images (41 checks, and a mutant with the Loader
+      active at load is refused on `lazy-idle-index-empty`). **Not yet validated
+      on the device.**
 
 18. **A `LocalStorage` transaction does not roll back when its handler throws**
     (measured 27 December in **both** maintained images with

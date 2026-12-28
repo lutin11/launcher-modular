@@ -31,3 +31,11 @@ qml/helpers/DataSync.qml:267           # ligne ou le compilateur refusait un Tim
 TvHeadend.qml:155-160                  # codes reponse HTTP du fetch des chaines, aujourd'hui qml/pages/TvHeadend.qml:161-166
 TvGuide.qml:213                        # commentaire gzip/zip des fichiers XMLTV (cache XMLTV, 20 min), aujourd'hui qml/pages/TvGuide.qml:218
 TvHeadend.qml:113                      # apercu TvHeadend (pageConfig puis fetch), aujourd'hui qml/pages/TvHeadend.qml:119
+# Citation historique du tableau des affirmations corrigees (design
+# refacto-qualite, §12) : la ligne 512 d'ARCHITECTURE.md citait alors les
+# apercus Kodi/TvHeadend en flux continu (3 s), affirmation retiree du document.
+# Le numero ne designe pas le paragraphe LocalStorage qui occupe aujourd'hui la
+# ligne 512 (deplacee a 517 par le lot du 28 decembre) : le repositionner ferait
+# dire a la ligne du tableau une autre phrase.
+docs/ARCHITECTURE.md:512               # citation historique d'une affirmation retiree d'ARCHITECTURE.md (tableau §12 du design refacto-qualite)
+Folders.qml:61                         # exemple historique du defaut de l'outil de derive (journal 3.3) : le Timer de debounce de Folders.qml, supprime par la factorisation 3.4 ; la ligne 61 est aujourd'hui un autre bloc

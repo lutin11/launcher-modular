@@ -293,7 +293,7 @@ images; nothing else is required on the host).
   CI proves neither correct behavior nor the presence of QML modules at runtime.
   Always distinguish "compiles", "tested by `tests/run.sh`", "tested on
   desktop", and "tested on device".
-- **Ten more verification devices exist and must be used too:**
+- **Eleven more verification devices exist and must be used too:**
   - `tools/tests/run.mjs` runs the pure-JavaScript tests of the QML the app
     loads at runtime (`node tools/tests/run.mjs`, e.g. `CalDav.js`,
     `Duration.js`); it needs Node, not Docker, and CI does not run it either.
@@ -408,6 +408,18 @@ images; nothing else is required on the host).
     refresh handler made `register()` treat it as absent, and the report then said
     the engine refused a valid key — so the probe prints `typeof` its handler
     before any expectation.
+  - `tools/debug/folder-search-check.sh` exercises `qml/components/FolderSearch.qml`
+    on fixtures it creates itself: the `eager` mode (Musique, Vidéos) walks once
+    at load and filters the index, the `lazy` mode (Fichiers) must create no
+    index until the first non-empty search, keep the index for the next searches
+    and replay a term typed during the walk. It exists because a `FolderListModel`
+    with no `folder` loads the process working directory and reports `Ready`:
+    the old `Folders.qml` index model therefore still started walking at page
+    creation despite the T36 change. Needs Docker and a build tree of the same
+    framework, no network; it exits 1 on no report, on the real target not
+    scoring 41 passes, and on a mutant where the index `Loader` is active at
+    load not being refused (`lazy-idle-index-empty` FAIL). Shown able to fail on
+    28 December in both images (mutant: 17 failures, 7 files already indexed).
   - The `verify` job of `.github/workflows/main.yml` is written to run the
     guard, the JavaScript tests, the QML probe and the QtTest suites on both
     frameworks, but **it has never run on GitHub Actions**: until it is green,

@@ -359,7 +359,12 @@ pages/
   « Le Markdown » reprend tous les styles avec du Lorem ipsum ; elle est
   supprimable et `settings.launcher_notes_sample` empêche sa recréation.
 - `qml/components/` : `FeedsModel`, `Feed`, `FeedItem`, `RssChannel`,
-  `RssChannelItems`, `PageUnavailable` (état vide d'une page non chargeable).
+  `RssChannelItems`, `PageUnavailable` (état vide d'une page non chargeable),
+  `FolderSearch` (moteur de recherche partagé de `Folders`, `Music` et
+  `Videos` : `FolderListModel`, copie du dossier courant dans le modèle
+  affiché, index récursif et debounce de 200 ms ; en mode `lazy` l'index n'est
+  créé qu'à la première recherche non vide, en mode `eager` il est parcouru au
+  chargement ; sonde `tools/debug/folder-search-check.sh`).
   `Tutorial` (masque pédagogique « visite guidée », instancié par `Main.qml` ;
   voit l'application à travers les ids que `Main.qml` lui passe et la propriété
   `tutorialTargets` de la page affichée).

@@ -144,10 +144,36 @@ choix et peuvent avancer seules.
   test dessus, puis à voir sur l'appareil la liste Fichiers et la synchro
   Notes.
 - [ ] 3.4 Factoriser le triplet « FolderListModel + copie du modèle +
-  debounce 200 ms » (`Folders.qml:61/140/241`, `Music.qml:158/165/191`,
-  `Videos.qml:44/51/77`) en un helper partagé.
-  → vérif : les trois pages gardent leur comportement (recherche,
-  miniatures, message vide nommé), contrôlé sur l'appareil.
+  debounce 200 ms » en un helper partagé — **code, sonde et builds faits le
+  28 décembre, case laissée ouverte pour le contrôle sur l'appareil.**
+  `qml/components/FolderSearch.qml` porte le `FolderListModel`, la copie du
+  dossier courant dans le `ListModel` affiché (`initSearchModel`), l'index
+  récursif et le debounce de 200 ms (`scheduleSearch`, `cancelSearch`).
+  `Folders.qml:38` l'instancie en mode `lazy` : la liste reste sur le
+  `FolderListModel` de navigation, et un `Loader` inactif ne crée le modèle
+  d'index qu'à la première recherche non vide (le terme tapé pendant le
+  balayage est gardé en `pendingSearch` et rejoué à la fin) ; `Music.qml:136`
+  et `Videos.qml:36` l'instancient en mode `eager` (un seul modèle, parcours
+  au chargement puis recherche sur l'index). Les pages gardent leurs
+  `ListModel` (`searchResults` pour la vue, `searchModel` pour l'index), leurs
+  messages vides nommés et leurs gestes (dossier, retour parent, effacement) ;
+  `Qt.labs.folderlistmodel` n'est plus importé que par le composant pour ces
+  trois pages.
+  **Défaut trouvé par la sonde** : l'ancien `searchIndexModel` de
+  `Folders.qml`, sans `folder`, chargeait le répertoire courant du processus
+  et passait `Ready`, ce qui lançait `parseForder()` à la création de la page
+  malgré le retrait de `startSearchIndex()` de `Component.onCompleted`
+  (T36 incomplet) ; le `Loader` inactif du mode `lazy` le corrige. Preuve :
+  `tools/debug/folder-search-check.sh` (fixtures créées par le script) :
+  41 contrôles PASS sur l'arbre réel dans les deux images, et mutant où le
+  `Loader` est actif dès le chargement **refusé** (`lazy-idle-index-empty
+  FAIL` : 7 fichiers déjà indexés).
+  → vérif : `node tools/tests/run.mjs` 113/113 (aucun JavaScript modifié) ;
+  `folder-search-check.sh` sortie 0 sur `ubuntu-touch-24.04-1.x` et
+  `ubuntu-sdk-20.04` ; builds amd64 des deux cibles sortie 0, `po/` restauré ;
+  `qml-compile-check.sh` sur les 4 fichiers dans les deux images : 4
+  compilent. **Reste le contrôle sur l'appareil** : recherche, miniatures et
+  message vide nommé des trois pages.
 - [ ] 3.5 Généraliser les trois états (chargement / vide **avec cause** /
   erreur **avec action**) aux pages qui n'ont pas les leurs : pas
   d'indicateur pendant les vignettes (`Picture`), la musique et les
@@ -207,7 +233,7 @@ choix et peuvent avancer seules.
     **Analyse faite le 27 decembre, helper volontairement SURSIS** (§10.1 du
     design) : les quatre implementations ont ete comparees une a une et
     divergent sur sept points — nature de l'objet (3 `pragma Singleton`, 1
-    composant instancie par `Music.qml:45`), ouverture (immediate en
+    composant instancie par `Music.qml:39`), ouverture (immediate en
     initialiseur vs differee avec gardes `if (!db)`), cardinalite du schema
     (1 table vs 2 avec cle etrangere et cle TEXT dans `PlaylistManager`),
     granularite des transactions (1 instruction vs lots de `executeSql`),
@@ -885,6 +911,16 @@ lancé par la CI.
   Fichiers (attendu : aucun `### START SEARCH INDEX`), puis taper un nom de
   fichier (attendu : des résultats, puis la liste affinée quand le balayage
   finit).
+  **Correction du 28 décembre (tâche 3.4).** L'ancien `searchIndexModel` de
+  `Folders.qml`, sans `folder`, chargeait le répertoire courant du processus
+  et passait `Ready` ; son `onStatusChanged` appelait `parseForder()` sans
+  regarder `searchIndexStarted`, donc l'index continuait de se construire à la
+  création de la page. Le journal sans `DEBUG_MODE` ne montrait rien (les
+  traces du balayage sont gardées par `DEBUG_MODE`). `FolderSearch.qml` crée
+  désormais le modèle d'index dans un `Loader` inactif, activé seulement par
+  la première recherche non vide ; `tools/debug/folder-search-check.sh` le
+  prouve et refuse le mutant actif au chargement. Le geste sur l'appareil
+  reste à faire.
 - [ ] 10.2 T33 : dernier contrôle (pas d'article dupliqué après un
   enroulement). Le cas signalé a été expliqué (trois émissions distinctes
   du même flux, `qml/components/FeedItem.qml:10`), la mesure directe reste
