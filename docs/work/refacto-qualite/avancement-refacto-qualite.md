@@ -2526,10 +2526,23 @@ Vérifié sur le toolkit dans les deux images :
 - builds amd64 24.04 et 20.04 rc=0 ; build arm64 rc=0 (paquet produit) ;
   `po/` restauré après chaque build.
 
-**Non fait — appareil** : le téléphone `72acb974` a joué le build restauré
-avec copie, puis a lâché `adb` (`failed to clear halt ... endpoint 0x83`,
-serveur adb qui ne démarre plus) avant l'installation du build arm64 avec
-lien dur. La tâche 4.8 reste ouverte tant que MediaHub n'a pas accepté un
-lien dur sous le cache sur l'appareil ; le repli copie couvre les systèmes
-de fichiers distincts. Aucun test ne prouve encore le lien dur sur un
-système de fichiers distinct (le chemin `copyFile` n'a pas changé).
+**Validation appareil du 29 décembre (après reconnexion `adb`)** : le
+téléphone `72acb974` avait lâché `adb`/libusb avant l'installation du build
+arm64 avec lien dur ; une fois revenu, le paquet a été installé (rc=0,
+configuration conservée), relancé (pid 29394), puis joué avec ses fichiers :
+
+- `Alone.mp3` : `0_Alone.mp3` partage l'inode `5572569` avec la source et
+  `nlink=2` ; `Alone.mp3` reste à `nlink=2` pendant la lecture ;
+- ajout de `Lily.mp3` puis bouton suivant : `1_Lily.mp3` partage l'inode
+  `5572570` avec `Lily.mp3` (`nlink=2`), `Alone.mp3` retombe à `nlink=1` ;
+- bouton précédent : `2_Alone.mp3`, même inode ; glissement près de la fin :
+  enchaînement automatique vers `3_Lily.mp3`, même inode ;
+- bouton stop : plus aucun `.mp3` dans le cache, `Alone.mp3` et `Lily.mp3`
+  reviennent à `nlink=1`, tailles intactes ;
+- aucune ligne `InsufficientAppArmorPermissions`, `Audio error`, `Failed to
+  open` ou `Binding loop` dans le journal de l'appareil.
+
+La tâche 4.8 est validée sur l'appareil pour le cas réel `/home` (musique et
+cache sur le même système de fichiers) ; le repli `copyFile` reste pour un
+dossier musique situé sur un autre système de fichiers, non mesuré par cette
+passe.

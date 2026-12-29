@@ -559,7 +559,7 @@ choix et peuvent avancer seules.
   y compris **hors de la page** (sortie 28 s puis retour : la position doit être
   redescendue et repartie de l'avant). À discuter : en faire une sonde
   `tools/debug/` officielle (elle dépend du toolkit externe).
-- [ ] 4.8 **Ne plus copier une piste sur le thread GUI** : `loadTrack()` passe
+- [x] 4.8 **Ne plus copier une piste sur le thread GUI** : `loadTrack()` passe
   par `copyToCache()` (`qml/pages/music/MusicPlayer.qml`,
   `Terminalaccess.copyFile` → `QFile::copy`) et copie le fichier entier avant
   de poser `audioPlayer.source`, donc à chaque changement de piste. Mesuré le
@@ -590,12 +590,18 @@ choix et peuvent avancer seules.
   et a `nlink=2` pendant la lecture ; l'arrêt supprime le lien (`nlink=1`,
   source intacte), l'enchaînement et la lecture restent verts, sans
   `Audio error` ni boucle de liaison. Nouvelle suite QtTest
-  `tests/terminalaccess/` verte sur Qt 5.15.13 et Qt 5.12.8. **Reste la
-  validation appareil** du lien dur (MediaHub/AppArmor) : le téléphone a
-  joué le build restauré, puis `adb`/libusb l'a perdu avant l'installation du
-  build arm64 avec lien dur. La tâche reste donc ouverte jusqu'à cette
-  preuve ; le repli copie subsiste pour les autres systèmes de fichiers. Le
-  différé `EndOfMedia` reste en place.
+  `tests/terminalaccess/` verte sur Qt 5.15.13 et Qt 5.12.8.
+  **Validation appareil faite le 29 décembre** après reconnexion `adb`
+  (`72acb974`, build arm64 avec lien dur, pid 29394) : `Alone.mp3` lu depuis
+  `0_Alone.mp3` partage l'inode source (`5572569`) avec `nlink=2` ;
+  `Lily.mp3` suivant (`1_Lily.mp3`), `Alone.mp3` précédent (`2_Alone.mp3`)
+  et l'enchaînement automatique vers `3_Lily.mp3` conservent le même inode
+  et `nlink=2` ; le bouton stop supprime le lien et ramène les sources à
+  `nlink=1` ; aucune ligne `InsufficientAppArmorPermissions`, `Audio error`,
+  `Failed to open` ou `Binding loop` dans le journal. Le repli copie
+  subsiste uniquement pour un dossier musique situé sur un autre système de
+  fichiers que le cache (non mesuré ici). Le différé `EndOfMedia` reste en
+  place.
 
 ## 5. Emprise mémoire
 

@@ -766,7 +766,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      reports « impossible de changer de page ».
 
 31. **Loading a track copied the whole file on the GUI thread — direct path
-     refused by MediaHub on the device; cache hard link added 2026-12-29**:
+     refused by MediaHub; cache hard link validated on the device 2026-12-29**:
      `loadTrack()` used to call `copyToCache()` (`Terminalaccess.copyFile` → a
      `QFile::copy`), so the interface stopped for the duration of the copy of
      every track. With one 184 MB file in the folder on the desktop, the
@@ -791,13 +791,17 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      file shares the source inode and has link count 2 while playing, stop
      removes the link and restores link count 1, chaining still advances in
      the player, and the new QtTest `tests/terminalaccess/` passes on Qt 5.15
-     and Qt 5.12. **Device validation of the hard link is pending**: the
-     phone had already played the restored copy build (0:11 / 3:15, no
-     AppArmor or Audio error), but `adb`/libusb dropped it before the arm64
-     hard-link build could be installed. Task 4.8 stays open until the device
-     confirms MediaHub accepts the cache hard link (the copy fallback remains
-     for other filesystems). Related: §1.2 (the blocking `QProcess` paths of
-     the same plugin); neither the hard link nor the copy uses a `QProcess`.
+     and Qt 5.12. **Device validation done 2026-12-29** on `72acb974` with
+     the arm64 build: `0_Alone.mp3` shared the source inode (`5572569`) and
+     `nlink=2`; next (`1_Lily.mp3`), previous (`2_Alone.mp3`) and the
+     automatic end-of-track advance to `3_Lily.mp3` kept the same inode and
+     `nlink=2`; stop removed the cache link and both sources returned to
+     `nlink=1`, with no `InsufficientAppArmorPermissions`, `Audio error`,
+     `Failed to open` or `Binding loop` in the journal. The synchronous copy
+     fallback remains only when the music folder is on a different filesystem
+     from the cache (not measured by this device pass). Task 4.8 is closed on
+     the device case. Related: §1.2 (the blocking `QProcess` paths of the same
+     plugin); neither the hard link nor the copy uses a `QProcess`.
 
 32. **Reading `Audio.position`/`duration` inside QML bindings logged
      binding-loop errors during playback, and clearing `Audio.source` on stop
@@ -1069,5 +1073,5 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 | 25 | A page could be handed another page's refresh: the three per-page keys accepted an empty uid, and `activity("")` answered `forced` (see §2.25) — **fixed 2026-12-28**, tested by `tools/debug/datasync-key-check.sh` on both targets | Low | Low |
 | 26 | A swipe that starts on a text field or on the progress slider is never handed to the pager — the search bars of five pages and the slider while a track plays take the press (see §2.29). **Deferred 2026-12-29**: stay on Qt 5.12, revisit with `DragHandler` at the Qt 6 port (task 6.11) | Medium | Medium |
 | 27 | Full screen now has no shared header and restores screen blanking on exit (see §2.30) — **fixed 2026-12-29**, verified on the toolkit in both runtimes; clock and picture full screen validated on the device by the maintainer on 29 December, screen blanking there still due; the pager stays locked by design and the exit gesture has no visible hint (task 6.12) | Medium | Low |
-| 28 | `loadTrack()` copied the whole audio file on the GUI thread (3-4 s frozen on a 184 MB file). The direct `file://` path failed on the device (`InsufficientAppArmorPermissions`), so the cache path stays; a **hard link** in the cache now avoids the copy on the same filesystem with a copy fallback otherwise. **Toolkit/tests green 2026-12-29; device validation of the hard link pending** because `adb` dropped the phone before installing the arm64 build; task 4.8 stays open (see §2.31) | Medium | Medium |
+| 28 | `loadTrack()` copied the whole audio file on the GUI thread (3-4 s frozen on a 184 MB file). The direct `file://` path failed on the device (`InsufficientAppArmorPermissions`), so the cache path stays; a **hard link** under the cache now avoids the copy on the same filesystem, with a synchronous copy fallback only for a music folder on another filesystem. **Fixed and validated on the device 2026-12-29** (`nlink=2` during playback, stop removes the link, no AppArmor/Binding/Audio error; see §2.31) | Medium | Medium |
 | 29 | The music player read `Audio.position`/`duration` in QML bindings (binding-loop warnings) and cleared `Audio.source` on stop (MediaHub `Failed to open uri` Audio error) — **fixed 2026-12-29**, device log clean after rebuild; audible micro-dropouts still to listen-check (see §2.32) | Low | Low |
