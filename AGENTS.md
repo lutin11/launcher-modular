@@ -294,7 +294,7 @@ images; nothing else is required on the host).
   CI proves neither correct behavior nor the presence of QML modules at runtime.
   Always distinguish "compiles", "tested by `tests/run.sh`", "tested on
   desktop", and "tested on device".
-- **Twelve more verification devices exist and must be used too:**
+- **Thirteen more verification devices exist and must be used too:**
   - `tools/tests/run.mjs` runs the pure-JavaScript tests of the QML the app
     loads at runtime (`node tools/tests/run.mjs`, e.g. `CalDav.js`,
     `Duration.js`); it needs Node, not Docker, and CI does not run it either.
@@ -394,6 +394,21 @@ images; nothing else is required on the host).
     and proves that `update()` changes both the database and the mirror model
     for a valid name, refuses an empty name or an out-of-range index, and
     survives `buildModel()`. Needs Docker and a build tree, no network.
+  - `tools/debug/snapshot-store-check.sh` runs the snapshot store
+    (`qml/helpers/SnapshotStore.qml`, the LocalStorage row per server answer that
+    replaced the two settings blobs on 29 December) and what it decides: a copy
+    older than seven days must read empty and be dropped by that same read, a body
+    over `CachePolicy.MAX_STORED_BODY_BYTES` must be refused **without** losing the
+    row already there (it is the page's only offline view), an empty body must
+    remove the row, and a copy an older release left in the settings file must be
+    adopted with the stamp it carries — never re-stamped to now, or the refresh
+    engine would believe it holds a fresh copy. Same directory-module technique and
+    the same `DEBUG_MODE` mutation as `TodoModel`; the probe opens its own database
+    in the container under keys starting `sonde`, so no application data is read.
+    Needs Docker and a build tree, no network; exits 1 on no report and on any call
+    raising. Shown able to fail on 29 December with two mutants of a copied build
+    tree: a neutralised ceiling (`plafond-refuse` missing) and a neutralised expiry
+    (two expectations fail).
   - `tools/debug/datasync-key-check.sh` runs the refresh engine
     (`qml/helpers/DataSync.qml`) and what it decides about an **empty key**: the
     three per-page key builders must return `""` without a uid, and

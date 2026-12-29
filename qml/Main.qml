@@ -958,14 +958,16 @@ MainView {
         // Accounts of the Nextcloud calendar page(s), as JSON: nested lists in
         // the page data are not serialised by the settings backend.
         property string nextcloudAccountsJson: ''
-        // Last events fetched from Nextcloud, so a calendar page can display
-        // its previous content while the network refresh runs.
+        // Last events fetched from Nextcloud. The copy is kept outside this file
+        // since 29 December (qml/helpers/SnapshotStore.qml); the property is what
+        // a profile of an older release still carries, read once and taken back
+        // out by qml/pages/NextcloudCalendar.qml. Keep it declared: an
+        // undeclared settings property fails at runtime (AGENTS.md rule 1).
         property string nextcloudCalendarCacheJson: ''
-        // Snapshot of the last Nextcloud folder that was listed, same idea as
-        // the calendar snapshot above: a files page rebuilt after a swipe, or
-        // after a restart, shows its folder at once and tells the refresh
-        // engine how old the copy is instead of sending a PROPFIND on every
-        // arrival. Written by qml/pages/NextcloudFolders.qml.
+        // Snapshot of the last Nextcloud folder that was listed, same idea as the
+        // calendar snapshot above: kept by qml/pages/NextcloudFolders.qml in the
+        // snapshot store, and read here only to be taken out of a profile that
+        // still holds one.
         property string nextcloudFoldersCacheJson: ''
         // Written by the feed settings when a feed is added or removed, read
         // by the news feeds page, which reloads once and clears it.
@@ -995,6 +997,15 @@ MainView {
         id: dataRefresher
 
         settings: launchermodular.settings
+    }
+
+    // The copies of a server answer that a page shows before the network has
+    // answered (agenda, folder listing). They used to live in the settings file
+    // above, where QSettings rewrote all of them for any preference saved; they
+    // are one row each now (qml/helpers/SnapshotStore.qml).
+    readonly property var snapshotStore: snapshotStoreRef
+    Helpers.SnapshotStore {
+        id: snapshotStoreRef
     }
 
     // One cached-HTTP helper for the whole launcher, reached by the news page

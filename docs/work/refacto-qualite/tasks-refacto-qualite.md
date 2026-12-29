@@ -89,17 +89,17 @@ choix et peuvent avancer seules.
   annonçait 10) appellent désormais `HttpAuth.authLine(user, password)` de
   `qml/helpers/HttpAuth.js`, l'utilitaire **existant** (ajouté par `b2ac2f7` :
   `basicAuthHeader()`, `authLine()`), avec l'import relatif ajouté dans chaque
-  fichier : `NextcloudCalendarModel.qml:188`, `NextcloudNotes.qml:68` (son
+  fichier : `NextcloudCalendarModel.qml:194`, `NextcloudNotes.qml:68` (son
   `authHeader()` local est supprimé), `Kodi.qml:200`,
   `kodi/Settings.qml:240`, `kodi/TvGrid.qml:70`, `TvHeadend.qml:101`,
   `tvheadend/Settings.qml:104`. Les deux entrées déjà centralisées restent
-  `NextcloudFolders.qml:546-547` (`basicAuthHeader`, pour le téléchargement
+  `NextcloudFolders.qml:563-564` (`basicAuthHeader`, pour le téléchargement
   binaire) et `nextcloudfolders/Settings.qml:169` (`authLine`) ; les citations
-  fausses de l'inventaire (`TvHeadend.qml:94`, `NextcloudFolders.qml:365`) ont
+  fausses de l'inventaire (`TvHeadend.qml:94`, `NextcloudFolders.qml:382`) ont
   été corrigées la veille.
   → vérif : `grep -rn "Qt\.btoa\|Basic " qml/` ne rend plus aucune
   construction inline hors `qml/helpers/HttpAuth.js` (seuls deux commentaires
-  subsistent, `NextcloudFolders.qml:382` et
+  subsistent, `NextcloudFolders.qml:399` et
   `nextcloudfolders/Settings.qml:139`) ; `node tools/tests/run.mjs` :
   99/99, dont les tests `HttpAuth` sur les deux-points, les accents, les
   paires de substitution et l'absence d'identifiants ; builds 24.04 et 20.04 ;
@@ -117,12 +117,12 @@ choix et peuvent avancer seules.
   `davPath`/`davUrl` (sortis de `HttpAuth.js`, qui ne garde que
   l'authentification), `parsePropfind` (`qml/helpers/WebDav.js:130`),
   `isMultistatus` (`:109`) et `stripDavPrefix` (`:101`). Les trois
-  constructions d'URL délèguent : `NextcloudFolders.qml:348`,
+  constructions d'URL délèguent : `NextcloudFolders.qml:365`,
   `NextcloudNotes.qml:185`, `nextcloudfolders/Settings.qml:125` ; les deux
   parseurs maison (`parseWebDavEntries` et la boucle de `listRemote`) sont
-  supprimés au profit de `NextcloudFolders.qml:415` et
+  supprimés au profit de `NextcloudFolders.qml:432` et
   `NextcloudNotes.qml:276`, et les deux tests « 207 lisible » passent par
-  `WebDav.isMultistatus` (`NextcloudFolders.qml:414`,
+  `WebDav.isMultistatus` (`NextcloudFolders.qml:431`,
   `nextcloudfolders/Settings.qml:148`). Le parseur rend les entrées dans
   l'ordre du document, sans l'entrée du dossier demandé, `path` décodé,
   `mtime` à 0 si absent ou illisible ; la page Fichiers trie toujours dossiers
@@ -233,7 +233,7 @@ choix et peuvent avancer seules.
   « hors moteur » sans justification) :
   - [x] 3.8.a Plier les 3 usages d'`XMLHttpRequest` brut vers
     `NetworkHelper` (`NextcloudFolders.qml` et `nextcloudfolders/Settings.qml`,
-    3 sites ; un seul reste, `NextcloudFolders.qml:543`) : la troisieme voie n'a ni cache, ni
+    3 sites ; un seul reste, `NextcloudFolders.qml:560`) : la troisieme voie n'a ni cache, ni
     delai borne, ni erreurs normalisees. Coût : S.
     **Fait le 27 decembre, plie a 2 sur 3.** Les deux PROPFIND (liste de
     dossiers, « Save and test ») passent desormais par
@@ -524,7 +524,7 @@ choix et peuvent avancer seules.
   → vérif : la page agenda reste manœuvrable pendant une synchro sur le
   compte réel du mainteneur ; les 28 tests Node restent verts.
 - [ ] 4.5 Borner les rendus synchrones identifiés : vue année du calendrier
-  (504 cellules × scan d'événements, `NextcloudCalendar.qml:1188`), vue mois
+  (504 cellules × scan d'événements, `NextcloudCalendar.qml:1219`), vue mois
   (`:806-816`), relecture de configuration à chaque visibilité
   (`:133-231`), tri des flux avec `JSON.parse`/`stringify` par élément
   (`components/FeedsModel.qml`, **supprimé le 27 décembre**, décision D10).
@@ -645,7 +645,7 @@ choix et peuvent avancer seules.
 - [ ] 5.5 Mesurer le coût réel du clonage de pages par le pager (deux
   instances coexistent pendant l'enroulement) : ce qui est dupliqué, ce qui
   pourrait être partagé. **Ne pas toucher `keepAlive` sans preuve** :
-  l'`Audio` de la musique meurt sans lui (`Main.qml:1765`).
+  l'`Audio` de la musique meurt sans lui (`Main.qml:1776`).
 
 ## 5 bis. Persistance (paramètres, données, secrets)
 
@@ -660,7 +660,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   d'écriture, le déclencheur, la classe de fréquence, la taille que la structure
   permet et l'aire. Chiffres mesurés par deux extractions indépendantes :
   **131 écritures**, 73 propriétés écrites, 12 jamais écrites. Le comptage de
-  départ est repris : **85 propriétés** (`Main.qml:853-989`, deux méthodes), et
+  départ est repris : **85 propriétés** (`Main.qml:853-990`, deux méthodes), et
   non « ~94 » — les 134 lignes `property` de `Main.qml` incluent celles hors
   bloc. Top écritures : `home/Settings.qml` 30, `Main.qml` 24,
   `clock/Settings.qml` 16. Deux pièges relevés au passage : un motif
@@ -680,13 +680,42 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   tranche **pas** : une borne d'instantane — 14,9 kB pour un compte ne dit rien
   de la croissance, donc aucune limite d'entrees ne sera inventee sur cet
   echantillon.
-- [ ] 5bis.3 **Sortir les caches du fichier de profil** :
+- [x] 5bis.3 **Sortir les caches du fichier de profil** :
   `nextcloudCalendarCacheJson` et `nextcloudFoldersCacheJson` vont dans
   `~/.cache/launchermodular.lut11/` (chemin déjà utilisé et inscriptible,
   `MusicPlayer.qml:42`), avec date de péremption et seuil d'entrées ; à terme
   la même question se pose pour `cached-requests-db` (déjà hors du profil, mais
   sans borne). → vérif : journal prouvant l'affichage hors réseau depuis le
   nouveau support, profil qui ne grossit plus après une passe de synchro.
+  **Fait le 29 décembre, avec un écart de support assumé** (analyse au §8.6 du
+  design) : le fichier n'est **pas** atteignable en lecture depuis le QML
+  embarqué (`Terminalaccess` écrit sans lire ; `worker-capabilities-check.sh` :
+  aucun module QML depuis un worker), donc la copie est allée dans une base
+  `QtQuick.LocalStorage` du même aire des données —
+  `qml/helpers/SnapshotStore.qml`, `launchermodular-snapshots`, une ligne par
+  instantané, exposée par `launchermodular.snapshotStore`. Péremption de
+  **sept jours vérifiée à la lecture** (la copie périmée est effacée par la
+  lecture qui la trouve : pas de minuteur de plus) ; plafond **réutilisé** du
+  cache HTTP (`CachePolicy.MAX_STORED_BODY_BYTES`), refus **sans effacer** la
+  copie précédente ; borne d'entrées des dossiers conservée (400). Reprise du
+  profil d'une version antérieure au premier appel, **avec la date qu'il porte**,
+  puis la propriété du profil est remise à `''` (elle reste déclarée : règle 1
+  d'AGENTS.md).
+  Vérifications : sonde `tools/debug/snapshot-store-check.sh` **verte dans les
+  deux images** (16 assertions : rendu d'une copie fraîche, péremption à huit
+  jours, plafond accepté/refusé, copie précédente conservée, reprise du profil
+  datée, suppression comptée) et **montrée capable d'échouer** sur deux mutants
+  (plafond neutralisé : le refus manque ; péremption neutralisée : deux attentes
+  échouent) ; builds amd64 **24.04 et 20.04** et arm64 24.04 `rc=0` ;
+  `qml-compile-check.sh` 91 fichiers/0 erreur dans les deux images,
+  `helpers/SnapshotStore.qml` compilé ; `tools/tests/run.mjs` 145/145 ;
+  `connections-syntax-check.sh` 0 handler inline. Affichage hors réseau et
+  profil qui redescend **vérifiés dans le conteneur de démonstration 24.04**
+  (faux backends arrêtés, page Calendrier affichant son mois,
+  `nextcloudCalendarCacheJson=` vide dans le fichier de profil) — **ce n'est pas
+  une validation sur l'appareil**, la cible 20.04 restant à valider de même.
+  Seconde moitié reportée : `cached-requests-db` n'est pas touché (volume mesuré
+  sans problème, §8.1), sa surveillance reste D2.
 - [ ] 5bis.4 **Versionner les structures persistées** : un numéro de schéma
   dans le fichier de profil, et une migration explicite au démarrage pour
   `page`, `customIcon`, `favoriteApps`, `pageConfigsJson`,
@@ -807,15 +836,15 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   et TvHeadend, sur le modèle exact de `Rss.qml:23-29`. **Code en place**
   (`TvGuide.qml:39-49`, `TvHeadend.qml:36-47`) et **actions d'en-tête
   désormais inertes au clavier quand elles sont désactivées**
-  (`Main.qml:1444-1458`, corrigé le 28 décembre : focus et Entrée/Espace
+  (`Main.qml:1455-1469`, corrigé le 28 décembre : focus et Entrée/Espace
   étaient encore actifs). Vérifié par lecture et compilation des deux
   cibles ; clic/touche réel et clavier externe restent à confirmer.
 - [ ] 6.4 Harmoniser l'indicateur d'activité sur `ActivityIndicator`
   (remplacer la `ProgressBar` de `QtQuick.Controls` de `Rss.qml:384-407`)
   et la couleur d'erreur d'agenda (`#ED3146` → `#E95420`,
-  `NextcloudCalendar.qml:755`). **Code fait le 28 décembre** :
+  `NextcloudCalendar.qml:786`). **Code fait le 28 décembre** :
   `Rss.qml:415` utilise `ActivityIndicator` (plus aucune `ProgressBar` dans
-  `qml/`), `NextcloudCalendar.qml:755` et `:1381` sont en `#E95420` ;
+  `qml/`), `NextcloudCalendar.qml:786` et `:1381` sont en `#E95420` ;
   compile-check vert sur les deux images. Reste la validation visuelle
   (captures desktop, contraste) et le contrôle des `#ED3146` restants
   (réglages agenda/Notes, hors périmètre initial).
@@ -840,7 +869,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   `go-previous` à `:860`, `go-next` à `:895`, chacune sous un `MouseArea` ;
   la plage citée le
   27 décembre ouvrait sur le minuteur « maintenant », citation fausse dans la base, corrigée le 28 décembre), les boutons de mode
-  de `NextcloudCalendar.qml:711+`, les lignes des listes (Music, Videos,
+  de `NextcloudCalendar.qml:742+`, les lignes des listes (Music, Videos,
   Folders, Rss).
 - [ ] 6.8 **Décisions à rendre, pas du code** : le titre tronqué qui rend
   deux éléments indiscernables (décision du 26 décembre : laisser en
@@ -848,7 +877,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   (`docs/KNOWN_ISSUES.md` §2.11). Le tirage-pour-rafraîchir étendu aux
   pages synchronisées est **suspendu** à cette seconde décision.
 - [ ] 6.9 **Tiroir du bas : geste et accessibilité** (audit UI/UX du
-  28 décembre) : les entrées (`Main.qml:2577`, `:2606`, `:2647`, `:2682`,
+  28 décembre) : les entrées (`Main.qml:2588`, `:2606`, `:2647`, `:2682`,
   `:2717`) déclenchent sur `onPressed`, donc un glissement commencé sur une
   entrée navigue déjà ; les passer sur `onClicked` (relâchement), ajouter
   `Accessible.role/name`, l'accès clavier et `FocusFrame` comme sur les
@@ -880,7 +909,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   units.gu(5)`, `qml/Main.qml:409`), donc le comportement normal de la barre.
   Le même motif de saisie est un
   `QControls.TextField` sur cinq pages (`Home.qml:32`, `Todo.qml:148`,
-  `Videos.qml:101`, `Folders.qml:164`, `NextcloudCalendar.qml:1244`) — lecture
+  `Videos.qml:101`, `Folders.qml:164`, `NextcloudCalendar.qml:1275`) — lecture
   de code, pas mesure.
   **Contrainte** : `DragHandler` (le filtre d'orientation qui réglerait le
   problème proprement) n'existe pas dans Qt 5.12. **Décision du 29 décembre** :
@@ -890,8 +919,8 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
 - [ ] 6.12 **Un double appui sur l'horloge, ou un appui sur une photo, verrouille
   la navigation sans commande visible** (mesuré le 29 décembre sur le toolkit, les deux images ;
   voir `docs/KNOWN_ISSUES.md` §2.30) : `settings.fullScreen` met le pager
-  `interactive: false` (`qml/Main.qml:1624-1625`) et masque la barre du bas
-  (`qml/Main.qml:1885`) ; il ne reste que le même appui pour sortir, et une
+  `interactive: false` (`qml/Main.qml:1635-1636`) et masque la barre du bas
+  (`qml/Main.qml:1896`) ; il ne reste que le même appui pour sortir, et une
   page qui n'est pas gelée mais sans sortie visible ressemble à « impossible de
   changer de page ».
   **Précisions et correctifs du 29 décembre** : le plein écran est le mode
@@ -900,10 +929,10 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   (`qml/Main.qml:385-386`, `:1390`) — mesuré 0,999 de pixels noirs sur
   l'horloge dans les deux images, au lieu de 0,902 quand l'en-tête restait
   dessiné ; la veille n'est bloquée qu'en plein écran par un `ScreenSaver`
-  unique (`qml/Main.qml:1037-1040`) et rétablie au retour en mode fenêtré,
+  unique (`qml/Main.qml:1048-1051`) et rétablie au retour en mode fenêtré,
   alors que l'ancien code de `Clock.qml` la désactivait dès que la page était
   visible et ne la réactivait jamais au retour du plein écran. La remise à zéro
-  au lancement (`qml/Main.qml:1135`) est en place et vérifiée. Le plein écran
+  au lancement (`qml/Main.qml:1146`) est en place et vérifiée. Le plein écran
   de l'horloge et de l'image a été validé sur appareil par le mainteneur le
   29 décembre ; **reste la validation appareil** de la mise en veille réelle
   avant de cocher.
@@ -1152,7 +1181,7 @@ lancé par la CI.
   change une mécanique (§8.1 moteur, §8 persistance, chargement des pages).
 - [x] 9.9 Appliquer au §8 de `docs/ARCHITECTURE.md` la même relecture qu'au §8
   du design : **fait le 27 décembre**. Le §8 annonce les propriétés du bloc
-  `Main.qml:853-989`, nomme les quatre bases LocalStorage avec leur identifiant,
+  `Main.qml:853-990`, nomme les quatre bases LocalStorage avec leur identifiant,
   sort les playlists de « Fichiers », énonce les trois comportements mesurés de
   `QtQuick.LocalStorage` et renvoie à la carte des écritures (§8.5 du design).
   Le « ≈65 réglages » qui restait au §6.1 est corrigé, et suit le même nombre
@@ -1232,9 +1261,9 @@ lancé par la CI.
     répondait `forced` (entre deux passes `engine.running` vaut `""`, donc
     `"" === ""`), ce qui aurait fait tourner un spinner éternel sur une page sans
     clé — la règle nouvelle rendait ce chemin atteignable
-    (`qml/pages/NextcloudFolders.qml:715`) ; et le test de `requestListing()`, qui
+    (`qml/pages/NextcloudFolders.qml:732`) ; et le test de `requestListing()`, qui
     comparait la clé à `subscribedKey`, ne voyait plus l'uid absent puisque les
-    deux sont vides (`qml/pages/NextcloudFolders.qml:145-160`). Vérifié par
+    deux sont vides (`qml/pages/NextcloudFolders.qml:147-162`). Vérifié par
     `tools/debug/datasync-key-check.sh` (deux images maintenues, deux cibles,
     monté capable de tomber) ; **non vérifié sur l'appareil** : le bouton grisé et
     l'absence réelle de passe sous une clé plate demandent l'écran.

@@ -1005,7 +1005,7 @@ documents (contenu de la ligne, puis contexte de cinq lignes quand le contenu es
 commun), et en a signalé **dix** dont le code n'existe plus — réécrites à la main
 : le hotspot « tri avec `JSON.parse`/`stringify` » du §4 du design, la ligne du
 journal du matin sur `FeedsModel`, les deux lignes du §2.20 de `KNOWN_ISSUES.md`,
-et une du chantier clos `rafraichissement-periodique` (`qml/Main.qml:1229` →
+et une du chantier clos `rafraichissement-periodique` (`qml/Main.qml:1240` →
 `1222`).
 
 Deux choses apprises en l'écrivant :
@@ -1440,7 +1440,7 @@ passes, `engine.running` vaut `""`, donc comparer une clé vide à l'état du mo
 donne `"" === ""` → vrai → « resynchronisation forcée en cours ». Avant mon
 changement, aucune page ne manipulait de clé vide (les fabricants en fabriquaient
 une plate), donc le chemin était mort. Après, il devient le chemin normal d'une
-page dont l'uid n'est pas encore arrivé — et `qml/pages/NextcloudFolders.qml:715`
+page dont l'uid n'est pas encore arrivé — et `qml/pages/NextcloudFolders.qml:732`
 lit `activity(syncKey)` sans condition. Le bout du chemin : une barre de
 chargement éternelle sur une page non configurée. La sonde l'a rendu à sa première
 exécution (`activite-vide:forced`), avant tout build sur appareil ; la garde est
@@ -1463,7 +1463,7 @@ preuve doit d'abord prouver qu'il fonctionne (l'autre fois : la version muette d
 `requestListing()` comparait `subscribedKey !== syncKey` pour détecter « pas encore
 d'uid ». Avec des fabricants qui rendent `""`, les deux sont vides : la comparaison
 ne voyait plus rien et la demande tombait jusqu'au moteur. Test réécrit sur la clé
-elle-même (`qml/pages/NextcloudFolders.qml:145-160`).
+elle-même (`qml/pages/NextcloudFolders.qml:147-162`).
 
 **Ce qui sert de preuve.** `tools/debug/datasync-key-check.sh` charge le
 `DataSync.qml` que le build livre (copié à côté de la sonde, instancié sous le nom
@@ -1536,7 +1536,7 @@ désignée.
 - tâches 3.2 : l'inventaire annonçait **10 constructions** de l'en-tête Basic. Trois
   étaient déjà centralisées depuis `b2ac2f7` (`qml/helpers/HttpAuth.js` : le
   téléchargement binaire appelle `HttpAuth.basicAuthHeader` à
-  `qml/pages/NextcloudFolders.qml:546-547`, les réglages `HttpAuth.authLine` à
+  `qml/pages/NextcloudFolders.qml:563-564`, les réglages `HttpAuth.authLine` à
   `qml/pages/nextcloudfolders/Settings.qml:169` — la ligne citée ne contenait plus
   d'en-tête), et deux numéros ne désignaient ni un en-tête ni même du code : la
   ligne 94 de `qml/pages/TvHeadend.qml` était une accolade, la ligne 412 de
@@ -1591,17 +1591,17 @@ d'exemptions), donc les builds et les sondes acquis au passage précédent le re
 
 Les sept constructions inline qui restaient le 28 décembre appellent désormais
 `HttpAuth.authLine(user, password)` de `qml/helpers/HttpAuth.js` :
-`qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:188`,
+`qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:194`,
 `qml/pages/notes/NextcloudNotes.qml:68` (son `authHeader()` local est supprimé),
 `qml/pages/Kodi.qml:200`, `qml/pages/kodi/Settings.qml:240`,
 `qml/pages/kodi/TvGrid.qml:70`, `qml/pages/TvHeadend.qml:101` et
 `qml/pages/tvheadend/Settings.qml:104`, chacun avec l'import relatif ajouté.
 Les deux appels déjà centralisés depuis `b2ac2f7` restent
-`NextcloudFolders.qml:546-547` (`basicAuthHeader`, pour l'`XMLHttpRequest` de
+`NextcloudFolders.qml:563-564` (`basicAuthHeader`, pour l'`XMLHttpRequest` de
 téléchargement binaire) et `nextcloudfolders/Settings.qml:169` (`authLine`).
 `grep -rn "Qt\.btoa\|Basic " qml/` ne rend plus rien hors
 `qml/helpers/HttpAuth.js`, sinon deux commentaires
-(`NextcloudFolders.qml:382`, `nextcloudfolders/Settings.qml:139`).
+(`NextcloudFolders.qml:399`, `nextcloudfolders/Settings.qml:139`).
 
 Ce que le passage change sur le fil : `Qt.btoa` disparaît des pages, au profit
 de l'encodage UTF-8 explicite de `HttpAuth.js` (RFC 7617). Pour des identifiants
@@ -1640,13 +1640,13 @@ ponctuelle, pas un garde-fou permanent.
 `qml/helpers/WebDav.js` rassemble désormais l'adresse WebDAV et la lecture
 d'une réponse `PROPFIND`. `davPath` et `davUrl` sortent de `HttpAuth.js` (qui
 ne garde que l'authentification Basic) ; les trois pages qui construisaient
-l'URL délèguent par un mince appel (`NextcloudFolders.qml:348`,
+l'URL délèguent par un mince appel (`NextcloudFolders.qml:365`,
 `NextcloudNotes.qml:185`, `nextcloudfolders/Settings.qml:125`). Les deux
 parseurs maison, celui de `NextcloudFolders.qml` et la boucle de `listRemote`
 dans `NextcloudNotes.qml`, sont supprimés : la page Fichiers appelle
-`WebDav.parsePropfind` (`NextcloudFolders.qml:415`), la synchro Notes aussi
+`WebDav.parsePropfind` (`NextcloudFolders.qml:432`), la synchro Notes aussi
 (`NextcloudNotes.qml:276`), et les deux tests « 207 lisible » passent par
-`WebDav.isMultistatus` (`NextcloudFolders.qml:414`,
+`WebDav.isMultistatus` (`NextcloudFolders.qml:431`,
 `nextcloudfolders/Settings.qml:148`).
 
 Le parseur partagé change trois choses par rapport aux copies :
@@ -1676,7 +1676,7 @@ restauré après chacun, `WebDav.js` présent dans les deux arbres installés.
 `qml-compile-check.sh` sur les trois fichiers touchés dans les deux images :
 3 compilent, 0 erreur. `grep -rn "remote\.php/dav/files" qml/` ne trouve plus
 de construction que dans `qml/helpers/WebDav.js` (plus un commentaire de
-rappel dans `NextcloudFolders.qml:345`), et plus aucun parseur
+rappel dans `NextcloudFolders.qml:362`), et plus aucun parseur
 `<...:response>` hors de ce fichier dans les pages Nextcloud.
 `connections-syntax-check.sh` : 0.
 
@@ -1696,7 +1696,7 @@ déplace que `NextcloudNotes.qml:180` ; sur le dépôt, il rapporte 0 déplaceme
 et refuse les citations écrites à la main dans ce lot. La relecture humaine des
 lignes a aussi corrigé deux citations déjà fausses dans la base : la balise HTML
 obsolète de `nextcloudfolders/Settings.qml` est à `:209` (et non `:167`) et le
-seul `XMLHttpRequest` de page restant est à `NextcloudFolders.qml:543` (les
+seul `XMLHttpRequest` de page restant est à `NextcloudFolders.qml:560` (les
 lignes citées au constat initial visaient des commentaires ou une autre ligne).
 
 **Ce qui manque pour cocher la tâche.** Le critère dit « testé par un test
@@ -1858,7 +1858,7 @@ changements ci-dessous (résultats en fin d'entrée).
    chemin le faisait déjà). `Kodi.qml:175`/`:181` gardent un push direct
    justifié par `requestEditId`/`requestAdd`.
 2. **Actions d'en-tête désactivées inertes au clavier** :
-   `Main.qml:1444-1458` — `activeFocusOnTab` et les gestionnaires
+   `Main.qml:1455-1469` — `activeFocusOnTab` et les gestionnaires
    Entrée/Espace vérifient `actionData.enabled !== false`, comme la
    `MouseArea`. Corrigé dans le même lot que 6.3.
 3. **États de la page Flux** (`Rss.qml:100-111`, `:174-180`, `:408-463`) :
@@ -1880,7 +1880,7 @@ changements ci-dessous (résultats en fin d'entrée).
    (`Folders.qml:420-437`, `Music.qml:454-472`, `Videos.qml:242-259`).
    Le mode `eager` de Musique/Vidéos n'est pas changé (décision à prendre
    sur mesure ; piste notée dans `KNOWN_ISSUES.md` §2.27).
-5. **Couleur d'erreur agenda** : `NextcloudCalendar.qml:755` et `:1381`
+5. **Couleur d'erreur agenda** : `NextcloudCalendar.qml:786` et `:1381`
    passent de `#ED3146` à `#E95420` (tâche 6.4).
 6. **`PageRequirements.js`** : `hasOrganizerModule` (révélé par un test
    écrit avant le correctif) et `hasQtContactsModule` sont désormais mappés
@@ -2213,7 +2213,7 @@ du curseur, plein écran par la part de pixels noirs.
   Après un `kill -9` en plein écran, le redémarrage revient en mode normal
   (0,0, bandeau `(17,17,17)` visible) et le premier glissement change la page
   (211 870 pixels d'écart) : la remise à zéro de `settings.fullScreen` à
-  `qml/Main.qml:1135` tient.
+  `qml/Main.qml:1146` tient.
 - **Enchaînement, les deux images** : largeur du bleu du curseur échantillonnée
   toutes les 2 s, 26 échantillons. `lm-demo` : 88, 167, 246, 324, 429, 509,
   **63**, 140, 218, 322, 402, 480, **40**, 124, 202, 281, 386, 465, **13**, 94,
@@ -2282,8 +2282,8 @@ sans être un pager bloqué :
 - **le plein écran** (`docs/KNOWN_ISSUES.md` §2.30) : un double appui sur
   l'horloge (`qml/pages/Clock.qml:99`, handler `onDoubleClicked`) ou un appui
   sur une photo bascule `settings.fullScreen`, qui met le pager
-  `interactive: false` (`qml/Main.qml:1624-1625`) et masque la barre
-  (`qml/Main.qml:1873`) ; il ne reste qu'un tap pour sortir, et la page
+  `interactive: false` (`qml/Main.qml:1635-1636`) et masque la barre
+  (`qml/Main.qml:1884`) ; il ne reste qu'un tap pour sortir, et la page
   n'est pas gelée, elle n'a plus de commande visible ;
 - **la copie de la piste sur le thread GUI** (`docs/KNOWN_ISSUES.md` §2.31,
   tâche 4.8) : `loadTrack()` copie le fichier entier avant de poser la source
@@ -2348,7 +2348,7 @@ branché, puis a disparu de l'USB avant l'installation (voir plus bas).
   dès que la page était visible (`onVisibleChanged`) et le double appui ne
   change pas la visibilité : la veille n'était donc jamais rétablie en sortant
   du plein écran. Il est remplacé par un `ScreenSaver` unique dans
-  `qml/Main.qml:1037-1040` avec `screenSaverEnabled: !fullScreen` ;
+  `qml/Main.qml:1048-1051` avec `screenSaverEnabled: !fullScreen` ;
   `qml/pages/Music.qml:33-35` garde le sien pendant la lecture. Sur le bureau
   le service d'écran de Lomiri n'existe pas dans le conteneur (pas de bus de
   session) : le comportement de veille reste **à valider sur l'appareil**.
@@ -2617,3 +2617,80 @@ Une série complémentaire à ~70 s après lancement donne 206 548 / 207 732 /
 (§7.3) datait d'un usage réel avec le débogage actif ; l'écart n'est pas
 attribué. Les points secondaires (tour des pages puis retour, repos de 10 min)
 restent à mesurer. Détail et tableau au §7.4 du design.
+
+### Tâche 5bis.3 — les copies de réponse serveur quittent le fichier de profil (29 décembre)
+
+**Le support prévu par la tâche n'existe pas, et c'est une contrainte mesurée.**
+La tâche écrivait « `~/.cache/launchermodular.lut11/`, chemin déjà utilisé et
+inscriptible ». Inscriptible, oui : `Terminalaccess` expose `writeBytes` et
+`fileExists`, mais **aucune lecture** (`plugins/Terminalaccess/terminalaccess.h`),
+`MySettings` est un wrapper DBus du système, et `worker-capabilities-check.sh` a
+mesuré qu'un `WorkerScript` n'atteint **aucun module QML**. Un fichier JSON dans
+le cache aurait donc fallu le relire soit par une API bloquante nouvelle (règle 5
+d'AGENTS.md : `Terminalaccess` tient un `QProcess` partagé et bloquant), soit par
+une dépendance. La copie est allée dans la cinquième base LocalStorage de
+l'application, déjà l'aire des données (flux, tâches, notes, playlists), dont la
+disponibilité est mesurée sur les deux images (`Platform.hasLocalStorageModule`).
+
+**Ce qui est écrit.** `qml/helpers/SnapshotStore.qml`, instancié dans `Main.qml`
+et exposé par `launchermodular.snapshotStore` (un singleton QML ne verrait pas
+l'export, comme pour `DataSync`) ; une ligne par instantané dans
+`launchermodular-snapshots`, base ouverte à la première utilisation et jamais au
+démarrage. Péremption de sept jours **vérifiée à la lecture**, la copie périmée
+étant effacée par la lecture qui la trouve — pas de minuteur de plus. Plafond
+**réutilisé** de `CachePolicy.MAX_STORED_BODY_BYTES` (refuser un corps trop gros
+**sans effacer** la copie en place, seul affichage hors ligne de la page) plutôt
+que d'inventer un deuxième nombre pour la même question. Un corps vide supprime
+la ligne : une page qui a listé un dossier vide ne doit pas afficher le contenu
+du dernier dossier non vide. Écriture contre les trois pièges mesurés de
+`localstorage-capabilities-check.sh` : colonne lue sur la ligne, une instruction
+par transaction, ouverture de base attrapée (le magasin rend alors « pas
+d'instantané », le lancement n'est pas engagé).
+
+**Migration : aucune.** `read()` accepte la valeur que le profil d'une version
+antérieure portait encore et l'écrit **avec la date qu'elle contient** (une copie
+datée d'avant la péremption n'est pas reprise : écrite puis jetée dans le même
+appel), puis l'appelant remet sa propriété à `''`. Les deux propriétés restent
+déclarées dans `Main.qml` (règle 1), commentées comme vestigiales.
+
+**Vérifications réellement exécutées.**
+
+- sonde nouvelle `tools/debug/snapshot-store-check.sh`, **verte dans les deux
+  images** (`clickable/amd64-ut24.04-1.x-amd64`, `clickable/amd64-20.04-amd64`) :
+  16 assertions, dont rendu d'une copie d'une heure, péremption à huit jours
+  avec effacement, plafond accepté à sa valeur exacte et refusé au caractère
+  suivant, copie précédente conservée après un refus, reprise du profil gardant
+  sa date, suppression comptée par `rowsAffected`. La sonde **lit le plafond dans
+  `CachePolicy`** au lieu de le répéter, et son harnais crée ses propres clés
+  (« sonde-… ») dans le conteneur : aucune donnée de l'application n'est lue.
+- montrée **capable d'échouer** sur deux mutants d'un arbre copié : plafond
+  neutralisé (`if (false)`) → `plafond-refuse` en échec ; péremption neutralisée
+  (cent ans) → `perimee-lecture` et `reprise-perimee` en échec, `rc=1` dans les
+  deux cas.
+- builds `rc=0` : amd64 `ubuntu-touch-24.04-1.x`, amd64 `ubuntu-sdk-20.04`,
+  arm64 `ubuntu-touch-24.04-1.x`. `po/` restauré après chaque build.
+- `sh tools/debug/qml-compile-check.sh` : **91 fichiers compilent, 0 erreur**
+  dans les deux images (`helpers/SnapshotStore.qml` compile, imports résolus) ;
+  `node tools/tests/run.mjs` **145/145** ; `connections-syntax-check.sh`
+  **0 handler inline**.
+- **affichage hors réseau et profil qui redescend, vus en desktop** (conteneur
+  `lm-demo`, Qt 5.15.13, paquet copié dans `/opt/app`) : ouverture de la page
+  Calendrier → la base contient `nextcloud-calendar` (3 006 octets) et
+  `nextcloudCalendarCacheJson=` est revenu **vide** dans le fichier de profil.
+  Deuxième essai, **faux backends arrêtés** puis relance : la page affiche
+  toujours son mois de décembre avec « The server did not answer (timeout or
+  connection error) » — la copie affichée vient donc du nouveau support. Troisième
+  essai : le fichier de profil restauré à la main (valeur ancienne réintroduite)
+  a été **re-nettoyé tout seul** à l'ouverture de la page.
+
+**Limites, écrites sans les maquiller.** Rien de ce qui précède n'est une
+validation sur l'appareil : le téléphone n'est pas connecté depuis la validation
+de 4.8, et la cible 20.04 n'a été vue que par la compilation QML et la sonde. Le
+cache HTTP `cached-requests-db` n'est **pas** touché (2 documents mesurés, §8.1) ;
+sa surveillance reste D2. Aucun gain de temps de démarrage n'est revendiqué : il
+n'a pas été mesuré.
+
+**Effet de bord heureux pour 3.8.c** : la question Q1 de l'inventaire applicatif
+(« où va la copie ») est tranchée par les faits — son conteneur existe, un
+fichier serait injoignable en lecture, la copie d'inventaire entre dans le
+magasin.

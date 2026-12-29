@@ -228,8 +228,29 @@ Item {
             targetAccount = 0
         // The model is a singleton and cannot read Main.qml's settings
         // directly: give it the cached snapshot before it restores its events.
-        NextcloudCalendarModel.cacheJson = launchermodular.settings.nextcloudCalendarCacheJson
+        NextcloudCalendarModel.cacheJson = calendarPage.storedEvents()
         NextcloudCalendarModel.configureAccounts(accounts)
+    }
+
+    // The snapshot of the events lives outside the settings file, one row of
+    // launchermodular.snapshotStore (qml/helpers/SnapshotStore.qml). A profile of
+    // an older release still carries it in nextcloudCalendarCacheJson: read()
+    // adopts that copy, and the line below takes it back out of the profile,
+    // which is the point of the move — every preference saved used to rewrite
+    // those bytes.
+    readonly property string snapshotName: "nextcloud-calendar"
+    // What the store holds, so that a copy read back out of it is not written
+    // again as if it were new (see onCacheJsonChanged below).
+    property string storedSnapshot: ""
+
+    function storedEvents() {
+        var settings = launchermodular.settings
+        var legacy = settings.nextcloudCalendarCacheJson
+        var stored = launchermodular.snapshotStore.read(calendarPage.snapshotName, legacy)
+        if (legacy.length > 0)
+            settings.nextcloudCalendarCacheJson = ""
+        calendarPage.storedSnapshot = stored.body
+        return stored.body
     }
 
     onCurrentDateChanged: {
@@ -255,7 +276,17 @@ Item {
             calendarPage.rebuildWeekModels()
         }
         onCacheJsonChanged: {
-            launchermodular.settings.nextcloudCalendarCacheJson = NextcloudCalendarModel.cacheJson
+            // The model wrote a new copy: keep it outside the profile. A copy
+            // equal to what the store already gave back is not a new one, and
+            // writing it again would reset the date the store reads its age from.
+            if (NextcloudCalendarModel.cacheJson === calendarPage.storedSnapshot)
+                return
+            launchermodular.snapshotStore.write(calendarPage.snapshotName,
+                                                NextcloudCalendarModel.cacheJson,
+                                                NextcloudCalendarModel.cachedAt)
+            calendarPage.storedSnapshot = NextcloudCalendarModel.cacheJson
+            if (launchermodular.settings.nextcloudCalendarCacheJson !== "")
+                launchermodular.settings.nextcloudCalendarCacheJson = ""
         }
     }
 

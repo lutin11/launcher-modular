@@ -140,7 +140,13 @@ QtObject {
                 account: event.account
             })
         }
-        cacheJson = JSON.stringify({ key: cacheKey(), stamp: Date.now(), events: list })
+        // One timestamp for the copy and for the age the page hands to the
+        // refresh engine: written apart, the two would drift by the time it takes
+        // to build the string, and the page could report a copy as younger than
+        // the snapshot itself says it is.
+        var stamp = Date.now()
+        cachedAt = stamp
+        cacheJson = JSON.stringify({ key: cacheKey(), stamp: stamp, events: list })
     }
 
     function setAccountHref(index, href, name) {

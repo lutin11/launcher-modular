@@ -39,3 +39,16 @@ TvHeadend.qml:113                      # apercu TvHeadend (pageConfig puis fetch
 # dire a la ligne du tableau une autre phrase.
 docs/ARCHITECTURE.md:512               # citation historique d'une affirmation retiree d'ARCHITECTURE.md (tableau §12 du design refacto-qualite)
 Folders.qml:61                         # exemple historique du defaut de l'outil de derive (journal 3.3) : le Timer de debounce de Folders.qml, supprime par la factorisation 3.4 ; la ligne 61 est aujourd'hui un autre bloc
+
+# Six citations des deux documents du chantier « rafraichissement periodique »
+# (clos le 26 decembre), exemptees le 29 decembre : le lot 5bis.3 a ajoute onze
+# lignes dans qml/Main.qml et trente et une dans pages/NextcloudCalendar.qml, et
+# doc-line-drift.py demandait de les repositionner. Un numero de journal n'est
+# pas une derive : chaque citation designe l'etat du code du jour ou elle a ete
+# ecrite, et chaque ligne ci-dessous dit ou le meme passage se lit aujourd'hui.
+qml/Main.qml:994                 # sortie verbatim du compilateur du 26 decembre (« Type Helpers.DataSync unavailable ») : le texte est une preuve, pas une adresse ; le meme appel est aujourd'hui qml/Main.qml:996
+Main.qml:1780                    # injection de pageUid par Main.qml apres Component.onCompleted ; aujourd'hui qml/Main.qml:1791
+qml/Main.qml:1233                # « Rectangle { id: background } » sans color ; aujourd'hui qml/Main.qml:1244
+NextcloudCalendar.qml:237-239    # la page faisait miroiter cacheJson dans Settings ; ce n'est plus le cas depuis 5bis.3 (29 decembre) : elle ecrit dans launchermodular.snapshotStore, qml/pages/NextcloudCalendar.qml:285
+Main.qml:990-1000                # precedent « clockUpdater » cite le 26 decembre ; le Timer est aujourd'hui qml/Main.qml:1053-1062 (le numero etait deja deplace le jour meme, l'instance DataSync ayant ete inseree au-dessus)
+Main.qml:989-999                 # meme precedent « clockUpdater » dans la phrase de fin de section ; aujourd'hui qml/Main.qml:1053-1062

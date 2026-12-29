@@ -384,6 +384,11 @@ pages/
   des pages Nextcloud qui demandent un compte. Les pages déjà présentes et
   celles dont un module manque ne sont pas proposées.
   `qml/helpers/` : `CachedHttpRequest` (worker + cache U1db),
+  `CachePolicy.js` (les décisions de fraîcheur et de volume du cache, pures et
+  testées par `tools/tests/cachepolicy.test.mjs` ; le magasin d'instantanés les
+  réutilise plutôt que d'inventer ses propres bornes),
+  `SnapshotStore.qml` (la copie d'une réponse serveur gardée hors du fichier de
+  profil, §8.2), `DataSync.qml` (§8.1),
   `PageRequirements.js` (table page embarquée → modules extérieurs requis),
   `WebDav.js` (URL WebDAV et lecture d'une réponse PROPFIND, testé par
   `tools/tests/webdav.test.mjs`).
@@ -521,8 +526,8 @@ si ce booléen est vrai. Les modules importés par `Main.qml` (`QtQuick`,
 
 | Mécanisme | Contenu | Emplacement |
 |---|---|---|
-| `Qt.labs.settings` (`Main.qml`) | **75 propriétés déclarées** (bloc `settings` : `Main.qml:853-989`, comptées par `grep`), dont les listes JSON `page`/`customIcon`/`favoriteApps` ; les accès aux services y sont **chiffrés avant écriture** par `SecureStore` (§5, plugins C++) | profil click |
-| LocalStorage (SQLite) | **quatre bases** : flux RSS (`RssModel`, `rsss-scope`), tâches (`TodoModel`, `todos-scope`), notes (`NotesModel`, `notes-scope`), playlists et pistes (`PlaylistManager`, `LauncherPlaylists`) | profil click |
+| `Qt.labs.settings` (`Main.qml`) | **75 propriétés déclarées** (bloc `settings` : `Main.qml:853-990`, comptées par `grep`), dont les listes JSON `page`/`customIcon`/`favoriteApps` ; les accès aux services y sont **chiffrés avant écriture** par `SecureStore` (§5, plugins C++). Depuis le 29 décembre, `nextcloudCalendarCacheJson` et `nextcloudFoldersCacheJson` ne servent plus qu'à **reprendre** la copie d'un profil d'une version antérieure : la copie elle-même vit dans la base ci-dessous (§8.2) | profil click |
+| LocalStorage (SQLite) | **cinq bases** : flux RSS (`RssModel`, `rsss-scope`), tâches (`TodoModel`, `todos-scope`), notes (`NotesModel`, `notes-scope`), playlists et pistes (`PlaylistManager`, `LauncherPlaylists`), instantanés de réponse serveur (`SnapshotStore`, `launchermodular-snapshots`, §8.2) | profil click |
 | Fichiers | caches musique/Nextcloud (`~/.cache/launchermodular.lut11/`), guides XMLTV décompressés et icônes de chaînes (`cacheDir()`, voir §14 du design `refacto-qualite` pour l'absence de purge), cache RSS U1db | dossier utilisateur |
 | Pages personnalisées | Composants QML | `~/.launchermodular/pages/` |
 
@@ -547,7 +552,9 @@ statiques pour 75 propriétés, toutes écrites depuis le traitement de la tâch
 figées ont quitté le bloc ; `formatHours` et `itemsToLoadPerChannel` ont
 gagné leur interface). Trois grossissements ne sont **jamais purgés** (`page`,
 `customIcon`, `pageConfigsJson` : supprimer une page ne retire rien dans
-`pageConfigsJson`) et `nextcloudCalendarCacheJson` n'a aucune borne.
+`pageConfigsJson`). `nextcloudCalendarCacheJson` n'avait aucune borne : c'est
+devenue celle du magasin d'instantanés (§8.2), qui refuse un corps au-dessus du
+plafond du cache HTTP et laisse vieillir une copie de plus de sept jours.
 
 ### 8.1 Rafraîchissement des données à distance (`qml/helpers/DataSync.qml`)
 
@@ -567,7 +574,7 @@ la page d'accueil, `0` = « Jamais »). Detail :
 | Configuration enregistrée | Ce que l'utilisateur vient d'enregistrer doit se voir sans redémarrage, par deux moitiés complémentaires : les réglages de page appellent `now(foldersKey(uid))` (le handler est prévenu `forced`, donc va au serveur), et la page ouverte relit sa configuration quand `launchermodular.pageConfigRevision` bouge (`setPageConfig`, `Main.qml`) — `NextcloudFolders.qml`, `Kodi.qml`, `TvHeadend.qml`, `TvGuide.qml`. Le hook de TvGuide compare d'abord les champs qu'il lit, la révision étant globale à toutes les pages. Une demande de l'utilisateur déjà partie pour une clé n'est pas reprise : `now()` l'ignore quand `running` et `runningForced` portent cette clé, sinon enregistrer une configuration listerait deux fois le même dossier. Mesuré sur l'appareil, 27 décembre : sans le hook, un dossier de départ modifié n'était lu qu'au redémarrage. |
 | Un seul à la fois | `busy`/`running` : une source par tour, espacées de `gapMs` (5 s) ; `pollMs` (30 s) réveille la recherche ; `watchdogMs` (40 s) libère une source qui ne rappelle jamais. |
 | Échec | L'échéance est comptée sur la **tentative**, pas sur la réussite : une source injoignable attend la période comme une source fraîche, au lieu de rejouer à chaque geste. Le message est gardé par clé (`error(key)`) et montré par les libellés d'erreur des pages et par l'état des réglages de la page d'accueil. |
-| Ce que le moteur sait | Ce que ses abonnés détiennent, et rien de plus : à la dernière désinscription, l'état de la clé est supprimé (mesuré sur l'appareil : sans cela, la page Flux recréée après un tour des pages restait vide une heure). Ce qui survit au fichier est enregistré en `stamp` à la réinscription — l'agenda (`settings.nextcloudCalendarCacheJson`) et la liste de dossiers (`settings.nextcloudFoldersCacheJson`, avec le chemin affiché). |
+| Ce que le moteur sait | Ce que ses abonnés détiennent, et rien de plus : à la dernière désinscription, l'état de la clé est supprimé (mesuré sur l'appareil : sans cela, la page Flux recréée après un tour des pages restait vide une heure). Ce qui survit au fichier est enregistré en `stamp` à la réinscription — l'agenda et la liste de dossiers, dont l'horodatage vient de l'instantané (§8.2) ; la liste garde aussi le chemin affiché. |
 | Copie locale HTTP | `qml/helpers/CachedHttpRequest.qml`, instance unique `launchermodular.feedCache` : la réponse d'une URL est stockée sous `md5(url)` dans un store U1db (`cached-requests-db`) posé sur l'emplacement inscriptible de l'application. La fenêtre de fraîcheur est la période du moteur ; `recachingFactor` (0,25 pour les flux) décide si une copie rendue déclenche **aussi** une requête. Un rechargement demandé par l'utilisateur passe `bypassCache` à `send()` **pour ses propres requêtes** : la fenêtre n'est plus écrite nulle part, parce que cette instance est partagée et que la descendre à 0 supprimait le cache de toutes les autres pages vivantes le temps de la boucle. Les décisions de fraîcheur (fenêtre, âge, copie périmée servie hors ligne, éviction avec une grâce de 1,25) vivent dans `qml/helpers/CachePolicy.js`, module pur couvert par `tools/tests/` ; un corps de plus de 4 Mio (`MAX_STORED_BODY_BYTES`) est donné à la page mais **pas stocké**, pour ne pas repayer un `JSON.parse` de dizaines de mégaoctets sur le fil graphique. Répartition des threads, **mesurée** le 27 décembre (`tools/debug/worker-capabilities-check.sh`) : le **transport** est déjà dans un `WorkerScript` (`qml/helpers/CachedHttpRequest.js`) et une requête y va jusqu'au bout sur les deux cibles, mais **aucun module QML n'est atteignable d'un worker** (`Qt.createComponent` y est absent) — la lecture du store et le `JSON.parse` qui la suit restent donc sur le fil graphique, et ce n'est pas un choix à revoir mais une limite. Ce qui pouvait être gagné sans rien déplacer l'est : la décision de servir (`CachePolicy.serveDecision`, trois états `fresh`/`stale`/`none`) est prise **avant** de lire le corps, une copie non servie n'est plus analysée. Piège vérifié en source et mesuré sur l'appareil (`u1db-qt`) : `Query.documents` sont les **docId**, et `Query.results` **uniquement les champs de l'expression de l'index** (`Index::generateIndexResults` construit `{docId, result}` avec `result` filtré sur l'expression) — ni le contenu, ni un alias de `documents` : le seul chemin vers un contenu est `documents` + `getDoc(docId)`. `putDoc()` rend la **révision** (`replicaUid:1`), pas le docId. Coût à connaître : chaque recherche recalcule l'index en mémoire en relisant **tous** les documents (`listDocs` + `getDocUnchecked`), donc la fenêtre de nettoyage compte. |
 | Ce qu'il ne fait pas | **Kodi** : la page ne sonde plus rien périodiquement (`Kodi.qml:116` « no probe on display »), elle ne se connecte qu'au tap d'une instance (`openInstance()` → `refreshStatus()`) ; l'exclusion de Kodi du moteur reste valable, mais pour une autre raison : un état de média diffusé n'a pas de période. Les contacts (`ContactHelper`, local et bloquant), les notes (déjà purement manuelles : une synchro automatique enverrait des données que personne n'a demandées). Les minuteurs « maintenant » des deux pages de guide TV ne sont pas des synchronisations ; ils ne tournent que sur la page visible (`running: tvGuide.visible`, `running: tvheadend.visible`), la page voisine du pager restant vivante hors écran. Corrigé le 27 décembre : les deux pouvaient réveiller le fil graphique en plein glissement, et l'un d'eux se poursuivait tant que la page détruite restait référencée. |
 
@@ -575,6 +582,38 @@ Le moteur est un `QtObject` déclaré dans `Main.qml` et non un singleton QML :
 un singleton ne voit pas l'export `launchermodular`, donc pas les réglages.
 Le réseau, lui, reste asynchrone (`NetworkHelper`) ; le moteur n'ajoute aucune
 attente sur le fil graphique.
+
+### 8.2 Instantanés de réponse serveur (`qml/helpers/SnapshotStore.qml`)
+
+Une copie de ce qu'un serveur a déjà répondu, montrée avant que le réseau
+réponde (les événements de l'agenda, le contenu d'un dossier Nextcloud), n'est
+**pas** un réglage. Elle vivait dans le fichier de profil, avec deux
+conséquences mesurées le 28 décembre (`design-refacto-qualite` §8.1 : 14 930 des
+35 559 octets du profil, soit 42 %) : `Qt.labs.settings` réécrit le fichier
+entier pour une valeur, donc enregistrer un réglage réécrivait l'agenda, et
+chaque passe de synchronisation réécrivait le profil.
+
+`launchermodular.snapshotStore` est un `QtObject` instancié dans `Main.qml`
+(même forme que `DataSync` : un singleton QML ne verrait pas l'export
+`launchermodular`). Une ligne par instantané dans une base LocalStorage
+(`launchermodular-snapshots`, ouverte à la première utilisation, jamais au
+démarrage) : écrire ne touche que cette ligne.
+
+| Élément | Contrat |
+|---|---|
+| `read(name, legacyBody)` | La copie sous `name`, `{ stamp, body }`, les deux vides quand il n'y en a pas, qu'elle est illisible, ou qu'elle dépasse `maxAgeMs` (7 jours) — une copie périmée est **effacée par la lecture qui la trouve**, ce qui est aussi le seul balayage : le lanceur n'a pas de raison de se réveiller pour ça. `legacyBody` est la valeur que le profil d'une version antérieure portait encore : elle est **reprise une fois** dans la base, avec la date qu'elle contient (une copie datée d'avant `maxAgeMs` n'est pas reprise : elle serait écrite puis jetée par le même appel). |
+| `write(name, body, stamp)` | Garde `body` et dit si oui ou non. Un corps vide veut dire « il n'y a rien à garder » : la ligne est supprimée (une page qui a listé un dossier vide ne doit pas afficher le contenu du dernier dossier non vide). Un corps au-dessus de `CachePolicy.MAX_STORED_BODY_BYTES` est **refusé sans effacer la ligne précédente** : la copie en place est le seul affichage hors ligne de la page, une réponse pathologique ne doit pas la faire perdre. |
+| `remove(name)` | Oublie. Le nombre de lignes touchées est la seule trace d'une suppression (un identifiant erroné ne lève rien, `rowsAffected = 0`), donc c'est lui qui répond. |
+| Défauts de `LocalStorage` pris en compte | Les trois comportements mesurés de `tools/debug/localstorage-capabilities-check.sh` : une colonne s'y lit sur la **ligne**, chaque transaction du magasin tient **une seule instruction** (le corps d'une `transaction()` qui lève ne défait pas ce qu'il a déjà écrit), et une ouverture de base qui échoue est attrapée — le magasin rend alors « pas d'instantané » et le lancement du lanceur n'est pas engagé. |
+| Appelants | `pages/NextcloudCalendar.qml` (`nextcloud-calendar`, le modèle partagé écrit `cacheJson` et `cachedAt` avec un horodatage unique) ; `pages/NextcloudFolders.qml` (`nextcloud-folders`, plafond conservé de 400 entrées, la page efface l'instantané au-delà). Les deux appelants reprennent la valeur du profil puis la remettent à `""` : le profil cesse de porter ces octets et **redescend** après une passe de synchronisation. |
+| Ce que ce magasin n'est pas | Ni un cache HTTP (c'est `CachedHttpRequest.qml`, store U1db, §8.1), ni un dépôt de secrets (rien d'opaque n'y va : un instantané d'agenda est du contenu déjà visible à l'écran), ni une base de données utilisateur (aucune donnée créée sur l'appareil n'y vit — notes, tâches et flux restent dans leur base). |
+
+Le magasin est mesuré, pas supposé : `tools/debug/snapshot-store-check.sh`
+vérifie dans les **deux images** qu'une copie périmée rend vide et disparaît,
+qu'un corps au plafond passe et qu'un corps au-dessus est refusé sans perdre le
+précédent, et qu'une reprise du profil garde sa date. La sonde a été montrée
+capable d'échouer (29 décembre, deux mutants : plafond neutralisé → le refus
+manque ; péremption neutralisée → deux attentes échouent).
 
 ## 9. Internationalisation
 

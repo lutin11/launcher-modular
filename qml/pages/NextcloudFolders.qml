@@ -86,11 +86,13 @@ Item {
 
     readonly property string downloadCacheDir: MySettings.getHomeLocation() + "/.cache/launchermodular.lut11/nextcloud-downloads/"
 
-    // A listing kept on disk (settings.nextcloudFoldersCacheJson), exactly like
-    // the calendar keeps its snapshot: a page rebuilt after a swipe, or after a
-    // restart, shows its folder at once and hands the age of that copy to the
-    // refresh engine. Without it every arrival sent a PROPFIND, which is what
-    // page-to-page navigation was supposed to stop (measured on the device).
+    // A listing kept on disk (launchermodular.snapshotStore, under the name
+    // below), exactly like the calendar keeps its snapshot: a page rebuilt after
+    // a swipe, or after a restart, shows its folder at once and hands the age of
+    // that copy to the refresh engine. Without it every arrival sent a PROPFIND,
+    // which is what page-to-page navigation was supposed to stop (measured on the
+    // device).
+    readonly property string snapshotName: "nextcloud-folders"
     property real cachedAt: 0
     // One ask per page instance: an empty folder, or a folder that answered an
     // error, stays as it is until the engine's next pass or the reload button,
@@ -293,11 +295,19 @@ Item {
 
     // Fills the page from the snapshot, when it is a copy of this account.
     function restoreCache() {
-        var raw = launchermodular.settings.nextcloudFoldersCacheJson
-        if (!raw || raw.length === 0)
+        // The copy lives in launchermodular.snapshotStore, outside the settings
+        // file (qml/helpers/SnapshotStore.qml); an older release kept it in
+        // nextcloudFoldersCacheJson, so that copy is offered to the store once
+        // and then taken out of the profile.
+        var settings = launchermodular.settings
+        var raw = launchermodular.snapshotStore.read(nextcloudFolders.snapshotName,
+                                                     settings.nextcloudFoldersCacheJson)
+        if (settings.nextcloudFoldersCacheJson !== "")
+            settings.nextcloudFoldersCacheJson = ""
+        if (!raw.body || raw.body.length === 0)
             return
         try {
-            var cache = JSON.parse(raw)
+            var cache = JSON.parse(raw.body)
             if (!cache || cache.key !== fingerprint() || !cache.entries)
                 return
             // The page opens on the folder the account was configured with, not
@@ -319,21 +329,28 @@ Item {
     // The folder on screen, kept for the next time this page exists. One
     // snapshot for the launcher: the last folder listed wins, and a page with
     // another account simply does not recognise it and fetches. A very large
-    // folder is not copied into the settings file at all - the page will fetch
-    // again, which costs less than a megabyte of configuration.
+    // folder is not stored at all - the page will fetch again, which costs less
+    // than a megabyte of listing.
     function persistCache(path, entries) {
         if (entries.length > 400) {
+            launchermodular.snapshotStore.remove(nextcloudFolders.snapshotName)
             launchermodular.settings.nextcloudFoldersCacheJson = ""
             nextcloudFolders.cachedAt = 0
             return
         }
         nextcloudFolders.cachedAt = Date.now()
-        launchermodular.settings.nextcloudFoldersCacheJson = JSON.stringify({
+        var stored = launchermodular.snapshotStore.write(nextcloudFolders.snapshotName,
+                                                         JSON.stringify({
             key: fingerprint(),
             path: path,
             stamp: nextcloudFolders.cachedAt,
             entries: entries
-        })
+        }), nextcloudFolders.cachedAt)
+        launchermodular.settings.nextcloudFoldersCacheJson = ""
+        // A copy the store refused (over its ceiling) is not a copy the page may
+        // claim to hold: the next pass asks the server instead.
+        if (!stored)
+            nextcloudFolders.cachedAt = 0
     }
 
     function configured() {
