@@ -112,7 +112,7 @@ déjà par un `WorkerScript` ; `Lastcall.qml:95` utilise `Qt.callLater`.
 | Tri des flux avec `JSON.parse`/`stringify` par élément | **supprimé le 27 décembre** (5bis.10, décision D10) : `qml/components/FeedsModel.qml` ne déclare plus qu'un `ListModel` en `dynamicRoles` | quadratique à gros volume — n'existe plus |
 | Ouverture de bases locales | `rss/RssModel.qml`, `todo/TodoModel.qml`, `notes/NotesModel.qml`, `music/PlaylistManager.qml` | SQL synchrone à l'ouverture |
 | Appels de sélection dans des bindings | `NextcloudFolders.qml:754/749/758` (au lieu de `:731/752/761`, qui désignaient des ancres : citation fausse dans la base, corrigée le 28 décembre) | coût répété à chaque rendu de ligne |
-| Listes non virtualisées | `Home.qml:982-1040` (grille de hauteur `contentHeight`, sans `cacheBuffer`), grilles EPG par `Repeater` (`TvHeadend.qml:616-682`, `kodi/TvGrid.qml`) | tous les délégués instanciés d'un coup |
+| Listes non virtualisées | `Home.qml:982-1040` (grille de hauteur `contentHeight`, sans `cacheBuffer`), grilles EPG par `Repeater` (`TvHeadend.qml:621-687`, `kodi/TvGrid.qml`) | tous les délégués instanciés d'un coup |
 
 ## 5. Navigation telle qu'elle est (revue UI/UX, recoupée)
 
@@ -634,12 +634,12 @@ elles, déplacer les six propriétés de la classe C reste une hypothèse de gai
 | `musicFontColor` (`:907`) | color | pages/music/Settings.qml:87 (1) | un tap (réglages) | A | scalaire | configuration |
 | `videoFontColor` (`:908`) | color | pages/videos/Settings.qml:87 (1) | un tap (réglages) | A | scalaire | configuration |
 | `folderFontColor` (`:909`) | color | pages/folders/Settings.qml:70 (1) | un tap (réglages) | A | scalaire | configuration |
-| `clockFontColor` (`:911`) | string | pages/clock/Settings.qml:124 (1) | un tap (réglages) | A | scalaire | configuration |
+| `clockFontColor` (`:911`) | string | pages/clock/Settings.qml:131 (1) | un tap (réglages) | A | scalaire | configuration |
 | `clockFontFamily` (`:912`) | string | — | jamais | — | scalaire figé à `"DSEG7Classic"` — **retiré du profil le 28/12, constante `clockFontFamily`** | configuration |
-| `clockFontItalic` (`:913`) | bool | pages/clock/Settings.qml:151; pages/clock/Settings.qml:154 +4 (6) | un choix dans une liste (réglages) | A | scalaire | configuration |
-| `clockFontWeight` (`:914`) | int | pages/clock/Settings.qml:150; pages/clock/Settings.qml:153 +4 (6) | un choix dans une liste (réglages) | A | scalaire | configuration |
-| `clockHHMMSS` (`:915`) | bool | pages/clock/Settings.qml:220; pages/clock/Settings.qml:222 (2) | un choix dans une liste (réglages) | A | scalaire | configuration |
-| `clockFontSize` (`:917`) | string | pages/clock/Settings.qml:104 (1) | une glissière (réglages) | A | scalaire | configuration |
+| `clockFontItalic` (`:913`) | bool | pages/clock/Settings.qml:158; pages/clock/Settings.qml:161 +4 (6) | un choix dans une liste (réglages) | A | scalaire | configuration |
+| `clockFontWeight` (`:914`) | int | pages/clock/Settings.qml:157; pages/clock/Settings.qml:160 +4 (6) | un choix dans une liste (réglages) | A | scalaire | configuration |
+| `clockHHMMSS` (`:915`) | bool | pages/clock/Settings.qml:227; pages/clock/Settings.qml:229 (2) | un choix dans une liste (réglages) | A | scalaire | configuration |
+| `clockFontSize` (`:917`) | string | pages/clock/Settings.qml:111 (1) | une glissière (réglages) | A | scalaire | configuration |
 | `clockFontWordSpacing` (`:918`) | string | — | jamais | — | scalaire | **morte — supprimée le 28/12** |
 | `clockTimeFormat` (`:919`) | string | — | jamais | — | scalaire | **morte — supprimée le 28/12** |
 | `formatHours` (`:920`) | string | — | jamais | — | scalaire figé à `'24h'` — **exposé dans les réglages du widget Horloge le 28/12** | configuration |
@@ -667,7 +667,7 @@ elles, déplacer les six propriétés de la classe C reste une hypothèse de gai
 | `itemsToLoadPerChannel` (`:947`) | int | — | jamais | — | scalaire figé à `7` — **exposé dans les réglages RSS le 28/12** | configuration |
 | `selectedCalendarIds` (`:948`) | var | widgets/event/Settings.qml:37 (1) | la sélection d'un agenda | A | liste d'identifiants d'agendas | configuration |
 | `selectedCalendarPageIds` (`:949`) | var | pages/calendar/Settings.qml:58 (1) | la sélection d'un agenda | A | liste d'identifiants d'agendas | configuration |
-| `fullScreen` (`:951`) | bool | pages/Clock.qml:99; pages/Picture.qml:67 +2 (4) | double-tap sur les pages plein écran, plus l'état au démarrage | B | scalaire | configuration |
+| `fullScreen` (`:951`) | bool | pages/Clock.qml:104; pages/Picture.qml:67 +2 (4) | double-tap sur les pages plein écran, plus l'état au démarrage | B | scalaire | configuration |
 | `nextcloudUser` (`:953`) | string | pages/nextcloudcalendar/Settings.qml:224; pages/nextcloudfolders/Settings.qml:84 (2) | l'enregistrement des réglages de la page | A | scalaire | configuration |
 | `nextcloudPassword` (`:954`) | string | Main.qml:227 (1) | `setNextcloudPassword` (chiffre avant d'écrire) | C | scalaire | configuration (secret chiffré) |
 | `nextcloudUrl` (`:955`) | string | pages/nextcloudcalendar/Settings.qml:223; pages/nextcloudfolders/Settings.qml:83 (2) | l'enregistrement des réglages de la page | A | scalaire | configuration |

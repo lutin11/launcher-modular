@@ -1524,7 +1524,7 @@ désignée.
   ligne 56 de `qml/pages/TvHeadend.qml` pour `timeWidth = Math.max(…)` : c'étaient
   des commentaires. La déclaration est à
   `qml/pages/TvGuide.qml:108` et `qml/pages/TvHeadend.qml:77`, et le `Repeater` de
-  l'en-tête d'heures à `qml/pages/TvGuide.qml:1019-1032` (délégué à
+  l'en-tête d'heures à `qml/pages/TvGuide.qml:1024-1037` (délégué à
   `width: tvGuide.hourWidth` à `:1013`), pas à `:727-740`.
 - `design-refacto-qualite.md` §4 (« appels de sélection dans des bindings ») citait
   les lignes 731, 752 et 761 de `qml/pages/NextcloudFolders.qml` : des ancres et une
@@ -1544,17 +1544,27 @@ désignée.
   Liste réécrite à **7**, chaque entrée vérifiée au grep.
 - tâches 4.2 citait la ligne 760 de `qml/pages/TvGuide.qml` et la ligne 526 de
   `qml/pages/TvHeadend.qml` pour « caler les minuteurs maintenant sur la visibilité » :
-  les deux minuteurs sont à `qml/pages/TvGuide.qml:816-823` et
-  `qml/pages/TvHeadend.qml:568-575`, et ils portent **déjà** `running: <page>.visible` avec
+  les deux minuteurs sont à `qml/pages/TvGuide.qml:816-828` et
+  `qml/pages/TvHeadend.qml:568-580`, et ils portent **déjà** `running: <page>.visible` avec
   `triggeredOnStart: true` depuis `1077833`. La case reste ouverte pour la seule
   raison qui manque — la preuve par journal — et la phrase le dit, au lieu d'un
   « fait » qu'aucun journal ne soutient.
 - tâches 4.6 ouvrait sa plage EPG sur un `EmptyStateMessage` (ligne 601 en base) ;
-  les trois `Repeater` de la grille sont à `qml/pages/TvHeadend.qml:643`, `:679` et
-  `:692` dans le Flickable ouvert à `qml/pages/TvHeadend.qml:625`.
+  les `Repeater` de la grille sont à `qml/pages/TvHeadend.qml:648` (chaînes),
+  `qml/pages/TvHeadend.qml:693` (en-tête d'heures) et
+  `qml/pages/TvHeadend.qml:706` (lignes, programmes de chaque ligne à
+  `qml/pages/TvHeadend.qml:714`) dans le `Flickable` ouvert à
+  `qml/pages/TvHeadend.qml:630`. Les deux numéros écrits le 28 décembre (679 et
+  692) désignaient `contentHeight` et une hauteur : faux déjà dans la base, et
+  hors de portée de l'outil de dérive, qui ne voit pas une citation écrite sans
+  nom de fichier — d'où le nom de fichier à chaque numéro ici.
 - tâches 6.7 ouvrait sur le minuteur « maintenant » ; les deux flèches de fenêtre
-  sont à `qml/pages/TvGuide.qml:856-863` et `:891-898` (icônes `go-previous` à
-  `:860`, `go-next` à `:895`, chacune sous un `MouseArea`).
+  sont à `qml/pages/TvGuide.qml:861-868` et `qml/pages/TvGuide.qml:896-903`
+  (icônes `go-previous` à `qml/pages/TvGuide.qml:865`, `go-next` à
+  `qml/pages/TvGuide.qml:900`, chacune sous un `MouseArea`). Ces numéros ont
+  suivi les cinq lignes `DEBUG_MODE` ajoutées au minuteur du même fichier le
+  29 décembre ; écrits sans nom de fichier, l'outil de dérive les aurait laissés
+  sur place, et c'est la revue humaine qui les a rattrapés.
 
 **Le piège du second passage est fermé dans l'outil, pas seulement dans la
 procédure.** Relancé après ma reprise manuelle, le dérive demandait de déplacer
@@ -2180,7 +2190,7 @@ glissement, et ce qui n'a jamais été observé.
 
 ### Ce qui est changé
 
-- **`qml/pages/Clock.qml:66-68`** — le fond reprend
+- **`qml/pages/Clock.qml:71-73`** — le fond reprend
   `color: launchermodular.settings.fullScreen ? "#000000" : "transparent"`. En
   mode normal le fond choisi pour l'accueil passe derrière l'horloge comme sur
   les autres pages ; en plein écran la page est noire, ce qu'attend un écran
@@ -2280,7 +2290,7 @@ Deux autres candidates, mesurées aussi, expliquent un « ça ne répond plus »
 sans être un pager bloqué :
 
 - **le plein écran** (`docs/KNOWN_ISSUES.md` §2.30) : un double appui sur
-  l'horloge (`qml/pages/Clock.qml:99`, handler `onDoubleClicked`) ou un appui
+  l'horloge (`qml/pages/Clock.qml:104`, handler `onDoubleClicked`) ou un appui
   sur une photo bascule `settings.fullScreen`, qui met le pager
   `interactive: false` (`qml/Main.qml:1646-1647`) et masque la barre
   (`qml/Main.qml:1907`) ; il ne reste qu'un tap pour sortir, et la page
@@ -2731,7 +2741,9 @@ reperdre, repris dans `docs/work/page-aujourdhui/avancement-…`) :
 1. **pas de capture d'écran possible sur cet appareil ici** : `mirscreencast`
    échoue (`Failed to load hybris linker … cannot allocate memory in static TLS
    block`), `/system/bin/screencap` échoue (`libandroidicu.so not found`),
-   `/dev/fb0` n'existe pas ;
+   `/dev/fb0` n'existe pas. **Corrigé le 29 décembre dans le même lot** : la
+   capture marche avec `GLIBC_TUNABLES=glibc.rtld.optional_static_tls=1048576`
+   (voir le recette de `docs/UI_VALIDATION.md`) ;
 2. **un device `uinput` branché pendant que l'application tourne ne lui
    parvient pas** : le composeur le voit (`Input device added: … TouchScreen`)
    mais l'application imprime, à chaque geste, `QObject: Cannot create children
@@ -2741,7 +2753,7 @@ reperdre, repris dans `docs/work/page-aujourdhui/avancement-…`) :
    **puis** démarrer l'application ;
 3. **sur Guide TV et TVHeadend, un glissement horizontal pris au milieu de
    l'écran ne change pas de page** : il est consommé par la grille
-   (`TvGuide.qml:1010`, `TvHeadend.qml:681`). Pris depuis la colonne des chaînes
+   (`TvGuide.qml:1015`, `TvHeadend.qml:686`). Pris depuis la colonne des chaînes
    (x ≈ 120), il atteint le pager. Consigné comme point **J** de
    `docs/UX_ROADMAP.md`.
 
@@ -2802,3 +2814,100 @@ identique à l'expression remplacée), les deux builds 24.04 (amd64 et arm64) et
 20.04 (amd64), `qml-compile-check.sh` sur les deux images (90 fichiers / 0
 erreur), et le widget à l'écran sur le conteneur 24.04. **Reste l'appareil**
 (tâche M1.6 de `docs/work/page-aujourdhui/tasks-page-aujourdhui.md`).
+
+**M1.6 est fait depuis (29 décembre, après ce paragraphe)** : le paquet arm64 a
+été installé sur le téléphone du mainteneur et la garde « pas de vue, pas de
+requête » y est vérifiée par journal — widget affiché, une seule ligne
+`DataSync: subscription weather` par exécution ; widget masqué, **zéro** ligne
+météo pour ce pid. Détail et limites dans
+`docs/work/page-aujourdhui/avancement-page-aujourdhui.md`.
+
+## 29 décembre 2026 — 4.2 : les minuteurs « maintenant » ont leur preuve par journal
+
+**Décision du mainteneur reçue le 29 décembre : instrumenter.** Quatre minuteurs
+portent donc une ligne `DEBUG_MODE` sur `onRunningChanged` —
+`qml/pages/Clock.qml`, `qml/pages/clock/Settings.qml`, `qml/pages/TvGuide.qml`,
+`qml/pages/TvHeadend.qml` — écrite dans la forme ancienne (`onRunningChanged:`
+ suivi d'une instruction), jamais `function onRunningChanged()` : la seconde ne
+**se connecte à rien sous Qt 5.12 sans rien imprimer** (`tools/debug/
+connections-syntax-check.sh` la refuse). Chaque ligne est précédée de trois lignes
+de commentaire disant pourquoi elle existe, pour que personne ne la prenne pour
+un bruit à supprimer.
+
+**Niveaux de vérification, séparés.**
+
+| Niveau | Ce qui a tourné | Résultat |
+|---|---|---|
+| Compile | `clickable build --arch arm64` et amd64 sous `ubuntu-touch-24.04-1.x`, amd64 sous `ubuntu-sdk-20.04` | rc=0 sur les trois |
+| Sonde QML | `tools/debug/qml-compile-check.sh` dans les deux images | 90 fichiers compilent, 0 erreur, 3 hors portée (les deux images) |
+| Garde de forme | `sh tools/debug/connections-syntax-check.sh` | 0 handler en forme inline |
+| Tests purs | `node tools/tests/run.mjs` | 153/153 |
+| Appareil | paquet arm64 installé sur `72acb974` | voir ci-dessous |
+
+**Sur l'appareil, avec le paquet instrumenté** (pid `81398`) :
+
+```text
+15:12:21  qml: Clock: minuteur de l'heure demarre
+15:12:21  qml: Clock: minuteur de l'heure arrete
+15:12:23  qml: Clock: minuteur de l'heure demarre
+15:12:23  qml: Clock: minuteur de l'heure arrete
+15:12:57  qml: Clock: minuteur de l'heure demarre
+15:14:00  qml: Clock: minuteur de l'heure arrete     ← la page quittée
+15:14:05  qml: TvHeadend: minuteur maintenant demarre ← la page atteinte
+```
+
+Le montage est donc prouvé par journal sur l'appareil pour **l'horloge de la page
+et pour TVHeadend** : le minuteur démarre à l'arrivée, s'arrête au départ. Deux
+`demarre` à une seconde d'intervalle au démarrage (15:12:57 et 15:12:58) montrent
+que deux objets `Timer` existent à ce moment — le pager précharge les voisines —
+sans qu'aucun `arrete` manque ; la revue n'a pas établi lequel des deux imprimait.
+**La page Guide TV n'a pas été atteinte** pendant la session, donc son minuteur
+n'a pas sa preuve par journal sur l'appareil : le code est le même que TVHeadend,
+ce qui est une raison de faire confiance au montage, pas une mesure.
+
+**Le paquet nettoyé** (la sonde météo du lot « Aujourd'hui » retirée, les lignes
+de minuteur conservées, pid `84709`) : les lignes `demarre` / `arrete` sortent
+toujours au démarrage, l'abonnement météo est pris une fois, **plus aucune ligne
+`WeatherSource:`** — la sonde n'est donc pas dans le paquet livré — et le journal
+du processus ne contient aucune erreur QML (seule ligne proche d'une erreur : le
+`libpng warning: iCCP: known incorrect sRGB profile` déjà connu).
+
+**Un fait d'appareil qui intéresse le lot 5bis.** À 15:26:02, sur le processus
+précédent, le journal a imprimé de lui-même :
+
+```text
+qml: DataSync: plus aucun abonne pour tvheadend:pmy6h1zzv3pjn, cle rendue
+qml: DataSync: plus aucun abonne pour nextcloud-folders:pmy6h208vpdxa, cle rendue
+```
+
+C'est le chemin « dernier abonné parti » du moteur, **vu sur l'appareil**, déclenché
+par la destruction de pages non `keepAlive`. Il ne prouve pas le cas météo (la page
+Accueil est `keepAlive`, voir `docs/work/page-aujourdhui/avancement-…`), mais il
+prouve que ce chemin s'exécute bien sur l'appareil et pas seulement dans le
+conteneur.
+
+**Trois faits d'outillage, écrits pour ne pas les repayer.**
+
+1. **un geste injecté ne atteint pas un processus démarré après le device
+   `uinput`** : `keep_touch.py` tournait depuis avant le processus `81398` et lui
+   livrait bien les gestes ; après `pkill -9` et un nouveau lancement (`84709`),
+   le fichier `/tmp/inject.q` est bien consommé (taille 0) mais l'application ne
+   réagit pas — pas de `Retrieve page`. **Il faut donc relancer le composeur de
+   gestes pour chaque nouveau démarrage de l'application**, ou faire les gestes
+   avant de tuer et relancer ;
+2. **lancer une seconde fois l'application pendant que la première tourne finit
+   mal et ce n'est pas un bogue du lot** : `clickable` n'arrive pas à tuer
+   (`Could not kill app`), puis le `lomiri-app-launch` qu'il lance rend la main
+   sur `Segmentation fault` (lu dans le log de l'installation, rc=1). Le paquet
+   est pourtant en place — vérifié en lisant les fichiers installés. Un lancement
+   manuel, après `pkill`, démarre normalement ;
+3. **les citations écrites sans nom de fichier sont hors du champ des deux
+   outils** : en ajoutant cinq lignes à `TvGuide.qml`, tout ce qui vient après
+   décolle de 5. `tools/debug/doc-line-drift.py` a repositionné 26 citations
+   portant un nom de fichier, et a **laissé sur place** les `:891-898`, `:860`,
+   `:895`, `:1010` écrits « à la suite » dans la phrase. La revue humaine les a
+   rattrapés et réécrits avec le nom de fichier à chaque numéro (donc sous la
+   garde du vérificateur, qui est passé de 599 à 616 références contrôlées). La
+   même revue a trouvé deux numéros **faux déjà dans la base** (28 décembre) :
+   `TvHeadend.qml:679` et `:692` désignaient `contentHeight` et une hauteur de
+   ligne, pas les `Repeater` annoncés — corrigés en 693 et 706.

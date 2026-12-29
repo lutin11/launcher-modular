@@ -509,12 +509,28 @@ choix et peuvent avancer seules.
 ## 4. Fluidité
 
 - [ ] 4.1 Exécuter le lot 2 avant toute tâche de ce lot.
-- [ ] 4.2 Caler les minuteurs « maintenant » des pages de guide TV sur la
-  visibilité de leur page (`TvGuide.qml:816-823`, `TvHeadend.qml:568-575`), sur le
+- [x] 4.2 Caler les minuteurs « maintenant » des pages de guide TV sur la
+  visibilité de leur page (`TvGuide.qml:816-828`, `TvHeadend.qml:568-580`), sur le
   modèle de `qml/widgets/Clock.qml:49-50`. **Le code est en place depuis
   `1077833`** : les deux minuteurs portent `running: <page>.visible` avec
-  `triggeredOnStart: true` (vérifié dans l'arbre le 28 décembre ; les numéros
-  cités le 27 décembre ne désignaient pas ces minuteurs, citation fausse dans la base, corrigée le 28 décembre). **Étendu le 28 décembre** : le minuteur de `Clock.qml` est lié à `clock.visible` (plus de `running: true` avant `onVisibleChanged`) et celui de `qml/pages/clock/Settings.qml` à `clockSettingsPicture.visible`. La case reste ouverte pour la preuve par journal sur l'appareil : arrêt du tic hors page visible et ligne « maintenant » juste au retour. **Vérifié le 29 décembre** : le montage est bon à la lecture (`Main.qml:1867` lie `item.visible` à l'entrée courante, donc la page voisine a son minuteur arrêté), **mais le minuteur n'imprime rien** — cette preuve exige une ligne `DEBUG_MODE` sur `onRunningChanged` (décision demandée, voir le journal du 29 décembre après-midi).
+  `triggeredOnStart: true` (les numéros cités le 27 décembre ne désignaient pas
+  ces minuteurs, citation fausse dans la base, corrigée le 28 décembre).
+  **Étendu le 28 décembre** : le minuteur de `qml/pages/Clock.qml` est lié à
+  `clock.visible` et celui de `qml/pages/clock/Settings.qml` à
+  `clockSettingsPicture.visible`. **Preuve par journal faite le 29 décembre**,
+  après accord du mainteneur pour instrumenter : une ligne `DEBUG_MODE` sur
+  `onRunningChanged` des quatre minuteurs, construite sur les deux cibles
+  (arm64 et amd64 sous 24.04, amd64 sous 20.04, rc=0), `qml-compile-check.sh`
+  vert dans les deux images (90 fichiers / 0 erreur), `connections-syntax-check.sh`
+  vert (la forme `function onRunningChanged()` ne se connecte à rien sous Qt 5.12),
+  `node tools/tests/run.mjs` 153/153. Sur l'appareil (`72acb974`) :
+  `demarre` à l'arrivée sur la page, `arrete` à 15:14:00 quand la page horloge est
+  quittée, `TvHeadend: minuteur maintenant demarre` à 15:14:05 à l'arrivée sur
+  TVHeadend. **La page Guide TV n'a pas été atteinte pendant la session** : son
+  minuteur n'a pas sa preuve par journal sur l'appareil, seulement le code commun
+  avec TVHeadend. Journal détaillé, avec le paquet nettoyé et trois faits
+  d'outillage (gestes injectés et second lancement), dans
+  `avancement-refacto-qualite.md` du 29 décembre.
 - [ ] 4.3 Lightbox de la galerie : `asynchronous: true` et `sourceSize`
   multiplié par `Screen.devicePixelRatio` (`Picture.qml:46-57`, motif déjà
   utilisé `Home.qml:829`, `Weather.qml:87`). → vérif : netteté et attente
@@ -544,9 +560,14 @@ choix et peuvent avancer seules.
   Couts : 1 fichier, classe A.
 - [ ] 4.6 Alléger les délégués et borner les listes non virtualisées :
   grille d'accueil (`Home.qml:982-1040`), grilles EPG par `Repeater`
-  (`TvHeadend.qml:643`, `:679` et `:692` dans le Flickable ouvert à `:616`,
-  `kodi/TvGrid.qml` ; la plage citée le 27 décembre commençait sur un
-  `EmptyStateMessage`, citation fausse dans la base, corrigée le 28 décembre). **Contrainte absolue** :
+  (`TvHeadend.qml:648` pour les chaînes, `TvHeadend.qml:693` pour l'en-tête
+  d'heures et `TvHeadend.qml:706` pour les lignes, chacune portant son `Repeater`
+  de programmes à `TvHeadend.qml:714`, le tout dans le `Flickable` ouvert à
+  `TvHeadend.qml:630`, et `kodi/TvGrid.qml` ; la plage citée le 27 décembre
+  commençait sur un `EmptyStateMessage` et les deux derniers numéros du 28
+  décembre désignaient `contentHeight` et une hauteur, citations fausses dans la
+  base, corrigées le 29 décembre avec le nom de fichier à chaque numéro).
+  **Contrainte absolue** :
   aucun changement des invariants du pager, jamais de
   `Loader { asynchronous: true }` (deadlock mesuré sur le N10).
 - [ ] 4.7 Contrôler à chaque livraison l'absence de régression de
@@ -899,8 +920,9 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   avec captures avant/après en mode clair, jamais dans un seul commit.
 - [ ] 6.7 Accessibilité des contrôles internes des pages : `Accessible.name`,
   `activeFocusOnTab`, `FocusFrame` (composant existant, déjà aux actions
-  d'en-tête) sur les flèches de `TvGuide.qml:856-863` et `:891-898` (icône
-  `go-previous` à `:860`, `go-next` à `:895`, chacune sous un `MouseArea` ;
+  d'en-tête) sur les flèches de `TvGuide.qml:861-868` et `TvGuide.qml:896-903`
+  (icône `go-previous` à `TvGuide.qml:865`, `go-next` à `TvGuide.qml:900`,
+  chacune sous un `MouseArea` ;
   la plage citée le
   27 décembre ouvrait sur le minuteur « maintenant », citation fausse dans la base, corrigée le 28 décembre), les boutons de mode
   de `NextcloudCalendar.qml:742+`, les lignes des listes (Music, Videos,

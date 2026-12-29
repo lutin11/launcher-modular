@@ -362,7 +362,13 @@ images; nothing else is required on the host).
     numbers existed but said something else (a comment where `timeWidth` is
     declared, anchors where a delegate calls `isFileSelected()`, a closing brace
     where the Basic header is built, an `EmptyStateMessage` where the EPG grid
-    starts, the "now" timer where the window arrows are).
+    starts, the "now" timer where the window arrows are). A citation written
+    without a file name (`:891-898`, following another citation in the same
+    sentence) is invisible to that tool and to `doc-line-check.sh`: on
+    2026-12-29 a five-line addition shifted 26 file-named citations, which the
+    tool moved, and left four bare numbers in place, which the human review
+    caught and rewrote with the file name at each number — the same review found
+    two numbers already wrong in the base. Write the file name with every number.
   - `tools/debug/signal-param-probe-check.sh` answers what a signal handler
     actually sees, which no reading of QML can settle: an identifier that neither
     the signal nor the file declares raises nothing — measured on 2026-12-27 in

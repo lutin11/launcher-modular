@@ -148,7 +148,7 @@ focus et le nom accessible ; vérifier Tab/Entrée sur chaque page modifiée.
 (`TvGuide.qml:108`, `TvHeadend.qml:77` ; les numéros cités le 27 décembre
 désignaient des commentaires, citation fausse dans la base, corrigée le 28 décembre) mais **l'en-tête d'heures et les
 cellules gardent une largeur fixe `hourWidth = gu(9)`** (`TvGuide.qml:105`,
-Repeater `TvGuide.qml:1019-1032`, délégué à `width: tvGuide.hourWidth` à
+Repeater `TvGuide.qml:1024-1037`, délégué à `width: tvGuide.hourWidth` à
 `:1013`, lignes de programmes à `:1029`) ; quand la page est plus large que `hours × 9gu`, les
 programmes (positionnés à l'échelle `timeWidth`) se désalignent de la grille
 horaires et la droite paraît vide.
@@ -284,8 +284,8 @@ desktop prouve le comportement) :
 
 **Comportement mesuré sur l'appareil** (24.04, 1080 px) : un glissement horizontal
 qui commence au milieu de l'écran **ne change pas de page** sur ces deux pages.
-Le geste est pris par le `Flickable` de la grille (`TvGuide.qml:1004`,
-`flickableDirection: HorizontalFlick` à `:1010` ; `TvHeadend.qml:681`), dont le
+Le geste est pris par le `Flickable` de la grille (`TvGuide.qml:1009`,
+`flickableDirection: HorizontalFlick` à `TvGuide.qml:1015` ; `TvHeadend.qml:686`), dont le
 `contentWidth` est `timeWidth` : il a de la place à parcourir, il garde donc
 l'axe. Un glissement qui part de la colonne des chaînes (x ≈ 120) atteint le
 pager — prouvé par le journal : la page Flux s'est rechargée en arrière, puis

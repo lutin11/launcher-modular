@@ -819,6 +819,11 @@ Item {
         running: tvGuide.visible
         repeat: true
         triggeredOnStart: true
+        // Nothing else prints here, so this is the only way to see on a device
+        // that the timer really stops when the page is not the current entry
+        // (task 4.2 of docs/work/refacto-qualite). DEBUG_MODE only.
+        onRunningChanged: if (DEBUG_MODE)
+            console.log("TvGuide: minuteur maintenant " + (running ? "demarre" : "arrete"))
         onTriggered: tvGuide.nowTime = Date.now()
     }
 
