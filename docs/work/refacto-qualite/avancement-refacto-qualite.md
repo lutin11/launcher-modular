@@ -2519,7 +2519,10 @@ Vérifié sur le toolkit dans les deux images :
   le bouton stop, le cache est vide et la source repasse à `nlink=1` ;
   aucune ligne `Audio error`, `Failed to open` ou `Binding loop` ;
 - `tests/run.sh` : XmltvHelper 2/2, ContactHelper 2/2, Terminalaccess 1/1
-  sur Qt 5.15.13 et Qt 5.12.8 ;
+  sur Qt 5.15.13 et Qt 5.12.8 ; les en-têtes affichent
+  `/tmp/xmltvhelper-tests-qt5.15.13` puis `-qt5.12.8` (et de même pour les
+  deux autres suites), ce qui ferme la tâche 8.6 : les deux cibles
+  n'écrivent plus dans le même répertoire de build ;
 - builds amd64 24.04 et 20.04 rc=0 ; build arm64 rc=0 (paquet produit) ;
   `po/` restauré après chaque build.
 

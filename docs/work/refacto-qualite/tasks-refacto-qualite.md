@@ -1059,12 +1059,19 @@ lancé par la CI.
   limites de 8.7.
 - [ ] 8.5 Pour toute fonction pure touchée à l'occasion d'un défaut : test
   écrit **avant** la correction, avec jeu de données dédié.
-- [ ] 8.6 Durcir `tests/run.sh` : le suffixe du répertoire de build
+- [x] 8.6 Durcir `tests/run.sh` : le suffixe du répertoire de build
   (`$(basename "$CLICKABLE_FRAMEWORK")`) est **vide dans le conteneur**,
   donc les deux frameworks écrivent dans le même `/tmp/xmltvhelper-tests-`
   et l'isolation des deux exécutions n'est pas prouvée. Dériver le nom de
   l'environnement réellement visible et afficher la version de Qt.
   → vérif : deux répertoires distincts, deux versions de Qt affichées.
+  **Fait le 29 décembre** : `tests/run.sh` lit `qmake -query QT_VERSION` et
+  nomme chaque répertoire `*-qt${QT_VERSION}`. Preuve dans les deux
+  exécutions du 29 décembre après ajout de Terminalaccess :
+  `Tests XmltvHelper - Qt=5.15.13` / `/tmp/xmltvhelper-tests-qt5.15.13`
+  puis `Tests XmltvHelper - Qt=5.12.8` /
+  `/tmp/xmltvhelper-tests-qt5.12.8` (même distinction pour ContactHelper et
+  Terminalaccess).
 - [ ] 8.7 Cas limites à couvrir systématiquement : réponse vide, réponse hors
   délai, hors réseau, configuration incomplète, page sans `uid`, modèle à 0
   et à 5000 entrées.
