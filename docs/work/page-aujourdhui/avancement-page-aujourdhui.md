@@ -487,3 +487,15 @@ une même moitié, journée entière, doublon puis limite, filtre puis doublon.
 Niveaux : `node tools/tests/run.mjs` **173/173** ; `qml-compile-check.sh` 0
 erreur ; sonde `agenda-feed-check.sh` 24/24 sur l'arbre reconstruit ; builds
 24.04 et 20.04 amd64 rc=0.
+
+## 29 décembre 2026 — précision confirmée : l'origine ne s'affiche pas sur la page
+
+Le mainteneur confirme les deux règles du paragraphe précédent : « Réglages : si
+c'est la partie Settings oui, c'est ça. Affichage : si c'est sur la page TODAY
+oui c'est ça mais pas besoin d'indiquer si l'événement provient du calendrier
+Ubports ou Nextcloud. » Consigné : le delegate de la page **ne lit pas** le rôle
+`source` — ni texte, ni badge, ni couleur ne distinguent les origines ; seuls
+les réglages les séparent (spec §3.8, design §4 point 6, tâche M3.1, décision 7
+complétée). Le rôle `source` reste dans le `ListModel` (tests, et le widget ne
+l'a jamais affiché non plus) : rien à changer dans `AgendaFeed` ni dans
+`AgendaMerge`.

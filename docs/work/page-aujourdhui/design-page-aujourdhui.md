@@ -206,7 +206,12 @@ réécrite.**
    `tools/tests/agendamerge.test.mjs` (même début + même nom → une fois ; même
    nom à une autre heure ou même heure sous un autre nom → deux ; doublon dans
    une même moitié ; journée entière ; doublon puis limite ; filtre puis
-   doublon).
+   doublon) ;
+6. **l'origine ne s'affiche pas** (précision du mainteneur, 29 décembre) : le
+   rôle `source` reste dans le `ListModel` (le widget ne l'a jamais montré non
+   plus), mais le delegate de la page ne le lit pas — ni texte, ni badge, ni
+   couleur ne distinguent un événement du téléphone d'un événement Nextcloud.
+   Seuls les réglages font la séparation (§5).
 
 **Le point qui bloquait la page est levé, et le démarrage est porté par
 `AgendaFeed`** : `Event.qml` a montré qu'une vue **sans page calendrier** pouvait
@@ -375,7 +380,7 @@ l'Aujourd'hui**, dont chaque élément (Agenda, Météo…) est optionnel.
 | 5 | « Gérer les abonnements » = **activer / désactiver** chaque section, avec une aide **« ? »** par ligne. Pas de création ni d'édition de compte depuis cette page. | chaque ligne de réglage porte un bouton d'aide qui dit ce que la section lit, d'où vient la donnée (agenda du téléphone, Nextcloud, journal d'appels…), et ce qu'elle coûte (une requête à la période). Créer un compte Nextcloud reste dans les réglages de la page Calendrier Nextcloud |
 | 3 | **Avoir une heure fiable** pour l'échelle horaire : la mesure du §7 est faite avant d'afficher des heures. | la sonde `DEBUG_MODE` du §7 a rendu (UTC sans `Z`, 29 décembre) et a été retirée ; la page convertit avant d'afficher et le test des pures reçoit le cas de la bascule de jour (M3.0) |
 | 6 | **Autonomie vis-à-vis de l'accueil** (précision du 29 décembre) : tous les widgets de la page Home désactivés, la page montre quand même ses informations. | aucune section ne lit `widgetVisible*` ; la page monte ses propres composants ; `AgendaFeed` porte le démarrage du modèle (comptes, copie par `AgendaSnapshot`, abonnement) pour toute vue d'agenda ; chaque feed s'inscrit une fois et se désinscrit à sa destruction — plusieurs abonnés à `calendarKey` sont sans danger, tous rafraîchissent le même modèle partagé (§4 point 4). Mesuré par `agenda-feed-check.sh` ; vérifié à l'écran sur un profil sans widget au lot M3 (tâches M3.8, M5.6) |
-| 7 | **Réglages par origine, affichage mêlé sans doublon** (précision du 29 décembre) : les réglages distinguent les calendriers du téléphone de ceux de Nextcloud ; la liste du jour montre l'ensemble des événements de tous les calendriers cochés, un doublon (même heure, même nom) une seule fois. | §5 : deux groupes nommés dans les réglages, une seule liste à l'affichage (§4 point 5) ; `AgendaMerge.mergeEvents` reçoit `dedupe`, faux par défaut (widget inchangé), vrai pour la page ; testé par node. La sélection Q5/Q4 reste le seul filtre : « tous les calendriers » veut dire tous les calendriers **cochés**, des deux origines |
+| 7 | **Réglages par origine, affichage mêlé sans doublon et sans origine affichée** (précisions du 29 décembre) : les réglages distinguent les calendriers du téléphone de ceux de Nextcloud ; la liste du jour montre l'ensemble des événements de tous les calendriers cochés, un doublon (même heure, même nom) une seule fois, sans indiquer l'origine d'un événement. | §5 : deux groupes nommés dans les réglages, une seule liste à l'affichage (§4 points 5 et 6) ; `AgendaMerge.mergeEvents` reçoit `dedupe`, faux par défaut (widget inchangé), vrai pour la page ; testé par node. Le delegate de la page ne lit pas `source`. La sélection Q5/Q4 reste le seul filtre : « tous les calendriers » veut dire tous les calendriers **cochés**, des deux origines |
 
 ## 11. Vérifications prévues (les quatre niveaux, jamais confondus)
 

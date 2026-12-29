@@ -29,7 +29,7 @@ composée de sections :
 
 | Section | Contenu attendu | Ce qu'elle ne contient pas |
 |---|---|---|
-| **Agenda du jour** | les rendez-vous du jour, à l'heure locale, **mélangés et triés** quelle que soit leur origine : agendas du téléphone et agendas Nextcloud. **Un même rendez-vous présent dans deux calendriers (même heure de début, même nom) n'apparaît qu'une fois.** Un rendez-vous déjà passé reste visible, en aspect atténué : « ce que j'ai fait » fait partie de « aujourd'hui ». | les jours suivants, sauf si l'utilisateur a réglé une fenêtre plus large ; les anniversaires et les jours fériés masqués dans les réglages des agendas |
+| **Agenda du jour** | les rendez-vous du jour, à l'heure locale, **mélangés et triés** quelle que soit leur origine : agendas du téléphone et agendas Nextcloud. **Un même rendez-vous présent dans deux calendriers (même heure de début, même nom) n'apparaît qu'une fois.** L'origine d'un rendez-vous (téléphone ou Nextcloud) **n'est pas indiquée** dans la liste. Un rendez-vous déjà passé reste visible, en aspect atténué : « ce que j'ai fait » fait partie de « aujourd'hui ». | les jours suivants, sauf si l'utilisateur a réglé une fenêtre plus large ; les anniversaires et les jours fériés masqués dans les réglages des agendas |
 | **Météo du jour** | la température actuelle et **le déroulé de la journée par créneaux de trois heures** (huit créneaux), avec l'heure de chaque créneau | l'heure par heure au sens strict (24 points) : la donnée disponible ne le permet pas, et l'exiger imposerait à tous de ressaisir une clé API (voir §7) |
 | **Derniers appels** | les deux ou trois derniers appels, dans le même format que le widget existant | un historique complet, une interface d'appel |
 | **Derniers messages** | les deux ou trois derniers messages reçus, même format que le widget existant | la lecture ou la réponse : la page **ouvre** l'application concernée |
@@ -61,10 +61,13 @@ composée de sections :
    cours, ni la page voisine.
 7. **Traduction.** Tout ce qui est visible passe par la traduction ; les noms de
    modules ou de serveurs ne sont pas traduits (convention du projet).
-8. **Un événement en double n'apparaît qu'une fois.** Si le même rendez-vous
-   arrive par deux calendriers (le téléphone et Nextcloud, ou deux comptes),
-   avec la même heure de début et le même nom, la liste du jour n'en montre
-   qu'un. Précision du mainteneur, 29 décembre 2026.
+8. **Un événement en double n'apparaît qu'une fois, et son origine ne se voit
+   pas.** Si le même rendez-vous arrive par deux calendriers (le téléphone et
+   Nextcloud, ou deux comptes), avec la même heure de début et le même nom, la
+   liste du jour n'en montre qu'un. Et un rendez-vous n'est jamais étiqueté
+   « téléphone » ou « Nextcloud » : ni texte, ni badge, ni couleur d'origine
+   (l'origine n'est séparée que dans les réglages). Précision du mainteneur,
+   29 décembre 2026.
 9. **La page ne dépend pas des widgets de l'accueil.** Tous les widgets de la
    page Home **désactivés**, la page Aujourd'hui montre quand même ses
    informations : chaque section ne dépend que des réglages de la page (ci-dessous),
@@ -132,6 +135,6 @@ sont au §10 du design. Ce que l'utilisateur en voit :
   aidée d'un « ? » qui dit ce que la section lit, d'où vient la donnée et ce
   qu'elle coûte ; aucun compte ne se crée ici ;
 - **la page ne dépend pas des widgets de l'accueil** (§3.9) ;
-- **les réglages séparent les origines** (téléphone d'un côté, Nextcloud de l'autre) tandis que **la liste du jour les mêle**, sans doublon (même heure, même nom → une fois) ;
+- **les réglages séparent les origines** (téléphone d'un côté, Nextcloud de l'autre) tandis que **la liste du jour les mêle**, sans doublon (même heure, même nom → une fois) et **sans dire de quelle origine vient un événement** ;
 - **l'échelle horaire n'affiche une heure que si elle est juste** : la mesure du
   fuseau est faite (design §7), la page convertira.

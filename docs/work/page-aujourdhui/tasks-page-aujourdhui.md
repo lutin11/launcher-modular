@@ -216,7 +216,10 @@ Règles du chantier, rappelées parce qu'elles décident de l'ordre :
   échec visible). Section agenda : un `AgendaFeed` par vue avec `dedupe: true`
   (précision du 29 décembre : un événement de même heure et de même nom n'est
   montré qu'une fois), `calendarIds: todayCalendarIds`, `nextcloudFilter:
-  todayNextcloudCalendars`, une seule liste mêlant les deux origines.
+  todayNextcloudCalendars`, une seule liste mêlant les deux origines. **Le
+  delegate ne montre pas l'origine** d'un événement (ni texte, ni badge, ni
+  couleur ; précision du 29 décembre) : `source` reste dans le modèle, jamais
+  affiché.
 - [ ] M3.2 Section météo : d'abord l'actuel ; l'échelle des 8 créneaux de 3 h
   **seulement après** M0.3 (fait le 29 décembre : l'heure est en UTC, donc la
   page convertit avant d'afficher — voir design §7).
