@@ -1,8 +1,9 @@
 # Design — page « Aujourd'hui »
 
 **Fonctionnalité** : `page-aujourdhui` · Specifications :
-`specifications-page-aujourdhui.md` · **Statut** : conception ; le lot **M1**
-(source météo partagée) est écrit, la page reste à écrire.
+`specifications-page-aujourdhui.md` · **Statut** : conception ; les lots **M1**
+(source météo partagée) et **M2** (fusion d'agenda extraite) sont écrits, la
+page reste à écrire.
 
 Ce design est écrit contre le code du dépôt à `34038ef` (29 décembre), et les
 numéros de ligne cités ont été relus sur cet arbre.
@@ -25,7 +26,7 @@ La page agrège **ce que le lanceur sait déjà** (décision D3.4). Concrètemen
 
 | Section | Source réelle dans le code | Modules requis | Repli si absent |
 |---|---|---|---|
-| Agenda | `NextcloudCalendarModel.upcoming(days, from)` (`qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:404`), `configured` (`:42`) pour la moitié Nextcloud ; `OrganizerModel` du système pour la moitié téléphone, déjà monté et filtré par `qml/widgets/Event.qml:20` (`CollectionFilter`) et `:30` (`active: Platform.hasCalendarFeature`) | `QtOrganizer` (`Platform.hasOrganizerModule`), `Lomiri.*` non requis | section agenda retirée si `QtOrganizer` manque ; moitié Nextcloud seule si le système n'a pas de fournisseur (`Platform.hasCalendarFeature`) |
+| Agenda | `NextcloudCalendarModel.upcoming(days, from)` (`qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:404`), `configured` (`:42`) pour la moitié Nextcloud ; `OrganizerModel` du système monté sous `Loader` par `qml/components/AgendaFeed.qml:56` (`active: Platform.hasCalendarFeature`) et filtré par `CollectionFilter` (`:48`) ; la fusion des deux moitiés est `AgendaMerge.mergeEvents` (`qml/pages/nextcloudcalendar/AgendaMerge.js:138`) | `QtOrganizer` (`Platform.hasOrganizerModule`), `Lomiri.*` non requis | section agenda retirée si `QtOrganizer` manque ; moitié Nextcloud seule si le système n'a pas de fournisseur (`Platform.hasCalendarFeature`) |
 | Météo (actuel + 8 créneaux de 3 h) | les deux `XmlListModel` depuis le lot M1 : `modelWeather` (`qml/helpers/WeatherSource.qml:194`) et `modelWeatherNext` (`:209`), exposés en alias `current` (`:29`) et `forecast` (`:30`) par la source partagée ; le rôle `timefrom` (`:215`) porte l'heure de chaque créneau | `QtQuick.XmlListModel` (`Platform.hasXmlListModelModule`) | la section disparaît (pas de texte d'erreur sur un module absent : c'est une capacité de la machine, pas un réglage de l'utilisateur) |
 | Derniers appels | `qml/widgets/Lastcall.qml` | `Lomiri.History`, `Lomiri.Contacts` (`Platform.hasHistoryModule`, `hasContactsModule`) | section retirée, comme `qml/pages/Home.qml:648-652` le fait déjà pour le widget |
 | Derniers messages | `qml/widgets/Lastmessage.qml` | idem | idem (`Home.qml:657-659`) |
@@ -56,17 +57,18 @@ désactivés sur la page Home. » Ce que le code impose, vérifié par lecture l
   et non par le widget d'accueil. Avec `widgetVisibleWeather=false`, c'est la
   vue de la page qui `attach()` et prend l'abonnement ; sans aucune vue, rien
   n'est demandé — le contrat « pas de vue, pas d'abonnement » reste entier ;
-- **l'agenda, lui, dépend aujourd'hui du widget d'accueil** : c'est
-  `Component.onCompleted: loadNextcloudAccounts()` de `qml/widgets/Event.qml:214`
-  qui appelle `NextcloudCalendarModel.configureAccounts` (`:197`) et inscrit
-  `calendarKey` (`:201`) ; et c'est la page Calendrier Nextcloud
-  (`qml/pages/NextcloudCalendar.qml:246`, `:278-287`) qui lit et écrit la copie
-  d'événements dans `snapshotStore`. Widget désactivé et page Calendrier jamais
-  ouverte → le modèle n'a **ni comptes ni copie** (`configured` reste faux,
-  `qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:42`). **Conséquence
-  pour M2** : c'est `AgendaFeed` qui porte ce démarrage (liste de comptes,
-  lecture de la copie et écriture au retour, `configureAccounts`, abonnement
-  `calendarKey`) — c'est une exigence de la page, pas un choix.
+- **l'agenda dépendait du widget d'accueil** ; **corrigé par M2 le 29 décembre**.
+  C'était `Component.onCompleted: loadNextcloudAccounts()` du widget
+  `qml/widgets/Event.qml` qui appelait `NextcloudCalendarModel.configureAccounts`
+  et inscrivait `calendarKey`, et la page Calendrier Nextcloud qui lisait et
+  écrivait la copie d'événements. Widget désactivé et page Calendrier jamais
+  ouverte → le modèle n'avait **ni comptes ni copie** (`configured` restait
+  faux). Depuis M2, `qml/components/AgendaFeed.qml` porte ce démarrage pour
+  toute vue d'agenda (`loadAccounts` `:155`, `configureAccounts` et
+  `calendarKey` `:184`) et la copie passe par `qml/helpers/AgendaSnapshot.qml`
+  (`body()` `:23`, `persist()` `:36`), partagé avec la page Calendrier
+  (`qml/pages/NextcloudCalendar.qml:183`, `:218`). Vérifié par la sonde
+  `agenda-feed-check.sh` (§11).
 
 ## 3. Le vrai travail : une source météo partagée
 
@@ -133,18 +135,26 @@ lit le modèle du système sous `Loader` gated (`:30`), et **fusionne** les deux
 moitiés en un `ListModel` trié avec les rôles `label` / `description` /
 `start` / `allDay` / `source` (`:84`, `rebuildWidgetEventModel`).
 
-**Recommandation : extraire cette fusion, pas la réécrire.**
+**Extraction faite le 29 décembre (lot M2) : la fusion est extraite, pas
+réécrite.**
 
-- `qml/components/AgendaFeed.qml` : un `QtObject` **sans visuel** — le `Loader`
-  de l'`OrganizerModel`, la construction des comptes, la fusion, le tri, le
-  `ListModel` résultat, l'abonnement `calendarKey`. Précédent dans le dépôt : la
-  factorisation du triplet « FolderListModel + copie + debounce » en
-  `qml/components/FolderSearch.qml` (tâche 3.4 du chantier `refacto-qualite`),
-  validée par sa propre sonde.
-- `qml/widgets/Event.qml` devient une **vue** de `AgendaFeed` (ses delegates et
-  son `EmptyStateMessage` restent les siens).
-- `qml/pages/Today.qml` est une autre vue, avec une fenêtre par défaut « le jour
-  courant » et l'affichage atténué des événements passés.
+- `qml/components/AgendaFeed.qml` : un composant **sans visuel** (un `Item`
+  invisible, comme la source météo) — le `Loader` de l'`OrganizerModel` (`:56`,
+  `active: Platform.hasCalendarFeature`), la construction des comptes (`:155`),
+  la fusion par `AgendaMerge.mergeEvents`
+  (`qml/pages/nextcloudcalendar/AgendaMerge.js:138`), le `ListModel` résultat
+  (`:39`), l'abonnement `calendarKey` (`:184`). La copie d'événements passe par
+  `qml/helpers/AgendaSnapshot.qml` (`body()` `:23`, `persist()` `:36`), partagé
+  avec la page Calendrier Nextcloud qui faisait le même travail en double ; les
+  comptes (collecte, développement en un calendrier par entrée) vivent dans
+  `AgendaMerge.js` (`expandAccounts` `:20`, `collectAccounts` `:83`) et sont
+  appelés par `AgendaFeed`, `qml/pages/NextcloudCalendar.qml:172-178` et
+  `qml/pages/nextcloudcalendar/Settings.qml:228` — trois copies remplacées ;
+- `qml/widgets/Event.qml` est une **vue** (le feed et `updateModel` relayé) :
+  ses delegates, sa hauteur et son `EmptyStateMessage` n'ont pas bougé ;
+- `qml/pages/Today.qml` sera une autre vue : `calendarIds: todayCalendarIds`,
+  `days`, `maxItems`, `nextcloudFilter` (liste de clés `url|href`) ; les vues
+  n'écrivent jamais `selectedCalendarIds` (Q5).
 
 **Conséquences, après les décisions du 29 décembre** :
 
@@ -171,24 +181,28 @@ moitiés en un `ListModel` trié avec les rôles `label` / `description` /
    modèle ne se nuisent pas côté comptes : `configureAccounts` compare le JSON
    et ne fait rien si la liste est la même
    (`qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:78`) ;
-4. **une seule inscription à `calendarKey` à la fois** : deux `register()` sur la
-   même clé gardent tous les abonnés mais ne réveillent que le dernier
-   (`qml/helpers/DataSync.qml:415`) — c'est le piège qui a décidé la source météo
-   partagée (§3). Quand le widget d'accueil, la page et la page Calendrier
-   coexistent, il faut donc soit un `AgendaFeed` partagé instancié une fois
-   (comme `weatherSource`), soit un seul inscrit et les autres vues qui écoutent
-   `synced(calendarKey)` (`qml/helpers/DataSync.qml:28`). À trancher en M2
-   (tâche M2.3), avec la même règle que la météo.
+4. **plusieurs inscriptions à `calendarKey` sont sans danger ici** (tranché en
+   M2.3) : deux `register()` gardent tous les abonnés mais ne réveillent que le
+   dernier (`qml/helpers/DataSync.qml:415`), ce qui **casse** une source dont le
+   rafraîchissement n'écrit que dans le modèle du dernier (la météo avant M1,
+   §3). Pour `calendarKey`, chaque abonné rafraîchit le **même**
+   `NextcloudCalendarModel`, lu par toutes les vues (`docs/ARCHITECTURE.md` §8.1,
+   `qml/helpers/DataSync.qml:77-88`) : l'abonné réveillé remplit l'état que tous
+   lisent, et la page Calendrier + le widget vivaient déjà ainsi. Chaque
+   `AgendaFeed` s'inscrit **une fois** pour lui-même (le moteur garde une entrée
+   par propriétaire) et se désinscrit à sa destruction : la sonde
+   `agenda-feed-check.sh` le mesure (1 abonné, 2 avec deux feeds, 0 après le
+   dernier départ, la clé rendue).
 
-**Le point qui bloquait la page est levé** : `Event.qml` prouve dans le code
-qu'une vue **sans page calendrier** peut configurer le modèle partagé
-(`:197`) et s'inscrire (`:201`) ; `Component.onCompleted` (`:214`) le fait déjà
-pour le widget. Il n'y a donc pas de « profil Aujourd'hui condamné à un agenda
-vide », contrairement à ce que le §11.3 du design `refacto-qualite` notait le
-27 décembre. Ce point est à corriger dans ce §11.3 lors du premier lot de code.
-**Nuance apportée le 29 décembre** : ce démarrage n'a lieu que tant que le
-widget existe ; il doit donc être porté par `AgendaFeed` (§2), sinon un widget
-désactivé suffit à vider la page.
+**Le point qui bloquait la page est levé, et le démarrage est porté par
+`AgendaFeed`** : `Event.qml` a montré qu'une vue **sans page calendrier** pouvait
+configurer le modèle partagé et s'inscrire ; mais ce démarrage n'avait lieu que
+tant que le widget existait (widget désactivé et page jamais ouverte → agenda
+vide sans le dire). Depuis M2, `AgendaFeed` le porte pour toute vue et
+`AgendaSnapshot` lit et écrit la copie ; la page Calendrier fait de même par le
+même code (`qml/pages/NextcloudCalendar.qml:183`, `:218`). Il n'y a donc pas de
+« profil Aujourd'hui condamné à un agenda vide », et le §11.3 du design
+`refacto-qualite` est corrigé dans le même lot.
 
 ## 5. Réglages de la page
 
@@ -277,16 +291,21 @@ imprécis.
 
 ## 8. Coût, classe, réversibilité
 
-| Fichier | Nature | Lignes (ordre de grandeur) |
+| Fichier | Nature | Lot |
 |---|---|---|
-| `qml/helpers/WeatherSource.qml` | nouveau | ~90 |
-| `qml/widgets/Weather.qml` | vue sur la source (suppression des deux modèles, ajout de la lecture commune) | ~-60/+30 |
-| `qml/Main.qml` | `Loader` de la source + 6 clés de réglages | ~+40 |
-| `qml/components/AgendaFeed.qml` | nouveau (fusion extraite d'`Event.qml`) | ~110 |
-| `qml/widgets/Event.qml` | vue sur `AgendaFeed` | ~-90/+20 |
-| `qml/pages/Today.qml` | nouveau | ~260 |
-| `qml/pages/today/Settings.qml` | nouveau | ~120 |
-| `qml/PagesSetup.qml` | une entrée de catalogue | ~+6 |
+| `qml/helpers/WeatherSource.qml` | nouveau : les deux modèles et l'abonnement météo | M1 |
+| `qml/helpers/WeatherRules.js` | nouveau : les décisions pures de la météo (testées par node) | M1 |
+| `qml/widgets/Weather.qml` | vue sur la source | M1 |
+| `qml/pages/nextcloudcalendar/AgendaMerge.js` | nouveau : comptes et fusion, bibliothèque pure testée par node | M2 |
+| `qml/components/AgendaFeed.qml` | nouveau : la vue d'agenda partagée, sans visuel | M2 |
+| `qml/helpers/AgendaSnapshot.qml` | nouveau : la copie d'événements, lue et écrite par la page et les feeds | M2 |
+| `qml/widgets/Event.qml` | vue sur `AgendaFeed` (delegates inchangés) | M2 |
+| `qml/pages/NextcloudCalendar.qml`, `qml/pages/nextcloudcalendar/Settings.qml` | appellent `AgendaMerge` et `AgendaSnapshot` (trois copies du même code retirées) | M2 |
+| `qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml` | `upcoming()` rend aussi le compte de l'événement, pour le filtre | M2 |
+| `qml/Main.qml` | 6 clés de réglages | M3 |
+| `qml/pages/Today.qml` | nouveau | M3 |
+| `qml/pages/today/Settings.qml` | nouveau | M3 |
+| `qml/PagesSetup.qml` | une entrée de catalogue | M4 |
 
 Classe **B** (quatre fichiers existants touchés dont deux très visibles :
 l'accueil et son widget Météo). Réversibilité : chaque section est derrière un
@@ -296,10 +315,10 @@ rien casser d'autre. Le lot météo (A) est **réversible séparément** : il pe
 
 ## 9. Découpage proposé (dans l'ordre)
 
-1. **M1 — source météo partagée**, sans page nouvelle : le widget doit se
-   comporter exactement comme avant (scénario météo de l'outillage de démo, puis
-   coup d'œil appareil). C'est le seul lot qui touche un écran existant.
-2. **M2 — `AgendaFeed` extrait**, widget Agenda inchangé à l'œil.
+1. **M1 — source météo partagée — fait** (29 décembre), widget comporté comme
+   avant (conteneur de démonstration + appareil).
+2. **M2 — `AgendaFeed` extrait — fait** (29 décembre), widget Agenda inchangé à
+   l'œil, sonde `agenda-feed-check.sh` verte dans les deux images.
 3. **M3 — page + réglages**, avec les sections déjà disponibles une par une
    (agenda, puis appels/messages/favoris, puis météo horaire quand §7 est mesuré).
 4. **M4 — catalogue, visite guidée, traduction, documentation utilisateur.**
@@ -323,14 +342,14 @@ l'Aujourd'hui**, dont chaque élément (Agenda, Météo…) est optionnel.
 
 | # | Décision | Ce que le design en tire |
 |---|---|---|
-| Q5 | **Réglage propre à la page.** La sélection des agendas du téléphone n'est **pas** `selectedCalendarIds` (`Main.qml:949`), qui reste le réglage du widget de l'accueil. | une clé nouvelle, `todayCalendarIds`, lue par la page ; `Event.qml` n'est pas touché. **Conséquence assumée** : deux vues des mêmes événements peuvent légitimement différer — ce n'est plus une « divergence silencieuse » puisque c'est le choix, mais les réglages doivent le dire (« cette sélection est propre à la page Aujourd'hui »), sinon l'utilisateur croira avoir caché un agenda partout. Le §10 proposait l'inverse ; la variante décrite ici est celle retenue |
+| Q5 | **Réglage propre à la page.** La sélection des agendas du téléphone n'est **pas** `selectedCalendarIds` (`Main.qml:949`), qui reste le réglage du widget de l'accueil. | une clé nouvelle, `todayCalendarIds`, lue par la page ; `selectedCalendarIds` reste celui du widget. **Conséquence assumée** : deux vues des mêmes événements peuvent légitimement différer — ce n'est plus une « divergence silencieuse » puisque c'est le choix, mais les réglages doivent le dire (« cette sélection est propre à la page Aujourd'hui »), sinon l'utilisateur croira avoir caché un agenda partout. Le §10 proposait l'inverse ; la variante décrite ici est celle retenue |
 | Q4 | Suit Q5 : le filtre Nextcloud est **lui aussi propre à la page** (`todayNextcloudCalendars`), appliqué **dans la page**, pas dans `NextcloudCalendarModel`. | la page Calendrier Nextcloud continue d'afficher tout ce qui est configuré ; l'énoncé du §4 (« la case s'applique dans le modèle ») ne tient plus, c'est cette ligne qui le remplace |
 | Q1 | **Ordre réglable par l'utilisateur.** | une clé d'ordre (`todaySectionOrder`, liste de noms de sections) + une façon de réordonner dans les réglages ; la page lit l'ordre au lieu de l'écrire en dur. Le lanceur a déjà un réordonnancement de pages (`qml/Pagemanagement.qml`) : prendre le même geste plutôt qu'en inventer un |
 | Q2 | **Une section masquée ne se rafraîchit pas**, mais son cache reste ; le cycle est celui par défaut des réglages de l'accueil (`settings.dataRefreshMinutes`), ou manuel. | la page ne `register` une clé que pour les sections affichées (même contrat que la source météo : pas de vue, pas d'abonnement, `docs/ARCHITECTURE.md` §8.1) ; « vider le cache » d'une section masquée reste possible |
 | Q3 | **Une journée vide affiche le bilan** : « 0 rendez-vous, 0 appels, 0 messages… ». | la ligne de compteurs est permanente, pas un état vide : `EmptyStateMessage` ne sert que si **toutes** les sections sont masquées, et ne dit jamais « journée libre » |
 | 5 | « Gérer les abonnements » = **activer / désactiver** chaque section, avec une aide **« ? »** par ligne. Pas de création ni d'édition de compte depuis cette page. | chaque ligne de réglage porte un bouton d'aide qui dit ce que la section lit, d'où vient la donnée (agenda du téléphone, Nextcloud, journal d'appels…), et ce qu'elle coûte (une requête à la période). Créer un compte Nextcloud reste dans les réglages de la page Calendrier Nextcloud |
 | 3 | **Avoir une heure fiable** pour l'échelle horaire : la mesure du §7 est faite avant d'afficher des heures. | la sonde `DEBUG_MODE` du §7 a rendu (UTC sans `Z`, 29 décembre) et a été retirée ; la page convertit avant d'afficher et le test des pures reçoit le cas de la bascule de jour (M3.0) |
-| 6 | **Autonomie vis-à-vis de l'accueil** (précision du 29 décembre) : tous les widgets de la page Home désactivés, la page montre quand même ses informations. | aucune section ne lit `widgetVisible*` ; la page monte ses propres composants ; `AgendaFeed` porte le démarrage du modèle (comptes, copie, abonnement) et une seule inscription à `calendarKey` à la fois (§2, §4). Vérifié par un profil sans aucun widget (tâches M2.6 et M3.8) |
+| 6 | **Autonomie vis-à-vis de l'accueil** (précision du 29 décembre) : tous les widgets de la page Home désactivés, la page montre quand même ses informations. | aucune section ne lit `widgetVisible*` ; la page monte ses propres composants ; `AgendaFeed` porte le démarrage du modèle (comptes, copie par `AgendaSnapshot`, abonnement) pour toute vue d'agenda ; chaque feed s'inscrit une fois et se désinscrit à sa destruction — plusieurs abonnés à `calendarKey` sont sans danger, tous rafraîchissent le même modèle partagé (§4 point 4). Mesuré par `agenda-feed-check.sh` ; vérifié à l'écran sur un profil sans widget au lot M3 (tâches M3.8, M5.6) |
 
 ## 11. Vérifications prévues (les quatre niveaux, jamais confondus)
 
@@ -342,10 +361,15 @@ l'Aujourd'hui**, dont chaque élément (Agenda, Météo…) est optionnel.
   library` et sont testées là, pas dans la page) ; `tests/run.sh` inchangé (aucun
   C++ touché) ; `tools/debug/connections-syntax-check.sh` (les handlers
   `Connections` en forme Qt 5.12).
-- **Sonde** : `tools/debug/agenda-feed-check.sh` (nouvelle) — la fusion rend les
-  entrées attendues avec un modèle Nextcloud fictif, survit à `configured` faux,
-  et ne s'inscrit pas deux fois à `calendarKey`. La moitié `QtOrganizer` ne peut
-  pas être testée dans l'image (pas de fournisseur) : ce sera dit comme tel.
+- **Sonde** : `tools/debug/agenda-feed-check.sh` (**écrite au lot M2**, 24
+  contrôles dans les deux images, mutant sans démarrage refusé) — avec un faux
+  `NextcloudCalendarModel` et le vrai `DataSync`, elle vérifie que `AgendaFeed`
+  collecte et développe les comptes, remet la copie au modèle avant les comptes,
+  ne réécrit pas la copie relue, rend un modèle vide sans lever quand le modèle
+  n'est pas configuré, et s'inscrit une fois à `calendarKey` (deux feeds → deux
+  entrées, 0 et clé rendue au dernier départ). La moitié `QtOrganizer` n'est
+  pas atteignable dans l'image (pas de fournisseur) : la sonde le dit dans son
+  rapport.
 - **Desktop** : les scénarios météo (04) et Nextcloud (03/09) de l'outillage de
   démo, plus une page « Aujourd'hui » ajoutée au profil de démonstration.
 - **Autonomie vis-à-vis de l'accueil** (précision du 29 décembre) : un profil où

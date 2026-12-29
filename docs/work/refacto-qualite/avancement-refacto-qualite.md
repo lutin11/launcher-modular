@@ -1890,7 +1890,7 @@ changements ci-dessous (résultats en fin d'entrée).
    (`Folders.qml:420-437`, `Music.qml:454-472`, `Videos.qml:242-259`).
    Le mode `eager` de Musique/Vidéos n'est pas changé (décision à prendre
    sur mesure ; piste notée dans `KNOWN_ISSUES.md` §2.27).
-5. **Couleur d'erreur agenda** : `NextcloudCalendar.qml:786` et `:1381`
+5. **Couleur d'erreur agenda** : `NextcloudCalendar.qml:715` et `:1381`
    passent de `#ED3146` à `#E95420` (tâche 6.4).
 6. **`PageRequirements.js`** : `hasOrganizerModule` (révélé par un test
    écrit avant le correctif) et `hasQtContactsModule` sont désormais mappés

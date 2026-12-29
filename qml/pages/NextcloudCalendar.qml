@@ -5,6 +5,8 @@ import Lomiri.Components.Popups 1.3
 import Lomiri.Components.Themes 1.3
 import "nextcloudcalendar"
 import "nextcloudcalendar/Duration.js" as Duration
+import "nextcloudcalendar/AgendaMerge.js" as AgendaMerge
+import "../helpers"
 import "../components"
 
 // Calendar of the Nextcloud account: day, week, month and year views, with
@@ -149,108 +151,46 @@ Item {
     // Several accounts can be attached to one page (page data
     // "nextcloudAccounts"). A page without any falls back to the single account
     // of its data, then to the global settings.
-    // The model is shared by all the calendar pages and the Event widget: it
+    // The model is shared by all the calendar pages and the agenda views: it
     // holds the union of their accounts, so both always see the same events.
-    // One configured Nextcloud account can expose several calendars; the
-    // model works with one entry per calendar.
-    function expandAccounts(stored) {
-        var result = []
-        for (var index = 0; index < stored.length; index++) {
-            var account = stored[index]
-            if (!account)
-                continue
-            var calendars = account.calendars || []
-            var expanded = false
-            for (var calendarIndex = 0; calendarIndex < calendars.length; calendarIndex++) {
-                if (!calendars[calendarIndex] || !calendars[calendarIndex].href)
-                    continue
-                result.push({ url: account.url, user: account.user,
-                              password: account.password,
-                              href: calendars[calendarIndex].href,
-                              name: calendars[calendarIndex].name || "" })
-                expanded = true
-            }
-            if (!expanded) {
-                // No calendar chosen yet: keep the account as-is, with an
-                // empty href when it has none. The model lists the calendars
-                // of such an account (PROPFIND) and uses the first one;
-                // dropping it here left a configured account that never
-                // synced, the page only reading "configure the account".
-                result.push({ url: account.url, user: account.user,
-                              password: account.password,
-                              href: account.href || "", name: account.name || "" })
-            }
-        }
-        return result
-    }
-
+    // The collection and the expansion (one entry per calendar) live in
+    // AgendaMerge.js, shared with the Event widget's AgendaFeed and the settings
+    // page, and covered by tools/tests/agendamerge.test.mjs.
     function loadAccounts() {
-        var stored = []
+        var pages = []
         for (var index = 0; index < launchermodular.pageModel.count; index++) {
             var page = launchermodular.pageModel.get(index)
             if (page.name !== "NextcloudCalendar.qml")
                 continue
-            var data = launchermodular.revealSecrets(page.data || {}, "data")
-            // Configuration by stable uid, with the page data as legacy.
-            var config = (page.uid && page.uid.length > 0)
-                    ? launchermodular.getPageConfig(page.uid) : ({})
-            var raw = config.nextcloudAccountsJson || data.nextcloudAccountsJson
-            if (raw && raw.length > 0) {
-                try { stored = stored.concat(JSON.parse(raw)) } catch (error) { }
-            } else if ((config.nextcloudAccounts && config.nextcloudAccounts.length > 0)
-                       || (data.nextcloudAccounts && data.nextcloudAccounts.length > 0)) {
-                var legacy = (config.nextcloudAccounts && config.nextcloudAccounts.length > 0)
-                        ? config.nextcloudAccounts : data.nextcloudAccounts
-                for (var accountIndex = 0; accountIndex < legacy.length; accountIndex++)
-                    stored.push(legacy[accountIndex])
-            } else if ((config.nextcloudUrl || data.nextcloudUrl)
-                       && (config.nextcloudUser || data.nextcloudUser)
-                       && (config.nextcloudPassword || data.nextcloudPassword)) {
-                stored.push({ url: config.nextcloudUrl || data.nextcloudUrl,
-                              user: config.nextcloudUser || data.nextcloudUser,
-                              password: config.nextcloudPassword || data.nextcloudPassword,
-                              href: config.nextcloudCalendarHref || data.nextcloudCalendarHref || "",
-                              name: "" })
-            }
+            pages.push({
+                data: launchermodular.revealSecrets(page.data || {}, "data"),
+                // Configuration by stable uid, with the page data as legacy.
+                config: (page.uid && page.uid.length > 0)
+                        ? launchermodular.getPageConfig(page.uid) : ({})
+            })
         }
-        if (stored.length === 0 && launchermodular.getNextcloudAccountsJson().length > 0) {
-            try { stored = JSON.parse(launchermodular.getNextcloudAccountsJson()) } catch (error) { stored = [] }
-        }
-        if (stored.length === 0 && launchermodular.settings.nextcloudUrl
-                && launchermodular.settings.nextcloudUser && launchermodular.getNextcloudPassword()) {
-            stored.push({ url: launchermodular.settings.nextcloudUrl,
-                          user: launchermodular.settings.nextcloudUser,
-                          password: launchermodular.getNextcloudPassword(),
-                          href: "", name: "" })
-        }
-        accounts = expandAccounts(stored)
+        var stored = AgendaMerge.collectAccounts(pages, {
+            globalAccountsJson: launchermodular.getNextcloudAccountsJson(),
+            legacy: { url: launchermodular.settings.nextcloudUrl,
+                      user: launchermodular.settings.nextcloudUser,
+                      password: launchermodular.getNextcloudPassword() }
+        })
+        accounts = AgendaMerge.expandAccounts(stored)
         if (targetAccount >= accounts.length)
             targetAccount = 0
         // The model is a singleton and cannot read Main.qml's settings
         // directly: give it the cached snapshot before it restores its events.
-        NextcloudCalendarModel.cacheJson = calendarPage.storedEvents()
+        NextcloudCalendarModel.cacheJson = snapshot.body()
         NextcloudCalendarModel.configureAccounts(accounts)
     }
 
     // The snapshot of the events lives outside the settings file, one row of
-    // launchermodular.snapshotStore (qml/helpers/SnapshotStore.qml). A profile of
-    // an older release still carries it in nextcloudCalendarCacheJson: read()
-    // adopts that copy, and the line below takes it back out of the profile,
-    // which is the point of the move — every preference saved used to rewrite
-    // those bytes.
-    readonly property string snapshotName: "nextcloud-calendar"
-    // What the store holds, so that a copy read back out of it is not written
-    // again as if it were new (see onCacheJsonChanged below).
-    property string storedSnapshot: ""
-
-    function storedEvents() {
-        var settings = launchermodular.settings
-        var legacy = settings.nextcloudCalendarCacheJson
-        var stored = launchermodular.snapshotStore.read(calendarPage.snapshotName, legacy)
-        if (legacy.length > 0)
-            settings.nextcloudCalendarCacheJson = ""
-        calendarPage.storedSnapshot = stored.body
-        return stored.body
+    // launchermodular.snapshotStore (qml/helpers/SnapshotStore.qml). The rule
+    // (adopt the copy of an older profile once, never rewrite the copy just
+    // read, keep the legacy setting cleared) is in qml/helpers/AgendaSnapshot.qml,
+    // shared with the agenda views (AgendaFeed.qml).
+    AgendaSnapshot {
+        id: snapshot
     }
 
     onCurrentDateChanged: {
@@ -275,19 +215,8 @@ Item {
             calendarPage.refreshDayModel()
             calendarPage.rebuildWeekModels()
         }
-        onCacheJsonChanged: {
-            // The model wrote a new copy: keep it outside the profile. A copy
-            // equal to what the store already gave back is not a new one, and
-            // writing it again would reset the date the store reads its age from.
-            if (NextcloudCalendarModel.cacheJson === calendarPage.storedSnapshot)
-                return
-            launchermodular.snapshotStore.write(calendarPage.snapshotName,
-                                                NextcloudCalendarModel.cacheJson,
-                                                NextcloudCalendarModel.cachedAt)
-            calendarPage.storedSnapshot = NextcloudCalendarModel.cacheJson
-            if (launchermodular.settings.nextcloudCalendarCacheJson !== "")
-                launchermodular.settings.nextcloudCalendarCacheJson = ""
-        }
+        onCacheJsonChanged: snapshot.persist(NextcloudCalendarModel.cacheJson,
+                                             NextcloudCalendarModel.cachedAt)
     }
 
 

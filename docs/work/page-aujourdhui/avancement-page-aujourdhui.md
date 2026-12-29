@@ -34,9 +34,9 @@ Le mainteneur a répondu sur les quatre points posés à l'ouverture :
    l'accueil (`qml/widgets/Event.qml` fusionne les deux moitiés). Deux faits du
    code, vérifiés le 29 décembre, en découlent et **ouvrent Q5** :
    - la sélection des agendas **du téléphone** est un réglage existant et
-     **unique** (`Main.qml:949 selectedCalendarIds`), utilisé par le widget
-     (`qml/widgets/Event.qml:110`) : cocher dans les réglages d'Aujourd'hui
-     changerait donc aussi le widget ;
+     **unique** (`Main.qml:949 selectedCalendarIds`), utilisé par le widget de
+     l'accueil (le filtre vit depuis M2 dans `qml/components/AgendaFeed.qml:48`) :
+     cocher dans les réglages d'Aujourd'hui changerait donc aussi le widget ;
    - la sélection côté **Nextcloud n'existe pas** : le modèle travaille sur un
      `href` par entrée configurée, il n'y a rien à cocher aujourd'hui.
    **Q5** (design §10) demande laquelle des deux sémantiques est voulue, avec la
@@ -332,16 +332,17 @@ vrai dépendant :
   widget d'accueil. Avec `widgetVisibleWeather=false`, c'est la vue de la page
   qui `attach()` et prend l'abonnement ; sans aucune vue, rien n'est demandé. Le
   contrat « pas de vue, pas d'abonnement » reste entier ;
-- **l'agenda, lui, dépend encore du widget d'accueil** : `qml/widgets/Event.qml:214`
-  (`Component.onCompleted: loadNextcloudAccounts()`) est ce qui appelle
-  `NextcloudCalendarModel.configureAccounts` (`:197`) et inscrit `calendarKey`
-  (`:201`) ; la copie d'événements est lue et écrite par la page Calendrier
-  Nextcloud (`qml/pages/NextcloudCalendar.qml:246`, `:278-287`). Widget
-  désactivé **et** page Calendrier jamais ouverte → le modèle n'a **ni comptes
-  ni copie** (`configured` reste faux). C'est la seule vraie dépendance ; elle
-  devient une exigence de **M2.3** : `AgendaFeed` porte le démarrage (comptes,
-  copie, abonnement), et **une seule inscription à `calendarKey` à la fois**
-  (`DataSync.qml:415` : tous les abonnés gardés, seul le dernier réveillé).
+- **l'agenda, lui, dépendait encore du widget d'accueil** (état d'avant le lot
+  M2, corrigé depuis par `AgendaFeed`) : le `Component.onCompleted` du widget
+  `qml/widgets/Event.qml` appelait `NextcloudCalendarModel.configureAccounts` et
+  inscrivait `calendarKey` ; la copie d'événements était lue et écrite par la
+  page Calendrier Nextcloud. Widget désactivé **et** page Calendrier jamais
+  ouverte → le modèle n'avait **ni comptes ni copie** (`configured` restait
+  faux). C'était la seule vraie dépendance ; elle est devenue une exigence de
+  **M2.3** : `AgendaFeed` porte le démarrage (comptes, copie, abonnement). Le
+  choix de l'inscription à `calendarKey` a été tranché en M2 : plusieurs abonnés
+  sont sans danger, chaque abonné rafraîchissant le même modèle partagé (design
+  §4 point 4).
 
 **Rédaction remise d'accord avec les décisions du même jour, dans le même lot** :
 la spec §4 disait encore que la sélection des agendas du téléphone était
@@ -355,3 +356,96 @@ frappe non latin dans `tasks` M2.2 (« moitié absente容忍ante ») est corrig�
 contrepartie appareil M5.6 — profil avec tous les `widgetVisible*` à faux, page
 Calendrier jamais ouverte, la page montre ses sections, le journal ne montre ni
 second abonné météo ni seconde inscription `calendarKey`.
+
+## 29 décembre 2026 — lot M2 : la fusion d'agenda est extraite (`AgendaFeed`)
+
+**Ce qui a été écrit.**
+
+- `qml/pages/nextcloudcalendar/AgendaMerge.js` (nouveau, `.pragma library`) :
+  `expandAccounts` (un calendrier par entrée, compte sans calendrier choisi
+  gardé tel quel), `collectAccounts` + `pageAccounts` (comptes des pages
+  `NextcloudCalendar.qml` puis replis globaux), `accountKey` (`url|href`),
+  `dayBaseline` / `windowEnd` (la base de 00:01 du widget, inchangée),
+  `mergeEvents` (les deux moitiés, fenêtre, tri, limite, filtre de
+  calendriers). **Trois copies** du même code d'expansion / de collecte sont
+  remplacées : `Event.qml`, `qml/pages/NextcloudCalendar.qml:172-178` et
+  `qml/pages/nextcloudcalendar/Settings.qml:228` appellent la bibliothèque.
+- `qml/components/AgendaFeed.qml` (nouveau, `Item` invisible) : `Loader` de
+  l'`OrganizerModel` (`active: Platform.hasCalendarFeature`), `CollectionFilter`,
+  `ListModel` de sortie, paramètres de vue (`calendarIds`, `days`, `maxItems`,
+  `nextcloudFilter`), `rebuild()`/`updateModel()`, et **le démarrage du modèle
+  partagé** : comptes, copie, `configureAccounts`, abonnement `calendarKey`.
+- `qml/helpers/AgendaSnapshot.qml` (nouveau) : la lecture et l'écriture de la
+  copie d'événements dans `snapshotStore`, sorties de `NextcloudCalendar.qml`
+  pour être partagées avec les feeds (une seule règle : reprise unique du
+  profil, ne pas réécrire la copie relue, effacer le réglage historique).
+- `qml/widgets/Event.qml` devient une vue : le feed, `updateModel()` relayé,
+  delegates / hauteur / libellé vide **inchangés**. `NextcloudCalendarModel.upcoming()`
+  ajoute `account` à ses entrées (pour le filtre `url|href`), sans rien retirer.
+- `tools/tests/agendamerge.test.mjs` (14 tests, suite à **167/167**) et
+  `tools/debug/agenda-feed-check.sh` + `tools/debug/agendafeedprobe/main.qml`.
+
+**Deux choix, écrits pour que le design dise la même chose que le code.**
+
+1. **Plusieurs abonnés à `calendarKey` sont sans danger** — la règle « une seule
+   inscription à la fois » du design §4 point 4 était trop large : le moteur ne
+   réveille que le dernier abonné, mais cela ne casse une source que si son
+   rafraîchissement n'écrit que dans le modèle du dernier. Pour `calendarKey`,
+   chaque abonné rafraîchit le **même** `NextcloudCalendarModel` que toutes les
+   vues lisent (`docs/ARCHITECTURE.md` §8.1, `qml/helpers/DataSync.qml:77-88`) ;
+   la page Calendrier et le widget vivaient déjà ainsi. Chaque `AgendaFeed`
+   s'inscrit une fois pour lui-même (le moteur garde une entrée par
+   propriétaire) et se désinscrit à sa destruction. Design §4 point 4 et §11.3
+   du design `refacto-qualite` corrigés dans ce lot.
+2. **Chaque vue démarre le modèle elle-même** (via `AgendaFeed`) plutôt qu'une
+   instance partagée dans `Main.qml` : le feed porte aussi le modèle système,
+   qui dépend des calendriers cochés et de la fenêtre **propres à chaque vue**
+   (`selectedCalendarIds` du widget, `todayCalendarIds` de la page). Le coût est
+   que, quand deux feeds existent, chacun lit la copie et l'écrit si le modèle
+   en produit une nouvelle — même corps, même horodatage, ligne identique
+   (`INSERT OR REPLACE`) ; `configureAccounts` ne fait rien sur une liste
+   inchangée (`NextcloudCalendarModel.qml:78`). C'est dit dans `AgendaFeed.qml`.
+
+**Niveaux de vérification, séparés.**
+
+| Niveau | Ce qui a tourné | Résultat |
+|---|---|---|
+| Compile | `clickable build` 24.04 amd64 et arm64, 20.04 amd64 | rc=0 sur les trois |
+| Sonde QML | `tools/debug/qml-compile-check.sh` dans les deux images | 91 fichiers compilent, 0 erreur, 4 hors portée (`AgendaFeed` utilise le singleton, invisible à `QQmlComponent`) |
+| Forme | `sh tools/debug/connections-syntax-check.sh` | 0 handler inline |
+| Tests purs | `node tools/tests/run.mjs` | 167/167 (14 nouveaux `agendamerge`) |
+| Sonde dédiée | `tools/debug/agenda-feed-check.sh` (24 contrôles par cible, 2 images) | 24/24 PASS dans les **deux** images ; mutant (sans `loadAccounts()`) refusé : `configure-appels` à 0, 20 échecs |
+| Desktop | conteneur de démo, profil vierge, scénarios 01/02/03 en `--dry`, faux CalDAV réamorcé | widget Événements : les événements Nextcloud, triés, dates/descriptions (capture `m2-after-03`) ; faux serveurs **arrêtés** puis relance à chaud : mêmes événements, lus de la copie (capture `m2-warm-offline`) ; journal 1 puis 2 abonnés (widget + page Calendrier chargée), aucune erreur QML |
+| Appareil | paquet arm64 installé, `72acb974` (24.04) | widget Événements : événements réels du téléphone, triés (capture `m2-device-home`) ; une seule ligne `DataSync: subscription nextcloud-calendar` ; aucune erreur QML |
+
+**Ce que la sonde mesure, et ce qu'elle ne peut pas.** Avec un faux
+`NextcloudCalendarModel` et le vrai moteur `DataSync.qml` (copié en `Engine.qml`,
+`DEBUG_MODE` neutralisé) : comptes collectés puis développés (2 entrées),
+`configureAccounts` une fois, copie lue **avant** les comptes, legacy effacé,
+copie relue non réécrite, nouvel `cacheJson` écrit une fois, modèle
+trié/fenêtré/limité/filtré (changements à chaud), abonnement (1, puis 2 feeds,
+puis 0 et clé rendue), rafraîchissement passé par le moteur, `configured` faux →
+modèle vide sans lever. **La moitié `QtOrganizer` n'est pas atteignable dans
+l'image** (pas de fournisseur) : la sonde l'écrit dans son rapport ; le code du
+modèle système est repris à l'identique de l'ancien widget (seul le porteur
+change), et l'appareil voit ses événements système.
+
+**Trois faits d'outillage neufs.**
+
+1. **le ramassage des données de démo CalDAV doit être relancé** après un
+   changement de jour : `seed-data.py` date ses événements depuis « maintenant »
+   (les nôtres dataient du 19–28 décembre, donc « No events » était *correct*
+   le 29). `python3 /work/tools/seed-data.py --root /work/demo --media
+   /work/media --force` dans `lm-demo` remarque les 10 `.ics` ; relancer ensuite
+   01/02/03 en `--dry` suffit à reconstruire un profil avec compte Nextcloud.
+2. **profil nettoyé = journal éteint** : `CLEAN=1` remet
+   `debugLoggingEnabled=false` ; l'écrire pendant que l'application tourne est
+   perdu (elle réécrit le fichier en sortant) — tuer d'abord
+   (`pgrep -x launchermodular | xargs -r kill -9`), puis `sed`, puis relancer.
+3. **la sonde `agenda-feed-check.sh` crée le composant par
+   `Qt.createComponent` depuis son `main.qml`** : c'est ce qui met les ids de la
+   racine (`launchermodular`) dans le contexte du composant créé, comme
+   `Main.qml` les met dans celui des pages — un fichier importé directement ne
+   verrait pas `launchermodular` (mesuré : la première version rendait
+   `Cannot assign [undefined] to QString` sur `stored.body`, parce que la fausse
+   `snapshotStore.read` rendait une chaîne au lieu de `{ stamp, body }`).

@@ -375,6 +375,17 @@ pages/
   affiché, index récursif et debounce de 200 ms ; en mode `lazy` l'index n'est
   créé qu'à la première recherche non vide, en mode `eager` il est parcouru au
   chargement ; sonde `tools/debug/folder-search-check.sh`).
+  `AgendaFeed.qml` (la vue d'agenda **sans visuel** : `Loader` de
+  l'`OrganizerModel` filtré par une `CollectionFilter`, comptes Nextcloud,
+  fusion par `AgendaMerge.mergeEvents`, `ListModel` résultat aux rôles `label` /
+  `description` / `start` / `allDay` / `source`, abonnement `calendarKey` ; le
+  widget `Event.qml` en est une vue, la page « Aujourd'hui » en sera une autre ;
+  sonde `tools/debug/agenda-feed-check.sh`). Depuis M2 il **démarre** le modèle
+  Nextcloud partagé pour toute vue d'agenda : comptes des pages
+  `NextcloudCalendar.qml` (`AgendaMerge.collectAccounts` puis
+  `expandAccounts`), copie des événements (`AgendaSnapshot.qml`), abonnement —
+  pour qu'un agenda s'affiche même widget d'accueil éteint et page Calendrier
+  jamais ouverte.
   `Tutorial` (masque pédagogique « visite guidée », instancié par `Main.qml` ;
   voit l'application à travers les ids que `Main.qml` lui passe et la propriété
   `tutorialTargets` de la page affichée).
@@ -388,7 +399,9 @@ pages/
   testées par `tools/tests/cachepolicy.test.mjs` ; le magasin d'instantanés les
   réutilise plutôt que d'inventer ses propres bornes),
   `SnapshotStore.qml` (la copie d'une réponse serveur gardée hors du fichier de
-  profil, §8.2), `DataSync.qml` (§8.1), `WeatherSource.qml` (la météo : les deux modèles XML
+  profil, §8.2), `AgendaSnapshot.qml` (la copie des événements de l'agenda, lue
+  et écrite par la page Calendrier Nextcloud et par chaque `AgendaFeed`),
+  `DataSync.qml` (§8.1), `WeatherSource.qml` (la météo : les deux modèles XML
    et l'unique abonnement de la clé ; les vues ne font que s'y `attach`, §8.3),
    `WeatherRules.js` (les décisions pures de cette source — URL, langue, « ce
    qu'une vue a le droit de lire » — couverts par
@@ -402,7 +415,11 @@ pages/
   exclusive),
   `pages/nextcloudcalendar/Duration.js` (créneaux de durée du dialogue
   d'événement : `PRESET_MINUTES`, `DEFAULT_MINUTES`, `applyChoice`,
-  `displayTimes`), `pages/notes/markdown.js`, `qml/helpers/PageRequirements.js`.
+  `displayTimes`), `pages/nextcloudcalendar/AgendaMerge.js` (comptes des pages
+  calendrier — `expandAccounts`, `collectAccounts` — et fusion des deux moitiés
+  d'agenda — `mergeEvents`, fenêtre, filtre `url|href`, `accountKey` — testé par
+  `tools/tests/agendamerge.test.mjs`), `pages/notes/markdown.js`,
+  `qml/helpers/PageRequirements.js`.
   L'état reste dans la page, le calcul dans la bibliothèque : les deux
   premières sont testées hors QML par node (`tools/tests/`, voir §10).
 
@@ -464,12 +481,14 @@ Le premier écran est la page Home. Tout ce qui n'est pas visible ne doit pas
   dimension utile de la fenêtre ; le `FastBlur` n'est rendu que si le rayon de
   flou est supérieur à zéro. Les icônes de la grille sont décodées en
   asynchrone à leur taille d'affichage.
-- `NextcloudCalendarModel` conserve un instantané JSON des derniers événements
-  dans `settings.nextcloudCalendarCacheJson`, indexé par URL/utilisateur (sans
-  mot de passe). La page l'affiche aussitôt, puis `refresh()` remplace le cache
-  par les données du serveur ; un échec réseau conserve l'instantané et les
-  événements déjà affichés, et un compte changé ou un cache invalide n'affiche
-  aucun événement de l'ancien compte.
+- `NextcloudCalendarModel` garde la copie des derniers événements hors du
+  profil, dans `launchermodular.snapshotStore` (§8.2), par un seul code partagé
+  (`qml/helpers/AgendaSnapshot.qml`, utilisé par `NextcloudCalendar.qml` et par
+  `AgendaFeed.qml`), indexée par URL/utilisateur (sans mot de passe). La copie
+  est affichée aussitôt, puis `refresh()` la remplace par les données du
+  serveur ; un échec réseau conserve l'instantané et les événements déjà
+  affichés, et un compte changé ou un cache invalide n'affiche aucun événement de
+  l'ancien compte.
 
 Avertissement — **`Loader { asynchronous: true }` est interdit dans cette
 application** : l'incubation asynchrone d'un `Loader` par le `QQmlEngine`
@@ -573,7 +592,7 @@ la page d'accueil, `0` = « Jamais »). Detail :
 |---|---|
 | Clé | Identifiant d'une source : `nextcloud-calendar`, `rss`, `weather` (partagés par plusieurs fichiers, exposés en constantes), ou `nextcloud-folders:<uid page>`, `tvguide:<uid page>`, `tvheadend:<uid page>` (une page). Les clés de page sont construites par le moteur (`foldersKey(uid)`, etc.) car les réglages de page doivent redemander la même clé après une enregistration. L'`uid` étant injecté par `Main.qml` **après** `Component.onCompleted`, ces pages se réinscrivent quand il arrive. Dans `onPageUidChanged`, le binding `syncKey` n'est pas encore réévalué (mesuré avec `qmlscene`, 28 décembre : le handler lisait encore `""`) : `subscribe()` et `requestListing()` reconstruisent la clé depuis `pageUid` via `currentSyncKey()` au lieu de lire `syncKey`. |
 | `register(key, owner, refresh, stamp)` | Une page ou un widget réclame la clé à sa création, la rend à sa destruction. `stamp` est l'horodatage d'une synchro déjà survécue à un redémarrage (cache d'agenda, copie de dossier), ou `0`. |
-| Plusieurs vues d'une même clé | `register` garde **tous** les abonnés mais ne réveille que **le dernier** (`subscriber()`, `DataSync.qml:415`). Cela suffit **à condition que le `refresh` d'une clé écrive dans un état lu par toutes les vues de cette clé** — vérifié fichier par fichier le 27 décembre : `calendarKey` → `NextcloudCalendarModel` (modèle partagé par les pages et le widget), `newsKey` → `RssModel` (`pragma Singleton`, `qml/pages/rss/RssModel.qml:1`), `weatherKey` → une **source partagée** depuis le lot M1 de « Aujourd'hui » (29 décembre, §8.3) : les deux `XmlListModel` et l'abonnement vivent dans `qml/helpers/WeatherSource.qml` et les vues s'y `attach`, donc la clé n'a qu'un seul abonné quel que soit le nombre d'écrans qui affichent la météo — `PagesModal.qml:63` refuse un second Home), et les clés `foldersKey`/`tvGuideKey`/`tvHeadendKey` portent l'`uid`, donc un seul abonné par construction. **Une vue qui garde ses données pour elle ne réclame pas la clé : elle écoute `synced(key)`**, émis pour la clé et donc entendu par toutes les connexions à `dataSync`, pas seulement par celle qui a téléchargé. C'est la voie d'une page agrégatrice (« Aujourd'hui ») qui veut l'agenda et la météo sans jamais être celle qui charge. En `DEBUG_MODE`, la souscription journalise le nombre d'abonnés dès qu'il dépasse 1 : c'est le signal mesurable qu'un arrivant ne lit pas le même état. |
+| Plusieurs vues d'une même clé | `register` garde **tous** les abonnés mais ne réveille que **le dernier** (`subscriber()`, `DataSync.qml:415`). Cela suffit **à condition que le `refresh` d'une clé écrive dans un état lu par toutes les vues de cette clé** — vérifié fichier par fichier le 27 décembre : `calendarKey` → `NextcloudCalendarModel` (modèle partagé par les pages, le widget et `AgendaFeed.qml`, qui le démarre pour toute vue d'agenda — comptes, copie par `AgendaSnapshot.qml`, abonnement ; sonde `agenda-feed-check.sh`), `newsKey` → `RssModel` (`pragma Singleton`, `qml/pages/rss/RssModel.qml:1`), `weatherKey` → une **source partagée** depuis le lot M1 de « Aujourd'hui » (29 décembre, §8.3) : les deux `XmlListModel` et l'abonnement vivent dans `qml/helpers/WeatherSource.qml` et les vues s'y `attach`, donc la clé n'a qu'un seul abonné quel que soit le nombre d'écrans qui affichent la météo — `PagesModal.qml:63` refuse un second Home), et les clés `foldersKey`/`tvGuideKey`/`tvHeadendKey` portent l'`uid`, donc un seul abonné par construction. **Une vue qui garde ses données pour elle ne réclame pas la clé : elle écoute `synced(key)`**, émis pour la clé et donc entendu par toutes les connexions à `dataSync`, pas seulement par celle qui a téléchargé. C'est la voie d'une page agrégatrice (« Aujourd'hui ») qui veut l'agenda et la météo sans jamais être celle qui charge. En `DEBUG_MODE`, la souscription journalise le nombre d'abonnés dès qu'il dépasse 1 : c'est le signal mesurable qu'un arrivant ne lit pas le même état. |
 | `now(key)` | Bouton de rechargement, tirevers, création d'un événement, ajout d'un flux, enregistrement d'une configuration de page : part tout de suite, et le handler est prévenu `forced` pour ne pas répondre avec sa copie locale. |
 | Configuration enregistrée | Ce que l'utilisateur vient d'enregistrer doit se voir sans redémarrage, par deux moitiés complémentaires : les réglages de page appellent `now(foldersKey(uid))` (le handler est prévenu `forced`, donc va au serveur), et la page ouverte relit sa configuration quand `launchermodular.pageConfigRevision` bouge (`setPageConfig`, `Main.qml`) — `NextcloudFolders.qml`, `Kodi.qml`, `TvHeadend.qml`, `TvGuide.qml`. Le hook de TvGuide compare d'abord les champs qu'il lit, la révision étant globale à toutes les pages. Une demande de l'utilisateur déjà partie pour une clé n'est pas reprise : `now()` l'ignore quand `running` et `runningForced` portent cette clé, sinon enregistrer une configuration listerait deux fois le même dossier. Mesuré sur l'appareil, 27 décembre : sans le hook, un dossier de départ modifié n'était lu qu'au redémarrage. |
 | Un seul à la fois | `busy`/`running` : une source par tour, espacées de `gapMs` (5 s) ; `pollMs` (30 s) réveille la recherche ; `watchdogMs` (40 s) libère une source qui ne rappelle jamais. |

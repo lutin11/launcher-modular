@@ -449,6 +449,20 @@ images; nothing else is required on the host).
     scoring 41 passes, and on a mutant where the index `Loader` is active at
     load not being refused (`lazy-idle-index-empty` FAIL). Shown able to fail on
     28 December in both images (mutant: 17 failures, 7 files already indexed).
+  - `tools/debug/agenda-feed-check.sh` runs `qml/components/AgendaFeed.qml`, the
+    agenda view of the Event widget and of the « Aujourd'hui » page, with a fake
+    `NextcloudCalendarModel` (call journal) and the real `DataSync.qml`. It
+    checks what the code alone cannot say: that the accounts are collected,
+    expanded and handed to the model before the event snapshot
+    (`AgendaSnapshot.qml`), that the snapshot read is not rewritten, that an
+    unconfigured model gives an empty list without raising, and that each feed
+    registers once to `calendarKey` and releases it at the last destruction
+    (24 checks). Needs Docker and a build tree of the same framework, no
+    network; it exits 1 on no report, on the real target not scoring 24 passes,
+    on any QML error, and on a mutant without the `loadAccounts()` call not
+    being refused. The QtOrganizer half is out of reach in the image and is
+    said in its report. Shown able to fail on 29 December in both images
+    (mutant: `configure-appels` at 0, 20 failures).
   - The `verify` job of `.github/workflows/main.yml` is written to run the
     guard, the JavaScript tests, the QML probe and the QtTest suites on both
     frameworks, but **it has never run on GitHub Actions**: until it is green,

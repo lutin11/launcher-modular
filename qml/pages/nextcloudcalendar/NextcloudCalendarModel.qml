@@ -400,7 +400,10 @@ QtObject {
                 function (status) { callback(status === 200 || status === 204, status) })
     }
 
-    // Entries for the Event widget, sorted, from 'from' (a Date) to 'days'.
+    // Entries for the agenda views (Event widget, « Aujourd'hui » page),
+    // sorted, from 'from' (a Date) to 'days'. `account` is the index of the
+    // event's account in `accounts`, so that a view can keep only some
+    // calendars (AgendaMerge.mergeEvents).
     function upcoming(days, from) {
         var result = []
         if (accounts.length === 0 || events.count === 0)
@@ -416,7 +419,8 @@ QtObject {
                 location: event.location,
                 start: event.start,
                 end: event.end,
-                allDay: event.allDay
+                allDay: event.allDay,
+                account: event.account
             })
         }
         return result

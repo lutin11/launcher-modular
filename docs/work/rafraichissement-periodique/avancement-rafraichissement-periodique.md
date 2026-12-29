@@ -20,7 +20,7 @@ Réponses aux questions posées :
 
 ## Constat fait avant conception (lu dans le code)
 
-- `qml/pages/NextcloudCalendar.qml:113-118` : `onVisibleChanged` →
+- `qml/pages/NextcloudCalendar.qml:115-120` : `onVisibleChanged` →
   `NextcloudCalendarModel.refresh(60, 180)`, soit 8 mois d'événements par
   compte, **à chaque arrivée sur la page**.
 - `qml/pages/NextcloudFolders.qml:61-67` : re-PROPFIND du dossier courant à

@@ -10,7 +10,7 @@ ordonnanceur :
 
 | Source | Déclencheur | Coût | Cache |
 |---|---|---|---|
-| Agenda Nextcloud | `NextcloudCalendar.qml:113-118` (`onVisibleChanged`) | REPORT 60 j arrière + 180 j avant **par compte** | `settings.nextcloudCalendarCacheJson`, **avec son `lastSync`** (`NextcloudCalendarModel.qml:111-127`) |
+| Agenda Nextcloud | `NextcloudCalendar.qml:115-120` (`onVisibleChanged`) | REPORT 60 j arrière + 180 j avant **par compte** | `settings.nextcloudCalendarCacheJson`, **avec son `lastSync`** (`NextcloudCalendarModel.qml:111-127`) |
 | Dossiers Nextcloud | `NextcloudFolders.qml:61-67` | PROPFIND du dossier courant | aucun |
 | Flux d'actualités | `Rss.qml:150-171` + minuterie maison `Rss.qml:242-263` (numerotation du jour de la conception : ce bloc est devenu `updateFeed()`, dont la sauvegarde `listSortingTimer.running` est partie le 27 decembre, decision D10) | GET par flux | aucun |
 | Notes | `Notes.qml:175-177` → `NotesModel.refresh()` | LISTserveur + liste locale (SQLite) | **oui, base locale** |

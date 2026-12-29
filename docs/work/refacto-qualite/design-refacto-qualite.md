@@ -87,7 +87,7 @@ viendront du lot 2 (mesures).
 | Construction d'URL WebDAV (`davUrl`) — **centralisée le 28 décembre** dans `qml/helpers/WebDav.js` (tâche 3.3) | `qml/pages/NextcloudFolders.qml:365`, `qml/pages/notes/NextcloudNotes.qml:185`, `qml/pages/nextcloudfolders/Settings.qml:125` (délèguent toutes à `WebDav.davUrl`) | 0 (3 au constat) |
 | Parsing de réponse PROPFIND — **centralisé le 28 décembre** dans `qml/helpers/WebDav.js:130` (`parsePropfind`), testé sur fixtures représentatives ; capture réelle restant à faire | `qml/pages/NextcloudFolders.qml:432`, `qml/pages/notes/NextcloudNotes.qml:276` | 0 (2 au constat) |
 | Pattern LocalStorage (open + init + modèle miroir) | `rss/RssModel.qml:8`, `todo/TodoModel.qml:6`, `notes/NotesModel.qml:9`, `music/PlaylistManager.qml:18` ; cinquième base sans modèle miroir : `qml/helpers/SnapshotStore.qml:61` (ouverte à la première utilisation) | 5 bases, 4 avec modèle miroir, toutes synchrones |
-| Instantanés JSON maison **dans les réglages** — **sortis le 29 décembre (tâche 5bis.3)** : une ligne par instantané dans `launchermodular-snapshots` | appelants `qml/pages/NextcloudCalendar.qml:246` (`storedEvents`) et `qml/pages/NextcloudFolders.qml:334` (`persistCache`), magasin `qml/helpers/SnapshotStore.qml` | 1 magasin partagé au lieu de 2 blobs |
+| Instantanés JSON maison **dans les réglages** — **sortis le 29 décembre (tâche 5bis.3)** : une ligne par instantané dans `launchermodular-snapshots` | appelants `qml/pages/NextcloudCalendar.qml` et les feeds d'agenda par `qml/helpers/AgendaSnapshot.qml:23` (`body`) depuis le lot M2, et `qml/pages/NextcloudFolders.qml:334` (`persistCache`), magasin `qml/helpers/SnapshotStore.qml` | 1 magasin partagé au lieu de 2 blobs |
 | Triplet « FolderListModel + copie + debounce 200 ms » — **factorisé le 28 décembre (tâche 3.4)** | `qml/components/FolderSearch.qml`, utilisé par `Folders.qml:38`, `Music.qml:136`, `Videos.qml:36` (la preuve est `tools/debug/folder-search-check.sh`) | 1 composant partagé au lieu de 3 copies |
 | Composant d'état vide partagé existant (`EmptyStateMessage`) utilisé / état maison | utilisé dans 8 pages (+ `Folders`/`Music`/`Videos` complétés le 28 décembre) ; états maison restants dans `Rss.qml:409-464`, `NextcloudFolders.qml:690-693` et `:792-797` | 8 / 2 |
 | Indicateur de chargement | `ActivityIndicator` dans 8 endroits ; plus aucune `ProgressBar` (`Rss.qml:415` remplace l'ancienne, 28 décembre) | 1 style |
@@ -105,9 +105,9 @@ déjà par un `WorkerScript` ; `Lastcall.qml:95` utilise `Qt.callLater`.
 |---|---|---|
 | Exécution de commande shell bloquante | `plugins/Terminalaccess/terminalaccess.cpp:69/79/86` (`waitForStarted(5000)`, puis `waitForFinished()` **sans délai maximal**), un seul `QProcess` partagé ; appelants dont `Home.qml:757` et `:902` (`sudo`) | le thread GUI attend la fin du processus, sans plafond |
 | Inventaire applicatif complet | `Home.qml:1059-1074` à la création, `:340-367` au rafraîchissement ; scan C++ `apphandler.cpp:82-85` et recherche d'icônes `:196-225` | synchrone, proportionnel au nombre d'applications |
-| Rendu du calendrier en année | `NextcloudCalendar.qml:1219` (504 cellules, chacune avec un scan d'événements) | le plus gros rendu synchrone identifié |
-| Rendu du mois | `NextcloudCalendar.qml:839-849` (42 cellules × scan complet) | idem, moindre |
-| Relecture de la configuration à chaque visibilité | `NextcloudCalendar.qml:135-138` et `:185-231` (boucle sur le modèle de pages, `JSON.parse`, révélation des secrets) | synchrone à chaque arrivée sur la page |
+| Rendu du calendrier en année | `NextcloudCalendar.qml:1148` (504 cellules, chacune avec un scan d'événements) | le plus gros rendu synchrone identifié |
+| Rendu du mois | `NextcloudCalendar.qml:768-778` (42 cellules × scan complet) | idem, moindre |
+| Relecture de la configuration à chaque visibilité | `NextcloudCalendar.qml:137-140` et `NextcloudCalendar.qml:159-185` (collecte des comptes, désormais par `AgendaMerge.collectAccounts` — `qml/pages/nextcloudcalendar/AgendaMerge.js:83` — avec le `JSON.parse` de la configuration) | synchrone à chaque arrivée sur la page |
 | Parsing WebDAV / m3u sur le GUI | `qml/helpers/WebDav.js:130`, `TvGuide.qml:298-315` | proportionnel à la taille de la réponse |
 | Tri des flux avec `JSON.parse`/`stringify` par élément | **supprimé le 27 décembre** (5bis.10, décision D10) : `qml/components/FeedsModel.qml` ne déclare plus qu'un `ListModel` en `dynamicRoles` | quadratique à gros volume — n'existe plus |
 | Ouverture de bases locales | `rss/RssModel.qml`, `todo/TodoModel.qml`, `notes/NotesModel.qml`, `music/PlaylistManager.qml` | SQL synchrone à l'ouverture |
@@ -143,7 +143,7 @@ Le point d'entrée canonique existe donc déjà (`openPageSettings()`,
 | État vide : le composant partagé `EmptyStateMessage` existe et sert dans 8 pages, mais Picture, Notes, TvGuide font leur `Label` maison, et NextcloudFolders fait **les deux** (`:661` et `:795-800`) | voir colonne gauche | moyen |
 | Aucun état vide n'a de bouton d'action, sauf Flux (`Rss.qml:448-464`) et Kodi (`Kodi.qml:413-426`, hors motif, couleur codée en dur) | idem | moyen |
 | Indicateur d'activité : `ActivityIndicator` Lomiri dans 8 endroits (dont `Rss.qml:415` depuis le 28 décembre) ; plus de `ProgressBar` | idem | faible |
-| Couleur d'erreur incohérente : `#ED3146` en agenda contre `#E95420` partout ailleurs — agenda aligné le 28 décembre (`NextcloudCalendar.qml:786`, `:1381`), d'autres `#ED3146` restent dans les réglages et Notes | `NextcloudCalendar.qml:786` | faible |
+| Couleur d'erreur incohérente : `#ED3146` en agenda contre `#E95420` partout ailleurs — agenda aligné le 28 décembre (`NextcloudCalendar.qml:715`, `:1381`), d'autres `#ED3146` restent dans les réglages et Notes | `NextcloudCalendar.qml:715` | faible |
 | Bouton « Reload » absent d'état désactivé pendant un fetch sur TvGuide/TvHeadend (double demande possible),alors que Flux et Notes le font | `TvGuide.qml:34-37`, `TvHeadend.qml:30-33` | moyen |
 | Tirage-pour-rafraîchir sur 3 pages seulement (accueil, Flux, Notes) ; les pages synchronisées n'ont que le bouton | `Home.qml:385`, `Rss.qml:468`, `Notes.qml:274` | moyen, **à valider sur l'appareil** avant (priorité de gestes, `KNOWN_ISSUES.md` §2.11) |
 | 5 pages de réglages hors du cadre partagé (`SettingsPage`/`SettingsSection`/`SettingsCard`) : calendar, clock, notes, nextcloudcalendar, nextcloudfolders | `calendar/Settings.qml:11-24` | moyen |
@@ -668,9 +668,9 @@ elles, déplacer les six propriétés de la classe C reste une hypothèse de gai
 | `selectedCalendarIds` (`:948`) | var | widgets/event/Settings.qml:37 (1) | la sélection d'un agenda | A | liste d'identifiants d'agendas | configuration |
 | `selectedCalendarPageIds` (`:949`) | var | pages/calendar/Settings.qml:58 (1) | la sélection d'un agenda | A | liste d'identifiants d'agendas | configuration |
 | `fullScreen` (`:951`) | bool | pages/Clock.qml:104; pages/Picture.qml:67 +2 (4) | double-tap sur les pages plein écran, plus l'état au démarrage | B | scalaire | configuration |
-| `nextcloudUser` (`:953`) | string | pages/nextcloudcalendar/Settings.qml:224; pages/nextcloudfolders/Settings.qml:84 (2) | l'enregistrement des réglages de la page | A | scalaire | configuration |
+| `nextcloudUser` (`:953`) | string | pages/nextcloudcalendar/Settings.qml:197; pages/nextcloudfolders/Settings.qml:84 (2) | l'enregistrement des réglages de la page | A | scalaire | configuration |
 | `nextcloudPassword` (`:954`) | string | Main.qml:227 (1) | `setNextcloudPassword` (chiffre avant d'écrire) | C | scalaire | configuration (secret chiffré) |
-| `nextcloudUrl` (`:955`) | string | pages/nextcloudcalendar/Settings.qml:223; pages/nextcloudfolders/Settings.qml:83 (2) | l'enregistrement des réglages de la page | A | scalaire | configuration |
+| `nextcloudUrl` (`:955`) | string | pages/nextcloudcalendar/Settings.qml:196; pages/nextcloudfolders/Settings.qml:83 (2) | l'enregistrement des réglages de la page | A | scalaire | configuration |
 | `nextcloudBasePath` (`:956`) | string | pages/nextcloudfolders/Settings.qml:86 (1) | l'enregistrement des réglages de la page | A | scalaire | configuration |
 | `nextcloudCalendarHref` (`:959`) | string | — | jamais | — | scalaire figé à `''` — **lecture supprimée le 28/12** | configuration |
 | `nextcloudAccountsJson` (`:962`) | string | Main.qml:291 (1) | `setNextcloudAccountsJson` (chiffre avant d'écrire) | C | liste JSON, une entrée par compte (valeur chiffrée) | configuration (secret chiffré) |
@@ -1063,11 +1063,24 @@ clé à ressaisir, aucune nouvelle voie réseau, 2‑3 fichiers.
    widget, l'un des deux ne sera plus jamais rafraîchi. **Il faut une source
    unique partagée**, les autres vues écoutant le signal `synced`
    (`DataSync.qml:28`) — c'est déjà le rôle du signal, émis pour tous.
-   La même remarque vaut pour `calendarKey`, partagé entre les pages agenda et
-   le widget `Event.qml` ;
+   ~~La même remarque vaut pour `calendarKey`, partagé entre les pages agenda
+   et le widget `Event.qml`~~ ;
 2. le **fuseau** des attributs `from` (UTC ou heure locale de la ville) n'est
    pas établi par le code : à observer sur l'appareil avant d'afficher une
    échelle horaire, sous peine d'un décalage visible de plusieurs heures.
+
+**Corrigé le 29 décembre (lot M2).** La remarque barrée sur `calendarKey` était
+trop large : le moteur ne réveille que le dernier abonné d'une clé, mais cela
+ne casse une source que si son rafraîchissement n'écrit que dans le modèle du
+dernier. `calendarKey` rafraîchit `NextcloudCalendarModel`, que toutes les vues
+lisent (`docs/ARCHITECTURE.md` §8.1) : plusieurs abonnés y sont sans danger, et
+les pages agenda et le widget vivaient déjà ainsi. La crainte d'un « profil
+Aujourd'hui condamné à un agenda vide » sans page calendrier était elle aussi
+inexacte : `qml/components/AgendaFeed.qml` (M2) configure le modèle, lit la
+copie des événements (`qml/helpers/AgendaSnapshot.qml`) et s'inscrit pour toute
+vue d'agenda, widget d'accueil éteint compris. Quant au fuseau (point 2), il est
+mesuré : les `from` sont en **UTC sans `Z`** (design `page-aujourdhui` §7), la
+page convertit au lieu de lire l'heure comme locale.
 
 ### 11.4 Page « Outils » — **acceptée le 27 décembre (D3.3)**
 

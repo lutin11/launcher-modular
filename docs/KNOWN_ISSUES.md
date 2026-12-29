@@ -673,7 +673,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      the current one walks its whole tree on creation
      (`qml/components/FolderSearch.qml:10-14`, `:33`); the Nextcloud calendar
      shows only text while synchronising (`statusLabel`,
-     `qml/pages/NextcloudCalendar.qml:775-796`) and reads its account config
+     `qml/pages/NextcloudCalendar.qml:704-725`) and reads its account config
      on every visibility; its header Reload is now disabled during syncing.
      These belong to tasks 3.5, 4.2, 4.5, 4.6, 6.10 and the UI/UX proposals
      recorded in `docs/work/refacto-qualite/avancement-refacto-qualite.md`.

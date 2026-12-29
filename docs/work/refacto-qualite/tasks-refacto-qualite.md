@@ -540,7 +540,7 @@ choix et peuvent avancer seules.
   → vérif : la page agenda reste manœuvrable pendant une synchro sur le
   compte réel du mainteneur ; les 28 tests Node restent verts.
 - [ ] 4.5 Borner les rendus synchrones identifiés : vue année du calendrier
-  (504 cellules × scan d'événements, `NextcloudCalendar.qml:1219`), vue mois
+  (504 cellules × scan d'événements, `NextcloudCalendar.qml:1148`), vue mois
   (`:806-816`), relecture de configuration à chaque visibilité
   (`:133-231`), tri des flux avec `JSON.parse`/`stringify` par élément
   (`components/FeedsModel.qml`, **supprimé le 27 décembre**, décision D10).
@@ -897,9 +897,9 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
 - [ ] 6.4 Harmoniser l'indicateur d'activité sur `ActivityIndicator`
   (remplacer la `ProgressBar` de `QtQuick.Controls` de `Rss.qml:384-407`)
   et la couleur d'erreur d'agenda (`#ED3146` → `#E95420`,
-  `NextcloudCalendar.qml:786`). **Code fait le 28 décembre** :
+  `NextcloudCalendar.qml:715`). **Code fait le 28 décembre** :
   `Rss.qml:415` utilise `ActivityIndicator` (plus aucune `ProgressBar` dans
-  `qml/`), `NextcloudCalendar.qml:786` et `:1381` sont en `#E95420` ;
+  `qml/`), `NextcloudCalendar.qml:715` et `:1381` sont en `#E95420` ;
   compile-check vert sur les deux images. Reste la validation visuelle
   (captures desktop, contraste) et le contrôle des `#ED3146` restants
   (réglages agenda/Notes, hors périmètre initial).
@@ -925,7 +925,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   chacune sous un `MouseArea` ;
   la plage citée le
   27 décembre ouvrait sur le minuteur « maintenant », citation fausse dans la base, corrigée le 28 décembre), les boutons de mode
-  de `NextcloudCalendar.qml:742+`, les lignes des listes (Music, Videos,
+  de `NextcloudCalendar.qml:671+`, les lignes des listes (Music, Videos,
   Folders, Rss).
 - [ ] 6.8 **Décisions à rendre, pas du code** : le titre tronqué qui rend
   deux éléments indiscernables (décision du 26 décembre : laisser en
@@ -965,7 +965,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   units.gu(5)`, `qml/Main.qml:409`), donc le comportement normal de la barre.
   Le même motif de saisie est un
   `QControls.TextField` sur cinq pages (`Home.qml:32`, `Todo.qml:148`,
-  `Videos.qml:101`, `Folders.qml:164`, `NextcloudCalendar.qml:1275`) — lecture
+  `Videos.qml:101`, `Folders.qml:164`, `NextcloudCalendar.qml:1204`) — lecture
   de code, pas mesure.
   **Contrainte** : `DragHandler` (le filtre d'orientation qui réglerait le
   problème proprement) n'existe pas dans Qt 5.12. **Décision du 29 décembre** :
