@@ -19,9 +19,16 @@ Règles du chantier, rappelées parce qu'elles décident de l'ordre :
 
 ## M0 — décisions et mesures (avant code)
 
-- [ ] M0.1 Obtenir la réponse complète du mainteneur sur l'agenda (le message du
-  29 décembre est arrivé tronqué : « 2: Agenda, »). Sans elle, M2 et M3.1 sont
-  gelés sur la moitié système de l'agenda.
+- [x] M0.1 Obtenir la réponse du mainteneur sur l'agenda. **Recue le
+  29 décembre** : « choisir parmi les agendas d'Ubuntu Touch et ceux de la page
+  Nextcloud Calendar », géré **dans les réglages de la page d'Aujourd'hui**.
+  Cette réponse **crée une question** au lieu d'en fermer une : la sélection des
+  agendas du téléphone est un réglage **unique** existant
+  (`Main.qml:949 selectedCalendarIds`), écrit ici-change le widget Agenda de
+  l'accueil. Voir **Q5** au §10 du design, avec la position proposée
+  (sélection commune et affichée comme telle). **M2 et M3.1 sont gelés tant que
+  Q5 n'est pas tranché**, pas parce que l'option est inconnue mais parce que
+  l'état partagé est un contrat avec une autre page.
 - [ ] M0.2 Trancher **Q1** (ordre des sections), **Q2** (rafraîchir une section
   masquée), **Q3** (état « journée vide »), **Q4** (filtre
   `todayNextcloudCalendars` ou « configuré = affiché »). Consigner chaque réponse

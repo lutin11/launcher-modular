@@ -199,10 +199,29 @@ rien casser d'autre. Le lot météo (A) est **réversible séparément** : il pe
 | Q3 | Que dit la page quand la journée est vide ? | « Journée libre » est une affirmation ; proposer d'activer des sections en est une autre |
 | Q4 | Filtre `todayNextcloudCalendars` (une case par agenda Nextcloud) ou « ce qui est configuré est affiché » ? | une clé et dix lignes de filtre en plus, contre une promesse de la spec non tenue |
 
-**Note** : la réponse du mainteneur du 29 décembre sur l'agenda est arrivée
-**tronquée** (« 2: Agenda, ») ; le détail attendu est consigné dans
-`avancement-page-aujourdhui.md` et rien de ce design ne part dans une direction
-qui la contredirait.
+**Réponse reçue le 29 décembre** : l'utilisateur doit pouvoir « choisir parmi
+les agendas d'Ubuntu Touch et ceux de la page Nextcloud Calendar », et gérer les
+abonnements **dans la page de réglages de l'Aujourd'hui**, dont chaque élément
+(Agenda, Météo…) est optionnel. Ce design est donc écrit avec une sélection
+portée par les réglages de la page. **Il en découle un choix de sémantique à
+trancher avant M3**, parce que deux lectures existent et que le code ne les
+distingue pas (consigné en `Q5` ci-dessous) :
+
+- **Q5 — la sélection des agendas du téléphone est-elle commune au widget
+  Agenda de l'accueil ou propre à la page ?** Le réglage existant
+  (`Main.qml:949 selectedCalendarIds`) est **unique** et sert au widget
+  (`qml/widgets/Event.qml:110`). Cocher dans les réglages d'Aujourd'hui écrit
+  donc dans ce réglage-là, et **change aussi ce que voit le widget** — ce que
+  la spec §3.5 exclut pour « les réglages d'une autre page », à moins qu'on
+  considère que ce réglage n'est pas à l'accueil mais au lanceur entier.
+  **Position proposée** : sélection **commune**, avec une ligne visible dans les
+  réglages (« cette sélection est partagée avec le widget Agenda ») — un seul
+  état, pas de copie à resynchroniser, et l'utilisateur n'a qu'une liste
+  d'agendas du téléphone en tête. La variante (liste propre à la page) ajoute
+  un réglage et une divergence silencieuse entre deux vues des mêmes événements.
+  Pour le **Nextcloud**, aucune sélection n'existant aujourd'hui, la case est
+  créée ici et **s'applique dans le modèle** (`NextcloudCalendarModel`), sinon
+  deux vues filtreraient différemment les mêmes agendas.
 
 ## 11. Vérifications prévues (les quatre niveaux, jamais confondus)
 
