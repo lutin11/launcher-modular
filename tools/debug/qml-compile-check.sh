@@ -84,6 +84,11 @@ write_probe() {
 
 RESULT="$WORK/result"
 : > "$RESULT"
+# A lot that printed no summary line is not a compile failure: it says nothing
+# about the QML. Keeping those notices out of $RESULT is what stops the summary
+# from claiming "10 fichiers ne compilent pas" when 0 file was looked at.
+INTERRUPTS="$WORK/interruptions"
+: > "$INTERRUPTS"
 BATCH=""
 BATCH_LABEL=""
 BATCH_NO=0
@@ -96,19 +101,50 @@ run_batch() {
     # The timeout is inside the container: qmlscene does not always honour
     # Qt.quit() on the offscreen platform, and killing only the docker client
     # would leave the container running.
-    OUT=$(timeout -s KILL 300 docker run --rm --network=none \
-            -v "$REPO":/src -v "$WORK":/work -w /work "$IMAGE" \
+    # QT_QUICK_BACKEND=software is what the other containers of tools/debug/
+    # pass: offscreen has no GL to ask for, and a machine without a GPU (a CI
+    # runner) is then the only place where the difference shows.
+    RAW="$WORK/raw.$BATCH_NO"
+    set +e
+    timeout -s KILL 300 docker run --rm --network=none \
+            -v "$REPO":/src -v "$WORK":/work -w /work \
+            -e QT_QUICK_BACKEND=software "$IMAGE" \
             timeout 240 qmlscene \
               -I /src/build/x86_64-linux-gnu/app/install/lib/x86_64-linux-gnu \
-              -platform offscreen /work/probe.qml 2>&1 \
-            | sed 's/^qml: //' \
-            | grep -E "^(OK|ERREUR|[0-9]+ fichier)" || true)
+              -platform offscreen /work/probe.qml > "$RAW" 2>&1
+    RC=$?
+    set -e
+    OUT=$(sed 's/^qml: //' "$RAW" | grep -E "^(OK|ERREUR|[0-9]+ fichier)" || true)
     if printf '%s\n' "$OUT" | grep -qE "^[0-9]+ fichier"; then
         printf '%s\n' "$OUT" >> "$RESULT"
     else
-        # Without the summary line nothing can be concluded about this batch.
+        # Without the summary line nothing can be concluded about this batch,
+        # so say what the container answered: it is the only thing that tells a
+        # refused image or a killed batch (rc 124/137) apart from a QML that
+        # really does not load. Dropping it is what made a red CI unreadable.
         INTERRUPTED=1
-        echo "ERREUR lot $BATCH_NO interrompu (aucun resume): $BATCH_LABEL" >> "$RESULT"
+        # The return code is read here because the output can be empty: a
+        # segfault inside the container prints nothing at all (measured class:
+        # a scene graph refused by a machine without a GPU). The code is then
+        # the only trace of what happened.
+        case "$RC" in
+            124|137) MEANING="lot tue par un timeout (240 s dans le conteneur, 300 s dehors)" ;;
+            125) MEANING="docker n'a pas pu demarrer le conteneur (image ou montage refuse)" ;;
+            126|127) MEANING="commande introuvable dans l'image (qmlscene absent?)" ;;
+            139) MEANING="qmlscene a vide son core (Segmentation fault) - sans GPU, penser au backend graphique" ;;
+            134) MEANING="qmlscene a interrompu le processus (SIGABRT) - « Failed to create OpenGL context » sur une machine sans GPU fait exactement cela" ;;
+            *) MEANING="code retour $RC du conteneur" ;;
+        esac
+        {
+            echo "ARRET lot $BATCH_NO sans ligne de resume (docker rc=$RC, $MEANING): $BATCH_LABEL"
+            if [ -s "$RAW" ]; then
+                echo "--- sortie du conteneur, 40 premieres lignes ---"
+                head -40 "$RAW"
+                echo "--- fin de la sortie du lot $BATCH_NO ---"
+            else
+                echo "(aucune sortie du conteneur: rien sur stdout ni stderr)"
+            fi
+        } >> "$INTERRUPTS"
     fi
     BATCH=""
     BATCH_LABEL=""
@@ -140,6 +176,11 @@ echo "---"
 echo "$(grep -c "^OK" "$RESULT") fichier(s) compilent"
 echo "$(grep -c "^SKIP" "$RESULT") fichier(s) hors portee de la sonde"
 echo "$(grep -c "^ERREUR" "$RESULT") fichier(s) ne compilent pas"
+
+if [ "$INTERRUPTED" -ne 0 ]; then
+    # Printed last so it is the tail of a CI log, right where one looks.
+    cat "$INTERRUPTS"
+fi
 
 if grep -q "^ERREUR" "$RESULT"; then
     exit 1

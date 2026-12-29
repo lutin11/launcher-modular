@@ -161,11 +161,59 @@ Trois pièges de `qmlscene`, toutes trois vérifiées dans ce conteneur :
   conteneur (`timeout 240 qmlscene …`), un `timeout` sur le seul client docker
   laisserait le conteneur vivant.
 
+La sonde passe `QT_QUICK_BACKEND=software`, comme `signal-param-probe-check.sh`
+et `rss-model-guard-check.sh` : `offscreen` n'a rien à demander à un GPU. Ce
+n'est pas une cause établie (voir la règle de lecture ci-dessous, qui est ce qui
+permettra de la conclure), c'est l'alignement sur les deux sondes qui, elles,
+passent là où celle-ci s'est tue.
+
 D'où les règles de lecture : un lot est jugé sur sa ligne de synthèse, le
 résultat est découpé en lots (`PER_BATCH`, 10 par défaut) pour qu'une page qui
 bloque à son chargement ne contamine pas les autres, et une exécution sans ligne
 de synthèse **n'est pas** un succès. `exit 1` = un fichier ne compile pas,
 `exit 2` = sonde interrompue (à relancer), `exit 0` = tout compile.
+
+Depuis le 29 décembre, un lot sans ligne de synthèse **dit pourquoi** : le code
+de retour de `docker`, ce qu'il signifie, et les 40 premières lignes de la sortie
+du conteneur sont imprimés à la fin (et le lot n'est plus compté dans « fichier(s)
+ne compilent pas »). La sonde était incapable de le dire, et c'est ce qui a rendu
+rouge sans explication le job `verify` de GitHub Actions à sa première exécution :
+dix lots « interrompus (aucun resume) », et le résumé affirmait « 10 fichier(s) ne
+compilent pas » alors qu'aucun fichier n'avait été regardé. Mesuré le même jour
+avec une image muette (`QML_PROBE_IMAGE=postgres:12`) : `ARRET lot 1 sans ligne de
+resume (docker rc=127, commande introuvable dans l'image (qmlscene absent?))` suivi
+de `timeout: failed to run command 'qmlscene': No such file or directory`, et
+`0 fichier(s) ne compilent pas`. Le code est lu parce que la sortie peut être
+**vide** : un `Segmentation fault` dans le conteneur n'imprime rien du tout.
+`124`/`137` = lot tué par un timeout, `125` = conteneur non démarré (image ou
+montage refusé), `126`/`127` = commande introuvable dans l'image, `139` = core
+vidé par `qmlscene` (sans GPU, penser au backend graphique), `134` = `qmlscene`
+qui interrompt le processus.
+
+**La cause du rouge de CI est reproduite localement le 29 décembre.** Dans
+l'image `clickable/amd64-ut24.04-1.x-amd64`, sur un fichier qui ne fait que
+`console.log` puis `Qt.quit()`, avec le GL coupé
+(`LIBGL_DRIVERS_PATH=/nonexistent GALLIUM_DRIVER=does-not-exist`) :
+
+| Invocation | Sortie | `docker` rendu |
+|---|---|---|
+| sans `QT_QUICK_BACKEND` | `qml: SONDE-gl OK`, puis **« Failed to create OpenGL context for format QSurfaceFormat… »**, puis le core vidé | **134** |
+| avec `QT_QUICK_BACKEND=software` | `qml: SONDE-gl OK`, rien d'autre | 0 |
+
+Le mécanisme qui rendait le journal muet est donc : **l'interruption frappe
+`qmlscene` en cours de lot**, avant qu'il écrive sa ligne de synthèse. C'est ce
+que donne le lot `Main.qml`+`Autostart.qml` avec le GL coupé — les deux fichiers
+sortent `OK`, puis l'abort, et sur un lot de dix fichiers la coupure arrive au
+premier, donc aucun résumé. L'ancienne sonde, qui ne gardait que `OK`, `ERREUR` et
+la ligne de synthèse, n'avait alors **rien** à imprimer. Les dix lots rougies se
+terminaient en 0,2 s, ce qui est le temps de cet abort, pas d'un lot compilé.
+
+Les neuf autres sondes de `tools/debug/` passaient déjà
+`QT_QUICK_BACKEND=software`, ce qui explique qu'elles aient rendu leur rapport
+dans les mêmes images. Deuxième effet du durcissement, qui compte autant que le
+premier : la sortie du conteneur va dans un **fichier**, donc quand un lot est tué
+par le timeout après avoir imprimé son résumé, la ligne est quand même relue — avec
+l'ancien tube, un `qmlscene` qui ne rendait pas la main faisait tout perdre.
 
 Les fichiers `pragma Singleton` (et ceux qui en utilisent un) sortent du champ :
 `QQmlComponent` les refuse, le launcher les charge par leur module (`qmldir`).

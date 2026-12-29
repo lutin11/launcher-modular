@@ -307,7 +307,12 @@ images; nothing else is required on the host).
     at its first use, not when a dependent component compiles. For that class,
     `tools/debug/rss-model-guard-check.sh`. It needs a build tree (`clickable
     build` once) and runs per batch. Run it once per maintained target
-    (`QML_PROBE_IMAGE`), with a build tree of the same framework.
+    (`QML_PROBE_IMAGE`), with a build tree of the same framework. Since
+    2026-12-29 a lot without a summary line prints the container's return code
+    and its first 40 lines instead of swallowing them (it is the only way to
+    tell a refused image from a killed batch and a core dump), it is not counted
+    as a compile failure, and the container is started with
+    `QT_QUICK_BACKEND=software` like every other probe of `tools/debug/`.
   - `tools/debug/connections-syntax-check.sh` (`sh tools/debug/...`) refuses a
     `Connections` handler written `function onX()`: that form is Qt 5.15+ and
     **connects to nothing under Qt 5.12 without printing anything** (measured
