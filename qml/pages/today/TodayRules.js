@@ -17,10 +17,15 @@
 //   - bilanParts: an empty day shows the zero bilan (design Q3), never a
 //     "free day" message, so zero counts are kept.
 
-var DEFAULT_ORDER = ["agenda", "weather", "calls", "messages", "favorites"]
+// The four sections of the page. The favourites were a fifth until 29 December
+// (maintainer): the home page already is a grid of the same shortcuts, and a
+// section of a day's summary that launches an application says nothing about the
+// day. Leaving the list is also how a retired section disappears from a user's
+// saved order, since normaliseOrder() below ignores names it does not know.
+var DEFAULT_ORDER = ["agenda", "weather", "calls", "messages"]
 
 // Accepts anything for `order` (undefined, null, a partial or dirty list) and
-// returns a NEW array holding all five known section names exactly once: the
+// returns a NEW array holding all known section names exactly once: the
 // known names present in `order` first, in that order, then the missing ones in
 // DEFAULT_ORDER order. Unknown names, duplicates and non-strings are ignored.
 // Never throws and never mutates the argument (AGENTS.md rule 4: the caller
@@ -49,8 +54,8 @@ function normaliseOrder(order) {
 // Filtered list of sections, in normalised order. `show` is the user's
 // `todayShow*` settings: a key absent from the object means shown, only an
 // explicit false hides it. `available` is the Platform capabilities: only an
-// explicit false marks a section unavailable (favorites are always available,
-// so they have no key there). A section is kept only when shown AND available.
+// explicit false marks a section unavailable. A section is kept only when shown
+// AND available.
 function visibleSections(order, show, available) {
     var normalised = normaliseOrder(order)
     var visible = []
@@ -93,4 +98,23 @@ function bilanParts(sections, counts) {
             parts.push({ section: section, count: counts[section] })
     }
     return parts
+}
+
+// The hourly row names one of its tiles « Now » instead of numbering it. The
+// tile is the first slot that is not past — the next three hours the user is
+// about to live through, which is the one a glance at the row is really about
+// (maintainer, 29 December, when the row was laid out again).
+//
+// -1 when every slot of the day is past: late in the evening the row would
+// otherwise put « Now » over a reading six hours old. The row then shows its
+// hours, which is true. `slots` is what WeatherRules.daySlots returns (sorted,
+// each slot carrying `past`); anything else answers -1.
+function nowSlotIndex(slots) {
+    if (!Array.isArray(slots))
+        return -1
+    for (var i = 0; i < slots.length; i++) {
+        if (slots[i] && slots[i].past !== true)
+            return i
+    }
+    return -1
 }

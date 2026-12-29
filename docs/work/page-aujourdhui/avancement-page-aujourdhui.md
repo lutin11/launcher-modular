@@ -210,7 +210,7 @@ normalement.
 
 - **le détachement à chaud** (masquer le widget alors que l'application tourne →
   `plus aucun abonne pour weather, cle rendue`) n'a pas pu être déclenché ici :
-  la page Accueil est `keepAlive` (`qml/Main.qml:1806`), donc s'éloigner de
+  la page Accueil est `keepAlive` (`qml/Main.qml:1805`), donc s'éloigner de
   l'accueil ne détruit pas le widget — vérifié, trois changements de page ne
   rendent aucune ligne de rendu de clé. Il reste donc la page de réglages, et je
   n'ai pas placé le tap sur l'interrupteur « Météo » avec certitude (voir plus
@@ -514,7 +514,7 @@ l'a jamais affiché non plus) : rien à changer dans `AgendaFeed` ni dans
 | `qml/pages/today/TodayRules.js` | `.pragma library` : quelles sections, dans quel ordre, quel état de copie, que dit le bilan |
 | `qml/components/ActionLauncher.qml` (156 lignes) | le lancement des raccourcis et favoris, **extrait de `pages/Home.qml`** pour que la page lance les mêmes icônes avec les mêmes règles et les mêmes cartes de refus ; instancié dans `Main.qml`, atteint par `launchermodular.actionLauncher` |
 | `qml/widgets/Lastcall.qml`, `qml/widgets/Lastmessage.qml` | un `readonly property int count` (le bilan de la page en a besoin) ; `qml/widgets/FavoriteApp.qml` appelle maintenant l'`ActionLauncher` |
-| `qml/pages/today/assets/{icon.svg,page.png}`, entrée de catalogue `qml/PagesSetup.qml`, `UrlGuard.BUNDLED_PAGES`, neuf clés dans `Main.qml:958-966` | intégration |
+| `qml/pages/today/assets/{icon.svg,page.png}`, entrée de catalogue `qml/PagesSetup.qml`, `UrlGuard.BUNDLED_PAGES`, huit clés dans `qml/Main.qml:958-965` | intégration |
 
 `page.png` (l'aperçu de la page dans « Choisir une page ») est un **dessin
 provisoire fait à la main** : il rend les formes de la page, pas un rendu réel.
@@ -536,10 +536,10 @@ sortaient de rien dans le journal.
    est de relire le réglage, pas le contrôle. Corrigé en `toggleSectionShown`.
 3. **attacher une source à la construction abonne une page qui n'est pas à
    l'écran.** Le pager instancie une page dès qu'elle est voisine de l'entrée
-   courante (`qml/Main.qml:1829`), donc l'ajout de la page causait `subscription
+   courante (`qml/Main.qml:1828`), donc l'ajout de la page causait `subscription
    weather` **et** `subscription nextcloud-calendar` au démarrage, accueil à
    l'écran. D'où `viewActive`, injecté par la page depuis `pageOnScreen`
-   (`qml/pages/Today.qml:92`, `:271`) ; `AgendaFeed` (défaut vrai, le widget de
+   (`qml/pages/Today.qml:91`, `:271`) ; `AgendaFeed` (défaut vrai, le widget de
    l'accueil ne dit rien) rend et reprend `calendarKey`, `WeatherSection`
    (défaut faux) attache et détache la source. Contrat écrit dans
    `docs/ARCHITECTURE.md` §8.3.
@@ -557,7 +557,7 @@ sortaient de rien dans le journal.
 
 - **`visible` vaut `true` pendant toute la construction d'une page.** `Main.qml`
   écrit le `false` forcé *après* que les enfants existent
-  (`qml/Main.qml:1891`), donc un `attach` conditionné à `visible` part quand même
+  (`qml/Main.qml:1890`), donc un `attach` conditionné à `visible` part quand même
   au démarrage. Le premier signal de visibilité est le seul fiable, d'où
   `visibilityTold` ;
 - **la dernière page du modèle est tenue pour l'entrée courante le temps d'une
@@ -602,3 +602,53 @@ recadre ses captures sous le bandeau de titre (`OFF_Y = 44`) : un tap doit être
 converti (soustraire 44 en y avant de diviser par `DEMO_SCALE`), sinon il tombe
 une ligne plus bas et la conclusion tirée est fausse — deux lectures erronées de
 cette session viennent de là.
+
+## 29 décembre 2026 — premier lancement sur l'appareil : trois correctifs
+
+Le mainteneur a ouvert la page sur son téléphone le 29 décembre et a envoyé la
+capture. Elle dit deux choses, et aucune des vérifications du lot M3 ne les
+disait.
+
+**1. La page tourne sur l'appareil.** En-tête « Today » avec le bouton de
+rafraîchissement et l'engrenage, ligne d'état « Calendars last answered at 20:04 »
+(la copie ancienne est donc bien datée, critère du §3), rendez-vous, appels et
+messages locaux rendus, et la page atteignable par glissement depuis l'accueil.
+C'est le premier niveau « vu sur l'appareil » de la page, que le conteneur ne
+pouvait pas donner.
+
+**2. Ses sections se dessinent les unes sur les autres.** Le titre « Applications
+favorites » est posé sur « Agenda », la grille d'icônes sur la météo, la rangée
+horaire en colonne à gauche sous les chiffres de l'agenda. Cause, lue dans
+`qml/pages/Today.qml` : le délégué de section calculait sa hauteur depuis l'item
+chargé (`height: sectionLoader.item ? sectionLoader.item.height : 0`) **et**
+ancrait la `Loader` avec `anchors.fill: parent`, donc les ancres imposaient la
+hauteur de l'hôte à l'item dont l'hôte tirait sa hauteur. Le cycle ne tombe pas
+toujours sur 0 : il s'installe sur la valeur que chaque section tenait au moment
+où la colonne s'est posée, ce qui explique que certaines sections (appels,
+messages) soient espacées et les autres empilées.
+
+Ce défaut traversait **les quatre niveaux de vérification** du lot : la sonde de
+compilation charge le fichier et ne pose rien à l'écran ; les tests purs ne
+connaissent que `TodayRules.js` ; le conteneur de démonstration avait rendu la
+page **avant** que l'empilement ne se voie (la page y était ouverte d'une autre
+façon, et la lecture en a été faite trop vite) ; seul l'appareil l'a montré. La
+règle est écrite à deux endroits — dans le fichier (commentaire de l'hôte) et au
+§11 du design — et leçon est reprise dans `docs/UI_VALIDATION.md` : **une
+capture de la page entière fait partie de la validation d'une mise en page**,
+aucune sonde ne la remplace.
+
+**Corrections, dans l'ordre où elles ont été faites.**
+
+| # | Correction | Niveau où elle est prouvée |
+|---|---|---|
+| C.2 | l'hôte prend `sectionLoader.height`, la `Loader` n'ancre plus rien ; la largeur est **re-liée** à la colonne (`Qt.binding`) au lieu d'être assignée (une assignation gèle la largeur à la valeur de l'instant et ne suit pas une rotation) | `qml-compile-check.sh` 24.04 sur 6 fichiers (0 erreur, arbre reconstruit) ; **capture du conteneur** : agenda, météo, appels, messages empilés sans recouvrement |
+| C.1 | la section favoris sort de la page : `Today.qml` ne monte plus `FavoriteApp.qml`, `todayShowFavorites` quitte le bloc `settings` de `Main.qml` (une propriété de moins, 83), les réglages n'en parlent plus, `TodayRules.DEFAULT_ORDER` l'ignore (donc un ordre enregistré par une version antérieure la perd, cas ajouté aux tests). `qml/widgets/FavoriteApp.qml` et `components/ActionLauncher.qml` restent : l'accueil s'en sert | `node tools/tests/run.mjs` ; `qml-compile-check.sh` 24.04 ; capture du conteneur (quatre sections, aucune icône d'application) |
+| C.3 | la tuile horaire se lit **dessin / heure / température**, le dessin en tête, avec les fichiers d'icônes du widget (jamais un second jeu) ; le créneau traversé porte le mot « Maintenant » au lieu de son heure, par `TodayRules.nowSlotIndex` (le premier créneau non passé ; `-1` le soir, où la rangée garde ses heures plutôt que de mentir) | `node tools/tests/run.mjs` **193 / 193** (trois cas pour la règle) ; `qml-compile-check.sh` 24.04 ; capture du conteneur : la tuile rendue dans le nouvel ordre, atténuée parce que passée |
+
+**Ce que la capture du conteneur ne montre pas, et qui reste dû.** Le mot
+« Maintenant » : à l'heure de la démonstration, tous les créneaux du jour sont
+passés, donc la rangée affiche ses heures — c'est exactement la branche `-1`, et
+elle est couverte par les tests, mais le mot lui-même n'a pas été vu à l'écran.
+Une capture en journée le montrera (M5.3). Reste aussi, inchangé de la liste du
+lot M3 : les cases des agendas du téléphone, la rotation, le hors-ligne, et le
+20.04 sur appareil.

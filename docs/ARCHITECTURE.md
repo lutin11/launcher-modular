@@ -347,7 +347,7 @@ pages/
 | `TvGuide` + `tvguide/` | Grille EPG depuis un fichier XMLTV (XML, gzip ou zip) et une playlist IPTV M3U, avec sélection des chaînes à suivre, navigation par fenêtre temporelle et fiche programme en lightbox |
 | `Kodi` + `kodi/` | Télécommande JSON-RPC Kodi (navigation, lecture, volume) et grille PVR (`PVR.GetChannels`/`GetBroadcasts`) pour changer de chaîne et enregistrer |
 | `TvHeadend` + `tvheadend/` | Grille EPG TVHeadend 4.3, onglet enregistrements programmés/terminés, suppression et programmation via l'API DVR |
-| `Today` + `today/` | Page « Aujourd'hui » : une liste d'agenda (les deux origines mêlées, sans doublon, sans que l'origine s'affiche), la météo du jour convertie de l'UTC, les derniers appels, les derniers messages, les favoris. Chaque section est un fichier de `pages/today/` monté par `Loader` **sur URL** et conditionné à une capacité (`Platform.hasOrganizerModule`, `hasXmlListModelModule`, `hasHistoryModule`, `hasContactsModule`) et à un booléen de `pages/today/Settings.qml` ; les décisions pures (quelles sections, dans quel ordre, quel état de copie) sont dans `pages/today/TodayRules.js` (`.pragma library`, `tools/tests/todayrules.test.mjs`). La page **ne dépend d'aucun widget de l'accueil** : elle monte ses propres vues et démarre elle-même ce qu'elles lisent |
+| `Today` + `today/` | Page « Aujourd'hui » : **quatre sections** — une liste d'agenda (les deux origines mêlées, sans doublon, sans que l'origine s'affiche), la météo du jour convertie de l'UTC (créneaux de 3 h, dessin en tête, le créneau traversé portant le mot « Maintenant »), les derniers appels, les derniers messages. Les favoris en sont sortis le 29 décembre (l'accueil est déjà cette grille) ; `todayShowFavorites` a quitté le bloc `settings` et `TodayRules.DEFAULT_ORDER` ignore ce nom, donc un ordre enregistré avant l'change le perd. Chaque section est un fichier de `pages/today/` ou de `widgets/` monté par `Loader` **sur URL** et conditionné à une capacité (`Platform.hasOrganizerModule`, `hasXmlListModelModule`, `hasHistoryModule`, `hasContactsModule`) et à un booléen de `pages/today/Settings.qml` ; les décisions pures (quelles sections, dans quel ordre, quel état de copie) sont dans `pages/today/TodayRules.js` (`.pragma library`, `tools/tests/todayrules.test.mjs`). La page **ne dépend d'aucun widget de l'accueil** : elle monte ses propres vues et démarre elle-même ce qu'elles lisent |
 
 ### 6.3 Widgets, singletons, composants
 
@@ -358,9 +358,12 @@ pages/
   `NotesModel`, `NextcloudCalendarModel`.
 - `components/ActionLauncher.qml` : le lancement des raccourcis et des favoris
   (règles `terminal:///`, Libertine, `application:///`, schémas refusés par
-  `UrlGuard`), extrait de `pages/Home.qml` pour que la page « Aujourd'hui » lance
-  les mêmes icônes avec les mêmes messages et la même carte de refus. Instancié
-  une fois dans `Main.qml`, atteint par `launchermodular.actionLauncher`.
+  `UrlGuard`), extrait de `pages/Home.qml` au lot « Aujourd'hui » pour que deux
+  écrans lancent les mêmes icônes avec les mêmes messages et la même carte de
+  refus. Instancié une fois dans `Main.qml`, atteint par
+  `launchermodular.actionLauncher`. Depuis le 29 décembre, ses appelants sont
+  l'accueil (`Home.qml`, `widgets/FavoriteApp.qml`) : la page « Aujourd'hui »
+  n'a plus de section qui lance une application, et ne l'atteint donc plus.
 - `widgets/Lastcall.qml` et `widgets/Lastmessage.qml` exposent un
   `readonly property int count` : c'est ce que la page « Aujourd'hui » compte
   pour son bilan (« 1 appel, 2 messages… »). Un composant de section qui n'a rien
@@ -560,7 +563,7 @@ si ce booléen est vrai. Les modules importés par `Main.qml` (`QtQuick`,
 
 | Mécanisme | Contenu | Emplacement |
 |---|---|---|
-| `Qt.labs.settings` (`Main.qml`) | **84 propriétés déclarées** (bloc `settings` : `Main.qml:853-1007`, comptées par `grep` sur les lignes `property` du bloc, hors la ligne `property var settings` elle-même ; neuf clés de plus depuis le lot « Aujourd'hui » du 29 décembre), dont les listes JSON `page`/`customIcon`/`favoriteApps` ; les accès aux services y sont **chiffrés avant écriture** par `SecureStore` (§5, plugins C++). Depuis le 29 décembre, `nextcloudCalendarCacheJson` et `nextcloudFoldersCacheJson` ne servent plus qu'à **reprendre** la copie d'un profil d'une version antérieure : la copie elle-même vit dans la base ci-dessous (§8.2) | profil click |
+| `Qt.labs.settings` (`Main.qml`) | **83 propriétés déclarées** (bloc `settings` : `Main.qml:853-1006`, comptées par `grep` sur les lignes `property` du bloc, hors la ligne `property var settings` elle-même ; huit clés de plus depuis le lot « Aujourd'hui » du 29 décembre — neuf au moment du lot, `todayShowFavorites` étant retiré le soir même avec la section favoris), dont les listes JSON `page`/`customIcon`/`favoriteApps` ; les accès aux services y sont **chiffrés avant écriture** par `SecureStore` (§5, plugins C++). Depuis le 29 décembre, `nextcloudCalendarCacheJson` et `nextcloudFoldersCacheJson` ne servent plus qu'à **reprendre** la copie d'un profil d'une version antérieure : la copie elle-même vit dans la base ci-dessous (§8.2) | profil click |
 | LocalStorage (SQLite) | **cinq bases** : flux RSS (`RssModel`, `rsss-scope`), tâches (`TodoModel`, `todos-scope`), notes (`NotesModel`, `notes-scope`), playlists et pistes (`PlaylistManager`, `LauncherPlaylists`), instantanés de réponse serveur (`SnapshotStore`, `launchermodular-snapshots`, §8.2) | profil click |
 | Fichiers | caches musique/Nextcloud (`~/.cache/launchermodular.lut11/`), guides XMLTV décompressés et icônes de chaînes (`cacheDir()`, voir §14 du design `refacto-qualite` pour l'absence de purge), cache RSS U1db | dossier utilisateur |
 | Pages personnalisées | Composants QML | `~/.launchermodular/pages/` |
@@ -666,7 +669,7 @@ unique, instanciée dans `Main.qml` sous `launchermodular.weatherSource` :
 | Ce qui ne change pas | le mode démo du tutoriel, l'unité, la langue (`Qt.locale()`), la clé chiffrée (`launchermodular.secretValue`), le rôle `timefrom` des créneaux |
 
 **Qui attache : la vue à l'écran, pas la vue construite.** Le pager instancie une
-page dès qu'elle est voisine de l'entrée courante (`qml/Main.qml:1829`) ; une page
+page dès qu'elle est voisine de l'entrée courante (`qml/Main.qml:1828`) ; une page
 chargée en voisin n'est pas regardée, et l'abonner quand même interroge le service
 pour personne. C'est mesuré le 29 décembre dans le conteneur de démonstration :
 avec la page « Aujourd'hui » ajoutée, un seul abonnement météo et une seule
@@ -675,9 +678,9 @@ D'où le contrat `viewActive` :
 
 | Porteur | Contrat |
 |---|---|
-| `qml/pages/Today.qml:92` | `pageOnScreen` = la page a reçu un signal de visibilité **et** elle est visible. Le premier signal est le seul fiable : `Main.qml:1891` écrit d'abord un `false` avant de brancher `visible`, donc `visible` vaut le `true` par défaut pendant toute la construction de la page |
-| `qml/pages/Today.qml:271` | la page injecte `viewActive` dans chaque section chargée, **par binding** (une section est construite une fois et prend l'écran plusieurs fois), seulement si la section déclare la propriété |
-| `qml/pages/today/WeatherSection.qml:115` | `attach` / `detach` de la source météo suivant `viewActive` ; le défaut est **faux**, pour que la construction n'attache pas avant que la page ait parlé |
+| `qml/pages/Today.qml:91` | `pageOnScreen` = la page a reçu un signal de visibilité **et** elle est visible. Le premier signal est le seul fiable : `Main.qml:1890` écrit d'abord un `false` avant de brancher `visible`, donc `visible` vaut le `true` par défaut pendant toute la construction de la page |
+| `qml/pages/Today.qml:277` | la page injecte `viewActive` dans chaque section chargée, **par binding** (une section est construite une fois et prend l'écran plusieurs fois), seulement si la section déclare la propriété |
+| `qml/pages/today/WeatherSection.qml:122` | `attach` / `detach` de la source météo suivant `viewActive` ; le défaut est **faux**, pour que la construction n'attache pas avant que la page ait parlé |
 | `qml/components/AgendaFeed.qml:207` | même contrat pour `calendarKey` : `claimKey()` / `releaseKey()` (le drapeau `keyClaimed` empêche de rendre une clé jamais prise, ce qui imprimerait un « cle rendue » qui n'a pas eu lieu). Défaut **vrai** ici : le widget `Event` de l'accueil, qui ne dit rien, doit continuer à fonctionner comme avant |
 
 Reste, mesuré le même jour et **consigné sans le corriger** : la page placée en

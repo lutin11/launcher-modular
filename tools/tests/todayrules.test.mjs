@@ -1,10 +1,10 @@
 // Today page rules (qml/pages/today/TodayRules.js).
 //
 // The « Aujourd'hui » page decides in pure JavaScript which sections are shown
-// and in which order, what its cached copies are worth, and what the zero bilan
-// of an empty day counts. None of this is reachable on a device before runtime,
-// and CI only compiles QML (AGENTS.md): the rules live in TodayRules.js so this
-// harness can assert them.
+// and in which order, what its cached copies are worth, what the zero bilan of
+// an empty day counts, and which tile of the hourly row is named « Now ». None
+// of this is reachable on a device before runtime, and CI only compiles QML
+// (AGENTS.md): the rules live in TodayRules.js so this harness can assert them.
 //
 // The cases that matter most are the dirty inputs: todaySectionOrder is user
 // data (empty, partial, duplicated, unknown names, non-strings) and must never
@@ -16,9 +16,10 @@ import { loadLibrary } from "./harnais.mjs"
 
 const Rules = loadLibrary("qml/pages/today/TodayRules.js",
                           ["DEFAULT_ORDER", "normaliseOrder",
-                           "visibleSections", "copyState", "bilanParts"])
+                           "visibleSections", "copyState", "bilanParts",
+                           "nowSlotIndex"])
 
-const DEFAULT = ["agenda", "weather", "calls", "messages", "favorites"]
+const DEFAULT = ["agenda", "weather", "calls", "messages"]
 
 export default {
     // L'ordre par defaut du design quand le reglage est vide ou absent.
@@ -34,34 +35,40 @@ export default {
     // L'ordre choisi par l'utilisateur est respecte tel quel.
     "ordre personnalise respecte": () => {
         assert.deepEqual(
-            Rules.normaliseOrder(["favorites", "messages", "agenda", "weather", "calls"]),
-            ["favorites", "messages", "agenda", "weather", "calls"])
+            Rules.normaliseOrder(["messages", "calls", "agenda", "weather"]),
+            ["messages", "calls", "agenda", "weather"])
         assert.deepEqual(Rules.normaliseOrder(["calls", "weather"]),
-                         ["calls", "weather", "agenda", "messages", "favorites"])
+                         ["calls", "weather", "agenda", "messages"])
     },
 
     // Un nom en double n'apparait qu'une fois, a sa premiere position.
     "doublons retires": () => {
-        assert.deepEqual(Rules.normaliseOrder(["agenda", "agenda", "agenda"]),
-                         ["agenda", "weather", "calls", "messages", "favorites"])
+        assert.deepEqual(Rules.normaliseOrder(["agenda", "agenda", "agenda"]), DEFAULT)
         assert.deepEqual(
-            Rules.normaliseOrder(["calls", "agenda", "calls", "favorites", "agenda"]),
-            ["calls", "agenda", "favorites", "weather", "messages"])
+            Rules.normaliseOrder(["calls", "agenda", "calls", "messages", "agenda"]),
+            ["calls", "agenda", "messages", "weather"])
     },
 
-    // Un nom inconnu ou non textuel est ignore sans lever.
-    "noms inconnus ignores": () => {
+    // Un nom inconnu ou non textuel est ignore sans lever. « favorites » est
+    // inconnu depuis le 29 decembre (la section est sortie de la page) : un
+    // ordre enregistre par une version precedente la perd tout simplement, au
+    // lieu de menager un hote sans fichier a charger.
+    "noms inconnus et section retiree ignores": () => {
         assert.deepEqual(Rules.normaliseOrder(["agenda", "meteo", "weather", null, 3, {}]),
-                         ["agenda", "weather", "calls", "messages", "favorites"])
+                         DEFAULT)
         assert.deepEqual(Rules.normaliseOrder(["???", true]), DEFAULT)
+        assert.deepEqual(Rules.normaliseOrder(["favorites", "agenda", "weather",
+                                               "calls", "messages"]), DEFAULT)
+        assert.deepEqual(Rules.normaliseOrder(["favorites", "messages"]),
+                         ["messages", "agenda", "weather", "calls"])
     },
 
     // Les noms absents sont ajoutes a la fin, dans l'ordre par defaut.
     "noms manquants ajoutes dans lordre par defaut": () => {
         assert.deepEqual(Rules.normaliseOrder(["messages"]),
-                         ["messages", "agenda", "weather", "calls", "favorites"])
-        assert.deepEqual(Rules.normaliseOrder(["favorites", "weather"]),
-                         ["favorites", "weather", "agenda", "calls", "messages"])
+                         ["messages", "agenda", "weather", "calls"])
+        assert.deepEqual(Rules.normaliseOrder(["weather"]),
+                         ["weather", "agenda", "calls", "messages"])
     },
 
     // La regle des tableaux QML (AGENTS.md 4) : le tableau d'entree n'est jamais
@@ -78,17 +85,16 @@ export default {
         assert.deepEqual(empty, [])
     },
 
-    // Tout affiche et disponible : les cinq sections dans l'ordre normalise.
-    "visibleSections garde les cinq sections dans lordre": () => {
+    // Tout affiche et disponible : les quatre sections dans l'ordre normalise.
+    "visibleSections garde les quatre sections dans lordre": () => {
         assert.deepEqual(
             Rules.visibleSections(["messages", "agenda"], {}, {}),
-            ["messages", "agenda", "weather", "calls", "favorites"])
+            ["messages", "agenda", "weather", "calls"])
         assert.deepEqual(
             Rules.visibleSections(undefined,
                                   { agenda: true, weather: true, calls: true,
-                                    messages: true, favorites: true },
-                                  { agenda: true, weather: true, calls: true,
-                                    messages: true }),
+                                    messages: true },
+                                  { agenda: true, weather: true }),
             DEFAULT)
     },
 
@@ -96,7 +102,7 @@ export default {
     "section desactivee absente": () => {
         assert.deepEqual(
             Rules.visibleSections(DEFAULT, { weather: false }, {}),
-            ["agenda", "calls", "messages", "favorites"])
+            ["agenda", "calls", "messages"])
         assert.deepEqual(
             Rules.visibleSections(DEFAULT, { agenda: true }, {}),
             DEFAULT)
@@ -107,34 +113,33 @@ export default {
     "section indisponible absente": () => {
         assert.deepEqual(
             Rules.visibleSections(DEFAULT, {}, { calls: false, messages: false }),
-            ["agenda", "weather", "favorites"])
+            ["agenda", "weather"])
         assert.deepEqual(
             Rules.visibleSections(DEFAULT, { calls: true }, { calls: false }),
-            ["agenda", "weather", "messages", "favorites"])
+            ["agenda", "weather", "messages"])
     },
 
-    // Toutes masquees ou indisponibles : liste vide, la page montrera son
-    // EmptyStateMessage (design Q3).
+    // Toutes masquees ou indisponibles : liste vide, la page dira elle-meme
+    // qu'elle est eteinte (design Q3).
     "tout desactive donne une liste vide": () => {
         assert.deepEqual(
             Rules.visibleSections(DEFAULT,
                                   { agenda: false, weather: false, calls: false,
-                                    messages: false, favorites: false }, {}),
+                                    messages: false }, {}),
             [])
         assert.deepEqual(
             Rules.visibleSections(DEFAULT, {},
                                   { agenda: false, weather: false, calls: false,
-                                    messages: false, favorites: false }),
+                                    messages: false }),
             [])
     },
 
     // L'ordre personnalise est respecte aussi apres filtrage.
     "visibleSections respecte lordre personnalise": () => {
         assert.deepEqual(
-            Rules.visibleSections(["favorites", "calls", "weather"],
-                                  { weather: false },
-                                  { favorites: false }),
-            ["calls", "agenda", "messages"])
+            Rules.visibleSections(["calls", "weather"], { weather: false },
+                                  { calls: false }),
+            ["agenda", "messages"])
     },
 
     // Un horodatage absent ou invalide signifie : aucune copie en cache.
@@ -160,16 +165,39 @@ export default {
         assert.equal(Rules.copyState(1000, 120000, 60000), "stale")
     },
 
+    // Le tuile nommee « Maintenant » est la premiere qui n'est pas passee :
+    // c'est la prochaine plage, celle que le regard cherche.
+    "nowSlotIndex designe la premiere plage a venir": () => {
+        assert.equal(Rules.nowSlotIndex([{ past: true }, { past: true },
+                                         { past: false }, { past: false }]), 2)
+        assert.equal(Rules.nowSlotIndex([{ past: false }]), 0)
+    },
+
+    // Le soir, toutes les plages du jour sont derriere nous : aucune ne porte le
+    // nom, la rangee garde ses heures.
+    "nowSlotIndex rend -1 quand la journee est passee": () => {
+        assert.equal(Rules.nowSlotIndex([{ past: true }, { past: true }]), -1)
+        assert.equal(Rules.nowSlotIndex([]), -1)
+    },
+
+    // Entreees salies : rien ne leve, et une plage sans champ past n'est pas
+    // comptee passee (elle reste une plage a venir).
+    "nowSlotIndex ignore ce qui nest pas une plage": () => {
+        assert.equal(Rules.nowSlotIndex(undefined), -1)
+        assert.equal(Rules.nowSlotIndex(null), -1)
+        assert.equal(Rules.nowSlotIndex("x"), -1)
+        assert.equal(Rules.nowSlotIndex([null, { past: true }, {}]), 2)
+    },
+
     // Le bilan suit l'ordre des sections visibles, et les zeros restent
     // (decision Q3 : journee vide = bilan chiffre, pas « journee libre »).
     "bilanParts ordonne et garde les zeros": () => {
         assert.deepEqual(
-            Rules.bilanParts(["agenda", "calls", "messages", "favorites"],
-                             { agenda: 3, calls: 0, messages: 2, favorites: 5 }),
+            Rules.bilanParts(["agenda", "calls", "messages"],
+                             { agenda: 3, calls: 0, messages: 2 }),
             [{ section: "agenda", count: 3 },
              { section: "calls", count: 0 },
-             { section: "messages", count: 2 },
-             { section: "favorites", count: 5 }])
+             { section: "messages", count: 2 }])
         assert.deepEqual(
             Rules.bilanParts(["messages", "agenda"],
                              { agenda: 0, messages: 0 }),
@@ -181,10 +209,10 @@ export default {
     // sautees, sans decaler les autres.
     "bilanParts saute la meteo et les compteurs absents": () => {
         assert.deepEqual(
-            Rules.bilanParts(["agenda", "weather", "calls", "favorites"],
-                             { agenda: 1, favorites: 2 }),
+            Rules.bilanParts(["agenda", "weather", "calls", "messages"],
+                             { agenda: 1, messages: 2 }),
             [{ section: "agenda", count: 1 },
-             { section: "favorites", count: 2 }])
+             { section: "messages", count: 2 }])
         // Un compteur non numerique est ignore comme un compteur absent.
         assert.deepEqual(
             Rules.bilanParts(["agenda", "calls"], { agenda: "3" }),

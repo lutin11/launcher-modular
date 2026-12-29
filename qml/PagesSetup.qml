@@ -80,7 +80,7 @@ SettingsPage {
         {
             file: "Today.qml",
             title: i18n.tr("Today"),
-            description: i18n.tr("Agenda, weather, last calls and messages, favourite applications."),
+            description: i18n.tr("Agenda, weather, last calls and messages."),
             needsSetup: false
         },
         {

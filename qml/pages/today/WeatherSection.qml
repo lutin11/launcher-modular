@@ -3,6 +3,7 @@ import Lomiri.Components 1.3
 import QtQuick.XmlListModel 2.12
 import "../../components"
 import "../../helpers/WeatherRules.js" as WeatherRules
+import "TodayRules.js" as TodayRules
 
 // The weather section of the « Aujourd'hui » page: the current conditions and
 // the three-hourly slots of the day.
@@ -47,6 +48,12 @@ Item {
 
     // The slots of today, converted and sorted, as WeatherRules returns them.
     property var slotsList: []
+
+    // Which tile of the row is named « Now » instead of being numbered: the first
+    // slot that is not past (TodayRules.nowSlotIndex, under test). -1 when every
+    // slot of the day is behind us, late in the evening: « Now » over a reading
+    // six hours old would lie, and the row then simply shows its hours.
+    readonly property int nowIndex: TodayRules.nowSlotIndex(weatherSection.slotsList)
 
     // The unit follows the format the request asked for, like the widget: the
     // service answers in the system the query named, so the degree cannot be
@@ -259,26 +266,35 @@ Item {
                                     (slotsRow.width
                                      - slotsRow.spacing * Math.max(weatherSection.slotsList.length - 1, 0))
                                     / Math.max(weatherSection.slotsList.length, 1))
-                    spacing: 0
+                    spacing: units.gu(0.2)
                     opacity: modelData.past ? 0.45 : 1.0
 
-                    // The hour comes from the fields the rule converted,
-                    // written out by hand: `Qt.formatTime` on `localMs` would
-                    // apply the device zone a second time.
-                    Label {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        font.pixelSize: units.gu(1)
-                        color: launchermodular.settings.textColor
-                        text: (modelData.hour < 10 ? "0" : "") + modelData.hour + ":"
-                              + (modelData.minute < 10 ? "0" : "") + modelData.minute
-                    }
-
+                    // The drawing first, then the hour, then the temperature: what
+                    // the eye follows across the row is the sky, and the numbers
+                    // become a scale under it (the layout the maintainer asked
+                    // for on 29 December). The drawings stay the widget's own
+                    // files, so the section and the widget never disagree about
+                    // what a code looks like.
                     Image {
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: units.gu(2.5)
                         height: units.gu(2.5)
                         smooth: true
                         source: "../../widgets/weather/assets/" + modelData.icon + ".svg"
+                    }
+
+                    // The hour comes from the fields the rule converted,
+                    // written out by hand: `Qt.formatTime` on `localMs` would
+                    // apply the device zone a second time. The slot the day is
+                    // living through is named instead of numbered: it is also
+                    // what tells the row apart from a table of numbers.
+                    Label {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        font.pixelSize: units.gu(1)
+                        color: launchermodular.settings.textColor
+                        text: index === weatherSection.nowIndex ? i18n.tr("Now")
+                              : (modelData.hour < 10 ? "0" : "") + modelData.hour + ":"
+                                + (modelData.minute < 10 ? "0" : "") + modelData.minute
                     }
 
                     Label {

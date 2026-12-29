@@ -308,17 +308,17 @@ tâche).** Par tâche, avec le niveau de preuve :
   `todaySectionOrder`, `todayCalendarIds`, `todayNextcloudCalendars`.
 - **M3.5 — fait, et c'est là que le desktop a trouvé deux défauts.** Le contrat
   est `viewActive` (voir `docs/ARCHITECTURE.md` §8.3) : la page injecte
-  `pageOnScreen` (`qml/pages/Today.qml:92`, `:271`) dans les sections qui
-  déclarent la propriété ; `WeatherSection.qml:115` attache/détache la source
+  `pageOnScreen` (`qml/pages/Today.qml:91`, `:271`) dans les sections qui
+  déclarent la propriété ; `WeatherSection.qml:122` attache/détache la source
   météo, `AgendaFeed.qml:207` prend et rend `calendarKey`. Trois défauts mesurés
   le 29 décembre dans le conteneur, tous corrigés dans le lot :
   1. **attacher à la construction** abonnait la page-voisin : le pager instancie
-     une page dès `displayDistance <= 1` (`qml/Main.qml:1829`), donc l'ajout de la
+     une page dès `displayDistance <= 1` (`qml/Main.qml:1828`), donc l'ajout de la
      page causait un abonnement météo **et** une inscription `calendarKey` au
      démarrage, accueil à l'écran ;
   2. **`visible` vaut `true` pendant la construction** de la page : `Main.qml`
      écrit le `false` forcé *après* que les enfants sont construits
-     (`qml/Main.qml:1891`), d'où `visibilityTold` — sans quoi le premier cycle
+     (`qml/Main.qml:1890`), d'où `visibilityTold` — sans quoi le premier cycle
      attachait puis détachait, avec les modèles déjà lancés ;
   3. un gestionnaire qui teste un nom **non déclaré** ne lève rien :
      `onViewActiveChanged` testait `active` (le nom d'avant le renommage), se
@@ -367,6 +367,45 @@ tâche).** Par tâche, avec le niveau de preuve :
   Le rafraîchissement à l'échéance est passé par la page (`rafraichissement de
   nextcloud-calendar (periodicite)`) : c'est bien la vue de la page qui tient la
   clé.
+
+## Correctifs du 29 décembre — retours du premier lancement sur l'appareil
+
+L'appareil du mainteneur a ouvert la page le 29 décembre (capture 22:04). Trois
+changements en sortent, tous faits le jour même. Ce que la capture établissait, à
+elle seule et sans ambiguïté : la page **tourne sur l'appareil** (en-tête, bouton
+de rafraîchissement, engrenage, agendas Nextcloud répondus, appels et messages
+locaux rendus) et **ses sections se dessinent les unes sur les autres** — le titre
+« Applications favorites » posé sur « Agenda », la grille d'icônes sur la météo.
+
+- [x] C.1 **Retirer la section favoris.** La page ne monte plus
+  `qml/widgets/FavoriteApp.qml`, `todayShowFavorites` est retiré du bloc
+  `settings` de `Main.qml`, les réglages de la page n'en parlent plus, et
+  `TodayRules.DEFAULT_ORDER` ne connaît plus le nom (un ordre enregistré par une
+  version antérieure le perd, cas ajouté aux tests). Le widget de l'accueil et
+  l'`ActionLauncher` restent : ils ne servaient pas qu'ici.
+  **Niveaux de validation** : règles pures `node tools/tests/run.mjs` ;
+  `qml-compile-check.sh` (24.04, arbre reconstruit) sur `pages/Today.qml`,
+  `pages/today/Settings.qml`, `Main.qml` ; capture dans le conteneur de
+  démonstration (quatre sections empilées, plus aucune icône d'application).
+  Reste à l'appareil : revoir la page avec des favoris définis sur l'accueil
+  (ils doivent rester sur l'accueil et nulle part ailleurs).
+- [x] C.2 **Casser la boucle de hauteur des hôtes de sections** (`Today.qml`) :
+  un hôte prend `sectionLoader.height`, la `Loader` n'ancre plus rien (`parent`),
+  et la largeur est re-liée à la colonne par `Qt.binding` au lieu d'une
+  assignation (une assignation gèle la largeur et ne suit pas la rotation). Le
+  défaut ne passait dans aucune sonde : voir design §11.
+  **Niveaux de validation** : `qml-compile-check.sh` 24.04 (6 fichiers, 0 erreur) ;
+  capture du conteneur de démonstration, page entière, sections non chevauchées.
+  Reste à l'appareil : la même capture, et la rotation (M5.3).
+- [x] C.3 **Redessiner la tuile horaire** (design §7) : dessin en tête (ceux du
+  widget), l'heure dessous, la température dessous, et le créneau traversé nommé
+  « Maintenant » par `TodayRules.nowSlotIndex`, testé (trois cas, dont le soir où
+  aucune tuile ne porte le mot).
+  **Niveaux de validation** : `node tools/tests/run.mjs` (193/193) ;
+  `qml-compile-check.sh` 24.04 ; capture du conteneur de démonstration (tuile
+  dessin/heure/température, atténuée parce que passée, sans le mot « Maintenant »
+  — le journal de démonstration ne laisse plus de créneau à venir en fin de
+  soirée). Reste à voir : le mot « Maintenant » lui-même, en journée.
 
 ## M4 — intégration, traduction, documentation
 

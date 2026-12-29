@@ -30,16 +30,22 @@ composée de sections :
 | Section | Contenu attendu | Ce qu'elle ne contient pas |
 |---|---|---|
 | **Agenda du jour** | les rendez-vous du jour, à l'heure locale, **mélangés et triés** quelle que soit leur origine : agendas du téléphone et agendas Nextcloud. **Un même rendez-vous présent dans deux calendriers (même heure de début, même nom) n'apparaît qu'une fois.** L'origine d'un rendez-vous (téléphone ou Nextcloud) **n'est pas indiquée** dans la liste. Un rendez-vous déjà passé reste visible, en aspect atténué : « ce que j'ai fait » fait partie de « aujourd'hui ». | les jours suivants, sauf si l'utilisateur a réglé une fenêtre plus large ; les anniversaires et les jours fériés masqués dans les réglages des agendas |
-| **Météo du jour** | la température actuelle et **le déroulé de la journée par créneaux de trois heures** (huit créneaux), avec l'heure de chaque créneau | l'heure par heure au sens strict (24 points) : la donnée disponible ne le permet pas, et l'exiger imposerait à tous de ressaisir une clé API (voir §7) |
+| **Météo du jour** | la température actuelle et **le déroulé de la journée par créneaux de trois heures** (huit créneaux). Chaque créneau se lit **le dessin d'abord** (les mêmes fichiers que le widget Météo), **l'heure sous le dessin, la température sous l'heure** (disposition demandée par le mainteneur le 29 décembre) ; le créneau que la journée est en train de vivre est **nommé « Maintenant »** au lieu d'être numéroté | l'heure par heure au sens strict (24 points) : la donnée disponible ne le permet pas, et l'exiger imposerait à tous de ressaisir une clé API (voir §7) |
 | **Derniers appels** | les deux ou trois derniers appels, dans le même format que le widget existant | un historique complet, une interface d'appel |
 | **Derniers messages** | les deux ou trois derniers messages reçus, même format que le widget existant | la lecture ou la réponse : la page **ouvre** l'application concernée |
-| **Favoris** | les applications favorites de l'utilisateur, dans l'ordre qu'il a choisi | les suggestions : la page ne choisit pas à la place de l'utilisateur |
+
+**Les favoris ne font plus partie de la page** (décision du mainteneur,
+29 décembre, après le premier lancement sur l'appareil) : l'accueil est déjà la
+grille de ces raccourcis, et une section du résumé du jour dont le seul rôle est
+de lancer une application ne dit rien du jour. La section avait été prévue ici et
+codée au lot M3 ; elle est retirée, sans migration — un ordre de sections
+enregistré par une version antérieure perd simplement ce nom.
 
 ## 3. Comportements attendus (critères d'acceptation)
 
 1. **La page s'ouvre sans attendre le réseau.** Elle affiche immédiatement ce
-   qu'elle sait déjà (la copie de la dernière réponse, les favoris, les appels
-   et messages locaux), puis complète ce qui arrive. Aucun écran blanc, aucune
+   qu'elle sait déjà (la copie de la dernière réponse, les appels et messages
+   locaux), puis complète ce qui arrive. Aucun écran blanc, aucune
    roue qui tourne pendant des secondes.
 2. **Une section sans origine n'est pas une section en erreur.** Pas de compte
    Nextcloud configuré → la section agenda ne demande rien et, si le téléphone
@@ -52,8 +58,8 @@ composée de sections :
    présente. Un échec de rafraîchissement est visible dans la section
    concernée, pas seulement dans un journal.
 4. **Un geste suffit pour la suite.** Toucher un rendez-vous ouvre la page
-   agenda, toucher un message ouvre la conversation, toucher un favori lance
-   l'application. La page ne duplique aucune fonction d'une autre page.
+   agenda, toucher un message ouvre la conversation. La page ne duplique aucune
+   fonction d'une autre page.
 5. **Rien n'est écrit par la page.** Elle ne crée ni rendez-vous, ni note, ni
    préférence d'une autre page. Elle lit.
 6. **Le glissement vers les pages voisines reste fluide.** La page ne se charge
@@ -82,7 +88,7 @@ comme les autres pages :
 
 | Réglage | Comportement |
 |---|---|
-| **Sections affichées** | chaque section (agenda, météo, appels, messages, favoris) est **indépendamment visible ou masquée**, par un interrupteur **propre à la page**. Masquer une section ne supprime aucun réglage d'origine : les agendas cochés, la ville météo et les favoris restent ce qu'ils sont pour les autres pages et widgets. Ces interrupteurs ne touchent pas aux widgets de l'accueil et ne dépendent pas d'eux : des widgets tous désactivés sur l'accueil ne masquent aucune section ici |
+| **Sections affichées** | chaque section (agenda, météo, appels, messages) est **indépendamment visible ou masquée**, par un interrupteur **propre à la page**. Masquer une section ne supprime aucun réglage d'origine : les agendas cochés et la ville météo restent ce qu'ils sont pour les autres pages et widgets. Ces interrupteurs ne touchent pas aux widgets de l'accueil et ne dépendent pas d'eux : des widgets tous désactivés sur l'accueil ne masquent aucune section ici |
 | **Agendas affichés** | deux listes **propres à la page**, présentées dans **deux groupes distincts et nommés** : « Calendriers du téléphone (Ubuntu Touch) » (réglage de la page, distinct de celui du widget Agenda de l'accueil, qui n'est pas modifié) et « Calendriers Nextcloud » (ceux configurés dans la page Calendrier Nextcloud, filtrés ici sans changer ce que cette page affiche). Une case par agenda, avec le nom de son origine, et l'état propre du groupe quand il n'y a rien (aucun agenda sur ce téléphone ; aucun compte Nextcloud → renvoi aux réglages de la page Calendrier Nextcloud). Les réglages disent que cette sélection est propre à la page. **L'affichage, lui, ne sépare pas les origines** : les événements des calendriers cochés, des deux origines, sont mêlés dans une seule liste triée (et sans doublon, §3.8). Rien ici crée de compte |
 | **Fenêtre de l'agenda** | le nombre de jours couverts, par défaut le jour courant |
 | **Ordre des sections** | **réglable par l'utilisateur** : l'ordre de lecture est une liste qu'il réordonne dans les réglages (geste repris de l'ordre des pages du lanceur) |
@@ -90,7 +96,7 @@ comme les autres pages :
 ## 5. Qui l'utilise, et avec quoi
 
 - **Profil nu** (aucun compte) : la page sert la météo si une ville est réglée,
-  les appels, les messages et les favoris. C'est déjà une page utile.
+  les appels et les messages. C'est déjà une page utile.
 - **Profil Nextcloud** : l'agenda s'ajoute, avec les agendas cochés.
 - **Téléphone sans fournisseur d'agenda** (cas mesuré sur les images de
   compilation : le module QML existe mais le fournisseur système peut manquer) :
@@ -138,3 +144,11 @@ sont au §10 du design. Ce que l'utilisateur en voit :
 - **les réglages séparent les origines** (téléphone d'un côté, Nextcloud de l'autre) tandis que **la liste du jour les mêle**, sans doublon (même heure, même nom → une fois) et **sans dire de quelle origine vient un événement** ;
 - **l'échelle horaire n'affiche une heure que si elle est juste** : la mesure du
   fuseau est faite (design §7), la page convertira.
+
+Deux décisions du même jour, prises après le **premier lancement sur l'appareil**
+(29 décembre, capture à l'appui) :
+
+- **les favoris sortent de la page** (§2) ;
+- **l'échelle horaire se lit dessin en tête**, l'heure dessous, la température
+  dessous, le créneau traversé portant le mot « Maintenant » (inspiration d'une
+  maquette fournie par le mainteneur ; les dessins restent ceux du widget).

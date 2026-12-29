@@ -959,7 +959,6 @@ MainView {
         property bool todayShowWeather: true
         property bool todayShowCalls: true
         property bool todayShowMessages: true
-        property bool todayShowFavorites: true
         property int todayAgendaDays: 1
         property var todaySectionOrder: []
         property var todayCalendarIds: []

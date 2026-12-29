@@ -3,7 +3,7 @@ import Lomiri.Components 1.3
 import Platform 1.0
 import "today/TodayRules.js" as TodayRules
 
-// « Aujourd'hui »: the day's summary, in five sections the user turns on and
+// « Aujourd'hui »: the day's summary, in four sections the user turns on and
 // orders (docs/work/page-aujourdhui). The page adds nothing but the
 // aggregation: the agenda is the shared feed of the Event widget
 // (qml/components/AgendaFeed.qml), the weather is one more view of the shared
@@ -68,8 +68,7 @@ Item {
         "agenda": launchermodular.settings.todayShowAgenda,
         "weather": launchermodular.settings.todayShowWeather,
         "calls": launchermodular.settings.todayShowCalls,
-        "messages": launchermodular.settings.todayShowMessages,
-        "favorites": launchermodular.settings.todayShowFavorites
+        "messages": launchermodular.settings.todayShowMessages
     })
 
     // The sections to compose, in the user's order. The decision is a pure
@@ -94,8 +93,14 @@ Item {
     onVisibleChanged: visibilityTold = true
 
     // Loaded by URL, never by type — see the header. The two sections this page
-    // writes own their file; the three others are the widgets of the home page,
-    // which is the point: same data, same rendering, no second implementation.
+    // writes own their file; the two others are widgets of the home page, which
+    // is the point: same data, same rendering, no second implementation.
+    //
+    // The favourites left the page on 29 December (maintainer): the home page
+    // already is a grid of the same shortcuts, and a section of a day's summary
+    // that launches an application says nothing about the day. The name therefore
+    // answers no file, and TodayRules.normaliseOrder ignores unknown names, so a
+    // stored order written by an earlier release simply loses it.
     function sectionSource(name) {
         if (name === "agenda")
             return "today/AgendaSection.qml"
@@ -105,7 +110,7 @@ Item {
             return "../widgets/Lastcall.qml"
         if (name === "messages")
             return "../widgets/Lastmessage.qml"
-        return "../widgets/FavoriteApp.qml"
+        return ""
     }
 
     // --- the zero bilan (decision Q3) ---------------------------------------
@@ -176,17 +181,6 @@ Item {
         visible: false
     }
 
-    // The favourites widget starts an application through `listColumnApps`,
-    // again an id of Home.qml. It defers to the shared launcher
-    // (qml/components/ActionLauncher.qml), so the scheme rules, the developer
-    // mode gate and the refusal messages are the same ones as on the home page.
-    QtObject {
-        id: listColumnApps
-        function doLaunchAction(action, container) {
-            launchermodular.actionLauncher.launch(action, container)
-        }
-    }
-
     Flickable {
         anchors.fill: parent
         contentHeight: sectionColumn.height
@@ -233,30 +227,42 @@ Item {
                 delegate: Item {
                     id: sectionHost
                     width: sectionColumn.width
-                    height: sectionLoader.item ? sectionLoader.item.height : 0
+                    // The Loader is left to its own size, which is the size of
+                    // the section it loaded. Anchoring it with `anchors.fill`
+                    // was the defect on the device on 29 December: the host took
+                    // its height from the loaded item (`item.height`) while the
+                    // anchors imposed the host's height back onto that item, so
+                    // the cycle settled on whatever each section happened to hold
+                    // first. Every section then drew its own content from its
+                    // y = 0 while the column stacked them by a height that was
+                    // not theirs, which is what made the agenda, the weather and
+                    // the favourites print over each other.
+                    height: sectionLoader.height
 
                     property string sectionName: modelData
 
                     Loader {
                         id: sectionLoader
-                        anchors.fill: parent
                         source: todayPage.sectionSource(sectionHost.sectionName)
 
                         // A section announces how much it shows through a
                         // `count` property (the agenda, the calls, the messages).
-                        // The guard is not decoration: the favourites and the
-                        // weather answer no such property, and reaching for a
-                        // signal that is not there is exactly the case where QML
-                        // prints nothing and carries on with a wrong value
-                        // (AGENTS.md, docs/KNOWN_ISSUES.md §2.21). A connection
-                        // to a signal of the loaded item dies with that item.
+                        // The guard is not decoration: the weather answers no such
+                        // property, and reaching for a signal that is not there is
+                        // exactly the case where QML prints nothing and carries on
+                        // with a wrong value (AGENTS.md,
+                        // docs/KNOWN_ISSUES.md §2.21). A connection to a signal of
+                        // the loaded item dies with that item.
                         //
-                        // The width is set here, by assignment: the widgets of
-                        // the home page size themselves on a half column (see
-                        // `listColumn` above), and an assignment replaces that
-                        // binding with the full width of this page.
+                        // The width is re-bound here: the widgets of the home page
+                        // size themselves on a half column (see `listColumn`
+                        // above), and a binding — not an assignment, which would
+                        // freeze the value — replaces that rule with the full width
+                        // of this page, so a rotation still resizes the section.
                         onLoaded: {
-                            item.width = width
+                            item.width = Qt.binding(function() {
+                                return sectionColumn.width
+                            })
                             // Sections holding a subscription (agenda, weather)
                             // take `pageOnScreen`, not their own `visible`: the
                             // pager builds a page while it is only a neighbour of

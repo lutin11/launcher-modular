@@ -30,11 +30,18 @@ La page agrège **ce que le lanceur sait déjà** (décision D3.4). Concrètemen
 | Météo (actuel + 8 créneaux de 3 h) | les deux `XmlListModel` depuis le lot M1 : `modelWeather` (`qml/helpers/WeatherSource.qml:194`) et `modelWeatherNext` (`:209`), exposés en alias `current` (`:29`) et `forecast` (`:30`) par la source partagée ; le rôle `timefrom` (`:215`) porte l'heure de chaque créneau | `QtQuick.XmlListModel` (`Platform.hasXmlListModelModule`) | la section disparaît (pas de texte d'erreur sur un module absent : c'est une capacité de la machine, pas un réglage de l'utilisateur) |
 | Derniers appels | `qml/widgets/Lastcall.qml` | `Lomiri.History`, `Lomiri.Contacts` (`Platform.hasHistoryModule`, `hasContactsModule`) | section retirée, comme `qml/pages/Home.qml:596-600` le fait déjà pour le widget |
 | Derniers messages | `qml/widgets/Lastmessage.qml` | idem | idem (`Home.qml:605-607`) |
-| Favoris | `qml/widgets/FavoriteApp.qml` (liste `settings.favoriteApps`) | aucun | liste vide = section retirée |
 
 Aucune de ces sources n'est nouvelle : **la page n'ajoute pas une voie de
-chargement, elle montre cinq voies qui existent déjà.** C'est ce qui la rend
+chargement, elle montre quatre voies qui existent déjà.** C'est ce qui la rend
 peu chère et peu risquée — à l'exception d'une seule, la météo (§3).
+
+**Les favoris (cinquième ligne du tableau jusqu'au 29 décembre) ne sont plus une
+section de la page** : `qml/widgets/FavoriteApp.qml` reste le widget de l'accueil,
+`Today.qml` ne le monte plus et `TodayRules.DEFAULT_ORDER` ne le connaît plus, ce
+qui fait disparaître le nom d'un ordre de sections enregistré par une version
+antérieure (`normaliseOrder` ignore ce qu'il ne connaît pas — cas couvert par
+`tools/tests/todayrules.test.mjs`). Le widget, lui, appelle toujours l'`ActionLauncher`
+extrait au lot M3 pour l'accueil.
 
 **Autonomie vis-à-vis de l'accueil (précision du mainteneur, 29 décembre).**
 « L'utilisateur doit voir ses informations même si tous les widgets sont
@@ -48,10 +55,9 @@ désactivés sur la page Home. » Ce que le code impose, vérifié par lecture l
 - les composants de section ne lisent **aucun** `widgetVisible*` : le drapeau
   n'apparaît que dans `qml/Main.qml:942-947` (déclaration), `qml/pages/Home.qml`,
   ses réglages et la visite guidée (`qml/components/Tutorial.qml:111-130`).
-  `Lastcall.qml`, `Lastmessage.qml` et `FavoriteApp.qml` ne lisent que des
-  réglages de contenu (`numberOfCallWidget`, `numberOfMessageWidget`,
-  `favoriteAppsModel`), donc une section de la page les héberge sans rien
-  changer ;
+  `Lastcall.qml` et `Lastmessage.qml` ne lisent que des réglages de contenu
+  (`numberOfCallWidget`, `numberOfMessageWidget`), donc une section de la page
+  les héberge sans rien changer ;
 - la météo est déjà acquise par M1 : la source partagée s'active par **vue
   attachée** (`qml/helpers/WeatherSource.qml:58-59`, `:61-80`, URL à `:118-134`)
   et non par le widget d'accueil. Avec `widgetVisibleWeather=false`, c'est la
@@ -236,7 +242,6 @@ d'`AGENTS.md`) :
 | `todayShowWeather` | bool | réglages de la page | `true` |
 | `todayShowCalls` | bool | réglages de la page | `true` |
 | `todayShowMessages` | bool | réglages de la page | `true` |
-| `todayShowFavorites` | bool | réglages de la page | `true` |
 | `todaySectionOrder` | var (liste de noms de sections) | réglages de la page | l'ordre proposé par le design (Q1 tranché : ordre réglable) |
 | `todayCalendarIds` | var (liste d'identifiants d'agendas du téléphone) | réglages de la page | `[]` = tous les agendas configurés (Q5 tranché : sélection propre à la page, `selectedCalendarIds` du widget n'est pas écrite) |
 | `todayNextcloudCalendars` | var (liste de `url\|href`) | réglages de la page | `[]` = tout ce qui est configuré (Q4 : filtre propre à la page, appliqué dans la page) |
@@ -319,6 +324,19 @@ WeatherSource: 3 premiers creneaux 2026-12-29T12:00:00 | 2026-12-29T15:00:00 |
 affichée** (icône + température) : c'est inutile de mentir, pas seulement
 imprécis.
 
+**Disposition de l'échelle (redessinée le 29 décembre, capture de l'appareil
+à l'appui).** Le mainteneur a fourni une maquette (une rangée de tuiles, le ciel
+en tête, l'heure sous le ciel, la température sous l'heure) et demandé de la
+reprendre **avec les dessins du widget**. Ce que ça donne, et pourquoi :
+
+| Choix | Détail |
+|---|---|
+| Ordre dans la tuile | dessin (`units.gu(2.5)`), puis l'heure, puis la température. Ce que l'œil balaie est le ciel ; les chiffres deviennent une échelle dessous |
+| Dessins | les fichiers du widget, `qml/widgets/weather/assets/<code>.svg`, atteints par le même chemin relatif que lui : la page et le widget ne peuvent pas se contredire sur ce que vaut un code OWM. Aucune seconde bibliothèque d'icônes |
+| Créneau traversé | nommé **« Maintenant »** à la place de son heure, par `TodayRules.nowSlotIndex` (le premier créneau non passé) ; `-1` quand la journée est derrière nous, tard le soir — écrire « Maintenant » sur une lecture de six heures serait un mensonge, la rangée garde alors ses heures. Réglage pur, donc testé (`tools/tests/todayrules.test.mjs`) |
+| Heure écrite | depuis les champs convertis par `WeatherRules.daySlots`, écrite chiffre par chiffre : `Qt.formatTime` sur `localMs` appliquerait une deuxième fois le fuseau de l'appareil (§7.1) |
+| Largeur | tuile de `units.gu(4)`, réduite seulement si la journée ne tient pas dans la colonne (mesuré le 29 décembre : partager la largeur quelle que soit la compte rendait trois créneaux en trois quarts de page) |
+
 ## 8. Coût, classe, réversibilité
 
 | Fichier | Nature | Lot |
@@ -350,7 +368,9 @@ rien casser d'autre. Le lot météo (A) est **réversible séparément** : il pe
 2. **M2 — `AgendaFeed` extrait — fait** (29 décembre), widget Agenda inchangé à
    l'œil, sonde `agenda-feed-check.sh` verte dans les deux images.
 3. **M3 — page + réglages**, avec les sections déjà disponibles une par une
-   (agenda, puis appels/messages/favoris, puis météo horaire quand §7 est mesuré).
+   (agenda, puis appels/messages/favoris, puis météo horaire quand §7 est mesuré)
+   — les favoris sont sortis de la page le 29 décembre, après le premier
+   lancement sur l'appareil (§2).
 4. **M4 — catalogue, visite guidée, traduction, documentation utilisateur.**
 
 ## 10. Questions et décisions du mainteneur
@@ -405,11 +425,23 @@ l'Aujourd'hui**, dont chaque élément (Agenda, Météo…) est optionnel.
   démo, plus une page « Aujourd'hui » ajoutée au profil de démonstration.
 - **Autonomie vis-à-vis de l'accueil** (précision du 29 décembre) : un profil où
   **tous** les `widgetVisible*` sont faux — et, pour le cas le plus dur, la page
-  Calendrier Nextcloud jamais ouverte — la page montre agenda, météo, appels,
-  messages et favoris, et le journal montre l'abonnement météo pris par la vue
+  Calendrier Nextcloud jamais ouverte — la page montre agenda, météo, appels et
+  messages, et le journal montre l'abonnement météo pris par la vue
   de la page (une ligne) sans seconde inscription à `calendarKey`. La réciproque
   se vérifie aussi : page Aujourd'hui absente et widgets d'accueil désactivés →
   aucune ligne `DataSync: subscription weather`.
+- **Capture de la page entière, obligatoire pour toute mise en page.** Aucune
+  des vérifications ci-dessus ne voit deux sections qui se dessinent l'une sur
+  l'autre : la sonde de compilation charge le fichier et ne pose rien à l'écran,
+  `node tools/tests/run.mjs` ne connaît que les règles pures. Le lot M3 l'a payé
+  le 29 décembre : `Today.qml` faisait dépendre la hauteur d'un hôte de
+  `sectionLoader.item.height` **et** ancrait la `Loader` avec `anchors.fill` sur
+  cet hôte, donc la hauteur de l'item venait de l'hôte qui venait de l'item ; le
+  cycle s'installait sur des hauteurs partielles et l'appareil rendait agenda,
+  météo et favoris empilés. La règle est maintenant écrite dans le fichier : un
+  hôte prend `sectionLoader.height`, la `Loader` n'ancre rien, et la largeur est
+  **re-liée** (`Qt.binding`) à la colonne, pas assignée (une assignation gèle la
+  largeur et survit mal à une rotation).
 - **Appareil** : les sections une à une, le glissement (aucune perte de
   fluidité, aucune page voisine cassée), l'affichage hors ligne (mode avion), et
   la mesure du §7.

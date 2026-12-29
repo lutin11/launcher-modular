@@ -44,8 +44,6 @@ SettingsPage {
             return i18n.tr("Last calls")
         if (name === "messages")
             return i18n.tr("Last messages")
-        if (name === "favorites")
-            return i18n.tr("Favorites")
         return name
     }
 
@@ -60,7 +58,7 @@ SettingsPage {
         else if (name === "messages")
             helpText = i18n.tr("Your local message history, read on the device; no network.")
         else
-            helpText = i18n.tr("The favourite applications chosen in the home page settings; no network.")
+            helpText = ""
         helpDialog.open()
     }
 
@@ -73,8 +71,6 @@ SettingsPage {
             return launchermodular.settings.todayShowCalls
         if (name === "messages")
             return launchermodular.settings.todayShowMessages
-        if (name === "favorites")
-            return launchermodular.settings.todayShowFavorites
         return false
     }
 
@@ -93,8 +89,6 @@ SettingsPage {
             launchermodular.settings.todayShowCalls = !launchermodular.settings.todayShowCalls
         else if (name === "messages")
             launchermodular.settings.todayShowMessages = !launchermodular.settings.todayShowMessages
-        else if (name === "favorites")
-            launchermodular.settings.todayShowFavorites = !launchermodular.settings.todayShowFavorites
     }
 
     // Move one section in the user order. normaliseOrder() returns a new

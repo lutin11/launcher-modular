@@ -251,6 +251,20 @@ n'est **pas** un PNG, il faut le convertir (`PIL.Image.frombytes("RGBA",
   coordonnées de clic dans la fenêtre.
 - Les captures d'écran se lisent **avant** de conclure ; ne jamais cocher un
   contrôle « capture prise » sans avoir regardé la capture.
+- **Une mise en page ne se valide que sur une capture de l'écran entier** (mesuré
+  le 29 décembre, page « Aujourd'hui »). Deux sections qui se dessinent l'une sur
+  l'autre ne passent dans aucune sonde : `qml-compile-check.sh` charge le fichier
+  et ne pose rien à l'écran, `node tools/tests/run.mjs` ne connaît que les règles
+  pures, `connections-syntax-check.sh` ne lit que la forme. La cause était une
+  **boucle de hauteur** : l'hôte d'une section prenait sa hauteur de l'item chargé
+  (`height: sectionLoader.item.height`) **et** l'hôte imposait sa hauteur à ce
+  même item par `anchors.fill: parent` de la `Loader`. Le cycle ne tombe pas à 0,
+  il se cale sur la valeur que chaque enfant tenait quand la colonne s'est posée —
+  donc un rendu **partiellement** juste, encore plus difficile à voir qu'un écran
+  vide. Règle écrite dans `qml/pages/Today.qml` : un hôte prend
+  `sectionLoader.height`, la `Loader` n'ancre rien, et la largeur d'une vue
+  hébergée est **re-liée** (`Qt.binding`) à la colonne, jamais assignée (une
+  assignation gèle la largeur et ne suit pas la rotation).
 - **`Qt.file` vaut `undefined` dans cette application** (moteur `QQmlEngine`
   nu, pas `QQmlApplicationEngine`) : `Qt.file.exists(...)` échoue à l'exécution
   par `TypeError: Cannot read property 'exists' of undefined`, sans que
@@ -387,7 +401,7 @@ qu'elle est accrochée en bas de la page.
 
 Le clavier (`Left`/`Right`) reste le déplacement le plus fiable entre deux
 mesures — mais il ne passe ni quand un champ a le focus, ni en plein écran (le
-pager est verrouillé à dessein, `Main.qml:1671-1672`).
+pager est verrouillé à dessein, `Main.qml:1670-1671`).
 
 ### Ce qui casse la mesure, pas l'application
 
