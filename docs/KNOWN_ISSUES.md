@@ -782,8 +782,10 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      setting `source` and calling `play()` in the same turn left the backend
      stopped at 0:00 at the first track boundary in both images; with the
      deferral, the blue slider sawtooth restarted at samples 6 and 12 on 20 s
-     tracks in both images. Related: §1.2 (the blocking `QProcess` paths of
-     the same plugin); neither the old copy nor the new path uses a `QProcess`.
+     tracks in both images, including with a track named
+     `00 - Été à l'école (test).mp3` placed first. Related: §1.2 (the blocking
+     `QProcess` paths of the same plugin); neither the old copy nor the new
+     path uses a `QProcess`.
 
 ## 3. Portability and framework compliance
 

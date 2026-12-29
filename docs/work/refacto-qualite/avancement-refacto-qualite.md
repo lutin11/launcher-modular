@@ -2362,8 +2362,11 @@ branché, puis a disparu de l'USB avant l'installation (voir plus bas).
   première série tombait à 13 px après l'échantillon 6 et n'en bougeait plus) ;
   différer `play()` d'un tour (`Qt.callLater`, `:330-332`) rétablit
   l'enchaînement : 16 échantillons, deux redémarrages aux échantillons 6 et 12,
-  lecture continue après, sur `lm-demo` comme sur `lm-demo-2004`. Aucun `.mp3`
-  n'est plus écrit dans `~/.cache/launchermodular.lut11/`. Avec un fichier de
+  lecture continue après, sur `lm-demo` comme sur `lm-demo-2004`. Le même
+  enchaînement a été rejoué avec une piste nommée
+  `00 - Été à l'école (test).mp3` placée en tête (accents, apostrophe,
+  parenthèses) : deux redémarrages aux échantillons 6 et 12 dans les deux
+  images. Aucun `.mp3` n'est plus écrit dans `~/.cache/launchermodular.lut11/`. Avec un fichier de
   192 Mo ajouté au dossier, un appui sur Lecture suivi d'un glissement montre
   la vue déjà en mouvement à +0,4 s (la copie de 184 Mo bloquait 3-4 s).
   **Reste la validation appareil** (AalMediaPlayer, chemins accentués,
