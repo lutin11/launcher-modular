@@ -417,8 +417,8 @@ pages/
   d'événement : `PRESET_MINUTES`, `DEFAULT_MINUTES`, `applyChoice`,
   `displayTimes`), `pages/nextcloudcalendar/AgendaMerge.js` (comptes des pages
   calendrier — `expandAccounts`, `collectAccounts` — et fusion des deux moitiés
-  d'agenda — `mergeEvents`, fenêtre, filtre `url|href`, `accountKey` — testé par
-  `tools/tests/agendamerge.test.mjs`), `pages/notes/markdown.js`,
+  d'agenda — `mergeEvents`, fenêtre, filtre `url|href`, `accountKey`, dédoublonnage
+  optionnel `dedupe` — testé par `tools/tests/agendamerge.test.mjs`), `pages/notes/markdown.js`,
   `qml/helpers/PageRequirements.js`.
   L'état reste dans la page, le calcul dans la bibliothèque : les deux
   premières sont testées hors QML par node (`tools/tests/`, voir §10).

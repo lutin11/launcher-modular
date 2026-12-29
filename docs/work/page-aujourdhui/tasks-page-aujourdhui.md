@@ -131,12 +131,12 @@ Règles du chantier, rappelées parce qu'elles décident de l'ordre :
   complète : **167/167**.
 - [x] M2.3 Écrire `qml/components/AgendaFeed.qml` (sans visuel : `Item`
   invisible) : `Loader` de l'`OrganizerModel` (`active:
-  Platform.hasCalendarFeature`, `:56`), `CollectionFilter` (`:48`), construction
-  des comptes (`loadAccounts` `:155`), copie d'événements par
+  Platform.hasCalendarFeature`, `:59`), `CollectionFilter` (`:51`), construction
+  des comptes (`loadAccounts` `:160`), copie d'événements par
   `qml/helpers/AgendaSnapshot.qml` (nouveau, partagé avec la page Calendrier
   Nextcloud qui faisait le même travail en double ; `body()` `:23`, `persist()`
   `:36`), `NextcloudCalendarModel.configureAccounts`, abonnement `calendarKey`
-  (`:184`) et désinscription à la destruction, `ListModel` résultat par
+  (`:189`) et désinscription à la destruction, `ListModel` résultat par
   `AgendaMerge.mergeEvents`, paramètres de vue `calendarIds`, `days`, `maxItems`,
   `nextcloudFilter`. **Exigence d'autonomie** : c'est `AgendaFeed` qui démarre le
   modèle (comptes + copie + abonnement) pour toute vue d'agenda. **Choix tranché
@@ -191,6 +191,14 @@ Règles du chantier, rappelées parce qu'elles décident de l'ordre :
   c'est la sonde dédiée qui le charge) dans les deux images ;
   `connections-syntax-check.sh` 0 inline ; `node tools/tests/run.mjs` 167/167 ;
   sonde M2.5 verte dans les deux images ; commit.
+- [x] M2.9 **Dédoublonnage** (précision du 29 décembre) : option `dedupe` de
+  `AgendaMerge.mergeEvents` — même heure de début et même libellé → une seule
+  ligne, quelle que soit l'origine ou la moitié, occurrence système gardée,
+  retrait avant la limite — et `AgendaFeed.dedupe` (faux par défaut : le widget
+  `Event.qml` est inchangé ; la page le passera à vrai, M3.1). Six tests Node
+  ajoutés (`agendamerge.test.mjs`, 20 tests ; suite **173/173**). Builds 24.04 et
+  20.04 amd64 rc=0, `qml-compile-check.sh` 0 erreur, sonde `agenda-feed-check.sh`
+  verte sur l'arbre reconstruit.
 
 ## M3 — la page
 
@@ -205,15 +213,22 @@ Règles du chantier, rappelées parce qu'elles décident de l'ordre :
 - [ ] M3.1 `qml/pages/Today.qml` : en-tête standard, sections agenda / appels /
   messages / favoris derrière leurs `Loader` et leurs booléens, chaque section
   avec ses états (chargement, vide **avec la cause**, ancienne copie datée,
-  échec visible).
+  échec visible). Section agenda : un `AgendaFeed` par vue avec `dedupe: true`
+  (précision du 29 décembre : un événement de même heure et de même nom n'est
+  montré qu'une fois), `calendarIds: todayCalendarIds`, `nextcloudFilter:
+  todayNextcloudCalendars`, une seule liste mêlant les deux origines.
 - [ ] M3.2 Section météo : d'abord l'actuel ; l'échelle des 8 créneaux de 3 h
   **seulement après** M0.3 (fait le 29 décembre : l'heure est en UTC, donc la
   page convertit avant d'afficher — voir design §7).
 - [ ] M3.3 `qml/pages/today/Settings.qml` : les booléens de sections avec leur
   aide « ? » (ce que la section lit, d'où vient la donnée, ce qu'elle coûte —
-  décision 5), la sélection des agendas **propre à la page** (`todayCalendarIds`
-  pour le système, `todayNextcloudCalendars` pour Nextcloud, appliqués dans la
-  page), l'ordre des sections (`todaySectionOrder`, geste repris de
+  décision 5), la sélection des agendas **propre à la page** dans **deux groupes
+  distincts et nommés** (précision du 29 décembre) : « Calendriers du téléphone
+  (Ubuntu Touch) » pour `todayCalendarIds` et « Calendriers Nextcloud » pour
+  `todayNextcloudCalendars` (une clé `url|href` par case, `AgendaMerge.accountKey`),
+  chacun avec son état vide propre (« aucun agenda sur ce téléphone » ; « aucun
+  compte Nextcloud configuré » + renvoi) ; l'affichage, lui, mêle les deux
+  origines. L'ordre des sections (`todaySectionOrder`, geste repris de
   `qml/Pagemanagement.qml`), un accès direct aux réglages de la page Calendrier
   Nextcloud quand aucun compte n'est configuré. Pas de création de compte ici.
 - [ ] M3.4 Déclarer les nouvelles clés dans le bloc `settings` de `Main.qml`

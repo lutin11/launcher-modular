@@ -128,19 +128,31 @@ function windowEnd(from, days) {
 //   system: [{ label, description, start: <Date>, allDay }]
 //   remote: [{ summary, description, start: <ms>, allDay, account }]
 //   options: { from: <Date>, days: <number>, limit: <number>,
-//              filter: [ "url|href" ], accounts: [{ url, href }] }
+//              filter: [ "url|href" ], accounts: [{ url, href }],
+//              dedupe: <true to show an event once> }
 //
 // Both halves are kept inside [from, from + days]. A remote event with a
 // non-empty `filter` is kept only when its account's "url|href" key is listed;
 // an empty filter means every configured calendar. The result carries the
 // roles the views have always read: label, description, start (Date), allDay,
 // source ("system" or "nextcloud").
+//
+// With `dedupe`, two entries of the same start time and the same label are
+// shown once: the same event can arrive through two calendars (the phone and
+// Nextcloud, or two accounts), and showing it twice on the day's list says
+// nothing more. The rule is the one the maintainer gave for the « Aujourd'hui »
+// page on 29 December ("si l'heure et le nom de l'événement sont identiques");
+// the Event widget leaves it off, its list is unchanged. The first one seen is
+// kept (the system half is read first), and the duplicates are removed before
+// the limit so a duplicate cannot take a slot.
 function mergeEvents(system, remote, options) {
     var settings = options || {}
     var from = settings.from.getTime()
     var end = from + settings.days * 86400000
     var filter = settings.filter || []
     var accounts = settings.accounts || []
+    var dedupe = settings.dedupe === true
+    var seen = []
     var merged = []
     var index
     for (index = 0; system && index < system.length; index++) {
@@ -150,7 +162,13 @@ function mergeEvents(system, remote, options) {
         var start = new Date(item.start).getTime()
         if (isNaN(start) || start < from || start > end)
             continue
-        merged.push({ label: item.label || "", description: item.description || "",
+        var systemLabel = item.label || ""
+        if (dedupe) {
+            if (seen.indexOf(start + "|" + systemLabel) !== -1)
+                continue
+            seen.push(start + "|" + systemLabel)
+        }
+        merged.push({ label: systemLabel, description: item.description || "",
                       start: new Date(start), allDay: !!item.allDay, source: "system" })
     }
     for (index = 0; remote && index < remote.length; index++) {
@@ -163,7 +181,13 @@ function mergeEvents(system, remote, options) {
         if (filter.length > 0
                 && filter.indexOf(accountKey(accounts[event.account])) === -1)
             continue
-        merged.push({ label: event.summary || "", description: event.description || "",
+        var remoteLabel = event.summary || ""
+        if (dedupe) {
+            if (seen.indexOf(when + "|" + remoteLabel) !== -1)
+                continue
+            seen.push(when + "|" + remoteLabel)
+        }
+        merged.push({ label: remoteLabel, description: event.description || "",
                       start: new Date(when), allDay: !!event.allDay, source: "nextcloud" })
     }
     merged.sort(function (first, second) { return first.start.getTime() - second.start.getTime() })

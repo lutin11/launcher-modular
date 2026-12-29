@@ -35,6 +35,9 @@ Item {
     // Nextcloud calendars this view keeps, as "url|href" keys
     // (AgendaMerge.accountKey); empty means every configured calendar.
     property var nextcloudFilter: []
+    // The same event (same start time, same label) shown once. Off by default:
+    // the Event widget's list is unchanged; the « Aujourd'hui » page turns it on.
+    property bool dedupe: false
 
     readonly property alias model: feedModel
     readonly property int count: feedModel.count
@@ -118,7 +121,8 @@ Item {
             remote = NextcloudCalendarModel.upcoming(feed.days, feed.windowStart())
         var merged = AgendaMerge.mergeEvents(system, remote, {
             from: feed.windowStart(), days: feed.days, limit: feed.maxItems,
-            filter: feed.nextcloudFilter, accounts: NextcloudCalendarModel.accounts
+            filter: feed.nextcloudFilter, accounts: NextcloudCalendarModel.accounts,
+            dedupe: feed.dedupe
         })
         feedModel.clear()
         for (var mergedIndex = 0; mergedIndex < merged.length; mergedIndex++)
@@ -138,6 +142,7 @@ Item {
     onDaysChanged: rebuild()
     onMaxItemsChanged: rebuild()
     onNextcloudFilterChanged: rebuild()
+    onDedupeChanged: rebuild()
 
     // --- the Nextcloud side, shared by every agenda view --------------------
     //

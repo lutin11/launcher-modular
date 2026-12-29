@@ -252,5 +252,91 @@ export default {
         assert.equal(merged[0].description, "")
         assert.equal(merged[1].label, "tout")
         assert.equal(merged[1].description, "")
+    },
+
+    // Le doublon montre une fois : meme heure de debut et meme nom, quelle que
+    // soit l'origine (la page « Aujourd'hui » demande cette regle le
+    // 29 decembre : « si l'heure et le nom de l'evenement sont identiques »).
+    // L'occurrence systeme est gardee (elle est lue la premiere) ; le widget
+    // Event ne demande pas le dedoublonnage et garde donc ses deux lignes.
+    "fusion: doublons de meme debut et meme nom montres une fois": () => {
+        const from = Merge.dayBaseline(local(29, 15, 12))
+        const start = local(29, 9, 30).getTime()
+        const system = [{ label: "Dentiste", description: "systeme", start: new Date(start), allDay: false }]
+        const remote = [{ summary: "Dentiste", description: "nextcloud", start: start, allDay: false, account: 0 }]
+        const once = Merge.mergeEvents(system, remote,
+                { from: from, days: 1, dedupe: true, accounts: [] })
+        assert.equal(once.length, 1)
+        assert.equal(once[0].label, "Dentiste")
+        assert.equal(once[0].source, "system")
+        assert.equal(once[0].description, "systeme")
+        // Sans dedupe (le widget), les deux moities restent : rien ne change.
+        const both = Merge.mergeEvents(system, remote, { from: from, days: 1, accounts: [] })
+        assert.equal(both.length, 2)
+    },
+
+    // Meme nom a une autre heure, ou meme heure sous un autre nom : deux
+    // evenements, pas un doublon.
+    "fusion: doublon exige le meme debut ET le meme nom": () => {
+        const from = Merge.dayBaseline(local(29, 15, 12))
+        const merged = Merge.mergeEvents(
+            [{ label: "Point", start: local(29, 9, 0) },
+             { label: "Point", start: local(29, 10, 0) },
+             { label: "Autre", start: local(29, 9, 0) }],
+            [], { from: from, days: 1, dedupe: true, accounts: [] })
+        assert.equal(merged.length, 3)
+    },
+
+    // Le doublon peut venir de deux calendriers de la meme moitie (deux
+    // comptes Nextcloud, par exemple) ; la regle s'y applique aussi.
+    "fusion: doublons dans une meme moitie": () => {
+        const from = Merge.dayBaseline(local(29, 15, 12))
+        const merged = Merge.mergeEvents([], [
+            { summary: "Repas", start: local(29, 12, 0).getTime(), account: 0 },
+            { summary: "Repas", start: local(29, 12, 0).getTime(), account: 1 },
+            { summary: "Repas", start: local(29, 13, 0).getTime(), account: 1 }
+        ], { from: from, days: 1, dedupe: true, accounts: [] })
+        assert.equal(merged.length, 2)
+    },
+
+    // Une journee entiere dupliquee (meme debut de jour, meme nom) compte une
+    // fois, comme un rendez-vous a l'heure.
+    "fusion: doublon d'une journee entiere": () => {
+        const from = Merge.dayBaseline(local(29, 15, 12))
+        const day = local(30, 0, 1).getTime()
+        const merged = Merge.mergeEvents(
+            [{ label: "Jour ferie", start: new Date(day), allDay: true }],
+            [{ summary: "Jour ferie", start: day, allDay: true, account: 0 }],
+            { from: from, days: 2, dedupe: true, accounts: [] })
+        assert.equal(merged.length, 1)
+        assert.equal(merged[0].allDay, true)
+    },
+
+    // Le dedoublonnage passe avant la limite : un doublon ne vole pas une
+    // place de la liste.
+    "fusion: doublon retire avant la limite": () => {
+        const from = Merge.dayBaseline(local(29, 15, 12))
+        const merged = Merge.mergeEvents(
+            [{ label: "A", start: local(29, 8, 0) },
+             { label: "B", start: local(29, 9, 0) }],
+            [{ summary: "A", start: local(29, 8, 0).getTime(), account: 0 },
+             { summary: "C", start: local(29, 10, 0).getTime(), account: 0 }],
+            { from: from, days: 1, limit: 3, dedupe: true, accounts: [] })
+        assert.deepEqual(merged.map(entry => entry.label), ["A", "B", "C"])
+    },
+
+    // Un doublon Nextcloud ecarte par le filtre de calendriers ne masque rien :
+    // la regle vient apres le filtre.
+    "fusion: filtre puis doublon": () => {
+        const from = Merge.dayBaseline(local(29, 15, 12))
+        const accounts = [{ url: "https://nc.example", href: "/perso" },
+                          { url: "https://nc.example", href: "/travail" }]
+        const merged = Merge.mergeEvents(
+            [{ label: "Reunion", start: local(29, 9, 0) }],
+            [{ summary: "Reunion", start: local(29, 9, 0).getTime(), account: 1 }],
+            { from: from, days: 1, dedupe: true,
+              filter: ["https://nc.example|/perso"], accounts: accounts })
+        assert.equal(merged.length, 1)
+        assert.equal(merged[0].source, "system")
     }
 }

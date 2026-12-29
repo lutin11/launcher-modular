@@ -29,7 +29,7 @@ composée de sections :
 
 | Section | Contenu attendu | Ce qu'elle ne contient pas |
 |---|---|---|
-| **Agenda du jour** | les rendez-vous du jour, à l'heure locale, **mélangés et triés** quelle que soit leur origine : agendas du téléphone et agendas Nextcloud. Un rendez-vous déjà passé reste visible, en aspect atténué : « ce que j'ai fait » fait partie de « aujourd'hui ». | les jours suivants, sauf si l'utilisateur a réglé une fenêtre plus large ; les anniversaires et les jours fériés masqués dans les réglages des agendas |
+| **Agenda du jour** | les rendez-vous du jour, à l'heure locale, **mélangés et triés** quelle que soit leur origine : agendas du téléphone et agendas Nextcloud. **Un même rendez-vous présent dans deux calendriers (même heure de début, même nom) n'apparaît qu'une fois.** Un rendez-vous déjà passé reste visible, en aspect atténué : « ce que j'ai fait » fait partie de « aujourd'hui ». | les jours suivants, sauf si l'utilisateur a réglé une fenêtre plus large ; les anniversaires et les jours fériés masqués dans les réglages des agendas |
 | **Météo du jour** | la température actuelle et **le déroulé de la journée par créneaux de trois heures** (huit créneaux), avec l'heure de chaque créneau | l'heure par heure au sens strict (24 points) : la donnée disponible ne le permet pas, et l'exiger imposerait à tous de ressaisir une clé API (voir §7) |
 | **Derniers appels** | les deux ou trois derniers appels, dans le même format que le widget existant | un historique complet, une interface d'appel |
 | **Derniers messages** | les deux ou trois derniers messages reçus, même format que le widget existant | la lecture ou la réponse : la page **ouvre** l'application concernée |
@@ -61,7 +61,11 @@ composée de sections :
    cours, ni la page voisine.
 7. **Traduction.** Tout ce qui est visible passe par la traduction ; les noms de
    modules ou de serveurs ne sont pas traduits (convention du projet).
-8. **La page ne dépend pas des widgets de l'accueil.** Tous les widgets de la
+8. **Un événement en double n'apparaît qu'une fois.** Si le même rendez-vous
+   arrive par deux calendriers (le téléphone et Nextcloud, ou deux comptes),
+   avec la même heure de début et le même nom, la liste du jour n'en montre
+   qu'un. Précision du mainteneur, 29 décembre 2026.
+9. **La page ne dépend pas des widgets de l'accueil.** Tous les widgets de la
    page Home **désactivés**, la page Aujourd'hui montre quand même ses
    informations : chaque section ne dépend que des réglages de la page (ci-dessous),
    jamais des interrupteurs des widgets de l'accueil. La réciproque tient : une
@@ -76,7 +80,7 @@ comme les autres pages :
 | Réglage | Comportement |
 |---|---|
 | **Sections affichées** | chaque section (agenda, météo, appels, messages, favoris) est **indépendamment visible ou masquée**, par un interrupteur **propre à la page**. Masquer une section ne supprime aucun réglage d'origine : les agendas cochés, la ville météo et les favoris restent ce qu'ils sont pour les autres pages et widgets. Ces interrupteurs ne touchent pas aux widgets de l'accueil et ne dépendent pas d'eux : des widgets tous désactivés sur l'accueil ne masquent aucune section ici |
-| **Agendas affichés** | deux listes **propres à la page** : les agendas **du téléphone** (réglage de la page, distinct de celui du widget Agenda de l'accueil, qui n'est pas modifié) et les **agendas Nextcloud** configurés dans la page Calendrier Nextcloud (filtrés ici, sans changer ce que cette page affiche). Une case par agenda, avec le nom de son origine. Les réglages disent que cette sélection est propre à la page. Rien ici crée de compte : la page renvoie aux réglages de la page Calendrier Nextcloud pour en ajouter |
+| **Agendas affichés** | deux listes **propres à la page**, présentées dans **deux groupes distincts et nommés** : « Calendriers du téléphone (Ubuntu Touch) » (réglage de la page, distinct de celui du widget Agenda de l'accueil, qui n'est pas modifié) et « Calendriers Nextcloud » (ceux configurés dans la page Calendrier Nextcloud, filtrés ici sans changer ce que cette page affiche). Une case par agenda, avec le nom de son origine, et l'état propre du groupe quand il n'y a rien (aucun agenda sur ce téléphone ; aucun compte Nextcloud → renvoi aux réglages de la page Calendrier Nextcloud). Les réglages disent que cette sélection est propre à la page. **L'affichage, lui, ne sépare pas les origines** : les événements des calendriers cochés, des deux origines, sont mêlés dans une seule liste triée (et sans doublon, §3.8). Rien ici crée de compte |
 | **Fenêtre de l'agenda** | le nombre de jours couverts, par défaut le jour courant |
 | **Ordre des sections** | **réglable par l'utilisateur** : l'ordre de lecture est une liste qu'il réordonne dans les réglages (geste repris de l'ordre des pages du lanceur) |
 
@@ -127,6 +131,7 @@ sont au §10 du design. Ce que l'utilisateur en voit :
 - **« gérer les abonnements » = activer / désactiver une section**, chaque ligne
   aidée d'un « ? » qui dit ce que la section lit, d'où vient la donnée et ce
   qu'elle coûte ; aucun compte ne se crée ici ;
-- **la page ne dépend pas des widgets de l'accueil** (§3.8) ;
+- **la page ne dépend pas des widgets de l'accueil** (§3.9) ;
+- **les réglages séparent les origines** (téléphone d'un côté, Nextcloud de l'autre) tandis que **la liste du jour les mêle**, sans doublon (même heure, même nom → une fois) ;
 - **l'échelle horaire n'affiche une heure que si elle est juste** : la mesure du
   fuseau est faite (design §7), la page convertira.

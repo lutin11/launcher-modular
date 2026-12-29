@@ -26,7 +26,7 @@ La page agrège **ce que le lanceur sait déjà** (décision D3.4). Concrètemen
 
 | Section | Source réelle dans le code | Modules requis | Repli si absent |
 |---|---|---|---|
-| Agenda | `NextcloudCalendarModel.upcoming(days, from)` (`qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:404`), `configured` (`:42`) pour la moitié Nextcloud ; `OrganizerModel` du système monté sous `Loader` par `qml/components/AgendaFeed.qml:56` (`active: Platform.hasCalendarFeature`) et filtré par `CollectionFilter` (`:48`) ; la fusion des deux moitiés est `AgendaMerge.mergeEvents` (`qml/pages/nextcloudcalendar/AgendaMerge.js:138`) | `QtOrganizer` (`Platform.hasOrganizerModule`), `Lomiri.*` non requis | section agenda retirée si `QtOrganizer` manque ; moitié Nextcloud seule si le système n'a pas de fournisseur (`Platform.hasCalendarFeature`) |
+| Agenda | `NextcloudCalendarModel.upcoming(days, from)` (`qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:404`), `configured` (`:42`) pour la moitié Nextcloud ; `OrganizerModel` du système monté sous `Loader` par `qml/components/AgendaFeed.qml:59` (`active: Platform.hasCalendarFeature`) et filtré par `CollectionFilter` (`:51`) ; la fusion des deux moitiés est `AgendaMerge.mergeEvents` (`qml/pages/nextcloudcalendar/AgendaMerge.js:148`) | `QtOrganizer` (`Platform.hasOrganizerModule`), `Lomiri.*` non requis | section agenda retirée si `QtOrganizer` manque ; moitié Nextcloud seule si le système n'a pas de fournisseur (`Platform.hasCalendarFeature`) |
 | Météo (actuel + 8 créneaux de 3 h) | les deux `XmlListModel` depuis le lot M1 : `modelWeather` (`qml/helpers/WeatherSource.qml:194`) et `modelWeatherNext` (`:209`), exposés en alias `current` (`:29`) et `forecast` (`:30`) par la source partagée ; le rôle `timefrom` (`:215`) porte l'heure de chaque créneau | `QtQuick.XmlListModel` (`Platform.hasXmlListModelModule`) | la section disparaît (pas de texte d'erreur sur un module absent : c'est une capacité de la machine, pas un réglage de l'utilisateur) |
 | Derniers appels | `qml/widgets/Lastcall.qml` | `Lomiri.History`, `Lomiri.Contacts` (`Platform.hasHistoryModule`, `hasContactsModule`) | section retirée, comme `qml/pages/Home.qml:648-652` le fait déjà pour le widget |
 | Derniers messages | `qml/widgets/Lastmessage.qml` | idem | idem (`Home.qml:657-659`) |
@@ -64,8 +64,8 @@ désactivés sur la page Home. » Ce que le code impose, vérifié par lecture l
   écrivait la copie d'événements. Widget désactivé et page Calendrier jamais
   ouverte → le modèle n'avait **ni comptes ni copie** (`configured` restait
   faux). Depuis M2, `qml/components/AgendaFeed.qml` porte ce démarrage pour
-  toute vue d'agenda (`loadAccounts` `:155`, `configureAccounts` et
-  `calendarKey` `:184`) et la copie passe par `qml/helpers/AgendaSnapshot.qml`
+  toute vue d'agenda (`loadAccounts` `:160`, `configureAccounts` et
+  `calendarKey` `:189`) et la copie passe par `qml/helpers/AgendaSnapshot.qml`
   (`body()` `:23`, `persist()` `:36`), partagé avec la page Calendrier
   (`qml/pages/NextcloudCalendar.qml:183`, `:218`). Vérifié par la sonde
   `agenda-feed-check.sh` (§11).
@@ -139,11 +139,11 @@ moitiés en un `ListModel` trié avec les rôles `label` / `description` /
 réécrite.**
 
 - `qml/components/AgendaFeed.qml` : un composant **sans visuel** (un `Item`
-  invisible, comme la source météo) — le `Loader` de l'`OrganizerModel` (`:56`,
-  `active: Platform.hasCalendarFeature`), la construction des comptes (`:155`),
+  invisible, comme la source météo) — le `Loader` de l'`OrganizerModel` (`:59`,
+  `active: Platform.hasCalendarFeature`), la construction des comptes (`:160`),
   la fusion par `AgendaMerge.mergeEvents`
-  (`qml/pages/nextcloudcalendar/AgendaMerge.js:138`), le `ListModel` résultat
-  (`:39`), l'abonnement `calendarKey` (`:184`). La copie d'événements passe par
+  (`qml/pages/nextcloudcalendar/AgendaMerge.js:148`), le `ListModel` résultat
+  (`:42`), l'abonnement `calendarKey` (`:189`). La copie d'événements passe par
   `qml/helpers/AgendaSnapshot.qml` (`body()` `:23`, `persist()` `:36`), partagé
   avec la page Calendrier Nextcloud qui faisait le même travail en double ; les
   comptes (collecte, développement en un calendrier par entrée) vivent dans
@@ -192,7 +192,21 @@ réécrite.**
    `AgendaFeed` s'inscrit **une fois** pour lui-même (le moteur garde une entrée
    par propriétaire) et se désinscrit à sa destruction : la sonde
    `agenda-feed-check.sh` le mesure (1 abonné, 2 avec deux feeds, 0 après le
-   dernier départ, la clé rendue).
+   dernier départ, la clé rendue) ;
+5. **dédoublonnage à l'affichage** (précision du mainteneur, 29 décembre) : la
+   liste du jour montre l'ensemble des événements des calendriers cochés, des
+   deux origines, et **un événement de même heure de début et de même nom
+   n'apparaît qu'une fois**, que le doublon vienne des deux moitiés ou de deux
+   calendriers d'une même moitié. C'est une option de `AgendaMerge.mergeEvents`
+   (`dedupe`, `qml/pages/nextcloudcalendar/AgendaMerge.js:148`) : le widget
+   `Event.qml` la laisse à faux (sa liste ne change pas, il n'a pas été
+   demandé de la changer), la page la passe à vrai. L'occurrence système (lue en
+   premier) est gardée, et le dédoublonnage précède la limite pour qu'un doublon
+   ne prenne pas une place. Six cas ajoutés le 29 décembre dans
+   `tools/tests/agendamerge.test.mjs` (même début + même nom → une fois ; même
+   nom à une autre heure ou même heure sous un autre nom → deux ; doublon dans
+   une même moitié ; journée entière ; doublon puis limite ; filtre puis
+   doublon).
 
 **Le point qui bloquait la page est levé, et le démarrage est porté par
 `AgendaFeed`** : `Event.qml` a montré qu'une vue **sans page calendrier** pouvait
@@ -221,6 +235,17 @@ d'`AGENTS.md`) :
 | `todaySectionOrder` | var (liste de noms de sections) | réglages de la page | l'ordre proposé par le design (Q1 tranché : ordre réglable) |
 | `todayCalendarIds` | var (liste d'identifiants d'agendas du téléphone) | réglages de la page | `[]` = tous les agendas configurés (Q5 tranché : sélection propre à la page, `selectedCalendarIds` du widget n'est pas écrite) |
 | `todayNextcloudCalendars` | var (liste de `url\|href`) | réglages de la page | `[]` = tout ce qui est configuré (Q4 : filtre propre à la page, appliqué dans la page) |
+
+**Deux groupes de calendriers, jamais mêlés dans les réglages** (précision du
+mainteneur, 29 décembre) : « Calendriers du téléphone (Ubuntu Touch) » (cases de
+`todayCalendarIds`, lues sur les agendas système) puis « Calendriers Nextcloud »
+(cases de `todayNextcloudCalendars`, lues sur les calendriers des comptes
+Nextcloud, une clé `url|href` par case via `AgendaMerge.accountKey`). Chaque
+groupe a son propre état vide (« aucun agenda sur ce téléphone » ; « aucun
+compte Nextcloud configuré » + renvoi aux réglages de la page Calendrier
+Nextcloud). **L'affichage ne fait pas cette séparation** : la section Agenda est
+une seule liste, fusion des deux moitiés par `AgendaFeed` (`dedupe: true`), triée
+par heure ; seuls les calendriers cochés y entrent.
 
 Une ligne d'aide (« ? ») accompagne chaque interrupteur (décision 5) : ce que la
 section lit, d'où vient la donnée, ce qu'elle coûte. Elle ne crée et ne modifie
@@ -350,6 +375,7 @@ l'Aujourd'hui**, dont chaque élément (Agenda, Météo…) est optionnel.
 | 5 | « Gérer les abonnements » = **activer / désactiver** chaque section, avec une aide **« ? »** par ligne. Pas de création ni d'édition de compte depuis cette page. | chaque ligne de réglage porte un bouton d'aide qui dit ce que la section lit, d'où vient la donnée (agenda du téléphone, Nextcloud, journal d'appels…), et ce qu'elle coûte (une requête à la période). Créer un compte Nextcloud reste dans les réglages de la page Calendrier Nextcloud |
 | 3 | **Avoir une heure fiable** pour l'échelle horaire : la mesure du §7 est faite avant d'afficher des heures. | la sonde `DEBUG_MODE` du §7 a rendu (UTC sans `Z`, 29 décembre) et a été retirée ; la page convertit avant d'afficher et le test des pures reçoit le cas de la bascule de jour (M3.0) |
 | 6 | **Autonomie vis-à-vis de l'accueil** (précision du 29 décembre) : tous les widgets de la page Home désactivés, la page montre quand même ses informations. | aucune section ne lit `widgetVisible*` ; la page monte ses propres composants ; `AgendaFeed` porte le démarrage du modèle (comptes, copie par `AgendaSnapshot`, abonnement) pour toute vue d'agenda ; chaque feed s'inscrit une fois et se désinscrit à sa destruction — plusieurs abonnés à `calendarKey` sont sans danger, tous rafraîchissent le même modèle partagé (§4 point 4). Mesuré par `agenda-feed-check.sh` ; vérifié à l'écran sur un profil sans widget au lot M3 (tâches M3.8, M5.6) |
+| 7 | **Réglages par origine, affichage mêlé sans doublon** (précision du 29 décembre) : les réglages distinguent les calendriers du téléphone de ceux de Nextcloud ; la liste du jour montre l'ensemble des événements de tous les calendriers cochés, un doublon (même heure, même nom) une seule fois. | §5 : deux groupes nommés dans les réglages, une seule liste à l'affichage (§4 point 5) ; `AgendaMerge.mergeEvents` reçoit `dedupe`, faux par défaut (widget inchangé), vrai pour la page ; testé par node. La sélection Q5/Q4 reste le seul filtre : « tous les calendriers » veut dire tous les calendriers **cochés**, des deux origines |
 
 ## 11. Vérifications prévues (les quatre niveaux, jamais confondus)
 

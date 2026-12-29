@@ -35,7 +35,7 @@ Le mainteneur a répondu sur les quatre points posés à l'ouverture :
    code, vérifiés le 29 décembre, en découlent et **ouvrent Q5** :
    - la sélection des agendas **du téléphone** est un réglage existant et
      **unique** (`Main.qml:949 selectedCalendarIds`), utilisé par le widget de
-     l'accueil (le filtre vit depuis M2 dans `qml/components/AgendaFeed.qml:48`) :
+     l'accueil (le filtre vit depuis M2 dans `qml/components/AgendaFeed.qml:51`) :
      cocher dans les réglages d'Aujourd'hui changerait donc aussi le widget ;
    - la sélection côté **Nextcloud n'existe pas** : le modèle travaille sur un
      `href` par entrée configurée, il n'y a rien à cocher aujourd'hui.
@@ -449,3 +449,41 @@ change), et l'appareil voit ses événements système.
    verrait pas `launchermodular` (mesuré : la première version rendait
    `Cannot assign [undefined] to QString` sur `stored.body`, parce que la fausse
    `snapshotStore.read` rendait une chaîne au lieu de `{ stamp, body }`).
+
+## 29 décembre 2026 — précision du mainteneur : origines séparées dans les réglages, liste mêlée sans doublon
+
+Le mainteneur écrit : « Dans la page de settings de Today, distinguer la
+sélection des calendriers issus du calendrier d'Ubports de ceux issus du
+Nextcloud. Mais dans l'affichage des événements d'aujourd'hui, afficher
+l'ensemble des événements pour tous les calendriers, (ne pas mettre d'événement
+en doublons, si l'heure et le nom de l'événement sont identiques). »
+
+Deux règles, consignées et déjà partiellement en code :
+
+1. **réglages : deux groupes distincts et nommés**, « Calendriers du téléphone
+   (Ubuntu Touch) » (`todayCalendarIds`) et « Calendriers Nextcloud »
+   (`todayNextcloudCalendars`, une clé `url|href` par case), chacun avec son
+   état vide propre (spec §4, design §5, tâche M3.3). Ils restent propres à la
+   page (Q5/Q4) et ne touchent pas au widget de l'accueil.
+2. **affichage : une seule liste**, celle des calendriers cochés des deux
+   origines (spec §2, §3.8, design §4 point 5), et **pas de doublon** : même
+   heure de début et même nom → une seule ligne. « Tous les calendriers » veut
+   dire tous ceux qui sont **cochés** — le filtre de la page reste la sélection,
+   il n'est pas ignoré.
+
+**En code dès ce lot (bibliothèque pure et option du feed)** :
+`AgendaMerge.mergeEvents` reçoit `dedupe` (défaut faux) — l'occurrence système
+est gardée (elle est lue la première), le retrait se fait **avant** la limite
+pour qu'un doublon ne prenne pas une place, et la règle s'applique aussi aux
+doublons d'une même moitié (deux comptes Nextcloud). Six cas ajoutés dans
+`tools/tests/agendamerge.test.mjs` (20 tests ; suite **173/173**) : doublon
+entre moitiés → une ligne (système gardée), sans `dedupe` les deux restent,
+même nom à une autre heure ou même heure sous un autre nom → deux, doublon dans
+une même moitié, journée entière, doublon puis limite, filtre puis doublon.
+`AgendaFeed.qml` gagne la propriété `dedupe` (faux par défaut : le widget
+`Event.qml` reste inchangé, personne ne l'a demandé pour lui) ; la page
+`Today.qml` la passera à vrai (tâche M3.1).
+
+Niveaux : `node tools/tests/run.mjs` **173/173** ; `qml-compile-check.sh` 0
+erreur ; sonde `agenda-feed-check.sh` 24/24 sur l'arbre reconstruit ; builds
+24.04 et 20.04 amd64 rc=0.
