@@ -40,7 +40,7 @@ dans un second fichier.
 | UI des réglages | Conventions : `SETTINGS_UI.md` — Validation visuelle : `UI_VALIDATION.md` | Deux fichiers, deux usages |
 | Pages et widgets | `ARCHITECTURE.md` §6.2/6.3 | |
 | Debug desktop | `DEBUG_README.md` + `tools/debug/` | |
-| Tests automatisés | `AGENTS.md` §Build, tests and review (liste des dispositifs) ; `tests/run.sh` + `tests/xmltvhelper/` + `tests/contacthelper/` (QtTest) ; `tools/tests/run.mjs` (Node) ; `tools/debug/*-check.sh` (sondes) | Le job `verify` de `.github/workflows/main.yml` les lance sur les deux frameworks mais n'a jamais tourné sur GitHub Actions ; en pratique la CI livrée n'a encore que compilé. QtTest exige un TTY : `script -qec "CLICKABLE_FRAMEWORK=<framework> clickable run tests/run.sh" /dev/null` |
+| Tests automatisés | `AGENTS.md` §Build, tests and review (liste des dispositifs) ; `tests/run.sh` + `tests/xmltvhelper/` + `tests/contacthelper/` + `tests/terminalaccess/` (QtTest) ; `tools/tests/run.mjs` (Node) ; `tools/debug/*-check.sh` (sondes) | Le job `verify` de `.github/workflows/main.yml` les lance sur les deux frameworks mais n'a jamais tourné sur GitHub Actions ; en pratique la CI livrée n'a encore que compilé. QtTest exige un TTY : `script -qec "CLICKABLE_FRAMEWORK=<framework> clickable run tests/run.sh" /dev/null` |
 
 ## 3. Doublons supprimés
 

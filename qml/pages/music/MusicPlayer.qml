@@ -473,6 +473,11 @@ Rectangle {
         var filename = sourcePath.split("/").pop()
         var cachedName = index + "_" + sanitizeName(filename)
         var destPath = tempCacheDir + cachedName
+        // Hard link first: no byte is copied on the GUI thread, and MediaHub
+        // only checks the cache path. Fall back to a copy when the music
+        // folder and the cache are on different filesystems.
+        if (Terminalaccess.linkFile(sourcePath, destPath))
+            return destPath
         if (!Terminalaccess.copyFile(sourcePath, destPath))
             return ""
         return destPath

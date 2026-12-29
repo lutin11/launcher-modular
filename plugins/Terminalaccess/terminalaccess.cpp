@@ -4,6 +4,9 @@
 #include <QProcessEnvironment>
 #include <QRegularExpression>
 #include <QtGlobal>
+#ifdef Q_OS_UNIX
+#include <unistd.h>
+#endif
 #include "terminalaccess.h"
 
 namespace {
@@ -163,6 +166,18 @@ bool Terminalaccess::copyFile(const QString &source, const QString &destination)
         qDebug() << "copyFile failed:" << source << "->" << destination;
     }
     return ok;
+}
+
+bool Terminalaccess::linkFile(const QString &source, const QString &destination) {
+    if (QFile::exists(destination) && !QFile::remove(destination))
+        return false;
+#ifdef Q_OS_UNIX
+    const QByteArray sourcePath = QFile::encodeName(source);
+    const QByteArray destinationPath = QFile::encodeName(destination);
+    return ::link(sourcePath.constData(), destinationPath.constData()) == 0;
+#else
+    return false;
+#endif
 }
 
 bool Terminalaccess::removeFile(const QString &path) {

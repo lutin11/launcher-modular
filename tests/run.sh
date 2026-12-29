@@ -1,7 +1,7 @@
 #!/bin/sh
-# Build and run the QtTest suites (XmltvHelper, then ContactHelper) inside the
-# Clickable container (Qt + zlib + cmake are already in the image). From the
-# project root:
+# Build and run the QtTest suites (XmltvHelper, ContactHelper, Terminalaccess)
+# inside the Clickable container (Qt + zlib + cmake are already in the image).
+# From the project root:
 #
 #   CLICKABLE_FRAMEWORK=ubuntu-touch-24.04-1.x clickable run tests/run.sh
 #   CLICKABLE_FRAMEWORK=ubuntu-sdk-20.04 clickable run tests/run.sh
@@ -54,4 +54,18 @@ cmake -S "$HERE/contacthelper" -B "$BUILD_CONTACT" \
       -DCMAKE_BUILD_TYPE=Release
 cmake --build "$BUILD_CONTACT" -j"$(nproc)"
 cd "$BUILD_CONTACT"
+ctest --output-on-failure
+
+# Troisième suite : le lien dur de Terminalaccess, qui évite la copie d'une
+# piste sur le thread GUI quand la musique et le cache sont sur le même
+# système de fichiers.
+BUILD_TERMINAL="${TMPDIR:-/tmp}/terminalaccess-tests-qt${QT_VERSION}"
+echo
+echo "Tests Terminalaccess - Qt=$QT_VERSION"
+echo "Répertoire de build: $BUILD_TERMINAL"
+
+cmake -S "$HERE/terminalaccess" -B "$BUILD_TERMINAL" \
+      -DCMAKE_BUILD_TYPE=Release
+cmake --build "$BUILD_TERMINAL" -j"$(nproc)"
+cd "$BUILD_TERMINAL"
 ctest --output-on-failure

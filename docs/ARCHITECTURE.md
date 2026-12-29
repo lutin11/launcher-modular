@@ -159,7 +159,7 @@ plugins sont indépendants entre eux** et ne communiquent que par QML.
 |---|---|---|---|
 | `AppHandler` | Inventaire des apps (dossiers XDG `.desktop`, conteneurs Libertine), résolution des icônes de thème, filtres, favoris, désinstallation, lancement `gio`/`gtk-launch` hors Ubuntu Touch | Core, Qml, Quick, DBus | `Main`, `Home`, `home/Settings`, `components/Tutorial` (`FavoriteApp` n'en a que l'import, aucun usage) |
 | `MySettings` | Locales utilisateur, fond d'écran via D-Bus AccountsService puis, hors Ubuntu Touch, fond de la session de bureau (KDE/Plasma, Xfce, LXQt, GNOME/Cinnamon/MATE) | Core, Qml, Quick, DBus | `Main`, Musique, Vidéos, Dossiers, Nextcloud, RSS settings, `FavoriteApp`, `Pagemanagement` |
-| `Terminalaccess` | Exécution de commandes (`QProcess`, `sh -c`), helpers fichiers, détection de l'invite `sudo` | Core, Qml, Quick, DBus | `Home`, `MusicPlayer`, `NextcloudFolders` |
+| `Terminalaccess` | Exécution de commandes (`QProcess`, `sh -c`), helpers fichiers (copie, lien dur, écriture), détection de l'invite `sudo` | Core, Qml, Quick, DBus | `Home`, `MusicPlayer`, `NextcloudFolders` |
 | `NetworkHelper` | Teste une URL et détecte un flux RSS/Atom ; transporte aussi les requêtes HTTP des pages (CalDAV, TVHeadend, Kodi), les défis Digest étant résolus avec les identifiants du bandeau Basic (`AuthNetworkAccessManager`) ; toute requête est abandonnée au bout de 30 s et remontée en statut 0 (une connexion gelée ne laisse pas un écran bloqué sur « chargement ») | Core, Qml, Quick, DBus | `Rss`, `rss/Settings`, `TvHeadend`, `Kodi`, calendrier et notes Nextcloud |
 | `ContactHelper` | Nom d'un contact depuis son id (backend `galera` codé en dur) | Qml, Quick, DBus, Contacts | `Lastcall`, `Lastmessage` |
 | `LibertineLauncher` | Lance une app Libertine via `lomiri-app-launch` | Core, Qml, Quick, DBus | `Home` |
@@ -336,7 +336,7 @@ pages/
 | `Calendar` | QtOrganizer 5.0 |
 | `Clock` | Horloge plein écran (DSEG7), `WindowController` |
 | `Picture` | Galerie (FolderListModel, Thumbnailer) |
-| `Music` + `music/` | `QtMultimedia` confiné à `music/MusicPlayer.qml` (type `Audio`) ; playlists JSON, copie de la piste dans le cache applicatif via `Terminalaccess` (exigée par MediaHub/AppArmor sur appareil) ; `keepAlive` du pager dépend de cet `Audio` |
+| `Music` + `music/` | `QtMultimedia` confiné à `music/MusicPlayer.qml` (type `Audio`) ; playlists JSON, lien dur de la piste dans le cache applicatif via `Terminalaccess`, avec repli en copie si les deux dossiers ne sont pas sur le même système de fichiers (MediaHub/AppArmor exige un chemin sous le cache sur appareil) ; `keepAlive` du pager dépend de cet `Audio` |
 | `Videos` | FolderListModel + Thumbnailer |
 | `Rss` + `rss/` | Singleton `RssModel` (LocalStorage), workers, cache U1db, `NetworkHelper` |
 | `Todo` + `todo/` | Singleton `TodoModel` (LocalStorage) |
@@ -603,8 +603,9 @@ attente sur le fil graphique.
   job `verify` (les dispositifs de test sur les deux frameworks, amd64). Le
   job `verify` n'a jamais tourné sur GitHub Actions : ne pas le compter comme
   preuve tant qu'il n'a pas produit un run vert.
-- Tests : `tests/run.sh` (QtTest, `tests/xmltvhelper/` et
-  `tests/contacthelper/`, exige un TTY), `node tools/tests/run.mjs`
+- Tests : `tests/run.sh` (QtTest, `tests/xmltvhelper/`,
+  `tests/contacthelper/` et `tests/terminalaccess/`, exige un TTY),
+  `node tools/tests/run.mjs`
   (bibliothèques JavaScript pures), `tools/debug/qml-compile-check.sh`
   (imports QML résolus, arbre de build du même framework) et les autres
   sondes de `tools/debug/` listées dans `AGENTS.md`. Un test vert ne prouve

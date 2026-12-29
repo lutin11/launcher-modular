@@ -720,7 +720,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
        not measured there);
      - the progress slider takes it **while a track plays**, because it is
        `enabled: musicPlayer.currentDuration > 0`
-       (`qml/pages/music/MusicPlayer.qml:680-682`): measured at scene y 542,
+       (`qml/pages/music/MusicPlayer.qml:685-687`): measured at scene y 542,
        548, 552 and 556 while a track plays, every one of them inert, while the
        same heights swipe normally once playback is stopped.
      A third height, scene y 560 and below, is inert **on every page tested and
@@ -765,36 +765,39 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      no visible hint; a user who double-taps the clock and then swipes still
      reports « impossible de changer de page ».
 
-31. **Loading a track copies the whole file on the GUI thread — direct path
-     refused by MediaHub on the device (measured and reverted 2026-12-29)**:
-     `loadTrack()` calls `copyToCache()` (`Terminalaccess.copyFile` → a
-     `QFile::copy`), so the interface stops for the duration of the copy of
+31. **Loading a track copied the whole file on the GUI thread — direct path
+     refused by MediaHub on the device; cache hard link added 2026-12-29**:
+     `loadTrack()` used to call `copyToCache()` (`Terminalaccess.copyFile` → a
+     `QFile::copy`), so the interface stopped for the duration of the copy of
      every track. With one 184 MB file in the folder on the desktop, the
      interface answered 3-4 s after the play press (container storage,
      ~50 MB/s) and the swipe sent 400 ms after the press was seen 2.2 s late —
      it then landed on its target and changed the page, so a copy stalled the
-     pager, it did not break it. Removing the copy was attempted: the source
-     path was given directly to `audioPlayer.source` (each segment
-     percent-encoded) and it worked on both desktop runtimes (192 MB file: the
-     view moved at +0.4 s; chaining sawtooth restarted at samples 6 and 12).
-     **On the device it fails**: the phone answered
+     pager, it did not break it. Removing the copy by giving the source path
+     directly to `audioPlayer.source` worked on both desktop runtimes (192 MB
+     file: the view moved at +0.4 s; chaining sawtooth restarted at samples 6
+     and 12) but **failed on the device**: MediaHub answered
      `mpris.Player.Error.InsufficientAppArmorPermissions` — « Failed to
      authenticate necessary apparmor permissions to open uri: Client is not
      allowed to access: file:///home/phablet/Music/… » — followed by the QML
-     `Audio error`, and nothing played. The copy into
-     `~/.cache/launchermodular.lut11/` is therefore required for MediaHub's
-     AppArmor check on Ubuntu Touch; `qml/pages/music/MusicPlayer.qml:331-352`
-     copies the track again and keeps `cleanupCache()` at startup (`:461-463`)
-     for stale copies. The `EndOfMedia` deferral (commit `73654bf`) stays.
-     After restore, the arm64 build was checked on the device on 29 December:
-     `Alone.mp3` then `Lily.mp3` played from `~/.cache/launchermodular.lut11/`
-     (progress 0:09 / 2:38, next reproduced `1_Lily.mp3`), and seeking near
-     the end of `Alone.mp3` auto-advanced to `Lily.mp3` (`3_Lily.mp3`,
-     0:16 / 3:15) with no `InsufficientAppArmorPermissions` or `Audio error`.
-     Task 4.8 remains open: getting rid of the GUI-thread copy needs either an
-     asynchronous copy or a permitted MediaHub URI path, neither implemented.
-     Related: §1.2 (the blocking `QProcess` paths of the same plugin); the copy
-     itself does not use a `QProcess`.
+     `Audio error`, and nothing played. The cache path remains required for
+     MediaHub's AppArmor check. The copy is now replaced by a **hard link**
+     (`Terminalaccess.linkFile`, `::link()`): `copyToCache()` links the track
+     under `~/.cache/launchermodular.lut11/` without copying a byte and falls
+     back to `copyFile` only when the link fails (different filesystems).
+     `cleanupCache()` at startup (`qml/pages/music/MusicPlayer.qml:461-463`)
+     still removes stale cache entries. The `EndOfMedia` deferral (commit
+     `73654bf`) stays. Verified on the toolkit in both runtimes: the cache
+     file shares the source inode and has link count 2 while playing, stop
+     removes the link and restores link count 1, chaining still advances in
+     the player, and the new QtTest `tests/terminalaccess/` passes on Qt 5.15
+     and Qt 5.12. **Device validation of the hard link is pending**: the
+     phone had already played the restored copy build (0:11 / 3:15, no
+     AppArmor or Audio error), but `adb`/libusb dropped it before the arm64
+     hard-link build could be installed. Task 4.8 stays open until the device
+     confirms MediaHub accepts the cache hard link (the copy fallback remains
+     for other filesystems). Related: §1.2 (the blocking `QProcess` paths of
+     the same plugin); neither the hard link nor the copy uses a `QProcess`.
 
 32. **Reading `Audio.position`/`duration` inside QML bindings logged
      binding-loop errors during playback, and clearing `Audio.source` on stop
@@ -1066,5 +1069,5 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 | 25 | A page could be handed another page's refresh: the three per-page keys accepted an empty uid, and `activity("")` answered `forced` (see §2.25) — **fixed 2026-12-28**, tested by `tools/debug/datasync-key-check.sh` on both targets | Low | Low |
 | 26 | A swipe that starts on a text field or on the progress slider is never handed to the pager — the search bars of five pages and the slider while a track plays take the press (see §2.29). **Deferred 2026-12-29**: stay on Qt 5.12, revisit with `DragHandler` at the Qt 6 port (task 6.11) | Medium | Medium |
 | 27 | Full screen now has no shared header and restores screen blanking on exit (see §2.30) — **fixed 2026-12-29**, verified on the toolkit in both runtimes; clock and picture full screen validated on the device by the maintainer on 29 December, screen blanking there still due; the pager stays locked by design and the exit gesture has no visible hint (task 6.12) | Medium | Low |
-| 28 | `loadTrack()` copies the whole audio file on the GUI thread before playing it (3-4 s frozen on a 184 MB file, longer on the device's slower storage). Removing the copy by using a direct `file://` path **failed on the device**: MediaHub rejects it with `InsufficientAppArmorPermissions`; the copy is restored, task 4.8 stays open (see §2.31) | Medium | Medium |
+| 28 | `loadTrack()` copied the whole audio file on the GUI thread (3-4 s frozen on a 184 MB file). The direct `file://` path failed on the device (`InsufficientAppArmorPermissions`), so the cache path stays; a **hard link** in the cache now avoids the copy on the same filesystem with a copy fallback otherwise. **Toolkit/tests green 2026-12-29; device validation of the hard link pending** because `adb` dropped the phone before installing the arm64 build; task 4.8 stays open (see §2.31) | Medium | Medium |
 | 29 | The music player read `Audio.position`/`duration` in QML bindings (binding-loop warnings) and cleared `Audio.source` on stop (MediaHub `Failed to open uri` Audio error) — **fixed 2026-12-29**, device log clean after rebuild; audible micro-dropouts still to listen-check (see §2.32) | Low | Low |

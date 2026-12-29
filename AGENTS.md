@@ -284,9 +284,10 @@ images; nothing else is required on the host).
 - Do not assume that a desktop build validates the package for the device or
   for all target architectures.
 - **Tests: a QtTest harness exists, but CI does not run it.** The repository
-  has `tests/run.sh` with two QtTest suites (`tests/xmltvhelper/` over real
-  XMLTV fixtures and `tests/contacthelper/` for the log guard), executed
-  inside the Clickable container:
+  has `tests/run.sh` with three QtTest suites (`tests/xmltvhelper/` over real
+  XMLTV fixtures, `tests/contacthelper/` for the log guard and
+  `tests/terminalaccess/` for the cache hard link), executed inside the
+  Clickable container:
   `CLICKABLE_FRAMEWORK=ubuntu-touch-24.04-1.x clickable run tests/run.sh`
   (and `ubuntu-sdk-20.04` for the second target). They cover the C++ helpers
   only: no QML test, and nothing checks the QML imports before runtime. A green

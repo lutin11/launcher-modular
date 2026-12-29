@@ -580,9 +580,21 @@ choix et peuvent avancer seules.
   `cleanupCache()` reste au démarrage (`:461-463`). Sur appareil, le build
   restauré joue de nouveau depuis le cache (`Alone.mp3` 0:09 / 2:38 puis
   `Lily.mp3`), le bouton suivant et la fin de piste enchaînent sans rester à
-  0:00, sans erreur AppArmor. La tâche **reste ouverte et bloquée** :
-  supprimer la copie sur le fil graphique demande soit une copie asynchrone,
-  soit un chemin d'URI autorisé par MediaHub, aucun des deux n'est décidé. Le
+  0:00, sans erreur AppArmor.
+  **Lien dur ajouté le 29 décembre** : `copyToCache()` essaie d'abord
+  `Terminalaccess.linkFile()` (`::link`) sous
+  `~/.cache/launchermodular.lut11/`, puis retombe sur `copyFile` seulement
+  si le lien échoue (systèmes de fichiers différents). Aucun octet n'est donc
+  copié sur le fil graphique pour une musique et un cache sur `/home`.
+  Vérifié sur les deux toolkits : le fichier du cache partage l'inode source
+  et a `nlink=2` pendant la lecture ; l'arrêt supprime le lien (`nlink=1`,
+  source intacte), l'enchaînement et la lecture restent verts, sans
+  `Audio error` ni boucle de liaison. Nouvelle suite QtTest
+  `tests/terminalaccess/` verte sur Qt 5.15.13 et Qt 5.12.8. **Reste la
+  validation appareil** du lien dur (MediaHub/AppArmor) : le téléphone a
+  joué le build restauré, puis `adb`/libusb l'a perdu avant l'installation du
+  build arm64 avec lien dur. La tâche reste donc ouverte jusqu'à cette
+  preuve ; le repli copie subsiste pour les autres systèmes de fichiers. Le
   différé `EndOfMedia` reste en place.
 
 ## 5. Emprise mémoire
@@ -821,7 +833,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   `docs/KNOWN_ISSUES.md` §2.29) : la barre de recherche de la page Musique
   (`qml/pages/Music.qml:219`, un `TextInput`) occupe toute la largeur et prend
   l'appui qu'elle ait le focus ou non ; le curseur de progression le prend
-  aussi dès qu'une piste joue (`qml/pages/music/MusicPlayer.qml:680-682`,
+  aussi dès qu'une piste joue (`qml/pages/music/MusicPlayer.qml:685-687`,
   `enabled: musicPlayer.currentDuration > 0`), sur toute la hauteur de sa ligne
   (mesuré scène 542-556 pendant la lecture, la même bande étant glissable à
   l'arrêt) ; la ligne « Select all » et les lignes de liste laissent passer le

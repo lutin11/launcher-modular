@@ -103,7 +103,7 @@ déjà par un `WorkerScript` ; `Lastcall.qml:95` utilise `Qt.callLater`.
 
 | Risque | Où | Pourquoi ça gèle |
 |---|---|---|
-| Exécution de commande shell bloquante | `plugins/Terminalaccess/terminalaccess.cpp:66/76/83` (`waitForStarted(5000)`, puis `waitForFinished()` **sans délai maximal**), un seul `QProcess` partagé ; appelants dont `Home.qml:755` et `:902` (`sudo`) | le thread GUI attend la fin du processus, sans plafond |
+| Exécution de commande shell bloquante | `plugins/Terminalaccess/terminalaccess.cpp:69/79/86` (`waitForStarted(5000)`, puis `waitForFinished()` **sans délai maximal**), un seul `QProcess` partagé ; appelants dont `Home.qml:755` et `:902` (`sudo`) | le thread GUI attend la fin du processus, sans plafond |
 | Inventaire applicatif complet | `Home.qml:1057-1072` à la création, `:340-367` au rafraîchissement ; scan C++ `apphandler.cpp:82-85` et recherche d'icônes `:196-225` | synchrone, proportionnel au nombre d'applications |
 | Rendu du calendrier en année | `NextcloudCalendar.qml:1188` (504 cellules, chacune avec un scan d'événements) | le plus gros rendu synchrone identifié |
 | Rendu du mois | `NextcloudCalendar.qml:808-818` (42 cellules × scan complet) | idem, moindre |

@@ -2492,3 +2492,41 @@ Contrôles : builds amd64 20.04 et 24.04 rc=0, build arm64 rc=0,
 sans nouveau message, `connections-syntax-check.sh` 0, tests JS 143/143 ;
 `chaining_check.py` sur les deux conteneurs : la barre de progression avance
 et le bouton stop ne produit plus d'`Audio error`.
+
+### Tâche 4.8 — lien dur dans le cache au lieu de la copie
+
+La copie dans `~/.cache/launchermodular.lut11/` ne peut pas être supprimée
+tant que MediaHub/AppArmor exige ce chemin, mais elle n'a pas besoin d'être
+une copie : sur l'appareil `/home/phablet/Music` et le cache sont sur le même
+système de fichiers (`device 2063`). `Terminalaccess` expose désormais
+`linkFile(source, destination)` (`::link()` sous `Q_OS_UNIX`, échec renvoyé
+sans bruit si le système de fichiers diffère) ; `copyToCache()` l'essaie
+avant `copyFile()`. Le chemin du cache et le nom du fichier ne changent pas,
+donc le contrôle AppArmor de MediaHub voit toujours un URI sous le cache, et
+le repli copie reste disponible si le lien échoue. `deleteFromCache()` et
+`cleanupCache()` suppriment le lien sans toucher au fichier source.
+
+Nouvelle suite QtTest dans le harnais existant : `tests/terminalaccess/`
+(vérifie le lien sans copie, `isSymLink()` faux, contenu lu, remplacement
+d'une destination existante, refus d'une source absente) ; `tests/run.sh`
+l'exécute après XmltvHelper et ContactHelper.
+
+Vérifié sur le toolkit dans les deux images :
+
+- `lm-demo` (Qt 5.15.13) et `lm-demo-2004` (Qt 5.12.8) : `chaining_check.py`
+  joue la première piste ; le fichier du cache a le même inode que
+  `/work/demo/Music/01 - Astra Vox - Solar Drift.mp3` avec `nlink=2` ; après
+  le bouton stop, le cache est vide et la source repasse à `nlink=1` ;
+  aucune ligne `Audio error`, `Failed to open` ou `Binding loop` ;
+- `tests/run.sh` : XmltvHelper 2/2, ContactHelper 2/2, Terminalaccess 1/1
+  sur Qt 5.15.13 et Qt 5.12.8 ;
+- builds amd64 24.04 et 20.04 rc=0 ; build arm64 rc=0 (paquet produit) ;
+  `po/` restauré après chaque build.
+
+**Non fait — appareil** : le téléphone `72acb974` a joué le build restauré
+avec copie, puis a lâché `adb` (`failed to clear halt ... endpoint 0x83`,
+serveur adb qui ne démarre plus) avant l'installation du build arm64 avec
+lien dur. La tâche 4.8 reste ouverte tant que MediaHub n'a pas accepté un
+lien dur sous le cache sur l'appareil ; le repli copie couvre les systèmes
+de fichiers distincts. Aucun test ne prouve encore le lien dur sur un
+système de fichiers distinct (le chemin `copyFile` n'a pas changé).
