@@ -312,7 +312,15 @@ images; nothing else is required on the host).
     and its first 40 lines instead of swallowing them (it is the only way to
     tell a refused image from a killed batch and a core dump), it is not counted
     as a compile failure, and the container is started with
-    `QT_QUICK_BACKEND=software` like every other probe of `tools/debug/`.
+    `QT_QUICK_BACKEND=software` like every other probe of `tools/debug/`. Its own first
+lot is a **control lot** it writes itself (one file that must load, one that must
+refuse): a broken probe generator can no longer hide behind "0 fichier regardé", and
+a gap there prints the generated probe as written. `sh`
+`tools/debug/probe-generation-check.sh` (no Docker, no build tree, ~1 s) compares the
+bytes of a generated probe across every shell of the machine — the CI red of run
+`52612960897` was exactly that: the runner's `/bin/sh` is `dash`, where `echo` turns a
+`\n` into a real line break, so the generated probe itself was not valid QML any more
+(`DEBUG_README.md` §6.1bis has the measurement).
   - `tools/debug/connections-syntax-check.sh` (`sh tools/debug/...`) refuses a
     `Connections` handler written `function onX()`: that form is Qt 5.15+ and
     **connects to nothing under Qt 5.12 without printing anything** (measured

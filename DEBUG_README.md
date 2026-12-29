@@ -190,7 +190,12 @@ montage refusé), `126`/`127` = commande introuvable dans l'image, `139` = core
 vidé par `qmlscene` (sans GPU, penser au backend graphique), `134` = `qmlscene`
 qui interrompt le processus.
 
-**La cause du rouge de CI est reproduite localement le 29 décembre.** Dans
+**Le mécanisme du GL coupé est réel, mais ce n'était pas la cause du rouge.** Cette
+conclusion a été écrite le 29 décembre d'après la seule coïncidence des délais ; le
+durcissement de la sonde a répondu deux heures plus tard, au paragraphe « ce que la
+sonde durcie a fini par dire ».
+
+**Le mécanisme du GL coupé, mesuré.** Dans
 l'image `clickable/amd64-ut24.04-1.x-amd64`, sur un fichier qui ne fait que
 `console.log` puis `Qt.quit()`, avec le GL coupé
 (`LIBGL_DRIVERS_PATH=/nonexistent GALLIUM_DRIVER=does-not-exist`) :
@@ -214,6 +219,49 @@ dans les mêmes images. Deuxième effet du durcissement, qui compte autant que l
 premier : la sortie du conteneur va dans un **fichier**, donc quand un lot est tué
 par le timeout après avoir imprimé son résumé, la ligne est quand même relue — avec
 l'ancien tube, un `qmlscene` qui ne rendait pas la main faisait tout perdre.
+
+**Ce que la sonde durcie a fini par dire (même jour, run `52612960897`).** Les lots
+interrompus imprimèrent enfin leur sortie, et elle nommait la cause :
+
+```
+ARRET lot 1 sans ligne de resume (docker rc=255, code retour 255 du conteneur): …
+--- sortie du conteneur, 40 premieres lignes ---
+QStandardPaths: XDG_RUNTIME_DIR not set, defaulting to '/tmp/runtime-root'
+file:///work/probe.qml:24 Unterminated regular expression literal
+```
+
+`probe.qml`, c'est **la sonde elle-même** : la liste des fichiers ne peut pas passer
+en paramètre de `qmlscene`, elle est donc écrite dans un fichier QML que le script
+génère. Et générer du texte est le seul endroit du script où **le shell a une
+importance** : `echo` n'est pas la même commande partout. Sous bash il rend `\n`
+comme deux caractères ; sous `dash` — ce qu'est `/bin/sh` sur un coureur GitHub
+Actions — il rend un **vrai saut de ligne**. La regex du message d'erreur
+(`.replace(/\n/g, " | ")`) se retrouvait coupée en deux, le probe n'était plus du QML
+valide, et les onze lots mouraient en une seconde sans regarder un fichier. Le poste
+du mainteneur a `/bin/sh` → `bash`, c'est pourquoi la sonde était verte ici et rouge
+là-bas. Reproduit le soir même en une ligne :
+
+```sh
+dash tools/debug/qml-compile-check.sh pages/Home.qml   # « probe.qml:15 Unterminated … »
+```
+
+Deux dispositifs en sortent :
+
+| Dispositif | Ce qu'il prouve | Coût |
+|---|---|---|
+| `tools/debug/probe-generation-check.sh` | la génération du probe donne **les mêmes octets** sous chaque shell installé (`sh`, `bash`, `dash`, `ash`, `zsh`) ; `GEN=` permet de la lancer sur un mutant | pas de Docker, pas d'arbre, ~1 s |
+| le **lot de contrôle** de `qml-compile-check.sh` | le premier lot de toute exécution est un QML écrit par la sonde elle-même — un fichier qui doit se charger, un qui doit refuser : un générateur cassé ne peut plus se cacher derrière « 0 fichier regardé ». En cas d'écart, le probe est imprimé **tel qu'écrit** | un conteneur de plus |
+
+Mesuré le 29 décembre : la génération de référence fait 21 lignes et les cinq shells
+du poste la rendent à l'octet près ; sur un mutant écrit comme l'ancien code, la
+check rend `1` avec le diff — `dash`, `ash` et `zsh` coupent la regex, `bash` et `sh`
+non. La sonde corrigée passe sous `dash` (2 fichiers, `rc=0`). Le mutant se relance
+avec `GEN=/chemin/vers/mutant.sh sh tools/debug/probe-generation-check.sh`.
+
+**Règle de lecture, qui vaut au-delà de cette sonde :** une sonde verte sur **un**
+poste ne dit rien des autres shells ni des autres machines. Quand une sonde génère du
+code, ce qu'elle génère doit être (a) écrit avec `printf '%s\n'`, (b) comparé entre
+shells, (c) exécuté une fois sur une entrée dont le résultat est connu d'avance.
 
 Les fichiers `pragma Singleton` (et ceux qui en utilisent un) sortent du champ :
 `QQmlComponent` les refuse, le launcher les charge par leur module (`qmldir`).

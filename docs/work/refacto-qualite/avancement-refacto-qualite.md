@@ -2911,3 +2911,58 @@ conteneur.
    même revue a trouvé deux numéros **faux déjà dans la base** (28 décembre) :
    `TvHeadend.qml:679` et `:692` désignaient `contentHeight` et une hauteur de
    ligne, pas les `Repeater` annoncés — corrigés en 693 et 706.
+
+## 29 décembre 2026 — le rouge du job `verify` a une cause, et ce n'était pas celle annoncée
+
+Le deuxième run après le durcissement de la sonde (`52612960897`, les deux frameworks)
+a enfin imprimé ce que le conteneur répondait, et cela nommait la cause :
+
+```
+ARRET lot 1 sans ligne de resume (docker rc=255, code retour 255 du conteneur): Auto…
+--- sortie du conteneur, 40 premieres lignes ---
+file:///work/probe.qml:24 Unterminated regular expression literal
+```
+
+`probe.qml` est le fichier que `qml-compile-check.sh` **génère** pour passer sa liste de
+fichiers à `qmlscene` (le binaire refuse tout autre argument). Cette génération écrivait
+ses lignes avec `echo`. Or `echo` n'est pas une commande : sous bash `\n` reste deux
+caractères, sous `dash` — l'`/bin/sh` d'un coureur GitHub Actions — devient un saut de
+ligne. La regex du message d'erreur (`replace(/\n/g, " | ")`) partait en deux lignes, le
+probe n'était plus du QML valide, et les onze lots mouraient en une seconde sans ouvrir
+un fichier. Le poste du mainteneur a `/bin/sh` → `bash` : la sonde était donc verte ici,
+rouge là-bas, et **aucune des vérifications du lot ne pouvait le voir**, puisqu'aucune
+n'était lancée sous `dash`.
+
+**Il faut le dire nettement : la conclusion écrite le matin même était fausse.** Le
+paragraphe « la cause du rouge de CI est reproduite localement » de `DEBUG_README.md`
+§6.1bis attribuait le rouge à l'abort `qmlscene` sans GPU (rc 134). C'est une classe
+réelle d'interruption, mesurée pour de bon — mais ce n'était pas ce rouge : les codes
+retour du CI disaient 255 et la sortie nommait une erreur de littéral de regex. Le
+paragraphe est corrigé sur place, la mesure GL reste comme mesure.
+
+**Reproduction, en une commande** (Docker, aucune image particulière) :
+
+```sh
+dash tools/debug/qml-compile-check.sh pages/Home.qml
+# ARRET lot 1 … (docker rc=255) : file:///work/probe.qml:15 Unterminated regular expression literal
+```
+
+**Trois changements, dans l'ordre.**
+
+| # | Changement | Niveau où il est prouvé |
+|---|---|---|
+| 1 | `write_probe()` n'écrit plus qu'avec `printf '%s\n'` (identique sous tous les shells), et prend des URL complètes — ce qui permet un lot de contrôle hors de l'arbre de build | les cinq shells du poste rendent les mêmes octets ; la sonde passe sous `dash` |
+| 2 | un **lot de contrôle** ouvre toute exécution : deux QML écrits par la sonde, un qui doit se charger, un qui doit refuser (le second fait passer la branche d'erreur, c'est-à-dire la ligne que `dash` cassait). Un écart imprime le probe **tel qu'écrit** et sort `2` : un générateur cassé ne peut plus se déguiser en « 0 fichier regardé » | `rc=0` sous `bash` et sous `dash`, avec le lot de contrôle passé |
+| 3 | `tools/debug/probe-generation-check.sh` : compare les octets d'un probe généré entre `sh`, `bash`, `dash`, `ash`, `ksh`, `zsh` selon ce que la machine installe ; `GEN=` autorise à le lancer sur un mutant. Il est ajouté au job `verify`, avant le build (pas de Docker, ~1 s) | montre `tous les shells trouvent la meme generation` (5 shells, 21 lignes) sur le code corrigé ; **rend 1** sur un mutant écrit comme l'ancien code, avec le diff — `dash`, `ash`, `zsh` coupent la regex, `bash` et `sh` non. Un poste à shell unique imprime « consider this check as not run » au lieu d'un OK inutile |
+
+**Leçon pour tout `tools/debug/` qui génère du code** (écrite dans `DEBUG_README.md`
+§6.1bis et dans `AGENTS.md`) : une sonde verte sur un poste ne dit rien des autres
+shells. Le texte généré s'écrit avec `printf '%s\n'`, il est comparé entre shells, et il
+est exécuté une fois sur une entrée dont le résultat est connu d'avance.
+
+**Ce qui a réellement tourné le 29 décembre au soir** : `probe-generation-check.sh` vert
+sur le code corrigé et rouge sur le mutant ; `qml-compile-check.sh` sous `dash` sur 2
+fichiers (`rc=0`) puis sur l'arbre entier ; `qml-compile-check.sh` sous `bash` sur 7
+fichiers des deux images. **Ce qui reste dû** : un run **vert** du workflow, ce qui
+suppose de pousser la branche — sans push, ni cette correction ni celles de la page
+« Aujourd'hui » ne peuvent être vues par CI.

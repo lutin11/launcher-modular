@@ -906,9 +906,9 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
    `QtGraphicalEffects` (deprecated; the Lomiri replacement is
    `Lomiri.Effects`). The repository has the QML compile probe
    (`tools/debug/qml-compile-check.sh`) and the `Platform` booleans, and the
-   CI job `verify` is written to run the probe on both frameworks, but that
-   job has never run on GitHub Actions and nothing checks the modules on a
-   device. Calendar/Events/Contacts/History are the most exposed. → Make an
+   CI job `verify` is written to run the probe on both frameworks; it has run
+   twice (29 December, both failing inside the probe tool for a reason since
+   fixed, backlog item 31) and nothing checks the modules on a device. Calendar/Events/Contacts/History are the most exposed. → Make an
    inventory on a 24.04 device and migrate progressively.
 4. **Contact backend `"galera"` hard-coded** in `ContactHelper`: breaks if
    the default contacts provider changes; provide a fallback.
@@ -957,7 +957,8 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
    live in QML files with no model/view separation. Automated checks exist
    (`tests/run.sh` QtTest, `tools/tests/run.mjs` Node, `tools/debug/*-check.sh`
    probes, listed in `AGENTS.md`), but there is no QML behaviour test and the
-   CI job `verify` that would run them has never run on GitHub Actions. The
+   CI job `verify` that would run them has never been green (it runs, and fails
+   inside the probe tool, fixed 29 December — backlog item 31). The
    remaining risk is untested QML behaviour, not the total absence of tests.
 4. **Hard-coded text, colors and HTML**: the UBports orange `#E95420`,
    `#111111`, `<font color=…>` and `<b>` tags inside `i18n.tr(...)` strings;
@@ -1130,4 +1131,17 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 | 28 | `loadTrack()` copied the whole audio file on the GUI thread (3-4 s frozen on a 184 MB file). The direct `file://` path failed on the device (`InsufficientAppArmorPermissions`), so the cache path stays; a **hard link** under the cache now avoids the copy on the same filesystem, with a synchronous copy fallback only for a music folder on another filesystem. **Fixed and validated on the device 2026-12-29** (`nlink=2` during playback, stop removes the link, no AppArmor/Binding/Audio error; see §2.31) | Medium | Medium |
 | 29 | The music player read `Audio.position`/`duration` in QML bindings (binding-loop warnings) and cleared `Audio.source` on stop (MediaHub `Failed to open uri` Audio error) — **fixed 2026-12-29**, device log clean after rebuild; audible micro-dropouts still to listen-check (see §2.32) | Low | Low |
 | 30 | The page placed last in the pager's model is handed the screen for one instantiation at startup, so its reload hooks fire and a `DataSync` key it holds is claimed and handed back, possibly starting a request (see §2.35) — reported 2026-12-29 by the « Aujourd'hui » lot, which removed only the neighbour-creation half | Medium | Medium |
-| 31 | **The `verify` job of `.github/workflows/main.yml` has never been green.** Its first run (2026-12-29, run `52544573242`) failed on both frameworks at one step only, `Compile every QML file with the app's imports resolved`: every lot ended in about 0.2 s with no output at all, while the nine other Docker probes reached their report in the same images. **Cause reproduced locally the same day**: with the GPU path cut, `qmlscene` aborts with « Failed to create OpenGL context for format QSurfaceFormat… » (docker rc **134**) *in the middle of a batch*, so the batch never writes its summary line — and this was the only probe of `tools/debug/` not passing `QT_QUICK_BACKEND=software`, which is what makes the same container answer normally (`DEBUG_README.md` §6.1bis has the measured table). The probe was hardened in the same lot: it passes the software backend, keeps the container's output in a file (so a lot killed by the timeout after printing its summary is still read), prints the return code with its first 40 lines when no summary line came, and counts an interrupted lot as `exit 2` instead of a compile failure (« 10 fichier(s) ne compilent pas » while no file was read). What is still due: reading that line on a run of the workflow | Medium | Very low |
+| 31 | **The `verify` job of `.github/workflows/main.yml` has never been green.** Its first run (2026-12-29, run `52544573242`) failed on both frameworks at one step only, `Compile every QML file with the app's imports resolved`: every lot ended in about 0.2 s with no output at all, while the nine other Docker probes reached their report in the same images. A mechanism was reproduced locally the same day (a real class of interruption, later shown **not** to be the cause of this red): with the GPU path cut, `qmlscene` aborts with « Failed to create OpenGL context for format QSurfaceFormat… » (docker rc **134**) *in the middle of a batch*, so the batch never writes its summary line — and this was the only probe of `tools/debug/` not passing `QT_QUICK_BACKEND=software`, which is what makes the same container answer normally (`DEBUG_README.md` §6.1bis has the measured table). The probe was hardened in the same lot: it passes the software backend, keeps the container's output in a file (so a lot killed by the timeout after printing its summary is still read), prints the return code with its first 40 lines when no summary line came, and counts an interrupted lot as `exit 2` instead of a compile failure (« 10 fichier(s) ne compilent pas » while no file was read). **The hardened probe then named the real cause, same day (run `52612960897`):** the
+interrupted lots printed their container output, and it was `probe.qml:24 Unterminated
+regular expression literal` — the probe **generator** was broken, not the QML. The file
+list cannot be passed to `qmlscene` as arguments, so it is written into a generated QML
+file, and that generation used `echo`: under bash `\n` stays two characters, under `dash`
+(the runner's `/bin/sh`) it becomes a real line break, cutting the regex of the error
+message in half. The maintainer's host has `/bin/sh` → `bash`, which is why the probe was
+green here and red there; `dash tools/debug/qml-compile-check.sh pages/Home.qml`
+reproduced it in one line. Fixed in the same lot: generation with `printf '%s\n'` only, a
+**control lot** (a QML the probe writes itself, one file that must load and one that must
+refuse) as the first lot of every run, and `tools/debug/probe-generation-check.sh`
+(no Docker, ~1 s) comparing the generated bytes across `sh`/`bash`/`dash`/`ash`/`zsh` —
+shown refusing a mutant of the old code (three of five shells cut the regex). What is
+still due: a **green** run of the workflow, which needs the branch pushed | Medium | Very low |
