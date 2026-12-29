@@ -179,7 +179,7 @@ choix et peuvent avancer seules.
   d'indicateur pendant les vignettes (`Picture`), la musique et les
   fichiers ; pas d'erreur pour un agenda système muet (`Calendar.qml`) ni
   pour une erreur audio noyée dans `DEBUG_MODE`
-  (`music/MusicPlayer.qml:113`) ; un dossier absent traité comme « vide »
+  (`music/MusicPlayer.qml:122`) ; un dossier absent traité comme « vide »
   (`Videos`, `docs/KNOWN_ISSUES.md` §5.13).
   **Fait le 28 décembre** : `Rss.qml:100-111`, `:174-180` et `:408-463`
   séparent désormais chargement, vide et erreur avec Reload (l'ancien
@@ -551,6 +551,23 @@ choix et peuvent avancer seules.
   `Loader { asynchronous: true }` (deadlock mesuré sur le N10).
 - [ ] 4.7 Contrôler à chaque livraison l'absence de régression de
   glissement sur l'appareil (tournée de pages, aller-retour, enroulement).
+  **Un équivalent desktop existe depuis le 29 décembre** (hors dépôt, dans
+  l'outillage du toolkit : `bandmatrix_clean.py`, `pager_alive.py`,
+  `fs_check.py`, `chaining_check.py`) : identité de page lue sur les pixels de
+  l'en-tête partagé, glissements de ~260 px avec dérive verticale, mesure de
+  l'enchaînement musical par la barre bleue du curseur. À discuter : en faire
+  une sonde `tools/debug/` officielle (elle dépend du toolkit externe).
+- [ ] 4.8 **Ne plus copier une piste sur le thread GUI** : `loadTrack()` passe
+  par `copyToCache()` (`qml/pages/music/MusicPlayer.qml`,
+  `Terminalaccess.copyFile` → `QFile::copy`) et copie le fichier entier avant
+  de poser `audioPlayer.source`, donc à chaque changement de piste. Mesuré le
+  29 décembre sur le toolkit avec un fichier de 184 Mo : interface sans
+  réponse 3-4 s après l'appui sur Lecture, glissement parti 400 ms après
+  l'appui reçu 2,2 s plus tard (il arrive bien à destination). Voir
+  `docs/KNOWN_ISSUES.md` §2.31. → vérif : sur l'appareil, un fichier ≥ 50 Mo
+  dans le dossier musique, glisser pendant la copie ; mesurer l'attente avec
+  et sans la copie (`source` directe) pour établir si le contournement de
+  `pad.lv/1494031` est encore nécessaire.
 
 ## 5. Emprise mémoire
 
@@ -782,6 +799,40 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   « Synchronising… » seul aujourd'hui) et éventuellement au bandeau Notes,
   sans spinner sur un contenu déjà affiché ; double appui à revérifier
   desktop/appareil.
+- [ ] 6.11 **Un glissement de page qui commence sur une saisie de texte ou sur
+  le curseur de progression ne fait rien** (mesuré le 29 décembre sur le
+  toolkit, les deux images, code livré, identité de page lue sur pixels ; voir
+  `docs/KNOWN_ISSUES.md` §2.29) : la barre de recherche de la page Musique
+  (`qml/pages/Music.qml:219`, un `TextInput`) occupe toute la largeur et prend
+  l'appui qu'elle ait le focus ou non ; le curseur de progression le prend
+  aussi dès qu'une piste joue (`qml/pages/music/MusicPlayer.qml:656-658`,
+  `enabled: audioPlayer.duration > 0`), sur toute la hauteur de sa ligne
+  (mesuré scène 542-556 pendant la lecture, la même bande étant glissable à
+  l'arrêt) ; la ligne « Select all » et les lignes de liste laissent passer le
+  glissement dans les deux images. Une bande inerte à partir de la scène 560 a
+  d'abord été comptée comme un geste avalé : balayée aussi sur l'accueil et sur
+  Musique à l'arrêt, c'est le haut de la barre du bas (`bottomBarHeight:
+  units.gu(5)`, `qml/Main.qml:406`), donc le comportement normal de la barre.
+  Le même motif de saisie est un
+  `QControls.TextField` sur cinq pages (`Home.qml:32`, `Todo.qml:148`,
+  `Videos.qml:101`, `Folders.qml:164`, `NextcloudCalendar.qml:1244`) — lecture
+  de code, pas mesure.
+  **Contrainte** : `DragHandler` (le filtre d'orientation qui réglerait le
+  problème proprement) n'existe pas dans Qt 5.12. Options à trancher :
+  accepter (un glissement qui part d'un champ est un geste ambigu), garder la
+  prise en main du champ une fois le focus pris seulement, ou réserver une
+  marge latérale au pager. Lien avec 6.9 (les mêmes entrées déclenchent une
+  navigation sur `onPressed`).
+- [ ] 6.12 **Un appui sur l'horloge ou une photo verrouille la navigation sans
+  commande visible** (mesuré le 29 décembre sur le toolkit, les deux images ;
+  voir `docs/KNOWN_ISSUES.md` §2.30) : `settings.fullScreen` met le pager
+  `interactive: false` (`qml/Main.qml:1612-1613`) et masque la barre du bas
+  (`qml/Main.qml:1873`) ; il ne reste que le même appui pour sortir, et une
+  page qui n'est pas gelée mais sans sortie visible ressemble à « impossible de
+  changer de page ». Options à trancher : garder le verrou et afficher une
+  indication de sortie (trois points, « appuyez pour sortir »), ou laisser le
+  glissement possible en plein écran ; la remise à zéro au lancement
+  (`qml/Main.qml:1124`) est en place et vérifiée.
 
 ## 6 bis. Nouvelles pages (propositions instruites, **à décider par le
 ## mainteneur avant tout code**)

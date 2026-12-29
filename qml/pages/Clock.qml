@@ -70,12 +70,12 @@ Item {
         }
     }
 
-    // No opaque background: like every page, the launcher background chosen for
-    // Home (wallpaper, colour, veil, blur) shows behind the clock. It used to
-    // be solid black, which left a black panel under the shared header.
+    // In normal mode the launcher background chosen for Home shows behind the
+    // clock; in full screen the clock keeps a black background like master,
+    // which saves battery on OLED screens.
     Rectangle {
         anchors.fill: parent
-        color: "transparent"
+        color: launchermodular.settings.fullScreen ? "#000000" : "transparent"
 
         Text {
             id: digitalClock

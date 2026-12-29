@@ -326,3 +326,52 @@ jamais coché par défaut.
       de réglages (les trois couches sont composées sur noir dans
       `Main.qml`, `components/SettingsPage.qml` et la carte). Vérifier le texte
       lisible dans les deux encres, fond d'écran à opacité 0.3 et voile à 0.2.
+
+### Lire l'état sans aucune trace dans le projet
+
+Le projet n'a pas d'oracle automatisé de navigation sans traces : lire l'index
+de page dans `console.log` oblige à instrumenter, donc à modifier l'arbre.
+Trois lectures sur pixels suffisent à s'en passer ; elles ont servi le
+29 décembre sur les deux conteneurs d'exécution (Qt 5.15 et Qt 5.12.8) avec le
+code livré, aucun `console.log` ajouté :
+
+- **quelle page est affichée** : construire en début de campagne une référence
+  de l'en-tête partagé (`y 25-115` d'une capture 720×1156) par page, en faisant
+  défiler les pages une fois ; la page courante est ensuite la référence la
+  plus proche, et un écart de 0 signifie « exactement cette page ». Imprimer
+  l'index **et** la distance : une page poussée par `pageStack` ne correspond à
+  aucune référence, c'est ainsi qu'on prouve qu'un réglages est ouvert sans
+  lire de journal. L'orange de la barre du bas (§ plus haut) ne suffit pas : la
+  barre défile, la position d'une icône n'est pas l'identité d'une page ;
+- **le point de lecture** : la largeur du bleu du curseur de progression
+  (lignes `1034-1037` d'une capture 720×1156), seul bleu du bandeau du lecteur
+  — compter les pixels bleus par ligne et prendre le maximum. Une piste qui finit
+  et la suivante qui démarre dessinent une **dents de scie** : c'est l'oracle de
+  l'enchaînement des pistes. `max(x) − min(x)` est faux (l'anti-aliasing des
+  libellés de temps donne 682 px constants) ;
+- **le plein écran** : la part de pixels parfaitement noirs (0 en mode normal,
+  0.902 page Horloge en plein écran, bandeau du bas inclus).
+
+Le clavier (`Left`/`Right`) reste le déplacement le plus fiable entre deux
+mesures — mais il ne passe ni quand un champ a le focus, ni en plein écran (le
+pager est verrouillé à dessein, `Main.qml:1612-1613`).
+
+### Ce qui casse la mesure, pas l'application
+
+- **Double appui** : deux appels séparés au pilote (deux `docker exec` dans le
+  toolkit) arrivent plus de 500 ms l'un après l'autre et Qt n'y voit **pas** un
+  double clic (mesuré 24.04 : la page ne bascule pas). Les deux clics doivent
+  partir du même shell côté conteneur :
+  `bash -c "demo.py click X Y 25; demo.py click X Y 25"`.
+- **Capture trop tôt après un redémarrage** : `shot.sh` (comme `import`) ne
+  produit **aucun fichier** tant que la fenêtre n'est pas cartographiée, et
+  `set -e` avale l'erreur. Un fichier manquant n'est pas un échec de
+  l'application : relancer la capture (avec un nombre d'essais borné et une
+  exception explicite au bout).
+- **Un conteneur fatigué n'est pas une régression** : après plusieurs heures et
+  des dizaines de lancements, `lm-demo-2004` a cessé de répondre au clavier
+  **et** aux glissements, sans rien journaliser ; `NAME=… ./run.sh` (qui relance
+  Xvfb et les faux services) l'a remis d'aplomb. Avant d'écrire « le pager ne
+  répond plus », vérifier la fenêtre (`driver/xwins` : la fenêtre de
+  l'application doit être `viewable`) et refaire un geste de contrôle sur une
+  page connue.

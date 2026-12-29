@@ -96,11 +96,20 @@ Rectangle {
 
         onStatusChanged: {
             if (status === Audio.EndOfMedia) {
+                // Changing source and calling play() inside the EndOfMedia
+                // notification leaves the backend on a stopped track at 0:00
+                // (measured on the toolkit: the next title appeared but did
+                // not play). Deferring one loop turn lets the player settle
+                // before loading the next source.
                 if (repeatMode === MusicPlayer.Single) {
-                    audioPlayer.seek(0)
-                    audioPlayer.play()
+                    Qt.callLater(function() {
+                        audioPlayer.seek(0)
+                        audioPlayer.play()
+                    })
                 } else {
-                    advanceTrack()
+                    Qt.callLater(function() {
+                        advanceTrack()
+                    })
                 }
             } else if (status === Audio.Loaded || status === Audio.Buffered) {
                 if (duration > 0) {

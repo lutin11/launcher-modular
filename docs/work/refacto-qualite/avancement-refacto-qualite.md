@@ -2166,3 +2166,141 @@ retour manuel sur la page TVHeadend à l'écran n'a pas pu être observé
   89 fichiers / 0 erreur sur les deux images ; captures toolkit ci-dessus ;
   aucune erreur QML dans `/work/app.log`. Non vérifié : appareil pour le
   minuteur/l'écran des réglages Horloge et le double appui Reload.
+
+## 29 décembre — trois retours d'utilisateur : fond de l'horloge, enchaînement
+## des pistes, « impossible de changer de page pendant la lecture »
+
+Le mainteneur transmet trois retours : le fond de l'horloge doit rester noir en
+plein écran (page tenue allumée = batterie), la musique doit enchaîner les
+pistes même quand on a quitté la page, et « il n'est plus possible de changer de
+page une fois la lecture de musique déclenchée ». Les deux premiers sont corrigés
+et vérifiés. Le troisième **n'a pas été reproduit** ; la journée a établi à la
+place, par la mesure, ce qui pendant la lecture ne répond vraiment pas au
+glissement, et ce qui n'a jamais été observé.
+
+### Ce qui est changé
+
+- **`qml/pages/Clock.qml:76-78`** — le fond reprend
+  `color: launchermodular.settings.fullScreen ? "#000000" : "transparent"`. En
+  mode normal le fond choisi pour l'accueil passe derrière l'horloge comme sur
+  les autres pages ; en plein écran la page est noire, ce qu'attend un écran
+  resté allumé. Le commentaire qui promettait « jamais de fond opaque » est
+  réécrit avec la règle.
+- **`qml/pages/music/MusicPlayer.qml:97-115`** — le traitement `EndOfMedia` est
+  reporté d'un tour de boucle par `Qt.callLater` : `seek(0)` + `play()` en
+  répétition unique, `advanceTrack()` sinon. Modifier `Audio.source` et rappeler
+  `play()` **dans** le handler d'état laissait le moteur arrêté à 0:00 sur la
+  piste suivante : le titre apparaissait, rien ne jouait.
+
+### Ce qui est vérifié, sans une ligne de journal
+
+Les traces de diagnostic de la veille ont été retirées (`grep -rn DIAG qml/`
+vide) et les contrôles du jour sont faits **sur le code livré**, dans les deux
+conteneurs d'exécution du toolkit : `lm-demo` (base `ubuntu-touch-24.04-1.x`,
+Qt 5.15) et `lm-demo-2004` (base `ubuntu-sdk-20.04`, Qt 5.12.8 ; image et
+profil créés le 29 décembre). Les lectures d'état sont désormais des lectures
+de pixels (see `docs/UI_VALIDATION.md` §9) : identité de page par comparaison
+de l'en-tête partagé à neuf références, point de lecture par la largeur du bleu
+du curseur, plein écran par la part de pixels noirs.
+
+- **Horloge, les deux images** : page normale 0,0 de pixels noirs et fond
+  `(35,9,28)` (le fond d'écran) ; après double appui **0,902** de pixels noirs,
+  bandeau du bas `(0,0,0)` inclus ; un glissement là ne change pas la page
+  (0,902 conservé, 292 pixels d'écart = les chiffres de l'horloge) ; second
+  double appui : 0,0 et l'en-tête correspond de nouveau à la référence Horloge.
+  Après un `kill -9` en plein écran, le redémarrage revient en mode normal
+  (0,0, bandeau `(17,17,17)` visible) et le premier glissement change la page
+  (211 870 pixels d'écart) : la remise à zéro de `settings.fullScreen` à
+  `qml/Main.qml:1124` tient.
+- **Enchaînement, les deux images** : largeur du bleu du curseur échantillonnée
+  toutes les 2 s, 26 échantillons. `lm-demo` : 88, 167, 246, 324, 429, 509,
+  **63**, 140, 218, 322, 402, 480, **40**, 124, 202, 281, 386, 465, **13**, 94,
+  174, 280, 358, 437, 516, **92**. `lm-demo-2004` : 96, 176, 256, 333, 413,
+  519, **68**, 148, 228, 304, 411, 491, **39**, … — quatre retours à zéro en
+  ~90 s (quatre pistes de 20 s) et la lecture continue après le dernier. Le
+  défaut d'avant le correctif (moteur arrêté à 0:00) ne revient donc pas sur
+  les deux runtimes. L'enchaînement **hors de la page Musique** reste établi
+  par la version instrumentée du 28 décembre (titres 02, 03, 04 enchaînés après
+  être parti sur l'accueil) ; l'oracle pixels du jour ne lit la position que
+  sur la page Musique, et `MPRIS` n'est pas joignable depuis un `docker exec`
+  (pas de `DBUS_SESSION_BUS_ADDRESS` dans l'environnement du processus).
+- **Pager vivant après chaque geste musical (`lm-demo`, 24.04)** : réglages de
+  page ouverts pendant la lecture (l'en-tête ne correspond à aucune référence =
+  page poussée), glissement dessus sans effet (normal, la page poussée couvre le
+  pager), **retour par le chevron visible**, puis glissement → la page suivante
+  change ; les trois points ouvrent le tiroir, glissement sans effet dessus,
+  fermeture, glissement → la page change ; un appui sur une icône de la barre
+  pendant la lecture change de page. Aucun état « pager figé ».
+- **Le même scénario sur `lm-demo-2004` (Qt 5.12.8) donne le même résultat**,
+  ligne à ligne : glissement après `Chevron` → la page change (`Music` →
+  `NextcloudCalendar`), glissement après le tiroir → la page change
+  (`NextcloudCalendar` → `TvHeadend`), appui sur une icône de la barre pendant
+  la lecture → la page change. Le point de lecture montait de 92 à 277 px entre
+  les deux premières mesures, donc **une piste jouait pendant tout le
+  scénario**. La première exécution sur ce conteneur, avant `./run.sh`
+  (voir plus bas), affirmait le contraire : c'est le harnais qui était mort.
+- **Le même enchaînement sur `lm-demo-2004` (Qt 5.12) donne le même résultat**,
+  ligne pour ligne (réglages : page poussée puis `Music` après le chevron puis
+  glissement qui mène à `NextcloudCalendar` ; tiroir : ouvert, couvert, refermé,
+  glissement qui mène à `TvHeadend` ; barre du bas pendant la lecture : mène à
+  `Rss`). Le point de lecture montait de 92 à 277 px pendant la manœuvre, donc
+  la piste tournait. Cette seconde série n'a été obtenue qu'après `NAME=… ./run.sh`
+  (voir plus bas) : les tentatives d'avant, sur un conteneur fatigué, disaient
+  le pager mort et étaient fausses.
+
+### Ce qui ne reproduit pas le défaut demandé, et ce qui a été mesuré à la place
+
+Une matrice de bandes (onze hauteurs de la page Musique, glissement de ~260 px
+avec la dérive verticale d'un doigt, aller et retour, identité de page lue sur
+pixels) donne, **identique dans les deux images** : trois bandes prennent
+l'appui et le pager ne le voit jamais — la barre de recherche (`TextInput`,
+`qml/pages/Music.qml:219`), le curseur de progression **pendant la lecture**, et
+la bande à partir de la scène 560 qui est le haut de la barre du bas (mesuré
+aussi sur l'accueil et sur Musique à l'arrêt, donc sans rapport avec la
+musique). Toutes les autres bandes changent de page pendant la lecture. Le
+détail est à `docs/KNOWN_ISSUES.md` §2.29, avec la contrainte Qt 5.12
+(`DragHandler` indisponible) ; la décision est la tâche 6.11.
+
+Deux autres candidates, mesurées aussi, expliquent un « ça ne répond plus »
+sans être un pager bloqué :
+
+- **le plein écran** (`docs/KNOWN_ISSUES.md` §2.30) : un appui sur l'horloge ou
+  une photo bascule `settings.fullScreen`, qui met le pager
+  `interactive: false` (`qml/Main.qml:1612-1613`) et masque la barre
+  (`qml/Main.qml:1873`) ; il ne reste qu'un tap pour sortir, et la page
+  n'est pas gelée, elle n'a plus de commande visible ;
+- **la copie de la piste sur le thread GUI** (`docs/KNOWN_ISSUES.md` §2.31,
+  tâche 4.8) : `loadTrack()` copie le fichier entier avant de poser la source
+  audio. Avec un fichier de 184 Mo dans le dossier, l'interface ne répond plus
+  3-4 s après l'appui sur Lecture et un glissement parti 400 ms après l'appui
+  est reçu 2,2 s plus tard — il arrive à destination et change la page. La
+  copie retarde le pager, elle ne le casse pas ; sur l'appareil, avec un
+  stockage plus lent, l'attente serait plus longue.
+
+**Ce qui reste à demander** : le scénario exact du rapport (framework, appareil
+ou bureau, ce qui était à l'écran, glissement ou barre du bas, si le son
+continuait). Sans cette précision, les trois candidates ci-dessus sont tout ce
+que deux images et un appareil 24.04 ont produit, et aucune n'est « le pager ne
+répond plus ».
+
+### Matériel et harnais de la journée
+
+- Second conteneur d'exécution `lm-demo-2004` (Qt 5.12.8) avec le même profil
+  neuf pages, pour que les contrôles du jour portent sur les deux runtimes.
+- Le conteneur s'est dégradé en fin de journée (le pager ne répondait plus ni
+  au clavier ni aux glissements, et `shot.sh` ne produisait plus de fichier) :
+  `NAME=lm-demo-2004 ./run.sh` l'a remis d'aplomb. Un tel état n'est **pas**
+  une preuve sur l'application — c'est le harness, l'absence de superviseur de
+  Xvfb dans le conteneur après un `docker restart`. Toute conclusion sur un
+  « pager figé » exige donc de vérifier d'abord que la fenêtre est là
+  (`xwins`) et qu'un geste de contrôle change la page.
+- Deux pièges ajoutés à `docs/UI_VALIDATION.md` §9 : une capture demandée
+  pendant que la fenêtre n'est pas encore cartographiée ne produit pas de
+  fichier (il faut relancer la capture, pas conclure), et deux `docker exec`
+  distincts pour un double appui tombent hors de l'intervalle de double clic de
+  Qt — les deux clics doivent partir du même shell conteneur.
+- Les pilotes de ces mesures (`verify_clean.py`, `chaining_check.py`,
+  `bandmatrix_clean.py`, `fs_check.py`, `pager_alive.py`, `bottomband.py`)
+  restent hors du dépôt, dans `/tmp/opencode` : ils dépendent du toolkit
+  externe. En faire une sonde `tools/debug/` est à décider (règle du dépôt :
+  aucune infrastructure de test nouvelle sans accord).

@@ -705,6 +705,67 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      manual return to TVHeadend on the screen remains to be observed (the
      application was suspended by the device shortly after launch).
 
+29. **A page swipe that starts on the music search field, or on the progress
+     slider while a track plays, is taken by the page and never reaches the
+     pager** (measured 2026-12-29 with the shipped code, no
+     instrumentation, on the desktop in both runtime images: a ~260 px
+     right-to-left swipe at that height leaves the page unchanged, in both
+     directions, while the same swipe one band higher or lower changes the
+     page):
+     - the search row spans the width of the page and `searchInput` is a plain
+       `TextInput` (`qml/pages/Music.qml:164`, `:210-215`, `:219`); a text
+       input takes the press whether it holds focus or not, so the row is not
+       swipeable at all, playing or not. The same entry-bar pattern is used by
+       `Home.qml`, `Todo.qml`, `Videos.qml` and `Folders.qml` (read in code,
+       not measured there);
+     - the progress slider takes it **while a track plays**, because it is
+       `enabled: audioPlayer.duration > 0`
+       (`qml/pages/music/MusicPlayer.qml:656-658`): measured at scene y 542,
+       548, 552 and 556 while a track plays, every one of them inert, while the
+       same heights swipe normally once playback is stopped.
+     A third height, scene y 560 and below, is inert **on every page tested and
+     with music stopped too** (swept at 560/564/568/572/576 on `Home`, on the
+     stopped Music page and on the playing one, in both images):
+     `bottomBarHeight: units.gu(5)` (`qml/Main.qml:406`) puts the top of the
+     bottom bar at scene 560, so a press there belongs to the bar and not to the
+     pager — the bar's normal behaviour, deliberately **not** counted as a
+     swallowed pager swipe here.
+     Measured identically in the Qt 5.15 and the Qt 5.12 image, and every other
+     band of the page changes the page from the same gesture in both: the
+     « Select all » row, three list rows, the list/player gap, the top of the
+     player, its title and its transport buttons.
+     Not fixed: a swipe that begins on a text field or a slider is normal Qt
+     behaviour, and `DragHandler` (the clean fix, with an orientation filter)
+     does not exist in the Qt 5.12 of the 20.04 target. A decision is needed:
+     accept it, or reserve the margins of those rows for the pager. This is
+     the only reproducible « cannot change page » state found while music
+     plays (see §2.30).
+
+30. **A full-screen page hides every way out but a tap** (behaviour, checked
+     2026-12-29): a tap on `pages/Clock.qml:109` or `pages/Picture.qml:67`,
+     `:276` sets the
+     global `settings.fullScreen`, which makes the pager
+     `interactive: false` (`qml/Main.qml:1612-1613`) and hides the bottom bar
+     (`qml/Main.qml:1873`, `:1240`). Swipes and keys do nothing there — the
+     page is not frozen, the controls are gone. `qml/Main.qml:1124` resets the
+     setting at launch, so a start after a kill cannot stay locked. A user who
+     double-taps the clock and then swipes reports precisely
+     « impossible de changer de page »; only the two pages can show a hint
+     (`qml/components/Tutorial.qml` targets) or a visible exit affordance.
+
+31. **Loading a track copies the whole file on the GUI thread** (measured
+     2026-12-29 on the desktop): `loadTrack()` calls `copyToCache()`
+     (`qml/pages/music/MusicPlayer.qml`, `Terminalaccess.copyFile` → a
+     `QFile::copy`), so the interface stops for the duration of the copy of
+     every track. With one 184 MB file in the folder, the interface answered
+     3-4 s after the play press (container storage, ~50 MB/s) and the swipe
+     sent 400 ms after the press was seen 2.2 s late — it then landed on its
+     target and changed the page, so a copy stalls the pager, it does not
+     break it. On a phone with slower storage the stall is longer, which is a
+     second candidate for the same user report. Related: §1.2 (the blocking
+     `QProcess` paths of the same plugin); the copy itself does not use a
+     `QProcess`.
+
 ## 3. Portability and framework compliance
 
 1. **Hard-coded import path in `main.cpp`**:
@@ -945,6 +1006,9 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 | 20 | Feed handler read an undeclared name: every feed reported « unknown URL » and every article the domain « unknown » (see §2.21) — **fixed 2026-12-27**, probed in both images | Medium | Very low |
 | 21 | A `send()` that served a stale copy and then failed on the network answered twice and could drop another feed's batch (see §2.22) — **fixed 2026-12-27**, one device run left on a phone | Medium | Low |
 | 22 | `AppHandler` declares `hideFav()` with no definition; the symbol is undefined in the shipped plugin, so a first QML call is a runtime lookup failure (see §4.15) | Low | Very low |
-| 23 | The clock page's settings print 292 layout warnings in thirty-five seconds and its `Flickable` cannot reach the bottom of its content (see §2.23) | Medium | Low |
+| 23 | The clock page's settings print 292 layout warnings in thirty-five seconds and its `Flickable` cannot reach the bottom of its content (see §2.23) — **fixed in code 2026-12-28**, 12 warnings/35 s left (the Lomiri `Popover` ones); the device recheck is still due | Medium | Low |
 | 24 | Six cross-thread `startTimer` and five `killTimer` warnings in twelve minutes of real use, source not identified (see §2.24) | Medium | Unknown |
 | 25 | A page could be handed another page's refresh: the three per-page keys accepted an empty uid, and `activity("")` answered `forced` (see §2.25) — **fixed 2026-12-28**, tested by `tools/debug/datasync-key-check.sh` on both targets | Low | Low |
+| 26 | A swipe that starts on a text field or on the progress slider is never handed to the pager — the search bars of five pages and the slider while a track plays take the press (see §2.29). Deciding this is task 6.11 of `docs/work/refacto-qualite/tasks-refacto-qualite.md`; `DragHandler` is not available in Qt 5.12 | Medium | Medium |
+| 27 | Tapping the clock or a photo locks page swiping and hides the bottom bar, with no way out but a tap whose position is not obvious (see §2.30). Task 6.12 | Medium | Low |
+| 28 | `loadTrack()` copies the whole audio file on the GUI thread before playing it: 3-4 s of unresponsive interface on a 184 MB file, longer on a device's slower storage (see §2.31). Task 4.8 | Medium | Medium |
