@@ -742,9 +742,10 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      plays (see §2.30).
 
 30. **A full-screen page hides every way out but a tap** (behaviour, checked
-     2026-12-29): a tap on `pages/Clock.qml:109` or `pages/Picture.qml:67`,
-     `:276` sets the
-     global `settings.fullScreen`, which makes the pager
+     2026-12-29): a **double** click on the clock (`pages/Clock.qml:109`, the
+     handler is `onDoubleClicked`) or a single tap on a photo
+     (`pages/Picture.qml:67`, and `:276` when a thumbnail opens the viewer) sets
+     the global `settings.fullScreen`, which makes the pager
      `interactive: false` (`qml/Main.qml:1612-1613`) and hides the bottom bar
      (`qml/Main.qml:1873`, `:1240`). Swipes and keys do nothing there — the
      page is not frozen, the controls are gone. `qml/Main.qml:1124` resets the
@@ -1010,5 +1011,5 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 | 24 | Six cross-thread `startTimer` and five `killTimer` warnings in twelve minutes of real use, source not identified (see §2.24) | Medium | Unknown |
 | 25 | A page could be handed another page's refresh: the three per-page keys accepted an empty uid, and `activity("")` answered `forced` (see §2.25) — **fixed 2026-12-28**, tested by `tools/debug/datasync-key-check.sh` on both targets | Low | Low |
 | 26 | A swipe that starts on a text field or on the progress slider is never handed to the pager — the search bars of five pages and the slider while a track plays take the press (see §2.29). Deciding this is task 6.11 of `docs/work/refacto-qualite/tasks-refacto-qualite.md`; `DragHandler` is not available in Qt 5.12 | Medium | Medium |
-| 27 | Tapping the clock or a photo locks page swiping and hides the bottom bar, with no way out but a tap whose position is not obvious (see §2.30). Task 6.12 | Medium | Low |
+| 27 | A double click on the clock, or a tap on a photo, locks page swiping and hides the bottom bar, with no way out but the same gesture (see §2.30). Task 6.12 | Medium | Low |
 | 28 | `loadTrack()` copies the whole audio file on the GUI thread before playing it: 3-4 s of unresponsive interface on a 184 MB file, longer on a device's slower storage (see §2.31). Task 4.8 | Medium | Medium |

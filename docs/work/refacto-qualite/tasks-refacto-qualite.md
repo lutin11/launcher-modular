@@ -553,10 +553,12 @@ choix et peuvent avancer seules.
   glissement sur l'appareil (tournée de pages, aller-retour, enroulement).
   **Un équivalent desktop existe depuis le 29 décembre** (hors dépôt, dans
   l'outillage du toolkit : `bandmatrix_clean.py`, `pager_alive.py`,
-  `fs_check.py`, `chaining_check.py`) : identité de page lue sur les pixels de
-  l'en-tête partagé, glissements de ~260 px avec dérive verticale, mesure de
-  l'enchaînement musical par la barre bleue du curseur. À discuter : en faire
-  une sonde `tools/debug/` officielle (elle dépend du toolkit externe).
+  `fs_check.py`, `chaining_check.py`, `offchain_check.py`) : identité de page
+  lue sur les pixels de l'en-tête partagé, glissements de ~260 px avec dérive
+  verticale, mesure de l'enchaînement musical par la barre bleue du curseur,
+  y compris **hors de la page** (sortie 28 s puis retour : la position doit être
+  redescendue et repartie de l'avant). À discuter : en faire une sonde
+  `tools/debug/` officielle (elle dépend du toolkit externe).
 - [ ] 4.8 **Ne plus copier une piste sur le thread GUI** : `loadTrack()` passe
   par `copyToCache()` (`qml/pages/music/MusicPlayer.qml`,
   `Terminalaccess.copyFile` → `QFile::copy`) et copie le fichier entier avant
@@ -823,8 +825,8 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   prise en main du champ une fois le focus pris seulement, ou réserver une
   marge latérale au pager. Lien avec 6.9 (les mêmes entrées déclenchent une
   navigation sur `onPressed`).
-- [ ] 6.12 **Un appui sur l'horloge ou une photo verrouille la navigation sans
-  commande visible** (mesuré le 29 décembre sur le toolkit, les deux images ;
+- [ ] 6.12 **Un double appui sur l'horloge, ou un appui sur une photo, verrouille
+  la navigation sans commande visible** (mesuré le 29 décembre sur le toolkit, les deux images ;
   voir `docs/KNOWN_ISSUES.md` §2.30) : `settings.fullScreen` met le pager
   `interactive: false` (`qml/Main.qml:1612-1613`) et masque la barre du bas
   (`qml/Main.qml:1873`) ; il ne reste que le même appui pour sortir, et une

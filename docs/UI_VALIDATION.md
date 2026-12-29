@@ -352,6 +352,13 @@ code livré, aucun `console.log` ajouté :
 - **le plein écran** : la part de pixels parfaitement noirs (0 en mode normal,
   0.902 page Horloge en plein écran, bandeau du bas inclus).
 
+**Le libellé de piste n'est pas une ligne fixe** : le bloc du lecteur suit la
+hauteur de la liste, et la ligne de titre relevée à la scène 498 sur un runtime
+est remontée de quarante pixels sur l'autre (mesuré 29 décembre). Un écart de
+0 px sur une ligne de titre mal placée ne veut donc pas dire « piste inchangée »
+— la rainure du curseur, elle, est toujours à la même ligne d'image parce
+qu'elle est accrochée en bas de la page.
+
 Le clavier (`Left`/`Right`) reste le déplacement le plus fiable entre deux
 mesures — mais il ne passe ni quand un champ a le focus, ni en plein écran (le
 pager est verrouillé à dessein, `Main.qml:1612-1613`).

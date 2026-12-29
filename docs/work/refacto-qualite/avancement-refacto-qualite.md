@@ -2219,11 +2219,24 @@ du curseur, plein écran par la part de pixels noirs.
   519, **68**, 148, 228, 304, 411, 491, **39**, … — quatre retours à zéro en
   ~90 s (quatre pistes de 20 s) et la lecture continue après le dernier. Le
   défaut d'avant le correctif (moteur arrêté à 0:00) ne revient donc pas sur
-  les deux runtimes. L'enchaînement **hors de la page Musique** reste établi
-  par la version instrumentée du 28 décembre (titres 02, 03, 04 enchaînés après
-  être parti sur l'accueil) ; l'oracle pixels du jour ne lit la position que
-  sur la page Musique, et `MPRIS` n'est pas joignable depuis un `docker exec`
-  (pas de `DBUS_SESSION_BUS_ADDRESS` dans l'environnement du processus).
+  les deux runtimes. L'enchaînement **hors de la page Musique** est établi le
+  29 décembre **sans traces**, par un pilote dédié (`offchain_check.py`) : une
+  piste lancée et dont la position monte (165 px puis 427 px), puis sortie de la
+  page pendant 28 s — plus long qu'une piste de 20 s — et retour. Au retour, la
+  position est **redescendue** (172 px sur `lm-demo`, 175 px sur `lm-demo-2004`)
+  et repartie de l'avant (460 px, puis nouveau retour à 170 px). Une position qui
+  remonte après avoir franchi la fin d'une piste pendant l'absence ne peut venir
+  que d'un moteur passé à la piste suivante lui-même : **l'enchaînement survit
+  donc à la sortie de la page, sur les deux runtimes**. Le point de lecture est
+  lu sur la rainure du curseur, toujours à la même ligne d'image (elle est
+  accrochée au bas de la page) ; sur `lm-demo`, le libellé de piste a de plus
+  changé entre les deux passages (209 px d'écart sur sa ligne), seconde preuve
+  indépendante. **Ce que ce second contrôle ne dit pas** : sur `lm-demo-2004` la
+  ligne de titre est remontée de quarante pixels (le bloc du lecteur suit la
+  hauteur de la liste), donc 0 px d'écart y est un artifice de mesure et **non**
+  une piste inchangée. `MPRIS` n'est pas joignable depuis un `docker exec` (pas
+  de `DBUS_SESSION_BUS_ADDRESS` dans l'environnement du processus), ce n'est
+  donc pas passé par là.
 - **Pager vivant après chaque geste musical (`lm-demo`, 24.04)** : réglages de
   page ouverts pendant la lecture (l'en-tête ne correspond à aucune référence =
   page poussée), glissement dessus sans effet (normal, la page poussée couvre le
@@ -2264,8 +2277,9 @@ détail est à `docs/KNOWN_ISSUES.md` §2.29, avec la contrainte Qt 5.12
 Deux autres candidates, mesurées aussi, expliquent un « ça ne répond plus »
 sans être un pager bloqué :
 
-- **le plein écran** (`docs/KNOWN_ISSUES.md` §2.30) : un appui sur l'horloge ou
-  une photo bascule `settings.fullScreen`, qui met le pager
+- **le plein écran** (`docs/KNOWN_ISSUES.md` §2.30) : un double appui sur
+  l'horloge (`qml/pages/Clock.qml:109`, handler `onDoubleClicked`) ou un appui
+  sur une photo bascule `settings.fullScreen`, qui met le pager
   `interactive: false` (`qml/Main.qml:1612-1613`) et masque la barre
   (`qml/Main.qml:1873`) ; il ne reste qu'un tap pour sortir, et la page
   n'est pas gelée, elle n'a plus de commande visible ;
