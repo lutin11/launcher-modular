@@ -17,6 +17,7 @@ import Platform 1.0
 import SecureStore 1.0
 import Terminalaccess 1.0
 import Lomiri.Connectivity 1.0
+import QtSystemInfo 5.0 // for screen saver
 import "components"
 import "helpers/PageRequirements.js" as PageRequirements
 import "helpers/UrlGuard.js" as UrlGuard
@@ -379,8 +380,10 @@ MainView {
 
     // Height reserved at the top of every page but Home for the shared header
     // (see pageHeader below). Single source of truth: pages use this property
-    // instead of repeating the value.
-    readonly property real pageHeaderHeight: units.gu(7)
+    // instead of repeating the value. Full screen removes the header and gives
+    // its band back to the page, so the clock and a photo fill the whole screen.
+    readonly property real pageHeaderHeight: launchermodular.settings.fullScreen
+                                            ? 0 : units.gu(7)
 
     // Look of the inline entry bars (the search fields and the "new …" fields).
     // One spec for all of them: a translucent wash of the page background
@@ -1028,6 +1031,14 @@ MainView {
         cachedResponseIsEnough: true
     }
 
+    // Screen blanking is inhibited only in full screen (clock or photo): back
+    // in windowed mode the system must be able to turn the screen off again.
+    // Music.qml keeps its own instance while a track is playing.
+    ScreenSaver {
+        id: fullScreenScreenSaver
+        screenSaverEnabled: !launchermodular.settings.fullScreen
+    }
+
     Timer {
         id: clockUpdater
         interval: Math.max(0, 60000-(launchermodular.datenow.getSeconds()*1000))
@@ -1376,6 +1387,7 @@ MainView {
                         // gu(2) top margin + gu(5) gear = gu(7): the content of
                         // the pages starts exactly below this bar.
                         height: launchermodular.pageHeaderHeight
+                        visible: !launchermodular.settings.fullScreen
                         z: 3
 
                         Label {

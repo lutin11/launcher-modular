@@ -350,7 +350,8 @@ code livré, aucun `console.log` ajouté :
   l'enchaînement des pistes. `max(x) − min(x)` est faux (l'anti-aliasing des
   libellés de temps donne 682 px constants) ;
 - **le plein écran** : la part de pixels parfaitement noirs (0 en mode normal,
-  0.902 page Horloge en plein écran, bandeau du bas inclus).
+  0.999 page Horloge en plein écran une fois l'en-tête masqué, bandeau du bas
+  inclus).
 
 **Le libellé de piste n'est pas une ligne fixe** : le bloc du lecteur suit la
 hauteur de la liste, et la ligne de titre relevée à la scène 498 sur un runtime
@@ -361,7 +362,7 @@ qu'elle est accrochée en bas de la page.
 
 Le clavier (`Left`/`Right`) reste le déplacement le plus fiable entre deux
 mesures — mais il ne passe ni quand un champ a le focus, ni en plein écran (le
-pager est verrouillé à dessein, `Main.qml:1612-1613`).
+pager est verrouillé à dessein, `Main.qml:1624-1625`).
 
 ### Ce qui casse la mesure, pas l'application
 

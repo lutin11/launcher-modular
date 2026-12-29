@@ -179,7 +179,7 @@ choix et peuvent avancer seules.
   d'indicateur pendant les vignettes (`Picture`), la musique et les
   fichiers ; pas d'erreur pour un agenda système muet (`Calendar.qml`) ni
   pour une erreur audio noyée dans `DEBUG_MODE`
-  (`music/MusicPlayer.qml:122`) ; un dossier absent traité comme « vide »
+  (`music/MusicPlayer.qml:120`) ; un dossier absent traité comme « vide »
   (`Videos`, `docs/KNOWN_ISSUES.md` §5.13).
   **Fait le 28 décembre** : `Rss.qml:100-111`, `:174-180` et `:408-463`
   séparent désormais chargement, vide et erreur avec Reload (l'ancien
@@ -566,10 +566,19 @@ choix et peuvent avancer seules.
   29 décembre sur le toolkit avec un fichier de 184 Mo : interface sans
   réponse 3-4 s après l'appui sur Lecture, glissement parti 400 ms après
   l'appui reçu 2,2 s plus tard (il arrive bien à destination). Voir
-  `docs/KNOWN_ISSUES.md` §2.31. → vérif : sur l'appareil, un fichier ≥ 50 Mo
-  dans le dossier musique, glisser pendant la copie ; mesurer l'attente avec
-  et sans la copie (`source` directe) pour établir si le contournement de
-  `pad.lv/1494031` est encore nécessaire.
+  `docs/KNOWN_ISSUES.md` §2.31.
+  **Corrigé le 29 décembre** : `qml/pages/music/MusicPlayer.qml:327` posait
+  déjà une URL `file://` encodée par segment (espaces et accents des dossiers
+  musique) ; `copyToCache`/`currentCacheFile`/`copyIndex` supprimés, seul
+  `cleanupCache()` au démarrage (`:432-433`) efface les copies des anciennes
+  versions. `play()` différé d'un tour (`:330-332`) : sans lui,
+  l'enchaînement s'arrêtait à 0:00 au premier changement de piste dans les
+  deux images, mesuré par la dent de scie du curseur. Avec : 16 échantillons,
+  deux redémarrages (échantillons 6 et 12) et lecture continue sur les deux
+  runtimes ; aucun `.mp3` écrit dans le cache ; fichier de 192 Mo, appui sur
+  Lecture puis glissement : la vue bougeait déjà à +0,4 s. **Reste la
+  validation appareil** (backend AalMediaPlayer, chemins accentués, fichier
+  ≥ 50 Mo) avant de cocher.
 
 ## 5. Emprise mémoire
 
@@ -591,7 +600,7 @@ choix et peuvent avancer seules.
 - [ ] 5.5 Mesurer le coût réel du clonage de pages par le pager (deux
   instances coexistent pendant l'enroulement) : ce qui est dupliqué, ce qui
   pourrait être partagé. **Ne pas toucher `keepAlive` sans preuve** :
-  l'`Audio` de la musique meurt sans lui (`Main.qml:1753`).
+  l'`Audio` de la musique meurt sans lui (`Main.qml:1765`).
 
 ## 5 bis. Persistance (paramètres, données, secrets)
 
@@ -606,7 +615,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   d'écriture, le déclencheur, la classe de fréquence, la taille que la structure
   permet et l'aire. Chiffres mesurés par deux extractions indépendantes :
   **131 écritures**, 73 propriétés écrites, 12 jamais écrites. Le comptage de
-  départ est repris : **85 propriétés** (`Main.qml:850-986`, deux méthodes), et
+  départ est repris : **85 propriétés** (`Main.qml:853-989`, deux méthodes), et
   non « ~94 » — les 134 lignes `property` de `Main.qml` incluent celles hors
   bloc. Top écritures : `home/Settings.qml` 30, `Main.qml` 24,
   `clock/Settings.qml` 16. Deux pièges relevés au passage : un motif
@@ -637,8 +646,8 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   dans le fichier de profil, et une migration explicite au démarrage pour
   `page`, `customIcon`, `favoriteApps`, `pageConfigsJson`,
   `nextcloudAccountsJson`. Actuellement seul `migrateCredentials()` existe
-  (`Main.qml:234`), le reste se compatibilise en lecture défensive multi-formes
-  (`Main.qml:257`, `:296`, `:306`). → vérif : **test** (harnais Node
+  (`Main.qml:235`), le reste se compatibilise en lecture défensive multi-formes
+  (`Main.qml:258`, `:296`, `:306`). → vérif : **test** (harnais Node
   `tools/tests/`) sur un profil ancien écrit en fixture, qui doit produire la
   structure attendue ; un profil inconnu n'est pas écrasé.
 - [ ] 5bis.5 **Uniformiser l'accès aux préférences** : un point d'entrée unique
@@ -720,7 +729,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   28 décembre**. `Pagemanagement.qml:565` et `PagesSetup.qml:265` appellent
   `launchermodular.openPageSettings(index)`, `Rss.qml:460` appelle
   `openCurrentPageSettings()` ; les deux fonctions vérifient désormais
-  `pageHasSettings()` (`Main.qml:476-502`, `:532-543`) et injectent
+  `pageHasSettings()` (`Main.qml:479-505`, `:532-543`) et injectent
   `pageIndex/pageName/pageUid`. → vérif : relecture des six entrées, aucune
   ne pousse plus `Settings.qml` directement ; `qml-compile-check.sh` vert
   sur les 89 fichiers dans les deux images ; builds amd64 24.04 et 20.04
@@ -744,7 +753,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   et TvHeadend, sur le modèle exact de `Rss.qml:23-29`. **Code en place**
   (`TvGuide.qml:39-49`, `TvHeadend.qml:36-47`) et **actions d'en-tête
   désormais inertes au clavier quand elles sont désactivées**
-  (`Main.qml:1432-1446`, corrigé le 28 décembre : focus et Entrée/Espace
+  (`Main.qml:1444-1458`, corrigé le 28 décembre : focus et Entrée/Espace
   étaient encore actifs). Vérifié par lecture et compilation des deux
   cibles ; clic/touche réel et clavier externe restent à confirmer.
 - [ ] 6.4 Harmoniser l'indicateur d'activité sur `ActivityIndicator`
@@ -768,7 +777,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   validation visuelle de 4.6.
 - [ ] 6.6 Chantier « encre » : remplacer les blancs et gris codés en dur des
   pages par l'encre thématique (`launchermodular.backgroundTextColor`,
-  `settings.textColor`, `Main.qml:577-582`). **207 occurrences de
+  `settings.textColor`, `Main.qml:580-585`). **207 occurrences de
   `#ffffff`/`#FFFFFF` mesurées le 27 décembre** → à dérouler page par page,
   avec captures avant/après en mode clair, jamais dans un seul commit.
 - [ ] 6.7 Accessibilité des contrôles internes des pages : `Accessible.name`,
@@ -785,7 +794,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   (`docs/KNOWN_ISSUES.md` §2.11). Le tirage-pour-rafraîchir étendu aux
   pages synchronisées est **suspendu** à cette seconde décision.
 - [ ] 6.9 **Tiroir du bas : geste et accessibilité** (audit UI/UX du
-  28 décembre) : les entrées (`Main.qml:2565`, `:2606`, `:2647`, `:2682`,
+  28 décembre) : les entrées (`Main.qml:2577`, `:2606`, `:2647`, `:2682`,
   `:2717`) déclenchent sur `onPressed`, donc un glissement commencé sur une
   entrée navigue déjà ; les passer sur `onClicked` (relâchement), ajouter
   `Accessible.role/name`, l'accès clavier et `FocusFrame` comme sur les
@@ -807,34 +816,41 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   `docs/KNOWN_ISSUES.md` §2.29) : la barre de recherche de la page Musique
   (`qml/pages/Music.qml:219`, un `TextInput`) occupe toute la largeur et prend
   l'appui qu'elle ait le focus ou non ; le curseur de progression le prend
-  aussi dès qu'une piste joue (`qml/pages/music/MusicPlayer.qml:656-658`,
+  aussi dès qu'une piste joue (`qml/pages/music/MusicPlayer.qml:626-628`,
   `enabled: audioPlayer.duration > 0`), sur toute la hauteur de sa ligne
   (mesuré scène 542-556 pendant la lecture, la même bande étant glissable à
   l'arrêt) ; la ligne « Select all » et les lignes de liste laissent passer le
   glissement dans les deux images. Une bande inerte à partir de la scène 560 a
   d'abord été comptée comme un geste avalé : balayée aussi sur l'accueil et sur
   Musique à l'arrêt, c'est le haut de la barre du bas (`bottomBarHeight:
-  units.gu(5)`, `qml/Main.qml:406`), donc le comportement normal de la barre.
+  units.gu(5)`, `qml/Main.qml:409`), donc le comportement normal de la barre.
   Le même motif de saisie est un
   `QControls.TextField` sur cinq pages (`Home.qml:32`, `Todo.qml:148`,
   `Videos.qml:101`, `Folders.qml:164`, `NextcloudCalendar.qml:1244`) — lecture
   de code, pas mesure.
   **Contrainte** : `DragHandler` (le filtre d'orientation qui réglerait le
-  problème proprement) n'existe pas dans Qt 5.12. Options à trancher :
-  accepter (un glissement qui part d'un champ est un geste ambigu), garder la
-  prise en main du champ une fois le focus pris seulement, ou réserver une
-  marge latérale au pager. Lien avec 6.9 (les mêmes entrées déclenchent une
-  navigation sur `onPressed`).
+  problème proprement) n'existe pas dans Qt 5.12. **Décision du 29 décembre** :
+  rester sur Qt 5.12 pour l'instant, laisser ce point de côté et le reprendre
+  au passage Qt 6. Lien avec 6.9 (les mêmes entrées déclenchent une navigation
+  sur `onPressed`).
 - [ ] 6.12 **Un double appui sur l'horloge, ou un appui sur une photo, verrouille
   la navigation sans commande visible** (mesuré le 29 décembre sur le toolkit, les deux images ;
   voir `docs/KNOWN_ISSUES.md` §2.30) : `settings.fullScreen` met le pager
-  `interactive: false` (`qml/Main.qml:1612-1613`) et masque la barre du bas
-  (`qml/Main.qml:1873`) ; il ne reste que le même appui pour sortir, et une
+  `interactive: false` (`qml/Main.qml:1624-1625`) et masque la barre du bas
+  (`qml/Main.qml:1885`) ; il ne reste que le même appui pour sortir, et une
   page qui n'est pas gelée mais sans sortie visible ressemble à « impossible de
-  changer de page ». Options à trancher : garder le verrou et afficher une
-  indication de sortie (trois points, « appuyez pour sortir »), ou laisser le
-  glissement possible en plein écran ; la remise à zéro au lancement
-  (`qml/Main.qml:1124`) est en place et vérifiée.
+  changer de page ».
+  **Précisions et correctifs du 29 décembre** : le plein écran est le mode
+  voulu, basculé par un double appui de l'horloge ou un appui sur une photo ;
+  l'en-tête partagé y est masqué et sa bande rendue à la page
+  (`qml/Main.qml:385-386`, `:1390`) — mesuré 0,999 de pixels noirs sur
+  l'horloge dans les deux images, au lieu de 0,902 quand l'en-tête restait
+  dessiné ; la veille n'est bloquée qu'en plein écran par un `ScreenSaver`
+  unique (`qml/Main.qml:1037-1040`) et rétablie au retour en mode fenêtré,
+  alors que l'ancien code de `Clock.qml` la désactivait dès que la page était
+  visible et ne la réactivait jamais au retour du plein écran. La remise à zéro
+  au lancement (`qml/Main.qml:1135`) est en place et vérifiée. **Reste la
+  validation appareil** de la mise en veille réelle avant de cocher.
 
 ## 6 bis. Nouvelles pages (propositions instruites, **à décider par le
 ## mainteneur avant tout code**)
@@ -1061,7 +1077,7 @@ lancé par la CI.
   change une mécanique (§8.1 moteur, §8 persistance, chargement des pages).
 - [x] 9.9 Appliquer au §8 de `docs/ARCHITECTURE.md` la même relecture qu'au §8
   du design : **fait le 27 décembre**. Le §8 annonce les propriétés du bloc
-  `Main.qml:850-986`, nomme les quatre bases LocalStorage avec leur identifiant,
+  `Main.qml:853-989`, nomme les quatre bases LocalStorage avec leur identifiant,
   sort les playlists de « Fichiers », énonce les trois comportements mesurés de
   `QtQuick.LocalStorage` et renvoie à la carte des écritures (§8.5 du design).
   Le « ≈65 réglages » qui restait au §6.1 est corrigé, et suit le même nombre

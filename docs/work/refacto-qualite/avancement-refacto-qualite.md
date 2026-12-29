@@ -326,7 +326,7 @@ critères : efficacité, modularité, évolution, sécurité. Elle est au §8 du
 design et au lot 5bis des tâches. Ce que l'inventaire a donné, mesuré dans le
 dépôt :
 
-- **~94 propriétés** dans le bloc `Settings` de `Main.qml:857` (la documentation
+- **~94 propriétés** dans le bloc `Settings` de `Main.qml:860` (la documentation
   en annonce « ≈65 »), dont **4 blobs JSON** et 3 listes ;
 - **7 voies de stockage** coexistent (profil QSettings, 4 bases SQLite, store
   u1db, fichiers de cache, secrets chiffrés, code, et le plugin `MySettings`
@@ -829,7 +829,7 @@ le même piège : `grep -E 'settings\.[A-Za-z_]+=[^=]'` donne **120** et **rate 
 La prémisse de départ est tombée elle aussi : il n'existe **aucun** accès
 dynamique aux réglages (`settings[...]`, `Object.keys(settings)`,
 `for…in settings` sont vides). Les deux lignes qui y faisaient penser,
-`qml/Main.qml:161` et `:194`, sont des comparaisons de chaînes
+`qml/Main.qml:162` et `:194`, sont des comparaisons de chaînes
 (`if (key === "nextcloudAccountsJson")`) dans `protectSecrets()` (`:155`) et
 `revealSecrets()` (`:188`).
 
@@ -1005,7 +1005,7 @@ documents (contenu de la ligne, puis contexte de cinq lignes quand le contenu es
 commun), et en a signalé **dix** dont le code n'existe plus — réécrites à la main
 : le hotspot « tri avec `JSON.parse`/`stringify` » du §4 du design, la ligne du
 journal du matin sur `FeedsModel`, les deux lignes du §2.20 de `KNOWN_ISSUES.md`,
-et une du chantier clos `rafraichissement-periodique` (`qml/Main.qml:1218` →
+et une du chantier clos `rafraichissement-periodique` (`qml/Main.qml:1229` →
 `1222`).
 
 Deux choses apprises en l'écrivant :
@@ -1293,7 +1293,7 @@ symbole n'a pas été provoquée volontairement).
 
 Vérifié : `nm -D` sur le module construit (aarch64) ; comptage des usages
 d'`AppHandler` par fichier ; emplacements relus (`DataSync.qml:415`,
-`TvGuide.qml:819`, `TvHeadend.qml:571`, `Main.qml:957/965/971/977`,
+`TvGuide.qml:819`, `TvHeadend.qml:571`, `Main.qml:960/965/971/977`,
 `Home.qml:1050`, `apphandler.cpp:39-43/57-68/426-435`) ; après corrections,
 `sh tools/debug/doc-line-check.sh` sortie 0 et `git diff` relu.
 
@@ -1854,11 +1854,11 @@ changements ci-dessous (résultats en fin d'entrée).
 1. **6.1 — chemins uniques vers les réglages** : `Pagemanagement.qml:565`,
    `PagesSetup.qml:265` et `Rss.qml:460` passent par
    `launchermodular.openPageSettings()` / `openCurrentPageSettings()` ;
-   `Main.qml:537-548` vérifie désormais aussi `pageHasSettings()` (l'autre
+   `Main.qml:540-551` vérifie désormais aussi `pageHasSettings()` (l'autre
    chemin le faisait déjà). `Kodi.qml:175`/`:181` gardent un push direct
    justifié par `requestEditId`/`requestAdd`.
 2. **Actions d'en-tête désactivées inertes au clavier** :
-   `Main.qml:1432-1446` — `activeFocusOnTab` et les gestionnaires
+   `Main.qml:1444-1458` — `activeFocusOnTab` et les gestionnaires
    Entrée/Espace vérifient `actionData.enabled !== false`, comme la
    `MouseArea`. Corrigé dans le même lot que 6.3.
 3. **États de la page Flux** (`Rss.qml:100-111`, `:174-180`, `:408-463`) :
@@ -2144,7 +2144,7 @@ retour manuel sur la page TVHeadend à l'écran n'a pas pu être observé
 
 ### Dernier lot UI (horloge, Photos, Reload) — 28 décembre
 
-- **Minuteurs** : `pages/Clock.qml:66` porte `running: clock.visible` (les
+- **Minuteurs** : `pages/Clock.qml:56` porte `running: clock.visible` (les
   affectations impératives dans `onVisibleChanged` sont retirées, seul
   l'écran de veille reste piloté par la visibilité) ; le minuteur d'aperçu de
   `pages/clock/Settings.qml:89` est lié à `clockSettingsPicture.visible`.
@@ -2180,13 +2180,13 @@ glissement, et ce qui n'a jamais été observé.
 
 ### Ce qui est changé
 
-- **`qml/pages/Clock.qml:76-78`** — le fond reprend
+- **`qml/pages/Clock.qml:66-68`** — le fond reprend
   `color: launchermodular.settings.fullScreen ? "#000000" : "transparent"`. En
   mode normal le fond choisi pour l'accueil passe derrière l'horloge comme sur
   les autres pages ; en plein écran la page est noire, ce qu'attend un écran
   resté allumé. Le commentaire qui promettait « jamais de fond opaque » est
   réécrit avec la règle.
-- **`qml/pages/music/MusicPlayer.qml:97-115`** — le traitement `EndOfMedia` est
+- **`qml/pages/music/MusicPlayer.qml:95-113`** — le traitement `EndOfMedia` est
   reporté d'un tour de boucle par `Qt.callLater` : `seek(0)` + `play()` en
   répétition unique, `advanceTrack()` sinon. Modifier `Audio.source` et rappeler
   `play()` **dans** le handler d'état laissait le moteur arrêté à 0:00 sur la
@@ -2205,13 +2205,15 @@ du curseur, plein écran par la part de pixels noirs.
 
 - **Horloge, les deux images** : page normale 0,0 de pixels noirs et fond
   `(35,9,28)` (le fond d'écran) ; après double appui **0,902** de pixels noirs,
-  bandeau du bas `(0,0,0)` inclus ; un glissement là ne change pas la page
-  (0,902 conservé, 292 pixels d'écart = les chiffres de l'horloge) ; second
+  bandeau du bas `(0,0,0)` inclus — l'en-tête partagé restait encore dessiné
+  à ce moment, corrigé ensuite (mesure suivante : **0,999**, voir la section
+  « Réponses du mainteneur » ci-dessous) ; un glissement là ne change pas la
+  page (292 pixels d'écart = les chiffres de l'horloge) ; second
   double appui : 0,0 et l'en-tête correspond de nouveau à la référence Horloge.
   Après un `kill -9` en plein écran, le redémarrage revient en mode normal
   (0,0, bandeau `(17,17,17)` visible) et le premier glissement change la page
   (211 870 pixels d'écart) : la remise à zéro de `settings.fullScreen` à
-  `qml/Main.qml:1124` tient.
+  `qml/Main.qml:1135` tient.
 - **Enchaînement, les deux images** : largeur du bleu du curseur échantillonnée
   toutes les 2 s, 26 échantillons. `lm-demo` : 88, 167, 246, 324, 429, 509,
   **63**, 140, 218, 322, 402, 480, **40**, 124, 202, 281, 386, 465, **13**, 94,
@@ -2278,9 +2280,9 @@ Deux autres candidates, mesurées aussi, expliquent un « ça ne répond plus »
 sans être un pager bloqué :
 
 - **le plein écran** (`docs/KNOWN_ISSUES.md` §2.30) : un double appui sur
-  l'horloge (`qml/pages/Clock.qml:109`, handler `onDoubleClicked`) ou un appui
+  l'horloge (`qml/pages/Clock.qml:99`, handler `onDoubleClicked`) ou un appui
   sur une photo bascule `settings.fullScreen`, qui met le pager
-  `interactive: false` (`qml/Main.qml:1612-1613`) et masque la barre
+  `interactive: false` (`qml/Main.qml:1624-1625`) et masque la barre
   (`qml/Main.qml:1873`) ; il ne reste qu'un tap pour sortir, et la page
   n'est pas gelée, elle n'a plus de commande visible ;
 - **la copie de la piste sur le thread GUI** (`docs/KNOWN_ISSUES.md` §2.31,
@@ -2318,3 +2320,69 @@ répond plus ».
   restent hors du dépôt, dans `/tmp/opencode` : ils dépendent du toolkit
   externe. En faire une sonde `tools/debug/` est à décider (règle du dépôt :
   aucune infrastructure de test nouvelle sans accord).
+
+### Réponses du mainteneur (29 décembre) — plein écran réel, veille liée au plein écran, lecture sans copie
+
+Le mainteneur a tranché les quatre points laissés ouverts : **Musique validé**
+(horloge : « pas complètement en plein écran, la barre de titre reste visible »
+= l'en-tête partagé restait dessiné) ; **6.11** : rester en Qt 5.12 pour
+l'instant, laisser ce point de côté et le noter à reprendre au passage Qt 6 ;
+**6.12** : un double clic sur l'horloge ou une image bascule fenêtré/grand
+écran, l'extinction de l'écran n'est bloquée **qu'en grand écran** et le retour
+en mode fenêtré doit rétablir la veille — ce qui ne marchait pas ; **4.8** :
+supprimer la copie des pistes si c'est possible. L'appareil a été annoncé
+branché, puis a disparu de l'USB avant l'installation (voir plus bas).
+
+- **Horloge plein écran** : `pageHeader` est maintenant masqué en plein écran
+  et `pageHeaderHeight` vaut 0 (`qml/Main.qml:385-386`, `:1390`), donc la bande
+  de l'en-tête revient à la page. `fs_check.py` sur le code livré, sans traces,
+  dans les deux images : mode normal 0,0 de pixels noirs, fond `(35,9,28)`
+  (fond d'écran) ; après double appui **0,999** de pixels noirs (contre 0,902
+  avant), bandeau du bas `(0,0,0)` ; un glissement en plein écran ne change
+  que les chiffres de l'horloge (362 px sur `lm-demo`, 223 px sur
+  `lm-demo-2004` = secondes écoulées), pas la page ; le second double appui
+  ramène le fond d'écran et la référence Horloge ; un `kill -9` en plein écran
+  puis relance revient en mode normal (0,0, bandeau `(17,17,17)`) et le
+  premier glissement change la page.
+- **Veille** : l'ancien `ScreenSaver` de `qml/pages/Clock.qml` était désactivé
+  dès que la page était visible (`onVisibleChanged`) et le double appui ne
+  change pas la visibilité : la veille n'était donc jamais rétablie en sortant
+  du plein écran. Il est remplacé par un `ScreenSaver` unique dans
+  `qml/Main.qml:1037-1040` avec `screenSaverEnabled: !fullScreen` ;
+  `qml/pages/Music.qml:33-35` garde le sien pendant la lecture. Sur le bureau
+  le service d'écran de Lomiri n'existe pas dans le conteneur (pas de bus de
+  session) : le comportement de veille reste **à valider sur l'appareil**.
+- **Lecture sans copie** : `loadTrack()` pose directement l'URL `file://` du
+  fichier, encodée par segment (`qml/pages/music/MusicPlayer.qml:327`), et
+  `copyToCache()`/`currentCacheFile`/`copyIndex`/`sanitizeName()` sont
+  supprimés ; `cleanupCache()` au démarrage (`:432-433`) enlève seulement les
+  copies des versions antérieures. **Piège mesuré** : avec la source directe,
+  poser `source` puis appeler `play()` dans le même tour laissait le moteur
+  arrêté à 0:00 au premier changement de piste, dans les deux images (la
+  première série tombait à 13 px après l'échantillon 6 et n'en bougeait plus) ;
+  différer `play()` d'un tour (`Qt.callLater`, `:330-332`) rétablit
+  l'enchaînement : 16 échantillons, deux redémarrages aux échantillons 6 et 12,
+  lecture continue après, sur `lm-demo` comme sur `lm-demo-2004`. Aucun `.mp3`
+  n'est plus écrit dans `~/.cache/launchermodular.lut11/`. Avec un fichier de
+  192 Mo ajouté au dossier, un appui sur Lecture suivi d'un glissement montre
+  la vue déjà en mouvement à +0,4 s (la copie de 184 Mo bloquait 3-4 s).
+  **Reste la validation appareil** (AalMediaPlayer, chemins accentués,
+  fichier ≥ 50 Mo).
+- **Contrôles** : `node tools/tests/run.mjs` 143/143 ;
+  `connections-syntax-check.sh` 0 handler inline ; `qmllint` sur
+  `Main.qml`, `Clock.qml`, `MusicPlayer.qml` rc=0 dans les images 20.04 et
+  24.04 ; builds amd64 rc=0 sur les deux frameworks ;
+  `qml-compile-check.sh` 89 fichiers / 0 erreur sur Qt 5.15 et Qt 5.12.8 ;
+  aucun `TypeError`/`ReferenceError` dans les journaux des deux conteneurs
+  (une erreur `units.g(7)` introduite puis corrigée en `units.gu(7)` avait
+  été relevée par le journal du premier essai).
+- **Appareil** : `adb devices` a vu `72acb974` (24.04.5, aarch64) le temps de
+  lire le répertoire musique, puis l'appareil n'a plus été listé par `adb`
+  ni par `lsusb` avant l'installation : le build arm64 et la passe appareil
+  restent donc à faire au retour du téléphone.
+
+Documents mis à jour : `docs/KNOWN_ISSUES.md` §2.29 (décision Qt 6), §2.30
+(plein écran réel, veille), §2.31 (copie supprimée), backlog lignes 26-28 ;
+`docs/work/refacto-qualite/tasks-refacto-qualite.md` 4.8, 6.11, 6.12 ;
+`docs/QT6.md` ligne System info ; `docs/ARCHITECTURE.md` page Musique et
+plein écran dans `Main.qml`.

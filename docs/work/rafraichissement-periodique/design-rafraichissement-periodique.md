@@ -16,7 +16,7 @@ ordonnanceur :
 | Notes | `Notes.qml:175-177` → `NotesModel.refresh()` | LISTserveur + liste locale (SQLite) | **oui, base locale** |
 | Guide TV | `TvGuide.qml:120-111` | XMLTV complet d'une chaîne | aucun |
 | TvHeadend | `TvHeadend.qml:155-160` + `:669` + minuterie `:150-160` | chaînes + EPG | mini-capture 2 s |
-| Kodi / TvHeadend aperçus | minuteries 3 s par delegate visible | capture JPEG | capture 2 s (`Main.qml:914`) |
+| Kodi / TvHeadend aperçus | minuteries 3 s par delegate visible | capture JPEG | capture 2 s (`Main.qml:917`) |
 
 Faits structurants :
 
@@ -81,7 +81,7 @@ ce patron à l'envers pour le cache d'agenda : le singleton expose une propriét
 (`cacheJson`), et c'est la page qui la fait miroiter dans `Settings`
 (`NextcloudCalendar.qml:237-239`).
 
-Précédent retenu pour la minuterie : `clockUpdater` (`Main.qml:987-997`), un
+Précédent retenu pour la minuterie : `clockUpdater` (`Main.qml:990-1000`), un
 `Timer` permanent qui **reprogramme son propre `interval`** à chaque déclen-
 chement.
 
@@ -122,7 +122,7 @@ l'ordre d'enregistrement, et lance son handler. `busy` est vrai tant que
 peut pas lancer deux requêtes lourdes ensemble.
 
 Le projet donne déjà le précédent d'un `Timer` qui change son propre `interval`
-(`clockUpdater`, `Main.qml:986-996`).
+(`clockUpdater`, `Main.qml:989-999`).
 
 **Filet de sécurité** : une `Timer` de garde de 40 s (> timeout de 30 s de
 `NetworkHelper`) libère `busy` et compte un échec si un handler ne rend jamais

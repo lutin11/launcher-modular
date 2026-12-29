@@ -40,15 +40,13 @@ Rectangle {
     property bool shuffleMode: false
     property int repeatMode: MusicPlayer.None // valeurs: MusicPlayer.None / Single / All
     property string tempCacheDir: MySettings.getHomeLocation() + "/.cache/launchermodular.lut11/"
-    property string currentCacheFile: ""
-    property int copyIndex: 0
     property bool showingPlaylists: false
     property var playHistory: []
     property int historyPosition: -1
     property var shuffleRemaining: []
 
     Component.onCompleted: {
-        Terminalaccess.makePath(tempCacheDir)
+        // Copies written by older versions; the player now reads files in place.
         cleanupCache()
     }
 
@@ -314,7 +312,7 @@ Rectangle {
     function loadTrack(index, autoPlay) {
         if (index < 0 || index >= playlist.length) return
 
-        if (index === currentIndex && currentCacheFile !== "") {
+        if (index === currentIndex && currentSongPath !== "") {
             if (autoPlay) audioPlayer.play()
             return
         }
@@ -322,19 +320,17 @@ Rectangle {
         recordHistory(index)
 
         var path = playlist[index].path
-        deleteFromCache(currentCacheFile)
-        var cachedPath = copyToCache(path, copyIndex)
-        copyIndex++
-        currentCacheFile = cachedPath
-
-        if (cachedPath.length === 0) {
-            console.log("MusicPlayer: could not cache", path)
-            return
+        // Read the file where it is: copying it into the cache first froze the
+        // whole interface for the duration of the copy (KNOWN_ISSUES.md §2.31).
+        // QMediaPlayer expects a URL; encode each path segment so spaces and
+        // accents of the music folders are kept.
+        audioPlayer.source = "file://" + String(path).split("/").map(encodeURIComponent).join("/")
+        if (autoPlay) {
+            // Starting the source and play() in the same loop turn leaves the
+            // backend stopped at 0:00 when the previous track ended (measured
+            // on the toolkit in both runtime images): defer one turn.
+            Qt.callLater(function() { audioPlayer.play() })
         }
-        // QMediaPlayer expects a URL; a bare absolute path is not always
-        // resolved on a desktop GStreamer backend.
-        audioPlayer.source = "file://" + cachedPath
-        if (autoPlay) audioPlayer.play()
 
         currentIndex = index
         currentSongName = playlist[index].name
@@ -344,13 +340,10 @@ Rectangle {
     function resetPlayback() {
         audioPlayer.stop()
         audioPlayer.source = ""
-        deleteFromCache(currentCacheFile)
         isPlaying = false
         currentIndex = -1
         currentSongName = ""
         currentSongPath = ""
-        currentCacheFile = ""
-        copyIndex = 0
         playHistory = []
         historyPosition = -1
         shuffleRemaining = []
@@ -439,29 +432,6 @@ Rectangle {
     function cleanupCache() {
         Terminalaccess.removeFilesWithExtensions(tempCacheDir, ["mp3", "aac", "ogg", "wav", "flac", "m4a", "alac"])
     }
-
-    function sanitizeName(filename) {
-        var dotIdx = filename.lastIndexOf(".")
-        var name = dotIdx > 0 ? filename.substring(0, dotIdx) : filename
-        var ext = dotIdx > 0 ? filename.substring(dotIdx) : ""
-        return name.replace(/[^a-zA-Z0-9]/g, "_") + ext
-    }
-
-    function copyToCache(sourcePath, index) {
-        var filename = sourcePath.split("/").pop()
-        var cachedName = index + "_" + sanitizeName(filename)
-        var destPath = tempCacheDir + cachedName
-        if (!Terminalaccess.copyFile(sourcePath, destPath))
-            return ""
-        return destPath
-    }
-
-    function deleteFromCache(filePath) {
-        if (filePath.indexOf(tempCacheDir) === 0) {
-            Terminalaccess.removeFile(filePath)
-        }
-    }
-
 
     MouseArea {
         id: swipeArea

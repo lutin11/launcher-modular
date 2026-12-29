@@ -650,7 +650,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
        `synced` signal (`qml/pages/Rss.qml:100-111`, `:174-180`, `:408-463`);
      - header actions declared `enabled: false` (Reload while loading or
        without uid) still took keyboard focus and reacted to Enter/Space
-       (`qml/Main.qml:1432-1446`); focus and key handlers now honour
+       (`qml/Main.qml:1444-1458`); focus and key handlers now honour
        `enabled`;
      - Files, Music and Videos never passed `rootAvailable` to
        `FolderSearch`, so a missing folder was reported as an empty one, and
@@ -659,7 +659,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
        `:454-472`, `Videos.qml:39`, `:242-259`). They now bind
        `MySettings.isDirectory()`, hide the empty state while loading and
        name the missing folder. `openCurrentPageSettings()` also verifies
-       `pageHasSettings()` now (`qml/Main.qml:537-548`).
+       `pageHasSettings()` now (`qml/Main.qml:540-551`).
      Verified: `node tools/tests/run.mjs` 143/143, `qml-compile-check.sh`
      89 files / 0 error in both images, builds amd64 24.04 and 20.04 exit 0.
      **Not verified**: visual rendering and gestures on desktop/device.
@@ -720,13 +720,13 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
        not measured there);
      - the progress slider takes it **while a track plays**, because it is
        `enabled: audioPlayer.duration > 0`
-       (`qml/pages/music/MusicPlayer.qml:656-658`): measured at scene y 542,
+       (`qml/pages/music/MusicPlayer.qml:626-628`): measured at scene y 542,
        548, 552 and 556 while a track plays, every one of them inert, while the
        same heights swipe normally once playback is stopped.
      A third height, scene y 560 and below, is inert **on every page tested and
      with music stopped too** (swept at 560/564/568/572/576 on `Home`, on the
      stopped Music page and on the playing one, in both images):
-     `bottomBarHeight: units.gu(5)` (`qml/Main.qml:406`) puts the top of the
+     `bottomBarHeight: units.gu(5)` (`qml/Main.qml:409`) puts the top of the
      bottom bar at scene 560, so a press there belongs to the bar and not to the
      pager — the bar's normal behaviour, deliberately **not** counted as a
      swallowed pager swipe here.
@@ -734,38 +734,56 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      band of the page changes the page from the same gesture in both: the
      « Select all » row, three list rows, the list/player gap, the top of the
      player, its title and its transport buttons.
-     Not fixed: a swipe that begins on a text field or a slider is normal Qt
-     behaviour, and `DragHandler` (the clean fix, with an orientation filter)
-     does not exist in the Qt 5.12 of the 20.04 target. A decision is needed:
-     accept it, or reserve the margins of those rows for the pager. This is
-     the only reproducible « cannot change page » state found while music
-     plays (see §2.30).
+     Not fixed, **decision of 29 December**: stay on Qt 5.12 for now, leave
+     this point aside and revisit it when moving to Qt 6, where `DragHandler`
+     exists (task 6.11).
 
-30. **A full-screen page hides every way out but a tap** (behaviour, checked
-     2026-12-29): a **double** click on the clock (`pages/Clock.qml:109`, the
-     handler is `onDoubleClicked`) or a single tap on a photo
-     (`pages/Picture.qml:67`, and `:276` when a thumbnail opens the viewer) sets
-     the global `settings.fullScreen`, which makes the pager
-     `interactive: false` (`qml/Main.qml:1612-1613`) and hides the bottom bar
-     (`qml/Main.qml:1873`, `:1240`). Swipes and keys do nothing there — the
-     page is not frozen, the controls are gone. `qml/Main.qml:1124` resets the
-     setting at launch, so a start after a kill cannot stay locked. A user who
-     double-taps the clock and then swipes reports precisely
-     « impossible de changer de page »; only the two pages can show a hint
-     (`qml/components/Tutorial.qml` targets) or a visible exit affordance.
+30. **A full-screen page is a mode of its own: pager locked, no header, screen
+     kept awake** (behaviour, checked 2026-12-29): a **double** click on the
+     clock (`pages/Clock.qml:97`, the handler is `onDoubleClicked`) or a single
+     tap on a photo (`pages/Picture.qml:67`, and `:276` when a thumbnail opens
+     the viewer) sets the global `settings.fullScreen`, which makes the pager
+     `interactive: false` (`qml/Main.qml:1624-1625`) and hides the bottom bar
+     (`qml/Main.qml:1885`). Full screen also hides the shared header
+     (`qml/Main.qml:1390`) and sets `pageHeaderHeight` to 0
+     (`qml/Main.qml:385-386`), so its band belongs to the page: the clock is
+     black edge to edge (0.999 of pure-black pixels measured on the toolkit,
+     both runtimes, against 0.902 while the header was still drawn) and a
+     photo fills the screen. Swipes and keys do nothing there — the page is
+     not frozen, the controls are gone; the same double click (or tap on the
+     photo) returns to windowed mode, and `qml/Main.qml:1135` resets the
+     setting at launch, so a start after a kill cannot stay locked. Screen
+     blanking is inhibited **only** in full screen by the single `ScreenSaver`
+     of `qml/Main.qml:1037-1040` (`screenSaverEnabled: !fullScreen`);
+     `qml/pages/Music.qml:33-35` keeps its own instance while a track plays.
+     Until 29 December the clock disabled blanking whenever its page was
+     visible (`onVisibleChanged`), and a double click does not change
+     visibility, so leaving full screen never restored the sleep: fixed with
+     the binding above. Remaining: the exit gesture has no visible hint; a user
+     who double-taps the clock and then swipes still reports « impossible de
+     changer de page ».
 
-31. **Loading a track copies the whole file on the GUI thread** (measured
-     2026-12-29 on the desktop): `loadTrack()` calls `copyToCache()`
-     (`qml/pages/music/MusicPlayer.qml`, `Terminalaccess.copyFile` → a
-     `QFile::copy`), so the interface stops for the duration of the copy of
-     every track. With one 184 MB file in the folder, the interface answered
-     3-4 s after the play press (container storage, ~50 MB/s) and the swipe
-     sent 400 ms after the press was seen 2.2 s late — it then landed on its
-     target and changed the page, so a copy stalls the pager, it does not
-     break it. On a phone with slower storage the stall is longer, which is a
-     second candidate for the same user report. Related: §1.2 (the blocking
-     `QProcess` paths of the same plugin); the copy itself does not use a
-     `QProcess`.
+31. **Loading a track used to copy the whole file on the GUI thread — fixed
+     2026-12-29** (measured on the desktop): `loadTrack()` called
+     `copyToCache()` (`Terminalaccess.copyFile` → a `QFile::copy`), so the
+     interface stopped for the duration of the copy of every track. With one
+     184 MB file in the folder, the interface answered 3-4 s after the play
+     press (container storage, ~50 MB/s) and the swipe sent 400 ms after the
+     press was seen 2.2 s late — it then landed on its target and changed the
+     page, so a copy stalled the pager, it did not break it. Now
+     `qml/pages/music/MusicPlayer.qml:327` gives the source path directly to
+     `audioPlayer.source` (each segment percent-encoded so spaces and accents
+     of the music folders survive) and the cache copy and its state are gone;
+     only `cleanupCache()` at startup (`:432-433`) removes the copies left by
+     older versions. With a 192 MB file in the folder, a tap on Play followed
+     by a swipe left the view already moving at +0.4 s, and no `.mp3` is
+     written to the cache any more. Starting a track after `EndOfMedia` still
+     needs `play()` deferred one loop turn (`:330-332`): with the direct path,
+     setting `source` and calling `play()` in the same turn left the backend
+     stopped at 0:00 at the first track boundary in both images; with the
+     deferral, the blue slider sawtooth restarted at samples 6 and 12 on 20 s
+     tracks in both images. Related: §1.2 (the blocking `QProcess` paths of
+     the same plugin); neither the old copy nor the new path uses a `QProcess`.
 
 ## 3. Portability and framework compliance
 
@@ -1010,6 +1028,6 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 | 23 | The clock page's settings print 292 layout warnings in thirty-five seconds and its `Flickable` cannot reach the bottom of its content (see §2.23) — **fixed in code 2026-12-28**, 12 warnings/35 s left (the Lomiri `Popover` ones); the device recheck is still due | Medium | Low |
 | 24 | Six cross-thread `startTimer` and five `killTimer` warnings in twelve minutes of real use, source not identified (see §2.24) | Medium | Unknown |
 | 25 | A page could be handed another page's refresh: the three per-page keys accepted an empty uid, and `activity("")` answered `forced` (see §2.25) — **fixed 2026-12-28**, tested by `tools/debug/datasync-key-check.sh` on both targets | Low | Low |
-| 26 | A swipe that starts on a text field or on the progress slider is never handed to the pager — the search bars of five pages and the slider while a track plays take the press (see §2.29). Deciding this is task 6.11 of `docs/work/refacto-qualite/tasks-refacto-qualite.md`; `DragHandler` is not available in Qt 5.12 | Medium | Medium |
-| 27 | A double click on the clock, or a tap on a photo, locks page swiping and hides the bottom bar, with no way out but the same gesture (see §2.30). Task 6.12 | Medium | Low |
-| 28 | `loadTrack()` copies the whole audio file on the GUI thread before playing it: 3-4 s of unresponsive interface on a 184 MB file, longer on a device's slower storage (see §2.31). Task 4.8 | Medium | Medium |
+| 26 | A swipe that starts on a text field or on the progress slider is never handed to the pager — the search bars of five pages and the slider while a track plays take the press (see §2.29). **Deferred 2026-12-29**: stay on Qt 5.12, revisit with `DragHandler` at the Qt 6 port (task 6.11) | Medium | Medium |
+| 27 | Full screen now has no shared header and restores screen blanking on exit (see §2.30) — **fixed 2026-12-29**, verified on the toolkit in both runtimes; the pager stays locked in full screen by design and the exit gesture has no visible hint (task 6.12, device pass due) | Medium | Low |
+| 28 | `loadTrack()` no longer copies the audio file before playing it: direct source path, legacy cache cleaned at startup, chaining preserved in both runtimes (see §2.31) — **fixed 2026-12-29**, device pass due (task 4.8) | Medium | Medium |

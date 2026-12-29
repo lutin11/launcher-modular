@@ -147,7 +147,7 @@ dans les deux thèmes. Priorité P2.
 
 ## 6. Comment tester le clair maintenant
 
-- Patch local temporaire de `Main.qml:33-34` (`backgroundColor`), **ne pas
+- Patch local temporaire de `Main.qml:34-35` (`backgroundColor`), **ne pas
   committer** ; ou
 - `theme: ThemeSettings { name: "Lomiri.Components.Themes.Ambiance" }` posé
   sur un composant isolé pour juger une zone sans changer toute l'app.

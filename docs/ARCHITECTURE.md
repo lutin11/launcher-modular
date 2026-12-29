@@ -311,6 +311,13 @@ propriété `var` rend les valeurs JavaScript inchangées). C'est la cause du
 son `MouseArea` répondait, l'appel ne partait jamais — et le même défaut
 frappait toutes les `headerActions` de toutes les pages.
 
+Le plein écran global (`settings.fullScreen`, basculé par un double appui de
+l'horloge ou un appui sur une photo) masque l'en-tête partagé et rend sa bande
+à la page (`pageHeaderHeight` vaut alors 0), verrouille le pager et laisse le
+`ScreenSaver` unique de `Main.qml` empêcher la mise en veille ; `Music.qml`
+garde le sien pendant la lecture. Le retour en mode fenêtré rétablit la
+veille.
+
 ### 6.2 Pages (`qml/pages/`)
 
 Convention (identique pour pages embarquées et personnalisées) :
@@ -329,7 +336,7 @@ pages/
 | `Calendar` | QtOrganizer 5.0 |
 | `Clock` | Horloge plein écran (DSEG7), `WindowController` |
 | `Picture` | Galerie (FolderListModel, Thumbnailer) |
-| `Music` + `music/` | `QtMultimedia` confiné à `music/MusicPlayer.qml` (type `Audio`) ; playlists JSON, copie via `Terminalaccess` ; `keepAlive` du pager dépend de cet `Audio` |
+| `Music` + `music/` | `QtMultimedia` confiné à `music/MusicPlayer.qml` (type `Audio`) ; playlists JSON, lecture directe du fichier source (nettoyage des anciennes copies via `Terminalaccess` au démarrage) ; `keepAlive` du pager dépend de cet `Audio` |
 | `Videos` | FolderListModel + Thumbnailer |
 | `Rss` + `rss/` | Singleton `RssModel` (LocalStorage), workers, cache U1db, `NetworkHelper` |
 | `Todo` + `todo/` | Singleton `TodoModel` (LocalStorage) |
@@ -508,7 +515,7 @@ des dépendances **dures** du démarrage.
 
 | Mécanisme | Contenu | Emplacement |
 |---|---|---|
-| `Qt.labs.settings` (`Main.qml`) | **75 propriétés déclarées** (bloc `settings` : `Main.qml:850-986`, comptées par `grep`), dont les listes JSON `page`/`customIcon`/`favoriteApps` ; les accès aux services y sont **chiffrés avant écriture** par `SecureStore` (§5, plugins C++) | profil click |
+| `Qt.labs.settings` (`Main.qml`) | **75 propriétés déclarées** (bloc `settings` : `Main.qml:853-989`, comptées par `grep`), dont les listes JSON `page`/`customIcon`/`favoriteApps` ; les accès aux services y sont **chiffrés avant écriture** par `SecureStore` (§5, plugins C++) | profil click |
 | LocalStorage (SQLite) | **quatre bases** : flux RSS (`RssModel`, `rsss-scope`), tâches (`TodoModel`, `todos-scope`), notes (`NotesModel`, `notes-scope`), playlists et pistes (`PlaylistManager`, `LauncherPlaylists`) | profil click |
 | Fichiers | caches musique/Nextcloud (`~/.cache/launchermodular.lut11/`), guides XMLTV décompressés et icônes de chaînes (`cacheDir()`, voir §14 du design `refacto-qualite` pour l'absence de purge), cache RSS U1db | dossier utilisateur |
 | Pages personnalisées | Composants QML | `~/.launchermodular/pages/` |

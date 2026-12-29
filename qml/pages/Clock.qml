@@ -3,7 +3,6 @@ import QtQuick.Controls 2.2
 import Lomiri.Components 1.3
 import QtQuick.Window 2.12
 import QtSensors 5.12
-import QtSystemInfo 5.0 // for screen saver
 
 
 Item {
@@ -29,11 +28,6 @@ Item {
         return Math.max(10, Math.min(wanted, byWidth, byHeight))
     }
 
-    ScreenSaver {
-        id: screenSaver
-        screenSaverEnabled: true
-    }
-
     function updateTime() {
         const date = new Date();
         let hours = date.getHours();
@@ -46,12 +40,8 @@ Item {
     }
 
     onVisibleChanged: {
-          if (visible) {
-              updateTime()
-              screenSaver.screenSaverEnabled = false
-          } else {
-              screenSaver.screenSaverEnabled = true
-          }
+        if (visible)
+            updateTime()
     }
 
     function randomTimeHHMM() {
