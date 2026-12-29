@@ -2,7 +2,8 @@
 
 **Fonctionnalité** : `page-aujourdhui` · **Chantier d'origine** :
 `refacto-qualite`, décision **D3.4 acceptée le 27 décembre** (§11.3 du design de
-ce chantier) · **Statut** : documentation ouverte, **aucune ligne de code écrite**.
+ce chantier) · **Statut** : documentation ouverte ; le lot **M1** (source météo
+partagée) est écrit, la page elle-même reste à écrire.
 
 Ce fichier dit **ce que la page fait pour l'utilisateur**. Aucun choix
 technique n'y figure : ils sont dans `design-page-aujourdhui.md`.
@@ -60,6 +61,12 @@ composée de sections :
    cours, ni la page voisine.
 7. **Traduction.** Tout ce qui est visible passe par la traduction ; les noms de
    modules ou de serveurs ne sont pas traduits (convention du projet).
+8. **La page ne dépend pas des widgets de l'accueil.** Tous les widgets de la
+   page Home **désactivés**, la page Aujourd'hui montre quand même ses
+   informations : chaque section ne dépend que des réglages de la page (ci-dessous),
+   jamais des interrupteurs des widgets de l'accueil. La réciproque tient : une
+   section masquée, ou une page jamais ouverte, ne demande rien au réseau.
+   Précision du mainteneur, 29 décembre 2026.
 
 ## 4. Réglages de la page
 
@@ -68,10 +75,10 @@ comme les autres pages :
 
 | Réglage | Comportement |
 |---|---|
-| **Sections affichées** | chaque section (agenda, météo, appels, messages, favoris) est **indépendamment visible ou masquée**. Masquer une section ne supprime aucun réglage d'origine : les agendas cochés, la ville météo et les favoris restent ce qu'ils sont pour les autres pages et widgets |
-| **Agendas affichés** | la liste des agendas **du téléphone** (ce que contient le réglage commun `selectedCalendarIds`, celui du widget Agenda de l'accueil : la sélection est partagée, pas dupliquée) et la liste des **agendas Nextcloud** configurés dans la page Calendrier Nextcloud. Une case par agenda, avec le nom de son origine. Rien ici crée de compte : la page renvoie aux réglages de la page Calendrier Nextcloud pour en ajouter |
-| **Fenêtre de l'agenda** | le nombre de jours couverts, par défaut le jour courant ; les mêmes bornes que le widget Agenda (mêmes réglages, même effet) |
-| **Ordre des sections** | l'ordre de lecture, si l'assemblage des sections le permet sans surprendre (à trancher au design : sinon l'ordre est fixe, et ce réglage n'existe pas) |
+| **Sections affichées** | chaque section (agenda, météo, appels, messages, favoris) est **indépendamment visible ou masquée**, par un interrupteur **propre à la page**. Masquer une section ne supprime aucun réglage d'origine : les agendas cochés, la ville météo et les favoris restent ce qu'ils sont pour les autres pages et widgets. Ces interrupteurs ne touchent pas aux widgets de l'accueil et ne dépendent pas d'eux : des widgets tous désactivés sur l'accueil ne masquent aucune section ici |
+| **Agendas affichés** | deux listes **propres à la page** : les agendas **du téléphone** (réglage de la page, distinct de celui du widget Agenda de l'accueil, qui n'est pas modifié) et les **agendas Nextcloud** configurés dans la page Calendrier Nextcloud (filtrés ici, sans changer ce que cette page affiche). Une case par agenda, avec le nom de son origine. Les réglages disent que cette sélection est propre à la page. Rien ici crée de compte : la page renvoie aux réglages de la page Calendrier Nextcloud pour en ajouter |
+| **Fenêtre de l'agenda** | le nombre de jours couverts, par défaut le jour courant |
+| **Ordre des sections** | **réglable par l'utilisateur** : l'ordre de lecture est une liste qu'il réordonne dans les réglages (geste repris de l'ordre des pages du lanceur) |
 
 ## 5. Qui l'utilise, et avec quoi
 
@@ -105,10 +112,21 @@ heures du jour courant**, obtenus depuis la réponse déjà téléchargée aujou
 par le widget Météo. La page n'ajoute donc **aucune** requête réseau pour la
 météo.
 
-## 8. Questions ouvertes
+## 8. Décisions reçues (29 décembre 2026)
 
-| # | Question | Pourquoi elle change le résultat |
-|---|---|---|
-| Q1 | L'ordre des sections est-il réglable par l'utilisateur, ou fixé par la page ? | Un réglage d'ordre suppose un conteneur de sections reordered, ce qui n'est pas la même architecture que quatre sections empilées |
-| Q2 | Une section masquée doit-elle quand même se rafraîchir (pour être prête si on la rouvre) ? | C'est ce qui décide si la page peut réveiller le moteur de rafraîchissement pour des données qu'elle ne montre pas |
-| Q3 | Qu'affiche la page quand la journée est vide (aucun rendez-vous, appels et messages masqués) ? | « Journée libre » est une affirmation ; « rien à afficher, voici ce que tu peux activer » en est une autre |
+Les questions Q1 à Q5 sont closes ; le détail et les conséquences techniques
+sont au §10 du design. Ce que l'utilisateur en voit :
+
+- **l'ordre des sections est réglable** ;
+- **une section masquée ne se rafraîchit pas** (son cache reste) ;
+- **une journée vide affiche un bilan chiffré** : « 0 rendez-vous, 0 appels,
+  0 messages… » ;
+- **les agendas affichés se choisissent dans les réglages de la page**, parmi
+  ceux du téléphone et ceux de la page Calendrier Nextcloud, sans changer la
+  sélection du widget Agenda de l'accueil ;
+- **« gérer les abonnements » = activer / désactiver une section**, chaque ligne
+  aidée d'un « ? » qui dit ce que la section lit, d'où vient la donnée et ce
+  qu'elle coûte ; aucun compte ne se crée ici ;
+- **la page ne dépend pas des widgets de l'accueil** (§3.8) ;
+- **l'échelle horaire n'affiche une heure que si elle est juste** : la mesure du
+  fuseau est faite (design §7), la page convertira.

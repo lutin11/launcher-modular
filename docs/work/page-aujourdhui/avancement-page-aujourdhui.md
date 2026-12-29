@@ -306,3 +306,52 @@ séparateur de jours du widget compare `timefrom` à `new Date()` local
 (`qml/widgets/Weather.qml:312`, ligne de 2024, absente du lot M1) — point **34**
 de `docs/KNOWN_ISSUES.md`. Le widget n'affiche aucune heure, donc personne ne le
 voit aujourd'hui ; l'afficher sans convertir le rendrait visible.
+
+## 29 décembre 2026 — précision du mainteneur : la page ne dépend pas des widgets de l'accueil
+
+Le mainteneur a écrit : « Il faut que l'utilisateur puisse voir ses informations
+même si tous les widgets sont désactivés sur la page Home. » C'est consigné
+comme **critère d'acceptation** (spec §3.8), **décision 6** du design §10, et
+exigence technique de M2/M3.
+
+Ce que la lecture du code dit le jour même — trois points déjà acquis, un seul
+vrai dépendant :
+
+- **sur l'accueil, un widget n'existe que si son interrupteur est vrai**
+  (`qml/pages/Home.qml:590-669`, `Loader { active: settings.widgetVisibleX }`) :
+  la page ne peut donc pas s'appuyer sur l'instance de l'accueil, elle monte ses
+  propres composants ;
+- **aucun composant de section ne lit `widgetVisible*`** : le drapeau n'apparaît
+  que dans `qml/Main.qml:942-947`, `qml/pages/Home.qml`, ses réglages et
+  `qml/components/Tutorial.qml:111-130`. `Lastcall.qml`, `Lastmessage.qml` et
+  `FavoriteApp.qml` ne lisent que des réglages de contenu (`numberOfCallWidget`,
+  `numberOfMessageWidget`, `favoriteAppsModel`) : une section de la page les
+  héberge tels quels ;
+- **la météo est déjà acquise par M1** : la source partagée s'active par **vue
+  attachée** (`qml/helpers/WeatherSource.qml:58-59`, `:61-80`), pas par le
+  widget d'accueil. Avec `widgetVisibleWeather=false`, c'est la vue de la page
+  qui `attach()` et prend l'abonnement ; sans aucune vue, rien n'est demandé. Le
+  contrat « pas de vue, pas d'abonnement » reste entier ;
+- **l'agenda, lui, dépend encore du widget d'accueil** : `qml/widgets/Event.qml:214`
+  (`Component.onCompleted: loadNextcloudAccounts()`) est ce qui appelle
+  `NextcloudCalendarModel.configureAccounts` (`:197`) et inscrit `calendarKey`
+  (`:201`) ; la copie d'événements est lue et écrite par la page Calendrier
+  Nextcloud (`qml/pages/NextcloudCalendar.qml:246`, `:278-287`). Widget
+  désactivé **et** page Calendrier jamais ouverte → le modèle n'a **ni comptes
+  ni copie** (`configured` reste faux). C'est la seule vraie dépendance ; elle
+  devient une exigence de **M2.3** : `AgendaFeed` porte le démarrage (comptes,
+  copie, abonnement), et **une seule inscription à `calendarKey` à la fois**
+  (`DataSync.qml:415` : tous les abonnés gardés, seul le dernier réveillé).
+
+**Rédaction remise d'accord avec les décisions du même jour, dans le même lot** :
+la spec §4 disait encore que la sélection des agendas du téléphone était
+partagée avec le widget (renversé par Q5), que la fenêtre reprenait « les mêmes
+bornes que le widget Agenda » et que l'ordre était « à trancher » ; sa §8
+listait trois questions ouvertes sur cinq. Le design §4 gardait une « première
+conséquence » qui était l'ancienne position (barrée, renvoi à Q5). Un reste de
+frappe non latin dans `tasks` M2.2 (« moitié absente容忍ante ») est corrigé.
+
+**Reste à vérifier quand la page existera** : le scénario M3.8 (desktop) et sa
+contrepartie appareil M5.6 — profil avec tous les `widgetVisible*` à faux, page
+Calendrier jamais ouverte, la page montre ses sections, le journal ne montre ni
+second abonné météo ni seconde inscription `calendarKey`.

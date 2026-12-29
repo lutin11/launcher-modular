@@ -117,21 +117,35 @@ Règles du chantier, rappelées parce qu'elles décident de l'ordre :
   (`.pragma library`) : fusion des deux moitiés, tri par `start`, bornes de
   fenêtre, filtre `url|href`, exclusion des entrées passées hors fenêtre.
 - [ ] M2.2 **Test Node** de cette bibliothèque : fusion système+Nextcloud triée,
-  moitié absente容忍ante (tableau vide, pas d'exception), `allDay`, événements
+  moitié absente tolérante (tableau vide, pas d'exception), `allDay`, événements
   passés conservés mais repérables, filtre de calendars vide = tout.
 - [ ] M2.3 Écrire `qml/components/AgendaFeed.qml` (sans visuel) : `Loader` de
   l'`OrganizerModel` (`active: Platform.hasCalendarFeature`), construction des
-  comptes, abonnement `calendarKey` unique, `ListModel` résultat par la
-  bibliothèque de M2.1.
+  comptes, **lecture de la copie d'événements dans `snapshotStore` et écriture
+  au retour** (ce que fait aujourd'hui `qml/pages/NextcloudCalendar.qml:246`,
+  `:278-287`), `NextcloudCalendarModel.configureAccounts`, abonnement
+  `calendarKey`, `ListModel` résultat par la bibliothèque de M2.1.
+  **Exigence d'autonomie (précision du 29 décembre)** : c'est `AgendaFeed` qui
+  démarre le modèle — widget Agenda de l'accueil désactivé et page Calendrier
+  jamais ouverte, la page doit montrer l'agenda (comptes + copie + abonnement),
+  sinon elle est vide sans le dire (design §2, §4). **Une seule inscription à
+  `calendarKey` à la fois** (deux `register()` sur la même clé : le moteur garde
+  tous les abonnés mais ne réveille que le dernier, `qml/helpers/DataSync.qml:415`) :
+  trancher entre un `AgendaFeed` partagé instancié une fois (comme
+  `weatherSource`) et un seul inscrit + `synced(calendarKey)` pour les autres.
 - [ ] M2.4 Transformer `qml/widgets/Event.qml` en vue d'`AgendaFeed` (delegates,
   hauteur, `EmptyStateMessage` inchangés à l'œil).
 - [ ] M2.5 **Sonde** `tools/debug/agenda-feed-check.sh` : un modèle Nextcloud
   fictif produit les entrées attendues, `configured` faux rend un modèle vide
-  sans lever, et la page/widget ne s'inscrit pas deux fois à `calendarKey`.
-  La moitié `QtOrganizer` est hors de portée dans l'image (pas de fournisseur) :
-  l'écrire dans le rapport de la sonde.
+  sans lever, la page/widget ne s'inscrit pas deux fois à `calendarKey`, et
+  **`AgendaFeed` seul** (aucun widget `Event` instancié) appelle bien
+  `configureAccounts` et lit la copie du magasin d'instantanés (exigence
+  d'autonomie). La moitié `QtOrganizer` est hors de portée dans l'image (pas de
+  fournisseur) : l'écrire dans le rapport de la sonde.
 - [ ] M2.6 Vérif **desktop** : le widget Agenda de l'accueil liste toujours les
-  événements Nextcloud du faux serveur (scénarios 03/09).
+  événements Nextcloud du faux serveur (scénarios 03/09) ; et, profil dont le
+  widget Event est désactivé (`widgetVisibleEvent=false`) sans jamais ouvrir la
+  page Calendrier Nextcloud, `AgendaFeed` rend les événements de la copie.
 - [ ] M2.7 Vérif **appareil** : agendas système **et** Nextcloud mélangés et
   triés, sélection `selectedCalendarIds` respectée.
 - [ ] M2.8 Builds deux frameworks / deux arches + `qml-compile-check.sh` ; commit.
@@ -171,6 +185,14 @@ Règles du chantier, rappelées parce qu'elles décident de l'ordre :
   section pour quel âge de copie).
 - [ ] M3.7 Builds deux frameworks / deux arches + `qml-compile-check.sh` deux
   images + `connections-syntax-check.sh` ; commit.
+- [ ] M3.8 **Autonomie vis-à-vis de l'accueil** (précision du 29 décembre) :
+  profil avec **tous** les `widgetVisible*` à faux et la page Calendrier
+  Nextcloud jamais ouverte → la page montre agenda, météo (si ville + clé),
+  appels, messages et favoris ; au journal, **un seul** abonnement météo (la vue
+  de la page) et **une seule** ligne `subscriber`/`register` pour
+  `calendarKey` ; réciproque : page Aujourd'hui absente et widgets d'accueil
+  désactivés → aucune ligne `DataSync: subscription weather`. Desktop, puis
+  appareil (M5.6).
 
 ## M4 — intégration, traduction, documentation
 
@@ -209,3 +231,8 @@ Règles du chantier, rappelées parce qu'elles décident de l'ordre :
   `DEBUG_MODE`).
 - [ ] M5.5 Cible 20.04 : au moins une validation sur une image 20.04 (l'appareil
   du mainteneur est en 24.04), ou la dire non faite.
+- [ ] M5.6 Autonomie sur l'appareil : tous les widgets de l'accueil désactivés
+  dans le profil (`widgetVisible*` à faux, sauvegarde avant / restauration
+  après), la page Aujourd'hui montre ses informations et le journal ne montre ni
+  second abonné météo ni seconde inscription `calendarKey`. C'est la vérification
+  de la précision du mainteneur sur la cible réelle.
