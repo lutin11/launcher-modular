@@ -70,12 +70,19 @@ fusion.
 Mesuré le 29 décembre sur le téléphone du mainteneur (`72acb974`, 24.04), en
 préparant les validations de `refacto-qualite` :
 
-- **pas de capture d'écran possible sur cet appareil dans cet environnement** :
-  `mirscreencast` échoue (`Failed to load hybris linker … cannot allocate memory
-  in static TLS block`), `/system/bin/screencap` échoue (`libandroidicu.so not
-  found`), `/dev/fb0` n'existe pas. La validation appareil de cette page
-  s'appuiera donc sur le journal, le fichier de profil et SQL, ou sur une capture
-  que le mainteneur fait lui-même ;
+- **capture d'écran possible, mais seulement avec un réglage du chargeur** :
+  `mirscreencast` seul échoue (`Failed to load hybris linker … cannot allocate
+  memory in static TLS block`), `/system/bin/screencap` échoue
+  (`libandroidicu.so not found`), `/dev/fb0` n'existe pas. **Marche** (mesuré le
+  29 décembre dans le lot M1.6) :
+  `GLIBC_TUNABLES=glibc.rtld.optional_static_tls=1048576 mirscreencast -m
+  /run/mir_socket -n 1 -f /tmp/devshot.rgba`, qui rend 1080×2400 en RGBA brut
+  (`--query` confirme taille et colorspace) ; la recette est dans
+  `docs/UI_VALIDATION.md`. **Ce que la capture ne rend pas** : un aperçu reçu
+  par messagerie est redimensionné sans rapport constant, donc les coordonnées
+  lues à l'œil sur cet aperçu sont fausses — mesurer les cibles dans le fichier.
+  La validation appareil garde donc le journal, le fichier de profil et SQL comme
+  preuves principales, la capture comme confirmation ;
 - **un device `uinput` branché pendant que l'application tourne ne lui parvient
   pas** : le composeur le voit (`Input device added: … TouchScreen`) mais
   l'application imprime, à chaque geste, `QObject: Cannot create children for a
@@ -85,7 +92,7 @@ préparant les validations de `refacto-qualite` :
   puis démarrer l'application, qui l'énumère à son démarrage ;
 - **sur Guide TV et TVHeadend, un glissement horizontal pris au milieu de
   l'écran ne change pas de page** : il est avalé par la grille (`Flickable` en
-  `HorizontalFlick`, `qml/pages/TvGuide.qml:1010`, `qml/pages/TvHeadend.qml:681`).
+  `HorizontalFlick`, `qml/pages/TvGuide.qml:1015`, `qml/pages/TvHeadend.qml:686`).
   Un geste qui part de la colonne des chaînes (x ≈ 120) atteint le pager. Consigné
   au point **J** de `docs/UX_ROADMAP.md` : ce n'est pas un défaut de cette page-ci,
   mais cela conditionne toute validation qui traverse la Guide TV.
@@ -177,3 +184,125 @@ réponse), mais le conteneur n'a pas tourné jusqu'à l'échéance suivante. Et 
 même parcours sous 20.04, qui n'est pas l'image du téléphone du mainteneur.
 
 
+
+## 29 décembre 2026 — M1.6, la source météo partagée sur l'appareil
+
+Appareil `72acb974` (24.04, Qt 5.15, `debugLoggingEnabled=true`), paquet
+`launchermodular.lut11_2.5.0_arm64.click` construit depuis l'arbre du lot M1 et
+installé avec `CLICKABLE_FRAMEWORK=ubuntu-touch-24.04-1.x clickable` (le paquet
+est poussé, désinstallé, réinstallé, puis lancé ; **l'échec affiché à la fin,
+`ADB_COMMAND_FAILED`, vient du lanceur adb**, pas de l'application : le wrapper
+`lomiri-app-launch` rend la main en criant `Lost our connection with the
+registry` alors que le processus tourne — vérifié par `pidof`). Relancée depuis
+une session adb avec `XDG_RUNTIME_DIR=/run/user/32011`, l'application démarre
+normalement.
+
+**Ce qui est vérifié sur l'appareil.**
+
+| Attente | Comment | Résultat |
+|---|---|---|
+| Le widget rendu avec des données réelles (ville, icône, température) | capture d'écran (recette `docs/UI_VALIDATION.md`) | ✓ « Nantes », nuages, température, à la place du widget |
+| Une exécution = **un seul** abonné à `weatherKey` | journal, quatre demarrages (`74097`, `75584`, `77443`, `78646`) | ✓ un seul `DataSync: subscription weather` par pid, jamais un second |
+| Installation **sans** météo = aucune demande au service | `widgetVisibleWeather=false` (fichier de profil sauvegardé avant, `true` restauré après), redémarrage (`76806`) | ✓ **zéro** ligne météo dans le journal pour ce pid, et rien d'autre à retirer : sans abonné il n'y a pas de clé |
+| Aucune erreur QML introduite | journal des quatre demarrages, filtre `is not defined\|TypeError\|Cannot assign\|ReferenceError` | ✓ aucune ligne |
+
+**Ce qui n'est pas vérifié sur l'appareil, et pourquoi.**
+
+- **le détachement à chaud** (masquer le widget alors que l'application tourne →
+  `plus aucun abonne pour weather, cle rendue`) n'a pas pu être déclenché ici :
+  la page Accueil est `keepAlive` (`qml/Main.qml:1781`), donc s'éloigner de
+  l'accueil ne détruit pas le widget — vérifié, trois changements de page ne
+  rendent aucune ligne de rendu de clé. Il reste donc la page de réglages, et je
+  n'ai pas placé le tap sur l'interrupteur « Météo » avec certitude (voir plus
+  bas le piège des aperçus). **Ce chemin reste validé sur le conteneur de
+  démonstration 24.04**, avec le même QML ;
+- **le rafraîchissement à l'échéance du moteur** sur l'appareil : la période est
+  de trois heures, l'appareil n'a pas tourné jusque-là ;
+- **le détail vent / humidité après un appui** sur le widget : non retenté sur
+  l'appareil (validé sur le conteneur). **Correction d'une lecture fausse tenue
+  plus haut dans ce journal** : les premières captures envoyées depuis le
+  téléphone montraient une autre fenêtre par-dessus le lanceur (un maquette avec
+  « Nantes 14.66 °c », l'humidité et le vent, thème clair). Ce n'était pas le
+  widget de l'application ; le widget réel rend « Nantes » et une température
+  arrondie, sur le fond sombre de l'accueil.
+
+**Une observation consignée, non corrigée** : sur l'écran du téléphone, l'icône
+de la météo est rognée sur sa gauche (mesure sur fichier : glyph 355 × 300 px,
+coupé net). Le lot M1 n'a touché aucune géométrie du widget (`git diff` du lot
+sans aucune ligne `width`/`height`/`anchors`), donc ce n'est pas une régression
+de ce lot ; consigné au point **33** de `docs/KNOWN_ISSUES.md`.
+
+**Trois pièges de mesure, écrits pour ne pas les repayer.**
+
+1. `journalctl --since "3 min"` ne rend **rien** et ne dit pas que le filtre est
+   invalide : la forme correcte est `--since "3 min ago"` (ou une heure
+   absolue). Une première conclusion « cette exécution n'a rien imprimé » venait
+   de là ;
+2. `grep -a "aa-exec[$pid]"` est une **classe de caractères**, pas une
+   recherche littérale : le compte de lignes était faux. Avec `grep -aF`, le
+   même filtre est juste ;
+3. **un aperçu d'image reçu par messagerie n'est pas à l'échelle** : il est
+   redimensionné sans rapport constant, donc toute coordonnées lue sur l'aperçu
+   tombe à côté. Les cibles de geste doivent être mesurées dans le fichier
+   (`getpixel`), pas estimées à l'écran.
+
+## 29 décembre 2026 — les six décisions du mainteneur sont reçues
+
+M2 et M3 sont donc **débloqués**. Ce qui change dans le design (consigné en son
+§10, avec la colonne « ce que le design en tire ») :
+
+- **la sélection des agendas est propre à la page** (Q5) : une clé nouvelle
+  `todayCalendarIds`, et `selectedCalendarIds` (le réglage du widget Agenda de
+  l'accueil, `qml/Main.qml:949`) n'est **pas** écrite par cette page. Le design
+  proposait l'inverse ; la raison du renversement est notée, avec la conséquence
+  assumée que deux vues des mêmes événements peuvent différer — d'où une ligne
+  visible dans les réglages pour que ce ne soit pas pris pour une perte de données ;
+- **le filtre Nextcloud est lui aussi propre à la page** (Q4, qui suit Q5) et
+  s'applique dans la page, pas dans `NextcloudCalendarModel` ;
+- **l'ordre des sections est réglable** (Q1) : une clé `todaySectionOrder`, et un
+  geste de réordonnancement repris de `qml/Pagemanagement.qml` plutôt qu'inventé ;
+- **une section masquée ne se rafraîchit pas** et garde son cache (Q2) ; le cycle
+  est celui des réglages de l'accueil (`settings.dataRefreshMinutes`) ou manuel.
+  C'est le contrat déjà appliqué à la météo : pas de vue, pas d'abonnement ;
+- **une journée vide affiche le bilan chiffré** (Q3) : « 0 rendez-vous, 0 appels,
+  0 messages… », donc la ligne de compteurs est permanente et le mot « journée
+  libre » ne peut pas apparaître ;
+- **« gérer les abonnements » = activer / désactiver**, avec une aide « ? » par
+  section (ce que la section lit, d'où vient la donnée, ce qu'elle coûte). Pas de
+  création ni d'édition de compte Nextcloud depuis cette page.
+
+Reste, avant d'afficher des heures dans l'échelle horaire, la **mesure du fuseau
+des attributs `from`** (§7 du design) : le mainteneur demande une heure fiable,
+pas la valeur documentée. C'est la tâche M0.3, et elle passe par une ligne
+`DEBUG_MODE` temporaire qui n'imprime que les heures (`timefrom`), jamais l'URL.
+
+## 29 décembre 2026 — M0.3 : les heures du forecast sont en UTC (mesure)
+
+Le mainteneur demande « une heure fiable » avant d'afficher une échelle
+horaire. La question ne se réglait pas à la lecture du code, donc elle a été
+réglée par mesure : une ligne `DEBUG_MODE` **temporaire** dans
+`qml/helpers/WeatherSource.qml`, imprimant les trois premières valeurs
+`timefrom`, l'heure UTC courante et le décalage local — **jamais l'URL**, qui
+porte la clé. La sonde a tourné dans le paquet arm64 installé sur `72acb974`
+(clé du mainteneur, ville Nantes) et a été **retirée** du code depuis : le
+paquet livré ne contient pas cette ligne.
+
+```text
+qml: WeatherSource: 3 premiers creneaux 2026-12-29T12:00:00 | 2026-12-29T15:00:00 |
+     2026-12-29T18:00:00 | maintenant UTC 2026-12-29T14:12:24.269Z | decalage local 60 min
+```
+
+L'heure locale de l'appareil était 15:12 (Europe/Paris, +60 min). Le premier
+créneau est le bloc de 3 h qui contient **l'heure UTC** (14:12 → bloc
+12:00–15:00) ; si les heures étaient locales, ce bloc serait 15:00 et le premier
+créneau se lirait `15:00`. **Donc : UTC, sans `Z` ni décalage écrit.** Ce que ça
+change pour la page, avec les deux pièges, est consigné au §7 du design ; la
+tâche M3.0 est créée pour refaire un fixture à la forme réelle du service, parce
+que `demo-forecast.xml` (journalier, figé en 2030, séparateur espace) ne peut
+rien prouver sur ce sujet.
+
+**Ce que la mesure a fait voir d'autre, consigné et non corrigé** : le
+séparateur de jours du widget compare `timefrom` à `new Date()` local
+(`qml/widgets/Weather.qml:312`, ligne de 2024, absente du lot M1) — point **34**
+de `docs/KNOWN_ISSUES.md`. Le widget n'affiche aucune heure, donc personne ne le
+voit aujourd'hui ; l'afficher sans convertir le rendrait visible.

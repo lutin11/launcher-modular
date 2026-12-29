@@ -740,7 +740,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 
 30. **A full-screen page is a mode of its own: pager locked, no header, screen
      kept awake** (behaviour, checked 2026-12-29): a **double** click on the
-     clock (`pages/Clock.qml:97`, the handler is `onDoubleClicked`) or a single
+     clock (`pages/Clock.qml:102`, the handler is `onDoubleClicked`) or a single
      tap on a photo (`pages/Picture.qml:67`, and `:276` when a thumbnail opens
      the viewer) sets the global `settings.fullScreen`, which makes the pager
      `interactive: false` (`qml/Main.qml:1646-1647`) and hides the bottom bar
@@ -827,6 +827,35 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      listening check with the new build: only the logged QML errors above
      could be reproduced; no dropout was measured in the PulseAudio stream.
      Related: §2.31 (cache copy), task 4.8.
+
+33. **The weather widget's icon is clipped on the left on a phone screen**
+     (measured on the device 2026-12-29 from a raw screen capture, not fixed):
+     on the home page the glyph is cut along a vertical line — the icon is
+     `units.gu(16)` wide inside a widget whose width is half the widget column
+     (`qml/widgets/Weather.qml`, `width: listColumn.width/2`), and on this
+     screen the two do not agree. Reported, not fixed, while the widget was
+     being turned into a view of the shared source: that change moved no
+     geometry (`git diff` of the lot has no `width`/`height`/`anchors` line), so
+     this is not a regression of that lot. A fix belongs to the layout of the
+     home widgets (see « Proportions relatives » in `docs/UI_VALIDATION.md` §1).
+
+34. **The forecast hours the weather service returns are UTC with no marker, and
+     the widget's day separator reads them as local** (measured on the device
+     2026-12-29 with a temporary `DEBUG_MODE` probe, not fixed): at 15:12 local
+     (UTC+1) the first three `from` attributes were `12:00 | 15:00 | 18:00` while
+     the device printed `now UTC 14:12`, so the first slot is the 3-hour block
+     containing the **UTC** hour — the values are UTC and carry neither `Z` nor
+     an offset. `qml/widgets/Weather.qml:312` compares `timefrom` with the local
+     `new Date()` and tests the hour for `"12:00"`, which treats a UTC hour as
+     local: near midnight the separator can land on the wrong day by the size of
+     the offset. The line dates from 2024 (`2396e40`) and is absent from the
+     shared-source lot's diff, so this is not a regression of that lot; it was
+     invisible because the widget never prints an hour. Fixing it means converting
+     before comparing, which belongs to the hour scale of the « Aujourd'hui » page
+     (`docs/work/page-aujourdhui/design-page-aujourdhui.md` §7, tasks M3.0/M3.2).
+     Note the same trap in the other direction: `new Date("2026-12-29T12:00:00")`
+     in QML's JS reads an unmarked time as **local**, so formatting these values
+     without converting shifts them a second time.
 
 ## 3. Portability and framework compliance
 

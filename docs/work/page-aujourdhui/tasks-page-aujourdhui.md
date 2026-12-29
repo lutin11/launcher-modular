@@ -22,22 +22,32 @@ Règles du chantier, rappelées parce qu'elles décident de l'ordre :
 - [x] M0.1 Obtenir la réponse du mainteneur sur l'agenda. **Recue le
   29 décembre** : « choisir parmi les agendas d'Ubuntu Touch et ceux de la page
   Nextcloud Calendar », géré **dans les réglages de la page d'Aujourd'hui**.
-  Cette réponse **crée une question** au lieu d'en fermer une : la sélection des
-  agendas du téléphone est un réglage **unique** existant
-  (`Main.qml:949 selectedCalendarIds`), écrit ici-change le widget Agenda de
-  l'accueil. Voir **Q5** au §10 du design, avec la position proposée
-  (sélection commune et affichée comme telle). **M2 et M3.1 sont gelés tant que
-  Q5 n'est pas tranché**, pas parce que l'option est inconnue mais parce que
-  l'état partagé est un contrat avec une autre page.
-- [ ] M0.2 Trancher **Q1** (ordre des sections), **Q2** (rafraîchir une section
+  Cette réponse **créait une question** : la sélection des agendas du téléphone
+  est un réglage **unique** existant (`Main.qml:949 selectedCalendarIds`), écrit
+  ici-change le widget Agenda de l'accueil. **Q5 tranché le 29 décembre : réglage
+  propre à la page** (`todayCalendarIds`), `selectedCalendarIds` n'est pas écrit
+  par cette page (design §10, avec la conséquence assumée et la ligne d'info à
+  prévoir dans les réglages). **M2 et M3.1 sont dégelés.**
+- [x] M0.2 Trancher **Q1** (ordre des sections), **Q2** (rafraîchir une section
   masquée), **Q3** (état « journée vide »), **Q4** (filtre
-  `todayNextcloudCalendars` ou « configuré = affiché »). Consigner chaque réponse
-  dans `avancement-page-aujourdhui.md` avec la section du design concernée.
-- [ ] M0.3 **Mesurer le fuseau des attributs `from`** de la réponse forecast
-  (design §7) : fixture de démonstration d'abord, puis appareil avec la clé du
-  mainteneur, en n'imprimant **que** les valeurs `timefrom` (jamais l'URL).
-  Tâche bloquante pour l'échelle horaire : sans elle, les créneaux s'affichent
-  sans heure.
+  `todayNextcloudCalendars` ou « configuré = affiché »). **Reçus le 29 décembre** :
+  ordre réglable par l'utilisateur ; une section masquée ne se rafraîchit pas et
+  garde son cache (cycle par défaut des réglages de l'accueil, ou manuel) ; une
+  journée vide affiche le bilan chiffré (« 0 rendez-vous, 0 appels, 0 messages… ») ;
+  filtre retenu, propre à la page comme Q5. Consigné au §10 du design et dans
+  `avancement-page-aujourdhui.md`, avec la section du design concernée.
+- [x] M0.3 **Mesurer le fuseau des attributs `from`** de la réponse forecast
+  (design §7). **Fait le 29 décembre sur l'appareil** (`72acb974`, clé du
+  mainteneur), avec une ligne `DEBUG_MODE` temporaire qui n'imprimait que les
+  trois premières valeurs `timefrom`, l'heure UTC et le décalage local — la
+  sonde a été retirée du code après la mesure, le paquet installé n'est pas le
+  paquet livré. **Résultat : l'UTC, sans `Z`** (le premier créneau est le bloc de
+  3 h contenant l'heure UTC courante, pas l'heure locale). L'échelle horaire est
+  donc débloquée, **à condition de convertir** : lire ces chaînes avec `new Date()`
+  les traite comme locales et décale une seconde fois. Le fixture de
+  démonstration n'a **pas** pu servir à cette mesure (il est journalier, figé en
+  2030, séparateur espace — voir le §7 du design) ; le refaire à la forme réelle
+  est la tâche M3.0 ci-dessous.
 
 ## M1 — source météo partagée (touche un écran existant)
 
@@ -78,11 +88,20 @@ Règles du chantier, rappelées parce qu'elles décident de l'ordre :
   Le mode démo du tutoriel n'a **pas** été re-validé à l'écran (il dépend du
   premier lancement guidé) : sa logique est inchangée et testée (`endpoint` en
   mode démo).
-- [ ] M1.6 Vérif **appareil** : le widget s'affiche, se rafraîchit à la période
+- [x] M1.6 Vérif **appareil** : le widget s'affiche, se rafraîchit à la période
   du moteur, et le journal ne montre aucun second abonné à `weatherKey`
-  (`DEBUG_MODE` journalise le nombre d'abonnés dès qu'il dépasse 1). **Non fait** :
-  le paquet `launchermodular.lut11_2.5.0_arm64.click` est construit mais non
-  installé ; l'installation sur le téléphone demande une confirmation.
+  (`DEBUG_MODE` journalise le nombre d'abonnés dès qu'il dépasse 1). **Fait le
+  29 décembre** (paquet arm64 installé sur `72acb974`, 24.04) : widget rendu avec
+  des données réelles (capture), **un seul** `DataSync: subscription weather` par
+  démarrage sur quatre démarrages, **zéro** ligne météo dans le journal quand le widget
+  est masqué (`widgetVisibleWeather=false`, réglage restauré depuis une
+  sauvegarde), aucune erreur QML. **Reste ouvert, consigné** : le rafraîchissement
+  à l'échéance du moteur (période de 3 h, l'appareil n'a pas tourné jusque-là) et
+  le détachement **à chaud** déclenché depuis la page de réglages de l'accueil —
+  la page Accueil étant `keepAlive`, s'en éloigner ne détruit pas le widget, et le
+  tap sur l'interrupteur n'a pas été placé ; ce chemin reste validé sur le
+  conteneur de démonstration. Détail et pièges de mesure dans
+  `avancement-page-aujourdhui.md`.
 - [x] M1.7 Builds deux frameworks / deux arches + `qml-compile-check.sh` deux
   images ; commit. **Fait** : `ubuntu-touch-24.04-1.x` amd64 **et** arm64 rc = 0,
   `ubuntu-sdk-20.04` amd64 rc = 0 ; `qml-compile-check.sh` **90 fichiers / 0
@@ -119,20 +138,34 @@ Règles du chantier, rappelées parce qu'elles décident de l'ordre :
 
 ## M3 — la page
 
+- [ ] M3.0 Refaire le fixture de démonstration de la météo **à la forme réelle
+  du service** (créneaux de 3 h, séparateur `T`, horodatages UTC relatifs au
+  moment où le fixture est lu) : celui d'aujourd'hui est journalier, figé en
+  2030, séparateur espace (`qml/widgets/weather/assets/demo-forecast.xml`), donc
+  aucune validation de l'échelle horaire sur ce fixture ne prouverait quoi que ce
+  soit (mesuré le 29 décembre, design §7). Le fixture doit couvrir le cas où un
+  créneau **bascule de jour après conversion** (23:00 UTC à Paris), c'est
+  exactement ce que la conversion a de fragile.
 - [ ] M3.1 `qml/pages/Today.qml` : en-tête standard, sections agenda / appels /
   messages / favoris derrière leurs `Loader` et leurs booléens, chaque section
   avec ses états (chargement, vide **avec la cause**, ancienne copie datée,
   échec visible).
 - [ ] M3.2 Section météo : d'abord l'actuel ; l'échelle des 8 créneaux de 3 h
-  **seulement après** M0.3 (sinon sans heure affichée).
-- [ ] M3.3 `qml/pages/today/Settings.qml` : les booléens de sections, la sélection
-  des agendas (système : `selectedCalendarIds` partagé ; Nextcloud : selon Q4),
-  un accès direct aux réglages de la page Calendrier Nextcloud quand aucun compte
-  n'est configuré.
+  **seulement après** M0.3 (fait le 29 décembre : l'heure est en UTC, donc la
+  page convertit avant d'afficher — voir design §7).
+- [ ] M3.3 `qml/pages/today/Settings.qml` : les booléens de sections avec leur
+  aide « ? » (ce que la section lit, d'où vient la donnée, ce qu'elle coûte —
+  décision 5), la sélection des agendas **propre à la page** (`todayCalendarIds`
+  pour le système, `todayNextcloudCalendars` pour Nextcloud, appliqués dans la
+  page), l'ordre des sections (`todaySectionOrder`, geste repris de
+  `qml/Pagemanagement.qml`), un accès direct aux réglages de la page Calendrier
+  Nextcloud quand aucun compte n'est configuré. Pas de création de compte ici.
 - [ ] M3.4 Déclarer les nouvelles clés dans le bloc `settings` de `Main.qml`
   (règle 1 d'`AGENTS.md`) avec leur commentaire.
-- [ ] M3.5 Ne pas réveiller le moteur pour une section masquée (réponse à Q2) ;
-  si Q2 dit « rafraîchir quand même », l'écrire explicitement dans le design.
+- [ ] M3.5 Ne pas réveiller le moteur pour une section masquée : **Q2 tranché le
+  29 décembre dans ce sens** (la section masquée ne se rafraîchit pas, son cache
+  reste ; cycle par défaut `settings.dataRefreshMinutes` ou manuel). La page ne
+  `register` donc une clé que pour les sections affichées.
 - [ ] M3.6 **Test Node** des décisions de la page qui sont pures (quelles
   sections sont montées selon les booléens et les capacités ; quel état de
   section pour quel âge de copie).

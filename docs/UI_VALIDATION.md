@@ -189,6 +189,31 @@ jamais coché par défaut.
       (`QtGraphicalEffects`, `QtOrganizer`…), le vérifier sur le framework
       cible avant de livrer.
 
+### Capturer l'écran de l'appareil (mesuré le 29 décembre 2026)
+
+`mirscreencast` échoue par défaut (`Failed to load hybris linker … cannot
+allocate memory in static TLS block`), `/system/bin/screencap` échoue
+(`library "libandroidicu.so" not found`) et `/dev/fb0` n'existe pas. La capture
+marche **avec le réglage du chargeur** :
+
+```sh
+GLIBC_TUNABLES=glibc.rtld.optional_static_tls=1048576 \
+  mirscreencast -m /run/mir_socket -n 1 -f /tmp/devshot.rgba
+```
+
+`--query` confirme ce que rend la capture (ici `RGBA`, `1080x2400`) ; le fichier
+n'est **pas** un PNG, il faut le convertir (`PIL.Image.frombytes("RGBA",
+(1080, 2400), brut)`). Deux précautions mesurées le même jour :
+
+- **un geste injecté n'agit que si le device `uinput` existe avant le
+  démarrage de l'application** (le brancher après le démarrage donne
+  `QObject: Cannot create children for a parent that is in a different
+  thread`) ;
+- **les coordonnées se mesurent dans le fichier converti** : l'aperçu renvoyé
+  dans la conversation est redimensionné **sans rapport constant**, donc tout
+  repère lu à l'œil sur cet aperçu tombe à côté, et un tap raté peut lancer une
+  application du téléphone.
+
 ## 8. Cycle de vérification obligatoire (avant livrable)
 
 1. `qmllint -I qml <fichiers touchés>` : aucun **nouveau** warning par

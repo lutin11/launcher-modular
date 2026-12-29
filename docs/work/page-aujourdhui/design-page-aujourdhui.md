@@ -124,9 +124,11 @@ moitiés en un `ListModel` trié avec les rôles `label` / `description` /
    (spec §4) se fait **sans toucher au serveur ni au modèle** : un filtre
    additionnel `todayNextcloudCalendars` (liste de clés `url|href`) appliqué à
    la moitié Nextcloud de la fusion. Une clé de plus, déclarée dans `Main.qml`,
-   et un filtre de dix lignes. **Question ouverte Q4** : vaut-il mieux ce filtre
-   que « ce qui est configuré est affiché » ? Le filtre est plus fidèle à la
-   spec ; « configuré = affiché » est plus simple et sans nouveau réglage.
+   et un filtre de dix lignes. **Q4 tranché le 29 décembre : le filtre est
+   retenu**, et, comme Q5, il est **propre à la page et appliqué dans la page**
+   — la page Calendrier Nextcloud continue d'afficher tout ce qui est configuré.
+   Le paragraphe ci-dessus (« la case s'applique dans le modèle ») est donc
+   dépassé sur ce point.
 
 **Le point qui bloquait la page est levé** : `Event.qml` prouve dans le code
 qu'une vue **sans page calendrier** peut configurer le modèle partagé
@@ -149,7 +151,13 @@ d'`AGENTS.md`) :
 | `todayShowCalls` | bool | réglages de la page | `true` |
 | `todayShowMessages` | bool | réglages de la page | `true` |
 | `todayShowFavorites` | bool | réglages de la page | `true` |
-| `todayNextcloudCalendars` | var (liste de `url\|href`) | réglages de la page | `[]` = tout ce qui est configuré (si Q4 tranche pour le filtre) |
+| `todaySectionOrder` | var (liste de noms de sections) | réglages de la page | l'ordre proposé par le design (Q1 tranché : ordre réglable) |
+| `todayCalendarIds` | var (liste d'identifiants d'agendas du téléphone) | réglages de la page | `[]` = tous les agendas configurés (Q5 tranché : sélection propre à la page, `selectedCalendarIds` du widget n'est pas écrite) |
+| `todayNextcloudCalendars` | var (liste de `url\|href`) | réglages de la page | `[]` = tout ce qui est configuré (Q4 : filtre propre à la page, appliqué dans la page) |
+
+Une ligne d'aide (« ? ») accompagne chaque interrupteur (décision 5) : ce que la
+section lit, d'où vient la donnée, ce qu'elle coûte. Elle ne crée et ne modifie
+aucun compte.
 
 La fenêtre de jours **n'est pas** une nouvelle clé : la page réutilise
 `limiteDaysWidgetEvent` et `limiteItemWidgetEvent` (les réglages du widget
@@ -166,22 +174,53 @@ partage est jugé trompeur, c'est une clé de plus, pas un modèle de plus.
 | `property var tutorialTargets` | la page participe à la visite guidée (convention du projet) : au minimum l'en-tête et la section agenda |
 | États vides | `qml/components/EmptyStateMessage.qml` pour « rien aujourd'hui », `qml/components/PageUnavailable.qml` n'est pas utilisé ici (la page, elle, est chargeable) |
 
-## 7. Mesure à faire avant d'afficher l'échelle horaire
+## 7. Mesure de l'échelle horaire (faite le 29 décembre)
 
-Les attributs `from` de la réponse forecast portent-ils l'heure **UTC** ou
-l'heure **locale de la ville** ? Le code ne le dit pas, et une erreur là est un
-décalage de plusieurs heures affiché en clair. Méthode, sans aucun secret dans
-le journal :
+La question : les attributs `from` de la réponse forecast portent-ils l'heure
+**UTC** ou l'heure **locale de la ville** ? Le code ne le disait pas, et une
+erreur là est un décalage de plusieurs heures affiché en clair.
 
-1. en `DEBUG_MODE`, imprimer **les trois premières valeurs `timefrom`** du
-   modèle (et rien d'autre — jamais l'URL, qui contient la clé) ;
-2. comparer l'heure du premier créneau avec `Date.now()` arrondi au créneau de
-   3 h : un décalage égal au décalage UTC de la ville prouve l'UTC ;
-3. vérifier sur l'appareil **et** dans le conteneur de démonstration (le fixture
-   `qml/widgets/weather/assets/demo-forecast.xml` donne un cas connu, sans clé).
+**Méthode** (aucun secret au journal) : une ligne `DEBUG_MODE` temporaire
+imprimant **les trois premières valeurs `timefrom`**, l'heure UTC courante et le
+décalage local, puis retrait de la sonde une fois la mesure consignée. Elle a
+tourné sur le paquet arm64 installé (`72acb974`), avec la clé du mainteneur, et
+n'a jamais imprimé l'URL.
 
-Tant que cette mesure n'existe pas, la page affiche les créneaux **sans
-heure affichée** (icône + température), ce qui reste utile et ne ment pas.
+**Mesure.** À 15:12:24 locale (Europe/Paris, décalage +60 min), l'appareil a
+imprimé :
+
+```text
+WeatherSource: 3 premiers creneaux 2026-12-29T12:00:00 | 2026-12-29T15:00:00 |
+2026-12-29T18:00:00 | maintenant UTC 2026-12-29T14:12:24.269Z | decalage local 60 min
+```
+
+**Ce que ça décide.**
+
+1. **Les horodatages sont en UTC, sans `Z` ni décalage écrit.** Le premier
+   créneau est le bloc de 3 h qui contient « maintenant » **en UTC** (14:12 →
+   bloc 12:00–15:00). Si les heures étaient locales (15:12), le bloc contenant
+   serait 15:00 et le premier créneau se lirait `15:00`. Un affichage d'heure
+   doit donc **ajouter le décalage local de l'appareil** avant de formater ;
+   `new Date("2026-12-29T12:00:00")` (JS) lit l'heure comme locale, ce qui la
+   décale une deuxième fois — d'où la règle : convertir explicitement, ne pas
+   laisser `Date` deviner.
+2. **Le fixture de démonstration ne répondait pas à la question**, et ne peut
+   pas y répondre : `qml/widgets/weather/assets/demo-forecast.xml` est un
+   calendrier journalier figé (`from="2030-01-01 12:00:00"`, séparateur espace,
+   un créneau par jour), alors que le service rend du 3 h en ISO avec `T`. Une
+   maquette de l'échelle horaire validée sur ce fixture ne prouverait rien. La
+   tâche M3 doit d'abord refaire un fixture à la **forme réelle** (3 h, `T`,
+   heures UTC relatives à la génération) ;
+3. **Une conséquence sur le code existant**, consignée au point **34** de
+   `docs/KNOWN_ISSUES.md` et non corrigée ici : le séparateur de jours du widget
+   compare `timefrom` à `new Date()` local (`qml/widgets/Weather.qml:312`, ligne
+   de 2024, absente du lot M1). Il traite donc une heure UTC comme locale : le
+   séparateur peut tomber sur le mauvais jour autour de minuit, à hauteur du
+   décalage. Sa correction va avec l'échelle horaire de la page, pas en passant.
+
+**Tant que la page n'a pas converti**, elle affiche les créneaux **sans heure
+affichée** (icône + température) : c'est inutile de mentir, pas seulement
+imprécis.
 
 ## 8. Coût, classe, réversibilité
 
@@ -212,7 +251,7 @@ rien casser d'autre. Le lot météo (A) est **réversible séparément** : il pe
    (agenda, puis appels/messages/favoris, puis météo horaire quand §7 est mesuré).
 4. **M4 — catalogue, visite guidée, traduction, documentation utilisateur.**
 
-## 10. Questions ouvertes (à trancher par le mainteneur)
+## 10. Questions et décisions du mainteneur
 
 | # | Question | Ce que ça change |
 |---|---|---|
@@ -220,30 +259,24 @@ rien casser d'autre. Le lot météo (A) est **réversible séparément** : il pe
 | Q2 | Une section masquée doit-elle se rafraîchir quand même ? | décide si la page peut réveiller le moteur pour des données qu'elle ne montre pas (et donc consommer pour rien) |
 | Q3 | Que dit la page quand la journée est vide ? | « Journée libre » est une affirmation ; proposer d'activer des sections en est une autre |
 | Q4 | Filtre `todayNextcloudCalendars` (une case par agenda Nextcloud) ou « ce qui est configuré est affiché » ? | une clé et dix lignes de filtre en plus, contre une promesse de la spec non tenue |
+| Q5 | La sélection des agendas du téléphone est-elle commune au widget Agenda de l'accueil ou propre à la page ? | un réglage partagé (un seul état) ou un réglage de plus (deux vues qui peuvent différer) |
 
-**Réponse reçue le 29 décembre** : l'utilisateur doit pouvoir « choisir parmi
-les agendas d'Ubuntu Touch et ceux de la page Nextcloud Calendar », et gérer les
-abonnements **dans la page de réglages de l'Aujourd'hui**, dont chaque élément
-(Agenda, Météo…) est optionnel. Ce design est donc écrit avec une sélection
-portée par les réglages de la page. **Il en découle un choix de sémantique à
-trancher avant M3**, parce que deux lectures existent et que le code ne les
-distingue pas (consigné en `Q5` ci-dessous) :
+**Réponse du 29 décembre à la première question posée** : l'utilisateur doit
+pouvoir « choisir parmi les agendas d'Ubuntu Touch et ceux de la page Nextcloud
+Calendar », et gérer les abonnements **dans la page de réglages de
+l'Aujourd'hui**, dont chaque élément (Agenda, Météo…) est optionnel.
 
-- **Q5 — la sélection des agendas du téléphone est-elle commune au widget
-  Agenda de l'accueil ou propre à la page ?** Le réglage existant
-  (`Main.qml:949 selectedCalendarIds`) est **unique** et sert au widget
-  (`qml/widgets/Event.qml:110`). Cocher dans les réglages d'Aujourd'hui écrit
-  donc dans ce réglage-là, et **change aussi ce que voit le widget** — ce que
-  la spec §3.5 exclut pour « les réglages d'une autre page », à moins qu'on
-  considère que ce réglage n'est pas à l'accueil mais au lanceur entier.
-  **Position proposée** : sélection **commune**, avec une ligne visible dans les
-  réglages (« cette sélection est partagée avec le widget Agenda ») — un seul
-  état, pas de copie à resynchroniser, et l'utilisateur n'a qu'une liste
-  d'agendas du téléphone en tête. La variante (liste propre à la page) ajoute
-  un réglage et une divergence silencieuse entre deux vues des mêmes événements.
-  Pour le **Nextcloud**, aucune sélection n'existant aujourd'hui, la case est
-  créée ici et **s'applique dans le modèle** (`NextcloudCalendarModel`), sinon
-  deux vues filtreraient différemment les mêmes agendas.
+**Décisions reçues le 29 décembre (les questions sont closes)** :
+
+| # | Décision | Ce que le design en tire |
+|---|---|---|
+| Q5 | **Réglage propre à la page.** La sélection des agendas du téléphone n'est **pas** `selectedCalendarIds` (`Main.qml:949`), qui reste le réglage du widget de l'accueil. | une clé nouvelle, `todayCalendarIds`, lue par la page ; `Event.qml` n'est pas touché. **Conséquence assumée** : deux vues des mêmes événements peuvent légitimement différer — ce n'est plus une « divergence silencieuse » puisque c'est le choix, mais les réglages doivent le dire (« cette sélection est propre à la page Aujourd'hui »), sinon l'utilisateur croira avoir caché un agenda partout. Le §10 proposait l'inverse ; la variante décrite ici est celle retenue |
+| Q4 | Suit Q5 : le filtre Nextcloud est **lui aussi propre à la page** (`todayNextcloudCalendars`), appliqué **dans la page**, pas dans `NextcloudCalendarModel`. | la page Calendrier Nextcloud continue d'afficher tout ce qui est configuré ; l'énoncé du §4 (« la case s'applique dans le modèle ») ne tient plus, c'est cette ligne qui le remplace |
+| Q1 | **Ordre réglable par l'utilisateur.** | une clé d'ordre (`todaySectionOrder`, liste de noms de sections) + une façon de réordonner dans les réglages ; la page lit l'ordre au lieu de l'écrire en dur. Le lanceur a déjà un réordonnancement de pages (`qml/Pagemanagement.qml`) : prendre le même geste plutôt qu'en inventer un |
+| Q2 | **Une section masquée ne se rafraîchit pas**, mais son cache reste ; le cycle est celui par défaut des réglages de l'accueil (`settings.dataRefreshMinutes`), ou manuel. | la page ne `register` une clé que pour les sections affichées (même contrat que la source météo : pas de vue, pas d'abonnement, `docs/ARCHITECTURE.md` §8.1) ; « vider le cache » d'une section masquée reste possible |
+| Q3 | **Une journée vide affiche le bilan** : « 0 rendez-vous, 0 appels, 0 messages… ». | la ligne de compteurs est permanente, pas un état vide : `EmptyStateMessage` ne sert que si **toutes** les sections sont masquées, et ne dit jamais « journée libre » |
+| 5 | « Gérer les abonnements » = **activer / désactiver** chaque section, avec une aide **« ? »** par ligne. Pas de création ni d'édition de compte depuis cette page. | chaque ligne de réglage porte un bouton d'aide qui dit ce que la section lit, d'où vient la donnée (agenda du téléphone, Nextcloud, journal d'appels…), et ce qu'elle coûte (une requête à la période). Créer un compte Nextcloud reste dans les réglages de la page Calendrier Nextcloud |
+| 3 | **Avoir une heure fiable** pour l'échelle horaire : la mesure du §7 est faite avant d'afficher des heures. | la sonde `DEBUG_MODE` du §7 passe avant M3 ; tant qu'elle n'a pas rendu, les créneaux s'affichent sans heure |
 
 ## 11. Vérifications prévues (les quatre niveaux, jamais confondus)
 
