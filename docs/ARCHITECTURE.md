@@ -336,7 +336,7 @@ pages/
 | `Calendar` | QtOrganizer 5.0 |
 | `Clock` | Horloge plein écran (DSEG7), `WindowController` |
 | `Picture` | Galerie (FolderListModel, Thumbnailer) |
-| `Music` + `music/` | `QtMultimedia` confiné à `music/MusicPlayer.qml` (type `Audio`) ; playlists JSON, lecture directe du fichier source (nettoyage des anciennes copies via `Terminalaccess` au démarrage) ; `keepAlive` du pager dépend de cet `Audio` |
+| `Music` + `music/` | `QtMultimedia` confiné à `music/MusicPlayer.qml` (type `Audio`) ; playlists JSON, copie de la piste dans le cache applicatif via `Terminalaccess` (exigée par MediaHub/AppArmor sur appareil) ; `keepAlive` du pager dépend de cet `Audio` |
 | `Videos` | FolderListModel + Thumbnailer |
 | `Rss` + `rss/` | Singleton `RssModel` (LocalStorage), workers, cache U1db, `NetworkHelper` |
 | `Todo` + `todo/` | Singleton `TodoModel` (LocalStorage) |

@@ -720,7 +720,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
        not measured there);
      - the progress slider takes it **while a track plays**, because it is
        `enabled: audioPlayer.duration > 0`
-       (`qml/pages/music/MusicPlayer.qml:626-628`): measured at scene y 542,
+       (`qml/pages/music/MusicPlayer.qml:661-663`): measured at scene y 542,
        548, 552 and 556 while a track plays, every one of them inert, while the
        same heights swipe normally once playback is stopped.
      A third height, scene y 560 and below, is inert **on every page tested and
@@ -759,33 +759,42 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      Until 29 December the clock disabled blanking whenever its page was
      visible (`onVisibleChanged`), and a double click does not change
      visibility, so leaving full screen never restored the sleep: fixed with
-     the binding above. Remaining: the exit gesture has no visible hint; a user
-     who double-taps the clock and then swipes still reports « impossible de
-     changer de page ».
+     the binding above. On the device, the maintainer validated the clock and
+     picture full-screen views on 29 December; screen blanking in and out of
+     full screen remains to be checked there. Remaining: the exit gesture has
+     no visible hint; a user who double-taps the clock and then swipes still
+     reports « impossible de changer de page ».
 
-31. **Loading a track used to copy the whole file on the GUI thread — fixed
-     2026-12-29** (measured on the desktop): `loadTrack()` called
-     `copyToCache()` (`Terminalaccess.copyFile` → a `QFile::copy`), so the
-     interface stopped for the duration of the copy of every track. With one
-     184 MB file in the folder, the interface answered 3-4 s after the play
-     press (container storage, ~50 MB/s) and the swipe sent 400 ms after the
-     press was seen 2.2 s late — it then landed on its target and changed the
-     page, so a copy stalled the pager, it did not break it. Now
-     `qml/pages/music/MusicPlayer.qml:327` gives the source path directly to
-     `audioPlayer.source` (each segment percent-encoded so spaces and accents
-     of the music folders survive) and the cache copy and its state are gone;
-     only `cleanupCache()` at startup (`:432-433`) removes the copies left by
-     older versions. With a 192 MB file in the folder, a tap on Play followed
-     by a swipe left the view already moving at +0.4 s, and no `.mp3` is
-     written to the cache any more. Starting a track after `EndOfMedia` still
-     needs `play()` deferred one loop turn (`:330-332`): with the direct path,
-     setting `source` and calling `play()` in the same turn left the backend
-     stopped at 0:00 at the first track boundary in both images; with the
-     deferral, the blue slider sawtooth restarted at samples 6 and 12 on 20 s
-     tracks in both images, including with a track named
-     `00 - Été à l'école (test).mp3` placed first. Related: §1.2 (the blocking
-     `QProcess` paths of the same plugin); neither the old copy nor the new
-     path uses a `QProcess`.
+31. **Loading a track copies the whole file on the GUI thread — direct path
+     refused by MediaHub on the device (measured and reverted 2026-12-29)**:
+     `loadTrack()` calls `copyToCache()` (`Terminalaccess.copyFile` → a
+     `QFile::copy`), so the interface stops for the duration of the copy of
+     every track. With one 184 MB file in the folder on the desktop, the
+     interface answered 3-4 s after the play press (container storage,
+     ~50 MB/s) and the swipe sent 400 ms after the press was seen 2.2 s late —
+     it then landed on its target and changed the page, so a copy stalled the
+     pager, it did not break it. Removing the copy was attempted: the source
+     path was given directly to `audioPlayer.source` (each segment
+     percent-encoded) and it worked on both desktop runtimes (192 MB file: the
+     view moved at +0.4 s; chaining sawtooth restarted at samples 6 and 12).
+     **On the device it fails**: the phone answered
+     `mpris.Player.Error.InsufficientAppArmorPermissions` — « Failed to
+     authenticate necessary apparmor permissions to open uri: Client is not
+     allowed to access: file:///home/phablet/Music/… » — followed by the QML
+     `Audio error`, and nothing played. The copy into
+     `~/.cache/launchermodular.lut11/` is therefore required for MediaHub's
+     AppArmor check on Ubuntu Touch; `qml/pages/music/MusicPlayer.qml:324-341`
+     copies the track again and keeps `cleanupCache()` at startup (`:444-446`)
+     for stale copies. The `EndOfMedia` deferral (commit `73654bf`) stays.
+     After restore, the arm64 build was checked on the device on 29 December:
+     `Alone.mp3` then `Lily.mp3` played from `~/.cache/launchermodular.lut11/`
+     (progress 0:09 / 2:38, next reproduced `1_Lily.mp3`), and seeking near
+     the end of `Alone.mp3` auto-advanced to `Lily.mp3` (`3_Lily.mp3`,
+     0:16 / 3:15) with no `InsufficientAppArmorPermissions` or `Audio error`.
+     Task 4.8 remains open: getting rid of the GUI-thread copy needs either an
+     asynchronous copy or a permitted MediaHub URI path, neither implemented.
+     Related: §1.2 (the blocking `QProcess` paths of the same plugin); the copy
+     itself does not use a `QProcess`.
 
 ## 3. Portability and framework compliance
 
@@ -1031,5 +1040,5 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 | 24 | Six cross-thread `startTimer` and five `killTimer` warnings in twelve minutes of real use, source not identified (see §2.24) | Medium | Unknown |
 | 25 | A page could be handed another page's refresh: the three per-page keys accepted an empty uid, and `activity("")` answered `forced` (see §2.25) — **fixed 2026-12-28**, tested by `tools/debug/datasync-key-check.sh` on both targets | Low | Low |
 | 26 | A swipe that starts on a text field or on the progress slider is never handed to the pager — the search bars of five pages and the slider while a track plays take the press (see §2.29). **Deferred 2026-12-29**: stay on Qt 5.12, revisit with `DragHandler` at the Qt 6 port (task 6.11) | Medium | Medium |
-| 27 | Full screen now has no shared header and restores screen blanking on exit (see §2.30) — **fixed 2026-12-29**, verified on the toolkit in both runtimes; the pager stays locked in full screen by design and the exit gesture has no visible hint (task 6.12, device pass due) | Medium | Low |
-| 28 | `loadTrack()` no longer copies the audio file before playing it: direct source path, legacy cache cleaned at startup, chaining preserved in both runtimes (see §2.31) — **fixed 2026-12-29**, device pass due (task 4.8) | Medium | Medium |
+| 27 | Full screen now has no shared header and restores screen blanking on exit (see §2.30) — **fixed 2026-12-29**, verified on the toolkit in both runtimes; clock and picture full screen validated on the device by the maintainer on 29 December, screen blanking there still due; the pager stays locked by design and the exit gesture has no visible hint (task 6.12) | Medium | Low |
+| 28 | `loadTrack()` copies the whole audio file on the GUI thread before playing it (3-4 s frozen on a 184 MB file, longer on the device's slower storage). Removing the copy by using a direct `file://` path **failed on the device**: MediaHub rejects it with `InsufficientAppArmorPermissions`; the copy is restored, task 4.8 stays open (see §2.31) | Medium | Medium |

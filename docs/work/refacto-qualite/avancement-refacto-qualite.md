@@ -2186,7 +2186,7 @@ glissement, et ce qui n'a jamais été observé.
   les autres pages ; en plein écran la page est noire, ce qu'attend un écran
   resté allumé. Le commentaire qui promettait « jamais de fond opaque » est
   réécrit avec la règle.
-- **`qml/pages/music/MusicPlayer.qml:95-113`** — le traitement `EndOfMedia` est
+- **`qml/pages/music/MusicPlayer.qml:97-115`** — le traitement `EndOfMedia` est
   reporté d'un tour de boucle par `Qt.callLater` : `seek(0)` + `play()` en
   répétition unique, `advanceTrack()` sinon. Modifier `Audio.source` et rappeler
   `play()` **dans** le handler d'état laissait le moteur arrêté à 0:00 sur la
@@ -2321,7 +2321,7 @@ répond plus ».
   externe. En faire une sonde `tools/debug/` est à décider (règle du dépôt :
   aucune infrastructure de test nouvelle sans accord).
 
-### Réponses du mainteneur (29 décembre) — plein écran réel, veille liée au plein écran, lecture sans copie
+### Réponses du mainteneur (29 décembre) — plein écran réel, veille liée au plein écran, essai de lecture sans copie
 
 Le mainteneur a tranché les quatre points laissés ouverts : **Musique validé**
 (horloge : « pas complètement en plein écran, la barre de titre reste visible »
@@ -2352,15 +2352,16 @@ branché, puis a disparu de l'USB avant l'installation (voir plus bas).
   `qml/pages/Music.qml:33-35` garde le sien pendant la lecture. Sur le bureau
   le service d'écran de Lomiri n'existe pas dans le conteneur (pas de bus de
   session) : le comportement de veille reste **à valider sur l'appareil**.
-- **Lecture sans copie** : `loadTrack()` pose directement l'URL `file://` du
-  fichier, encodée par segment (`qml/pages/music/MusicPlayer.qml:327`), et
+- **Lecture sans copie** (commit `e028777`, annulé sur appareil le même jour,
+  voir la section suivante) : `loadTrack()` pose directement l'URL `file://` du
+  fichier, encodée par segment, et
   `copyToCache()`/`currentCacheFile`/`copyIndex`/`sanitizeName()` sont
-  supprimés ; `cleanupCache()` au démarrage (`:432-433`) enlève seulement les
+  supprimés ; `cleanupCache()` au démarrage enlève seulement les
   copies des versions antérieures. **Piège mesuré** : avec la source directe,
   poser `source` puis appeler `play()` dans le même tour laissait le moteur
   arrêté à 0:00 au premier changement de piste, dans les deux images (la
   première série tombait à 13 px après l'échantillon 6 et n'en bougeait plus) ;
-  différer `play()` d'un tour (`Qt.callLater`, `:330-332`) rétablit
+  différer `play()` d'un tour (`Qt.callLater`) rétablit
   l'enchaînement : 16 échantillons, deux redémarrages aux échantillons 6 et 12,
   lecture continue après, sur `lm-demo` comme sur `lm-demo-2004`. Le même
   enchaînement a été rejoué avec une piste nommée
@@ -2389,3 +2390,61 @@ Documents mis à jour : `docs/KNOWN_ISSUES.md` §2.29 (décision Qt 6), §2.30
 `docs/work/refacto-qualite/tasks-refacto-qualite.md` 4.8, 6.11, 6.12 ;
 `docs/QT6.md` ligne System info ; `docs/ARCHITECTURE.md` page Musique et
 plein écran dans `Main.qml`.
+
+### Retour appareil du 29 décembre — MediaHub refuse la source directe, la copie revient
+
+Le build arm64 installé sur `72acb974` a joué le rôle de juge du 4.8 : côté
+interface, l'horloge et l'image passent bien en plein écran ; côté musique,
+plus rien ne se lit. Le journal de l'appareil au moment de l'appui donne :
+
+- `mpris.Player.Error.InsufficientAppArmorPermissions` — « Warning: Failed to
+  authenticate necessary apparmor permissions to open uri: Client is not
+  allowed to access: file:///home/phablet/Music/Eric_Serra-The dark side of
+  time.mp3 » ;
+- puis `qml: Audio error:` avec le même message et
+  `qml: onDurationChanged:-140462611`.
+
+La copie dans `~/.cache/launchermodular.lut11/` n'était donc pas une
+précaution de performance mais **la condition d'accès posée par
+MediaHub/AppArmor sur Ubuntu Touch** : un `file://` hors du cache applicatif
+est refusé au client. Le gain mesuré sur le toolkit (source directe, 192 Mo,
+glissement à +0,4 s) reste vrai sur le backend desktop, mais n'est pas
+obtenable tel quel sur l'appareil.
+
+`qml/pages/music/MusicPlayer.qml` est rétabli sur `copyToCache()` /
+`deleteFromCache()` / `currentCacheFile` / `copyIndex` /
+`sanitizeName()` (commit `e028777` annulé pour ce seul fichier), avec un
+commentaire au-dessus de l'appel qui cite l'erreur MediaHub et renvoie à
+`KNOWN_ISSUES.md` §2.31. Le correctif d'enchaînement `EndOfMedia` de
+`73654bf` et `cleanupCache()` au démarrage restent. La tâche 4.8 n'est pas
+close : supprimer la copie sur le fil graphique demande une copie asynchrone
+ou un chemin autorisé par MediaHub, à trancher.
+
+Documents corrigés en conséquence : `KNOWN_ISSUES.md` §2.31 et backlog ligne
+28, tâche 4.8, `ARCHITECTURE.md` ligne Musique.
+
+### Validation appareil du 29 décembre — lecture rétablie par la copie dans le cache
+
+Le build arm64 restauré, installé sur `72acb974`, a été relancé proprement
+(profil `launchermodular.lut11_launchermodular_2.5.0`, configuration
+conservée). Sur l'appareil, Musique ouvre le dossier `Allan Walker`, puis :
+
+- un double appui sur `Alone.mp3` crée
+  `~/.cache/launchermodular.lut11/0_Alone.mp3` ; le journal montre
+  `setMedia() media: QUrl("file:///home/phablet/.cache/launchermodular.lut11/0_Alone.mp3")`
+  et `media-hub: Engine: playing uri: ...`, la capture affiche `0:09 / 2:38`
+  et le bouton lecture en pause ;
+- l'ajout de `Lily.mp3` à la playlist active le bouton piste suivante : il
+  crée `1_Lily.mp3`, supprime la copie précédente et joue à son tour ; le
+  bouton précédent recharge `Alone.mp3` dans `2_Alone.mp3` ;
+- un glissement du curseur près de la fin de `Alone.mp3` laisse le lecteur
+  enchaîner seul sur `Lily.mp3` (`3_Lily.mp3`, capture à `0:16 / 3:15`) sans
+  rester arrêté à 0:00 ;
+- aucune ligne `InsufficientAppArmorPermissions`, `Audio error` ou
+  `AppArmor` refusée n'apparaît dans le journal de l'appareil, ni au
+  démarrage, ni au changement de piste, ni à la fin de piste.
+
+La copie dans le cache est donc bien la condition d'accès de MediaHub sur
+l'appareil et la lecture y est rétablie. Non rejoués sur l'appareil dans ce
+passage : un chemin accentué et un fichier de plus de 50 Mo (la copie reste
+sur le fil graphique, tâche 4.8 ouverte).

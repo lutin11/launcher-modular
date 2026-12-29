@@ -179,7 +179,7 @@ choix et peuvent avancer seules.
   d'indicateur pendant les vignettes (`Picture`), la musique et les
   fichiers ; pas d'erreur pour un agenda système muet (`Calendar.qml`) ni
   pour une erreur audio noyée dans `DEBUG_MODE`
-  (`music/MusicPlayer.qml:120`) ; un dossier absent traité comme « vide »
+  (`music/MusicPlayer.qml:122`) ; un dossier absent traité comme « vide »
   (`Videos`, `docs/KNOWN_ISSUES.md` §5.13).
   **Fait le 28 décembre** : `Rss.qml:100-111`, `:174-180` et `:408-463`
   séparent désormais chargement, vide et erreur avec Reload (l'ancien
@@ -567,18 +567,23 @@ choix et peuvent avancer seules.
   réponse 3-4 s après l'appui sur Lecture, glissement parti 400 ms après
   l'appui reçu 2,2 s plus tard (il arrive bien à destination). Voir
   `docs/KNOWN_ISSUES.md` §2.31.
-  **Corrigé le 29 décembre** : `qml/pages/music/MusicPlayer.qml:327` posait
-  déjà une URL `file://` encodée par segment (espaces et accents des dossiers
-  musique) ; `copyToCache`/`currentCacheFile`/`copyIndex` supprimés, seul
-  `cleanupCache()` au démarrage (`:432-433`) efface les copies des anciennes
-  versions. `play()` différé d'un tour (`:330-332`) : sans lui,
-  l'enchaînement s'arrêtait à 0:00 au premier changement de piste dans les
-  deux images, mesuré par la dent de scie du curseur. Avec : 16 échantillons,
-  deux redémarrages (échantillons 6 et 12) et lecture continue sur les deux
-  runtimes ; aucun `.mp3` écrit dans le cache ; fichier de 192 Mo, appui sur
-  Lecture puis glissement : la vue bougeait déjà à +0,4 s. **Reste la
-  validation appareil** (backend AalMediaPlayer, chemins accentués, fichier
-  ≥ 50 Mo) avant de cocher.
+  **Essai du 29 décembre, réfuté sur appareil** : une première version
+  supprimait la copie et posait directement une URL `file://` encodée par
+  segment. Sur le toolkit elle passait tout (16 échantillons, deux
+  redémarrages aux échantillons 6 et 12 dans les deux images, accents,
+  fichier de 192 Mo glissé à +0,4 s), mais **sur l'appareil MediaHub la
+  refuse** : `mpris.Player.Error.InsufficientAppArmorPermissions` (« Client is
+  not allowed to access: file:///home/phablet/Music/… »), puis `Audio error`
+  et aucune lecture. La copie dans `~/.cache/launchermodular.lut11/` est donc
+  la condition d'accès de MediaHub/AppArmor ; le code de `loadTrack()` a été
+  rétabli sur `copyToCache()` (`qml/pages/music/MusicPlayer.qml:324-341`),
+  `cleanupCache()` reste au démarrage (`:444-446`). Sur appareil, le build
+  restauré joue de nouveau depuis le cache (`Alone.mp3` 0:09 / 2:38 puis
+  `Lily.mp3`), le bouton suivant et la fin de piste enchaînent sans rester à
+  0:00, sans erreur AppArmor. La tâche **reste ouverte et bloquée** :
+  supprimer la copie sur le fil graphique demande soit une copie asynchrone,
+  soit un chemin d'URI autorisé par MediaHub, aucun des deux n'est décidé. Le
+  différé `EndOfMedia` reste en place.
 
 ## 5. Emprise mémoire
 
@@ -816,7 +821,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   `docs/KNOWN_ISSUES.md` §2.29) : la barre de recherche de la page Musique
   (`qml/pages/Music.qml:219`, un `TextInput`) occupe toute la largeur et prend
   l'appui qu'elle ait le focus ou non ; le curseur de progression le prend
-  aussi dès qu'une piste joue (`qml/pages/music/MusicPlayer.qml:626-628`,
+  aussi dès qu'une piste joue (`qml/pages/music/MusicPlayer.qml:661-663`,
   `enabled: audioPlayer.duration > 0`), sur toute la hauteur de sa ligne
   (mesuré scène 542-556 pendant la lecture, la même bande étant glissable à
   l'arrêt) ; la ligne « Select all » et les lignes de liste laissent passer le
@@ -849,8 +854,10 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   unique (`qml/Main.qml:1037-1040`) et rétablie au retour en mode fenêtré,
   alors que l'ancien code de `Clock.qml` la désactivait dès que la page était
   visible et ne la réactivait jamais au retour du plein écran. La remise à zéro
-  au lancement (`qml/Main.qml:1135`) est en place et vérifiée. **Reste la
-  validation appareil** de la mise en veille réelle avant de cocher.
+  au lancement (`qml/Main.qml:1135`) est en place et vérifiée. Le plein écran
+  de l'horloge et de l'image a été validé sur appareil par le mainteneur le
+  29 décembre ; **reste la validation appareil** de la mise en veille réelle
+  avant de cocher.
 
 ## 6 bis. Nouvelles pages (propositions instruites, **à décider par le
 ## mainteneur avant tout code**)
