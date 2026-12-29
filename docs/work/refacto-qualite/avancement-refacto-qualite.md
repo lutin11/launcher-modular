@@ -2694,3 +2694,83 @@ n'a pas été mesuré.
 (« où va la copie ») est tranchée par les faits — son conteneur existe, un
 fichier serait injoignable en lecture, la copie d'inventaire entre dans le
 magasin.
+
+---
+
+## 29 décembre 2026 (après-midi) — validation appareil de 5bis.3, mesure mémoire, et trois faits d'outillage
+
+**Installation.** `CLICKABLE_FRAMEWORK=ubuntu-touch-24.04-1.x clickable` (build +
+installation + lancement, commande du README) : le build et l'installation
+passent, le **lancement** échoue d'abord par un `Segmentation fault`. Cause
+constatée, pas devinée : l'instance du paquet **précédent** était encore vivante
+à l'état `T` (stopmée) sur un répertoire `(deleted)` — `clickable` avait printé
+« Could not kill app ». Après `kill -9` de cette instance et relance,
+l'application démarre et prend le focus (`com.lomiri.Shell.FocusInfo
+isPidFocused` répond `true`). **À retenir** : après une installation par adb,
+vérifier qu'il ne reste pas d'ancienne instance avant de conclure à un crash.
+
+**5bis.3 validé sur l'appareil** (24.04, build `34038ef`, sur le fixture réel de
+l'utilisateur : 14 930 octets de copie d'agenda dans le fichier de profil) :
+
+- ouverture de la page Calendrier Nextcloud → le journal imprime
+  `SnapshotStore: nextcloud-calendar repris du fichier de profil` ; même ligne
+  pour `nextcloud-folders` à l'ouverture de la page Dossiers ;
+- la base LocalStorage est créée avec deux lignes : `nextcloud-calendar`
+  13 534 octets, `nextcloud-folders` 1 697 octets ;
+- **l'horodatage repris est celui du corps** : le `stamp` de la ligne égale le
+  `stamp` du JSON repris du profil (10:30 locales ce jour-là), pas l'heure de la
+  visite. C'était le point de contrat le plus facile à rater (une copie reprise
+  datée de « maintenant » ferait croire au moteur de rafraîchissement qu'elle
+  est fraîche) ; il est maintenant vu sur l'appareil, pas seulement en sonde ;
+- les deux propriétés du profil (`nextcloudCalendarCacheJson`,
+  `nextcloudFoldersCacheJson`) sont revenues **vides** sans intervention.
+
+**Trois faits d'outillage qui ont coûté une heure** (écrits pour ne pas la
+reperdre, repris dans `docs/work/page-aujourdhui/avancement-…`) :
+
+1. **pas de capture d'écran possible sur cet appareil ici** : `mirscreencast`
+   échoue (`Failed to load hybris linker … cannot allocate memory in static TLS
+   block`), `/system/bin/screencap` échoue (`libandroidicu.so not found`),
+   `/dev/fb0` n'existe pas ;
+2. **un device `uinput` branché pendant que l'application tourne ne lui
+   parvient pas** : le composeur le voit (`Input device added: … TouchScreen`)
+   mais l'application imprime, à chaque geste, `QObject: Cannot create children
+   for a parent that is in a different thread. (Parent is QInputInfoManagerMir
+   …)` et ne reçoit rien. **Méthode qui marche** : créer le device, le garder
+   vivant (helper `/tmp/keep_touch.py` sur l'appareil, file `/tmp/inject.q`),
+   **puis** démarrer l'application ;
+3. **sur Guide TV et TVHeadend, un glissement horizontal pris au milieu de
+   l'écran ne change pas de page** : il est consommé par la grille
+   (`TvGuide.qml:1010`, `TvHeadend.qml:681`). Pris depuis la colonne des chaînes
+   (x ≈ 120), il atteint le pager. Consigné comme point **J** de
+   `docs/UX_ROADMAP.md`.
+
+**Mesure mémoire (profil 13 pages, `debugLoggingEnabled = true`, donc majorée
+par rapport à la base 5.1 prise journal coupé).** Voir la tâche 5.1 pour les
+chiffres. Le résultat qui change une décision : **12 aller-retours entre deux
+pages font +40 kB**, alors qu'un tour des 13 pages fait 2 à 3 MB une fois le
+premier tour payé. La création/destruction de page ne retient rien ; ce qui
+monte est du contenu que les pages gardent. **La piste « paginer / détruire les
+pages » est donc écartée par la mesure**, et 5.2 doit porter sur le bornage du
+contenu gardé (premier candidat : la Guide TV, 849 entrées EPG et 584 programmes
+reconstruits à chaque visite, visibles au journal).
+
+**4.2 (minuteurs « maintenant ») — ce que l'appareil peut et ne peut pas
+prouver.** La lecture du code confirme le montage : les minuteurs sont
+`running: <page>.visible` (`TvGuide.qml:819`, `TvHeadend.qml:571`) et
+`Main.qml:1856` lie `item.visible` de chaque page au fait d'être l'entrée
+courante, donc une page voisine a son minuteur arrêté (`Main.qml:1813` détruit
+au-delà de la distance 1). **Mais le minuteur n'imprime rien** : la « preuve par
+journal » demandée par la tâche n'existe pas, et ne peut exister qu'en
+ajoutant une ligne `DEBUG_MODE` (`onRunningChanged`). **Décision à prendre** :
+instrumenter (une ligne par minuteur, quatre fichiers, deux cibles à rebuild)
+pour solder 4.2, ou le solder sur la lecture du code. Le coût réel d'un tic de
+60 s est de toute façon négligeable devant les 1 % d'un cœur mesurés au repos.
+
+**Reste non validé, sans détour possible.** La cible **20.04 sur appareil** est
+hors de portée ici : le téléphone du mainteneur est en 24.04. L'affichage
+**hors ligne** de la copie sur l'appareil demande le mode avion (action visible
+sur le téléphone). Les points **4.3** (lightbox de la galerie) et **4.6**
+(réglages de l'horloge, délégués) sont visuels : sans capture d'écran
+appareil, ils restent au mainteneur. Les **micro-coupures audio** demandent une
+oreille.

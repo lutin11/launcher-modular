@@ -514,7 +514,7 @@ choix et peuvent avancer seules.
   modèle de `qml/widgets/Clock.qml:49-50`. **Le code est en place depuis
   `1077833`** : les deux minuteurs portent `running: <page>.visible` avec
   `triggeredOnStart: true` (vérifié dans l'arbre le 28 décembre ; les numéros
-  cités le 27 décembre ne désignaient pas ces minuteurs, citation fausse dans la base, corrigée le 28 décembre). **Étendu le 28 décembre** : le minuteur de `Clock.qml` est lié à `clock.visible` (plus de `running: true` avant `onVisibleChanged`) et celui de `qml/pages/clock/Settings.qml` à `clockSettingsPicture.visible`. La case reste ouverte pour la preuve par journal sur l'appareil : arrêt du tic hors page visible et ligne « maintenant » juste au retour.
+  cités le 27 décembre ne désignaient pas ces minuteurs, citation fausse dans la base, corrigée le 28 décembre). **Étendu le 28 décembre** : le minuteur de `Clock.qml` est lié à `clock.visible` (plus de `running: true` avant `onVisibleChanged`) et celui de `qml/pages/clock/Settings.qml` à `clockSettingsPicture.visible`. La case reste ouverte pour la preuve par journal sur l'appareil : arrêt du tic hors page visible et ligne « maintenant » juste au retour. **Vérifié le 29 décembre** : le montage est bon à la lecture (`Main.qml:1856` lie `item.visible` à l'entrée courante, donc la page voisine a son minuteur arrêté), **mais le minuteur n'imprime rien** — cette preuve exige une ligne `DEBUG_MODE` sur `onRunningChanged` (décision demandée, voir le journal du 29 décembre après-midi).
 - [ ] 4.3 Lightbox de la galerie : `asynchronous: true` et `sourceSize`
   multiplié par `Screen.devicePixelRatio` (`Picture.qml:46-57`, motif déjà
   utilisé `Home.qml:829`, `Weather.qml:182`). → vérif : netteté et attente
@@ -616,8 +616,28 @@ choix et peuvent avancer seules.
   206 824 kB (~202 Mio)** ; `RssAnon` = 69 604 / 71 708 / 70 860 kB
   (médiane 70 860) ; `RssFile` = 136 628 / 134 980 / 136 336 kB (médiane
   136 336) ; `VmHWM` = 206 480 / 206 936 / 207 420 kB ; 25 threads. Détail au
-  §7.4 du design. Les deux points secondaires (tour des pages avec retour,
-  repos de 10 min) ne sont pas encore faits.
+  §7.4 du design. **Les deux points secondaires sont mesurés le 29 décembre
+  après-midi**, sur le même appareil et le même profil, build `34038ef`, avec
+  `debugLoggingEnabled = true` (les chiffres sont donc **majorés** par rapport à
+  la base ci-dessus, prise journal coupé) :
+  - **repos de 10 min** : `VmRSS` à 334 608 kB pendant les dix minutes, à
+    4 kB près (un seul échantillon à 334 612), `VmSwap` à 0 — aucune dérive
+    pendant que personne ne touche à rien. CPU : 966 ticks sur 601 s, soit
+    422 ticks la première minute (travail résiduel de la tournée) puis
+    **60 ticks par minute**, environ **1 % d'un cœur** ;
+  - **tour des pages** : 206 824 kB au démarrage à froid, 334 608 kB après avoir
+    découvert les 13 pages une première fois. Puis, par tour complet de
+    13 pages : **+19 084 / +3 128 / +3 168 / +2 328 / +2 304 / +2 072 /
+    +1 872 kB** — la croissance décroît mais ne s'annule pas ; fin de série à
+    368 564 kB (~360 MiB, 6,4 % des 5,6 Gio de l'appareil) ;
+  - **ce qui sépare un cache d'une fuite, mesuré** : 12 aller-retours entre
+    **deux pages seules** font **+40 kB**, `RssAnon` inchangé au kilo près.
+    Créer et détruire une page ne retient donc rien : ce qui monte pendant un
+    tour de 13 pages est du **contenu gardé**, pas un cycle de vie qui fuit.
+    **Conséquence pour 5.2** : la piste utile n'est pas « détruire les pages »
+    mais « borner ce que chaque page garde », et le premier candidat visible au
+    journal est la Guide TV (849 entrées EPG et 584 programmes reconstruits à
+    chaque visite).
 - [ ] 5.2 Réduire ce que la base désigne, dans l'ordre des 5 pistes du
   §7.2 (index Fichiers, CalDAV hors GUI, instantanés JSON bornés,
   vignettes, cache u1db d'abord mesuré).
@@ -712,8 +732,22 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   `connections-syntax-check.sh` 0 handler inline. Affichage hors réseau et
   profil qui redescend **vérifiés dans le conteneur de démonstration 24.04**
   (faux backends arrêtés, page Calendrier affichant son mois,
-  `nextcloudCalendarCacheJson=` vide dans le fichier de profil) — **ce n'est pas
-  une validation sur l'appareil**, la cible 20.04 restant à valider de même.
+  `nextcloudCalendarCacheJson=` vide dans le fichier de profil).
+  **Puis validé sur l'appareil le 29 décembre** (build `34038ef`, 24.04, sur le
+  vrai fixture : 14 930 octets de copie dans le profil de l'utilisateur) : à
+  l'ouverture des deux pages Nextcloud le journal imprime
+  `SnapshotStore: nextcloud-calendar repris du fichier de profil`, puis la même
+  ligne pour `nextcloud-folders` ; la base LocalStorage est créée avec deux
+  lignes, `nextcloud-calendar` 13 534 o et `nextcloud-folders` 1 697 o ;
+  **l'horodatage repris est celui que le corps portait** — le `stamp` de la
+  ligne égale celui du JSON du profil (10:30 locales ce jour-là, l'appareil
+  étant en CET), et non l'heure de la visite, ce qui est exactement le contrat :
+  une copie reprise datée de « maintenant » ferait croire au moteur de
+  rafraîchissement qu'elle est fresh ;
+  les deux propriétés du profil sont revenues vides sans intervention.
+  **Reste à valider sur l'appareil** : la cible 20.04 (le téléphone du
+  mainteneur est en 24.04) et l'affichage en mode avion — le hors-réseau a été
+  vu en conteneur, le basculer sur le téléphone est une action visible.
   Seconde moitié reportée : `cached-requests-db` n'est pas touché (volume mesuré
   sans problème, §8.1), sa surveillance reste D2.
 - [ ] 5bis.4 **Versionner les structures persistées** : un numéro de schéma

@@ -280,6 +280,31 @@ desktop prouve le comportement) :
    qmllint + captures avant/après sur les pages concernées ; noter les faux
    positifs ici pour ne pas y revenir.
 
+### J. Guide TV et TVHeadend : le glissement vers la page voisine est avalé par la grille (mesuré appareil 2026-12-29)
+
+**Comportement mesuré sur l'appareil** (24.04, 1080 px) : un glissement horizontal
+qui commence au milieu de l'écran **ne change pas de page** sur ces deux pages.
+Le geste est pris par le `Flickable` de la grille (`TvGuide.qml:1004`,
+`flickableDirection: HorizontalFlick` à `:1010` ; `TvHeadend.qml:681`), dont le
+`contentWidth` est `timeWidth` : il a de la place à parcourir, il garde donc
+l'axe. Un glissement qui part de la colonne des chaînes (x ≈ 120) atteint le
+pager — prouvé par le journal : la page Flux s'est rechargée en arrière, puis
+les deux lignes du magasin d'instantanés sont apparues en tournant vers la
+gauche. Les quatre gestes partis au milieu de l'écran sur la Guide TV n'ont,
+eux, produit **aucun** changement d'abonnement `DataSync`.
+
+Ce n'est pas une régression du chantier `refacto-qualite` et ce n'est pas un
+plantage : pour la page, le geste sert à parcourir la grille. Mais l'utilisateur
+qui veut changer de page sans viser la colonne des chaînes a l'impression que le
+lanceur ne répond pas, et rien ne le lui dit.
+
+**Pistes, aucune correction engagée** : (a) ne réclamer l'axe horizontal au pager
+que quand la grille est à son bord (`atXBeginning` / `atXEnd`) ; (b) réserver une
+bande non défilante au-dessus de la grille ; (c) accepter et documenter. Le (a)
+est le plus proche de l'usage des autres pages, mais le pager a son propre
+historique de bugs de glissement (`docs/KNOWN_ISSUES.md`) : à traiter avec ses
+scénarios de regression, pas au passage.
+
 ## 2. Points bloquants résumés
 
 | # | Besoin | Blocage | Levée |
