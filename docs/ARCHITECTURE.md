@@ -388,7 +388,11 @@ pages/
   testées par `tools/tests/cachepolicy.test.mjs` ; le magasin d'instantanés les
   réutilise plutôt que d'inventer ses propres bornes),
   `SnapshotStore.qml` (la copie d'une réponse serveur gardée hors du fichier de
-  profil, §8.2), `DataSync.qml` (§8.1),
+  profil, §8.2), `DataSync.qml` (§8.1), `WeatherSource.qml` (la météo : les deux modèles XML
+   et l'unique abonnement de la clé ; les vues ne font que s'y `attach`, §8.3),
+   `WeatherRules.js` (les décisions pures de cette source — URL, langue, « ce
+   qu'une vue a le droit de lire » — couverts par
+   `tools/tests/weatherrules.test.mjs`),
   `PageRequirements.js` (table page embarquée → modules extérieurs requis),
   `WebDav.js` (URL WebDAV et lecture d'une réponse PROPFIND, testé par
   `tools/tests/webdav.test.mjs`).
@@ -569,7 +573,7 @@ la page d'accueil, `0` = « Jamais »). Detail :
 |---|---|
 | Clé | Identifiant d'une source : `nextcloud-calendar`, `rss`, `weather` (partagés par plusieurs fichiers, exposés en constantes), ou `nextcloud-folders:<uid page>`, `tvguide:<uid page>`, `tvheadend:<uid page>` (une page). Les clés de page sont construites par le moteur (`foldersKey(uid)`, etc.) car les réglages de page doivent redemander la même clé après une enregistration. L'`uid` étant injecté par `Main.qml` **après** `Component.onCompleted`, ces pages se réinscrivent quand il arrive. Dans `onPageUidChanged`, le binding `syncKey` n'est pas encore réévalué (mesuré avec `qmlscene`, 28 décembre : le handler lisait encore `""`) : `subscribe()` et `requestListing()` reconstruisent la clé depuis `pageUid` via `currentSyncKey()` au lieu de lire `syncKey`. |
 | `register(key, owner, refresh, stamp)` | Une page ou un widget réclame la clé à sa création, la rend à sa destruction. `stamp` est l'horodatage d'une synchro déjà survécue à un redémarrage (cache d'agenda, copie de dossier), ou `0`. |
-| Plusieurs vues d'une même clé | `register` garde **tous** les abonnés mais ne réveille que **le dernier** (`subscriber()`, `DataSync.qml:415`). Cela suffit **à condition que le `refresh` d'une clé écrive dans un état lu par toutes les vues de cette clé** — vérifié fichier par fichier le 27 décembre : `calendarKey` → `NextcloudCalendarModel` (modèle partagé par les pages et le widget), `newsKey` → `RssModel` (`pragma Singleton`, `qml/pages/rss/RssModel.qml:1`), `weatherKey` → les deux `XmlDataModel` **propres** au widget (sans danger tant que le widget reste un `Loader` unique de l'unique page d'accueil — `PagesModal.qml:63` refuse un second Home), et les clés `foldersKey`/`tvGuideKey`/`tvHeadendKey` portent l'`uid`, donc un seul abonné par construction. **Une vue qui garde ses données pour elle ne réclame pas la clé : elle écoute `synced(key)`**, émis pour la clé et donc entendu par toutes les connexions à `dataSync`, pas seulement par celle qui a téléchargé. C'est la voie d'une page agrégatrice (« Aujourd'hui ») qui veut l'agenda et la météo sans jamais être celle qui charge. En `DEBUG_MODE`, la souscription journalise le nombre d'abonnés dès qu'il dépasse 1 : c'est le signal mesurable qu'un arrivant ne lit pas le même état. |
+| Plusieurs vues d'une même clé | `register` garde **tous** les abonnés mais ne réveille que **le dernier** (`subscriber()`, `DataSync.qml:415`). Cela suffit **à condition que le `refresh` d'une clé écrive dans un état lu par toutes les vues de cette clé** — vérifié fichier par fichier le 27 décembre : `calendarKey` → `NextcloudCalendarModel` (modèle partagé par les pages et le widget), `newsKey` → `RssModel` (`pragma Singleton`, `qml/pages/rss/RssModel.qml:1`), `weatherKey` → une **source partagée** depuis le lot M1 de « Aujourd'hui » (29 décembre, §8.3) : les deux `XmlListModel` et l'abonnement vivent dans `qml/helpers/WeatherSource.qml` et les vues s'y `attach`, donc la clé n'a qu'un seul abonné quel que soit le nombre d'écrans qui affichent la météo — `PagesModal.qml:63` refuse un second Home), et les clés `foldersKey`/`tvGuideKey`/`tvHeadendKey` portent l'`uid`, donc un seul abonné par construction. **Une vue qui garde ses données pour elle ne réclame pas la clé : elle écoute `synced(key)`**, émis pour la clé et donc entendu par toutes les connexions à `dataSync`, pas seulement par celle qui a téléchargé. C'est la voie d'une page agrégatrice (« Aujourd'hui ») qui veut l'agenda et la météo sans jamais être celle qui charge. En `DEBUG_MODE`, la souscription journalise le nombre d'abonnés dès qu'il dépasse 1 : c'est le signal mesurable qu'un arrivant ne lit pas le même état. |
 | `now(key)` | Bouton de rechargement, tirevers, création d'un événement, ajout d'un flux, enregistrement d'une configuration de page : part tout de suite, et le handler est prévenu `forced` pour ne pas répondre avec sa copie locale. |
 | Configuration enregistrée | Ce que l'utilisateur vient d'enregistrer doit se voir sans redémarrage, par deux moitiés complémentaires : les réglages de page appellent `now(foldersKey(uid))` (le handler est prévenu `forced`, donc va au serveur), et la page ouverte relit sa configuration quand `launchermodular.pageConfigRevision` bouge (`setPageConfig`, `Main.qml`) — `NextcloudFolders.qml`, `Kodi.qml`, `TvHeadend.qml`, `TvGuide.qml`. Le hook de TvGuide compare d'abord les champs qu'il lit, la révision étant globale à toutes les pages. Une demande de l'utilisateur déjà partie pour une clé n'est pas reprise : `now()` l'ignore quand `running` et `runningForced` portent cette clé, sinon enregistrer une configuration listerait deux fois le même dossier. Mesuré sur l'appareil, 27 décembre : sans le hook, un dossier de départ modifié n'était lu qu'au redémarrage. |
 | Un seul à la fois | `busy`/`running` : une source par tour, espacées de `gapMs` (5 s) ; `pollMs` (30 s) réveille la recherche ; `watchdogMs` (40 s) libère une source qui ne rappelle jamais. |
@@ -614,6 +618,29 @@ qu'un corps au plafond passe et qu'un corps au-dessus est refusé sans perdre le
 précédent, et qu'une reprise du profil garde sa date. La sonde a été montrée
 capable d'échouer (29 décembre, deux mutants : plafond neutralisé → le refus
 manque ; péremption neutralisée → deux attentes échouent).
+
+### 8.3 Météo : une source, des vues (`qml/helpers/WeatherSource.qml`)
+
+La météo est la seule donnée à distance **partagée entre deux écrans** (le widget
+de l'accueil, et la page « Aujourd'hui » en cours). Or `register` ne réveille que
+**le dernier** abonné d'une clé (§8.1) : deux vues qui posséderaient chacune ses
+modèles et leur `source` ne seraient jamais rafraîchies ensemble. D'où une source
+unique, instanciée dans `Main.qml` sous `launchermodular.weatherSource` :
+
+| Élément | Contrat |
+|---|---|
+| `current` / `forecast` | les deux `XmlListModel` (`current` = condition du moment, `forecast` = créneaux de 3 h). Ils vivent **ici**, pas dans la vue |
+| `attach(view)` / `detach(view)` | une vue qui arrive, une vue qui part. La liste des vues est comptée, pas un entier : un double `attach` de la même vue ne laisse pas de dette. À la première attache la source s'`enroll` auprès du moteur et recharge ; au dernier `detach` elle rend la clé et rend aux modèles leur `source` vide |
+| `syncKey` | `launchermodular.dataSync.weatherKey` ; la source est le **seul** `register` de cette clé du dépôt |
+| `source` des modèles | `""` tant qu'aucune vue n'est attachée. C'est ce qui remplace la condition de visibilité d'autrefois : déplacée dans `Main.qml`, la source se chargerait à chaque lancement pour personne |
+| Ce qui ne change pas | le mode démo du tutoriel, l'unité, la langue (`Qt.locale()`), la clé chiffrée (`launchermodular.secretValue`), le rôle `timefrom` des créneaux |
+
+Les décisions (construire l'URL, découper la langue, décider ce qu'une vue a le
+droit de lire, ajouter ou retirer une vue) sont dans
+`qml/helpers/WeatherRules.js`, `.pragma library` : `tools/tests/run.mjs` les
+atteint sans Docker ni appareil, et `tools/tests/weatherrules.test.mjs` prouve
+que l'URL rendue est identique à celle que construisait le widget avant ce lot.
+La vue (`qml/widgets/Weather.qml`) ne contient plus que de l'affichage.
 
 ## 9. Internationalisation
 

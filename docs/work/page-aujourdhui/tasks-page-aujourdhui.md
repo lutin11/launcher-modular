@@ -41,25 +41,56 @@ Règles du chantier, rappelées parce qu'elles décident de l'ordre :
 
 ## M1 — source météo partagée (touche un écran existant)
 
-- [ ] M1.1 Écrire `qml/helpers/WeatherSource.qml` : les deux `XmlListModel`
+- [x] M1.1 Écrire `qml/helpers/WeatherSource.qml` : les deux `XmlListModel`
   (actuel et prévisionnel), `weatherReady`, `weatherConfigured`, le mode démo,
   `attach()` / `detach()` comptés, et `""` comme `source` tant qu'aucune vue
-  n'est attachée (pas de téléchargement pour personne).
-- [ ] M1.2 Brancher `Main.qml` : un `Loader` actif sur la présence d'au moins
-  une vue, exposé par `launchermodular.weatherSource`.
-- [ ] M1.3 Transformer `qml/widgets/Weather.qml` en **vue** de la source :
+  n'est attachée (pas de téléchargement pour personne). **Fait le 29 décembre.**
+  Le comptage est une **liste de vues** (`attachedViews`), pas un entier : une vue
+  qui s'attache deux fois ne laisse pas de dette qu'aucun `detach()` ne payerait.
+  Les décisions pures sont dans `qml/helpers/WeatherRules.js` (`.pragma library`).
+- [x] M1.2 Brancher `Main.qml` : exposé par `launchermodular.weatherSource`.
+  **Fait le 29 décembre, avec un écart assumé** : pas de `Loader` — la source est
+  instanciée directement, comme `snapshotStore`. Un `Loader` ne peut pas être
+  « actif sur la présence d'au moins une vue » : c'est la source qui tient les
+  attaches, il faudrait donc un objet déjà vivant pour les compter. Ce qui garde
+  le réseau silencieux est la `source` vide des modèles, tenue par
+  `WeatherRules.modelSource` et prouvée par le test M1.4. Écart consigné dans le
+  design §3.
+- [x] M1.3 Transformer `qml/widgets/Weather.qml` en **vue** de la source :
   suppressions des deux modèles locaux, lecture via la source, abonnement
   `weatherKey` conservé **au seul endroit qui le fait aujourd'hui** (pas un
-  second abonné).
-- [ ] M1.4 **Test** : `node tools/tests/` sur les décisions pures de la source
-  (le comptage d'attaches, la règle « source vide sans vue »).
-- [ ] M1.5 Vérif **desktop** : scénario météo 04 de l'outillage de démo, widget
+  second abonné). **Fait le 29 décembre** : le widget ne contient plus ni modèle
+  ni `register` ; `dataSync.register` sur cette clé n'existe qu'à
+  `qml/helpers/WeatherSource.qml:95`.
+- [x] M1.4 **Test** : `node tools/tests/` sur les décisions pures de la source
+  (le comptage d'attaches, la règle « source vide sans vue »). **Fait** :
+  `tools/tests/weatherrules.test.mjs`, 8 tests, dont la preuve que l'URL rendue
+  est identique à l'expression inline d'avant le lot (matrice de villes, unités,
+  locales). `node tools/tests/run.mjs` : **153 / 153**.
+- [x] M1.5 Vérif **desktop** : scénario météo 04 de l'outillage de démo, widget
   identique à avant (ville, unité, langue, icônes, mode démo du tutoriel).
+  **Fait le 29 décembre** sur le conteneur `lm-demo` (Qt 5.15.13) avec le faux
+  OpenWeatherMap : le scénario tourne, puis le parcours est rejoué à la main sur
+  profil remis à zéro (le scénario part d'un profil déjà guidé) — attente
+  « pas encore configurée » sans requête, saisie de clé chiffrée, ville + icône +
+  température, détail vent/humidité au toucher du widget, une seule ligne
+  `DataSync: subscription weather`, puis `cle rendue` quand le widget est caché.
+  Le mode démo du tutoriel n'a **pas** été re-validé à l'écran (il dépend du
+  premier lancement guidé) : sa logique est inchangée et testée (`endpoint` en
+  mode démo).
 - [ ] M1.6 Vérif **appareil** : le widget s'affiche, se rafraîchit à la période
   du moteur, et le journal ne montre aucun second abonné à `weatherKey`
-  (`DEBUG_MODE` journalise le nombre d'abonnés dès qu'il dépasse 1).
-- [ ] M1.7 Builds deux frameworks / deux arches + `qml-compile-check.sh` deux
-  images ; commit.
+  (`DEBUG_MODE` journalise le nombre d'abonnés dès qu'il dépasse 1). **Non fait** :
+  le paquet `launchermodular.lut11_2.5.0_arm64.click` est construit mais non
+  installé ; l'installation sur le téléphone demande une confirmation.
+- [x] M1.7 Builds deux frameworks / deux arches + `qml-compile-check.sh` deux
+  images ; commit. **Fait** : `ubuntu-touch-24.04-1.x` amd64 **et** arm64 rc = 0,
+  `ubuntu-sdk-20.04` amd64 rc = 0 ; `qml-compile-check.sh` **90 fichiers / 0
+  erreur** sur les deux images (`clickable/amd64-ut24.04-1.x-amd64` par défaut,
+  `clickable/amd64-20.04-amd64` pour la seconde, chaque fois contre un arbre de
+  construction du même framework), `helpers/WeatherSource.qml` compiles OK. Le
+  build arm64 20.04 n'a pas été relancé (aucun changement dépendant de
+  l'architecture, et la même source QML est compilée sur les deux images).
 
 ## M2 — fusion d'agenda extraite (`AgendaFeed`)
 

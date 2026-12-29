@@ -362,7 +362,7 @@ qu'elle est accrochée en bas de la page.
 
 Le clavier (`Left`/`Right`) reste le déplacement le plus fiable entre deux
 mesures — mais il ne passe ni quand un champ a le focus, ni en plein écran (le
-pager est verrouillé à dessein, `Main.qml:1635-1636`).
+pager est verrouillé à dessein, `Main.qml:1646-1647`).
 
 ### Ce qui casse la mesure, pas l'application
 

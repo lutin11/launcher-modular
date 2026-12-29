@@ -52,3 +52,21 @@ qml/Main.qml:1233                # « Rectangle { id: background } » sans color
 NextcloudCalendar.qml:237-239    # la page faisait miroiter cacheJson dans Settings ; ce n'est plus le cas depuis 5bis.3 (29 decembre) : elle ecrit dans launchermodular.snapshotStore, qml/pages/NextcloudCalendar.qml:285
 Main.qml:990-1000                # precedent « clockUpdater » cite le 26 decembre ; le Timer est aujourd'hui qml/Main.qml:1053-1062 (le numero etait deja deplace le jour meme, l'instance DataSync ayant ete inseree au-dessus)
 Main.qml:989-999                 # meme precedent « clockUpdater » dans la phrase de fin de section ; aujourd'hui qml/Main.qml:1053-1062
+
+# Trois citations des documents du chantier clos « rafraichissement periodique »,
+# exemptees le 29 decembre : le lot M1 de « Aujourd'hui » a deplace la meteo du
+# widget vers qml/helpers/WeatherSource.qml (les modeles sont a 194 et 209, la
+# souscription a 95), et doc-line-drift.py refusait deja de les repositionner
+# faute de retrouver le bloc. Un numero de journal n'est pas une derive : ces
+# lignes decrivent l'etat du 26 decembre, pas l'etat courant.
+Weather.qml:70-75              # le minuteur meteo de 20 min « running: true sans condition de visibilite », tel que mesure le 26 decembre ; le chargement est aujourd'hui declenche par la source partagee qml/helpers/WeatherSource.qml (fetchWeather : 145)
+Weather.qml:71                 # meme minuteur, cite a la ligne : le « running: true » sans condition ; aujourd'hui l'attachement d'une vue seul declenche la source
+Weather.qml:268                # sortie verbatim du moteur du 27 decembre (« Unable to assign [undefined] to QString ») : le texte est une preuve, pas une adresse ; le role en cause est aujourd'hui qml/helpers/WeatherSource.qml:204
+
+# Phrase de journal (avancement du chantier refacto-qualite, 28 decembre) qui
+# enregistre un repositionnement passe : « la citation qml/Main.qml:1240 a ete
+# reecrite en 1222 ». Les deux nombres sont l'evenement, pas une adresse : doc-line-drift.py
+# demande chaque fois de passer 1240 a 1251 (le code cite a bouge une deuxieme
+# fois depuis), et chaque fois le satisfaire ferait dire a la phrase qu'elle
+# n'a jamais decrite.
+qml/Main.qml:1240              # journal d'un repositionnement de citation (1240 -> 1222), pas une adresse vers l'etat courant

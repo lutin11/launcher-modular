@@ -650,7 +650,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
        `synced` signal (`qml/pages/Rss.qml:100-111`, `:174-180`, `:408-463`);
      - header actions declared `enabled: false` (Reload while loading or
        without uid) still took keyboard focus and reacted to Enter/Space
-       (`qml/Main.qml:1455-1469`); focus and key handlers now honour
+       (`qml/Main.qml:1466-1480`); focus and key handlers now honour
        `enabled`;
      - Files, Music and Videos never passed `rootAvailable` to
        `FolderSearch`, so a missing folder was reported as an empty one, and
@@ -743,18 +743,18 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      clock (`pages/Clock.qml:97`, the handler is `onDoubleClicked`) or a single
      tap on a photo (`pages/Picture.qml:67`, and `:276` when a thumbnail opens
      the viewer) sets the global `settings.fullScreen`, which makes the pager
-     `interactive: false` (`qml/Main.qml:1635-1636`) and hides the bottom bar
-     (`qml/Main.qml:1896`). Full screen also hides the shared header
-     (`qml/Main.qml:1401`) and sets `pageHeaderHeight` to 0
+     `interactive: false` (`qml/Main.qml:1646-1647`) and hides the bottom bar
+     (`qml/Main.qml:1907`). Full screen also hides the shared header
+     (`qml/Main.qml:1412`) and sets `pageHeaderHeight` to 0
      (`qml/Main.qml:385-386`), so its band belongs to the page: the clock is
      black edge to edge (0.999 of pure-black pixels measured on the toolkit,
      both runtimes, against 0.902 while the header was still drawn) and a
      photo fills the screen. Swipes and keys do nothing there — the page is
      not frozen, the controls are gone; the same double click (or tap on the
-     photo) returns to windowed mode, and `qml/Main.qml:1146` resets the
+     photo) returns to windowed mode, and `qml/Main.qml:1157` resets the
      setting at launch, so a start after a kill cannot stay locked. Screen
      blanking is inhibited **only** in full screen by the single `ScreenSaver`
-     of `qml/Main.qml:1048-1051` (`screenSaverEnabled: !fullScreen`);
+     of `qml/Main.qml:1059-1062` (`screenSaverEnabled: !fullScreen`);
      `qml/pages/Music.qml:33-35` keeps its own instance while a track plays.
      Until 29 December the clock disabled blanking whenever its page was
      visible (`onVisibleChanged`), and a double click does not change

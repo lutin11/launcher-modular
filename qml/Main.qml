@@ -1008,6 +1008,17 @@ MainView {
         id: snapshotStoreRef
     }
 
+    // The weather, read once for the whole launcher, in
+    // qml/helpers/WeatherSource.qml. It sits here rather than inside the widget
+    // because the home page is not the only view of it any more, and the refresh
+    // engine wakes a single subscriber per key: two views subscribing would mean
+    // one of them silently stopping. Idle until a view attaches, so nothing here
+    // touches the network on an installation that shows no weather.
+    readonly property var weatherSource: weatherSourceRef
+    Helpers.WeatherSource {
+        id: weatherSourceRef
+    }
+
     // One cached-HTTP helper for the whole launcher, reached by the news page
     // through launchermodular.feedCache: each instance carries a self-cleaning
     // timer over one store, so an enrolling swipe - which keeps two news pages

@@ -98,7 +98,82 @@ Ces trois faits ont coûté la première heure de validation appareil du
 | Élément | État |
 |---|---|
 | Documentation (4 fichiers) | ouverte |
-| Code | **aucun** |
+| Code | **M1 fait** (source météo partagée) ; M2, M3, M4 **aucun** |
 | Décisions attendues | **Q5** (sélection d'agendas commune ou propre à la page) ; **Q1** ordre des sections ; **Q2** rafraîchir une section masquée ; **Q3** état « journée vide » ; **Q4** filtre Nextcloud dans le modèle ou dans la page |
 | Mesure bloquante pour l'échelle horaire | **M0.3** : fuseau des attributs `from` de la réponse forecast (design §7). Sans elle, les créneaux s'affichent sans heure |
-| Prérequis technique | **M1** : source météo partagée (le widget Météo est le seul abonné à `weatherKey`, `qml/widgets/Weather.qml:89`) |
+| Prérequis technique | **M1 fait** : la source météo partagée `qml/helpers/WeatherSource.qml` tient les deux modèles (`:194`, `:209`) et l'unique abonnement (`:95`) ; une vue ne fait que s'y `attach` (`:61`) |
+
+## M1 — La source météo partagée (29 décembre)
+
+**Ce qui a été écrit.** Trois fichiers :
+
+- **`qml/helpers/WeatherSource.qml`** (nouveau) — un `Item` non visuel possédant
+  les deux `XmlListModel` et le `Connections` du moteur. Il expose
+  `attach(view)` / `detach(view)` et `enroll()` / `leave()`. Les règles sont dans
+  `qml/helpers/WeatherRules.js` (`.pragma library`) : `endpoint(ville, modeDemo)`,
+  `language(locale)`, `modelSource(attachee, ville, modeDemo)` — **une vue qui
+  n'est pas attachée n'a pas de source**, et `attachView` ne recharge que si la
+  source est prête et configurée.
+- `qml/widgets/Weather.qml` réduite à une vue : plus de modèles, plus
+  d'abonnement, plus de règles ; elle s'`attach` à l'arrivée, se `detach` au
+  départ (`Component.onDestruction`) et lit `launchermodular.weatherSource`.
+- `qml/Main.qml` instancie la source sous le nom `weatherSource` à côté de
+  `snapshotStore`.
+
+**L'écart au design §3, assumé.** La source n'est pas derrière un `Loader` :
+un `Loader` ne peut pas conditionner son activité à « une vue est attachée »
+puisque c'est la source qui compte les attaches. Ce qui protégeait le réseau est
+à la place la **source vide** des modèles, garantie par `WeatherRules.modelSource`
+et vérifiée par test. La source instanciée coûte un `Item` et deux modèles vides.
+
+**Ce que le code garantit, et comment c'est prouvé.**
+
+| Ce qui doit rester vrai | Preuve |
+|---|---|
+| La source ne charge rien tant qu'aucune vue n'est attachée | `tools/tests/weatherrules.test.mjs` (8 tests) : `modelSource` renvoie `""` non attaché, sur une ville configurée comme en démo |
+| L'URL construite n'a pas changé d'un caractère | même test : l'expression inline d'avant le lot est recopiée dans le test et comparée sur une matrice de villes, unités et locales |
+| La langue n'a pas changé | même test (`language("fr_FR")` → `fr`, locales vides et mal formées) |
+| Deux `attach` d'une même vue ne comptent pas double ; un `detach` vue absente ne fait rien | même test ; les règles manipulent une **liste** de vues, pas un compteur |
+| Une vue qui s'attache alors que la source n'est pas prête ne déclenche aucune requête | même test (`attachView` renvoie `false`) |
+| Le widget reste le **seul** abonné à `weatherKey` | `dataSync.register` n'apparaît qu'à `qml/helpers/WeatherSource.qml:95` pour cette clé (les autres enregistrements portent `calendarKey` ou une clé de page) ; vérifié au journal sur le conteneur de démonstration : une seule ligne `DataSync: subscription weather`, puis `plus aucun abonne pour weather, cle rendue` quand le widget est caché |
+
+**Ce qui a été réellement couru.**
+
+| Commande | Cible | Résultat |
+|---|---|---|
+| `node tools/tests/run.mjs` | JS d'exécution + les 8 tests météo | **153 / 153** |
+| `sh tools/debug/connections-syntax-check.sh` | le dépôt | 0 gestionnaire en `function onX()` |
+| `CLICKABLE_FRAMEWORK=ubuntu-touch-24.04-1.x clickable build --arch amd64` | 24.04 / x86_64 | **rc = 0** |
+| `CLICKABLE_FRAMEWORK=ubuntu-sdk-20.04 clickable build --arch amd64` | 20.04 / x86_64 | **rc = 0** |
+| `CLICKABLE_FRAMEWORK=ubuntu-touch-24.04-1.x clickable build --arch arm64` | 24.04 / bras du téléphone | **rc = 0** |
+| `tools/debug/qml-compile-check.sh` (image 24.04 par défaut) | QML compilé, imports résolus | **90 fichiers / 0 erreur**, dont `helpers/WeatherSource.qml` |
+| `QML_PROBE_IMAGE=clickable/amd64-20.04-amd64 bash tools/debug/qml-compile-check.sh` | même contrôle sur l'autre image | **90 fichiers / 0 erreur** |
+
+Le nom de l'image de sonde n'est pas un détail : lancé avec
+`QML_PROBE_IMAGE=clickable/amd64-24.04-amd64` (nom inventé), le contrôle a rendu
+« 0 fichier compilent / 10 ne compilent pas » et `rc = 1`. Il échoue donc bruyamment
+plutôt que de rendre un vert de complaisance, mais il faut lire le nom de l'image
+dans l'en-tête du script (`clickable/amd64-ut24.04-1.x-amd64`).
+| `sh tools/debug/doc-line-check.sh` | 598 références | 0 erreur |
+| `python3 tools/debug/doc-line-drift.py` | citations déplacées par le lot | appliqué ; trois citations du chantier clos exemptées avec raison, une réécrite à la main |
+| conteneur `lm-demo` (Qt 5.15.13) | scénario `04-weather` du toolkit de démo, puis jeu manuel | voir ci-dessous |
+
+**Le widget validé à l'écran (24.04, conteneur de démonstration, faux service
+OpenWeatherMap).** Le scénario `04-weather` n'a pas été cru sur parole : il part
+d'un profil déjà guidé, il a donc été rejoué à la main sur un profil remis à zero.
+
+| Attente | Résultat |
+|---|---|
+| Météo activée sans ville ni clé → « pas encore configurée », aucune requête | ✓ (capture `meteo-attend-reglage`) |
+| Clé saisie (mot de passe chiffré au journal : `apiOpenWeatherMap=enc:v1:…`) → la ville, l'icône et la température apparaissent | ✓ (capture `meteo-regle`) |
+| Appui sur le widget → le détail vent / humidité / direction s'affiche | ✓ (capture `meteo-detail`, même disposition qu'avant le lot) |
+| Le journal ne montre **qu'un seul** abonné météo | ✓ `DataSync: subscription weather` : 1 occurrence |
+| Cacher le widget rend la clé | ✓ `DataSync: plus aucun abonne pour weather, cle rendue` |
+
+**Reste à valider sur l'appareil.** Que le rafraîchissement à la période du
+moteur touche bien la vue : la section « Remote data » des réglages de l'accueil
+a bien rendu `Weather: 1 minutes ago` (l'horodatage de la clé voyage avec la
+réponse), mais le conteneur n'a pas tourné jusqu'à l'échéance suivante. Et le
+même parcours sous 20.04, qui n'est pas l'image du téléphone du mainteneur.
+
+

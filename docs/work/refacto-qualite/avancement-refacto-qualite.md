@@ -1858,7 +1858,7 @@ changements ci-dessous (résultats en fin d'entrée).
    chemin le faisait déjà). `Kodi.qml:175`/`:181` gardent un push direct
    justifié par `requestEditId`/`requestAdd`.
 2. **Actions d'en-tête désactivées inertes au clavier** :
-   `Main.qml:1455-1469` — `activeFocusOnTab` et les gestionnaires
+   `Main.qml:1466-1480` — `activeFocusOnTab` et les gestionnaires
    Entrée/Espace vérifient `actionData.enabled !== false`, comme la
    `MouseArea`. Corrigé dans le même lot que 6.3.
 3. **États de la page Flux** (`Rss.qml:100-111`, `:174-180`, `:408-463`) :
@@ -2213,7 +2213,7 @@ du curseur, plein écran par la part de pixels noirs.
   Après un `kill -9` en plein écran, le redémarrage revient en mode normal
   (0,0, bandeau `(17,17,17)` visible) et le premier glissement change la page
   (211 870 pixels d'écart) : la remise à zéro de `settings.fullScreen` à
-  `qml/Main.qml:1146` tient.
+  `qml/Main.qml:1157` tient.
 - **Enchaînement, les deux images** : largeur du bleu du curseur échantillonnée
   toutes les 2 s, 26 échantillons. `lm-demo` : 88, 167, 246, 324, 429, 509,
   **63**, 140, 218, 322, 402, 480, **40**, 124, 202, 281, 386, 465, **13**, 94,
@@ -2282,8 +2282,8 @@ sans être un pager bloqué :
 - **le plein écran** (`docs/KNOWN_ISSUES.md` §2.30) : un double appui sur
   l'horloge (`qml/pages/Clock.qml:99`, handler `onDoubleClicked`) ou un appui
   sur une photo bascule `settings.fullScreen`, qui met le pager
-  `interactive: false` (`qml/Main.qml:1635-1636`) et masque la barre
-  (`qml/Main.qml:1884`) ; il ne reste qu'un tap pour sortir, et la page
+  `interactive: false` (`qml/Main.qml:1646-1647`) et masque la barre
+  (`qml/Main.qml:1907`) ; il ne reste qu'un tap pour sortir, et la page
   n'est pas gelée, elle n'a plus de commande visible ;
 - **la copie de la piste sur le thread GUI** (`docs/KNOWN_ISSUES.md` §2.31,
   tâche 4.8) : `loadTrack()` copie le fichier entier avant de poser la source
@@ -2348,7 +2348,7 @@ branché, puis a disparu de l'USB avant l'installation (voir plus bas).
   dès que la page était visible (`onVisibleChanged`) et le double appui ne
   change pas la visibilité : la veille n'était donc jamais rétablie en sortant
   du plein écran. Il est remplacé par un `ScreenSaver` unique dans
-  `qml/Main.qml:1048-1051` avec `screenSaverEnabled: !fullScreen` ;
+  `qml/Main.qml:1059-1062` avec `screenSaverEnabled: !fullScreen` ;
   `qml/pages/Music.qml:33-35` garde le sien pendant la lecture. Sur le bureau
   le service d'écran de Lomiri n'existe pas dans le conteneur (pas de bus de
   session) : le comportement de veille reste **à valider sur l'appareil**.
@@ -2758,8 +2758,8 @@ reconstruits à chaque visite, visibles au journal).
 **4.2 (minuteurs « maintenant ») — ce que l'appareil peut et ne peut pas
 prouver.** La lecture du code confirme le montage : les minuteurs sont
 `running: <page>.visible` (`TvGuide.qml:819`, `TvHeadend.qml:571`) et
-`Main.qml:1856` lie `item.visible` de chaque page au fait d'être l'entrée
-courante, donc une page voisine a son minuteur arrêté (`Main.qml:1813` détruit
+`Main.qml:1867` lie `item.visible` de chaque page au fait d'être l'entrée
+courante, donc une page voisine a son minuteur arrêté (`Main.qml:1824` détruit
 au-delà de la distance 1). **Mais le minuteur n'imprime rien** : la « preuve par
 journal » demandée par la tâche n'existe pas, et ne peut exister qu'en
 ajoutant une ligne `DEBUG_MODE` (`onRunningChanged`). **Décision à prendre** :
@@ -2774,3 +2774,31 @@ sur le téléphone). Les points **4.3** (lightbox de la galerie) et **4.6**
 (réglages de l'horloge, délégués) sont visuels : sans capture d'écran
 appareil, ils restent au mainteneur. Les **micro-coupures audio** demandent une
 oreille.
+
+## Écho du lot M1 de « Aujourd'hui » sur ce chantier (29 décembre)
+
+Le lot M1 de la page « Aujourd'hui » déplace la météo du widget vers
+`qml/helpers/WeatherSource.qml` : les deux `XmlListModel`, l'abonnement à
+`weatherKey` et les règles ville/clé/mode démo y vivent maintenant, et le widget
+de l'accueil n'en est qu'une vue qui s'`attach`. Pour ce chantier, trois choses
+changent de lecture :
+
+- un **second écran de météo ne coûtera pas un second modèle ni une seconde
+  requête** : c'était l'objet de la règle « une vue qui garde ses données pour
+  elle n'appelle pas `register`, elle écoute `synced(key)` » du §8.1
+  d'`docs/ARCHITECTURE.md` ; la règle est appliquée, pas seulement écrite ;
+- la **condition de téléchargement** de la météo n'est plus la visibilité d'une
+  page mais la présence d'au moins une vue attachée. Mesuré sur le conteneur de
+  démonstration : widget caché, le journal rend `plus aucun abonne pour weather,
+  cle rendue`, et widget affiché une seule ligne `subscription weather`. Une
+  installation sans météo ne demande donc rien au service, ce qui est le genre
+  d'économie que le §5 (poids mémoire) cherchait du côté réseau ;
+- le **coût fixe restant** est un `Item` et deux modèles vides, négligeable
+  devant les 19 084 kB du premier tour complet mesuré plus haut, lui-même
+  dominé par le contenu que les pages gardent.
+
+Le lot a été validé par `tools/tests/weatherrules.test.mjs` (8 tests, dont l'URL
+identique à l'expression remplacée), les deux builds 24.04 (amd64 et arm64) et
+20.04 (amd64), `qml-compile-check.sh` sur les deux images (90 fichiers / 0
+erreur), et le widget à l'écran sur le conteneur 24.04. **Reste l'appareil**
+(tâche M1.6 de `docs/work/page-aujourdhui/tasks-page-aujourdhui.md`).

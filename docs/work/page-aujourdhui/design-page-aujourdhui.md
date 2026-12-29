@@ -25,7 +25,7 @@ La page agrège **ce que le lanceur sait déjà** (décision D3.4). Concrètemen
 | Section | Source réelle dans le code | Modules requis | Repli si absent |
 |---|---|---|---|
 | Agenda | `NextcloudCalendarModel.upcoming(days, from)` (`qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:404`), `configured` (`:42`) pour la moitié Nextcloud ; `OrganizerModel` du système pour la moitié téléphone, déjà monté et filtré par `qml/widgets/Event.qml:20` (`CollectionFilter`) et `:30` (`active: Platform.hasCalendarFeature`) | `QtOrganizer` (`Platform.hasOrganizerModule`), `Lomiri.*` non requis | section agenda retirée si `QtOrganizer` manque ; moitié Nextcloud seule si le système n'a pas de fournisseur (`Platform.hasCalendarFeature`) |
-| Météo (actuel + 8 créneaux de 3 h) | les deux `XmlListModel` du widget : `modelWeather` (`qml/widgets/Weather.qml:137`) et `modelWeatherNext` (`:394`), déjà exposés en alias (`:15`, `:16`) ; le rôle `timefrom` porte l'heure de chaque créneau | `QtQuick.XmlListModel` (`Platform.hasXmlListModelModule`) | la section disparaît (pas de texte d'erreur sur un module absent : c'est une capacité de la machine, pas un réglage de l'utilisateur) |
+| Météo (actuel + 8 créneaux de 3 h) | les deux `XmlListModel` depuis le lot M1 : `modelWeather` (`qml/helpers/WeatherSource.qml:194`) et `modelWeatherNext` (`:209`), exposés en alias `current` (`:29`) et `forecast` (`:30`) par la source partagée ; le rôle `timefrom` (`:215`) porte l'heure de chaque créneau | `QtQuick.XmlListModel` (`Platform.hasXmlListModelModule`) | la section disparaît (pas de texte d'erreur sur un module absent : c'est une capacité de la machine, pas un réglage de l'utilisateur) |
 | Derniers appels | `qml/widgets/Lastcall.qml` | `Lomiri.History`, `Lomiri.Contacts` (`Platform.hasHistoryModule`, `hasContactsModule`) | section retirée, comme `qml/pages/Home.qml:648-652` le fait déjà pour le widget |
 | Derniers messages | `qml/widgets/Lastmessage.qml` | idem | idem (`Home.qml:657-659`) |
 | Favoris | `qml/widgets/FavoriteApp.qml` (liste `settings.favoriteApps`) | aucun | liste vide = section retirée |
@@ -36,10 +36,15 @@ peu chère et peu risquée — à l'exception d'une seule, la météo (§3).
 
 ## 3. Le vrai travail : une source météo partagée
 
-**État mesuré.** `qml/widgets/Weather.qml` possède ses deux modèles
-(`:137` et `:394`), qui se chargent **eux-mêmes** dès que
-`weatherReady && weatherConfigured` est vrai, et il s'abonne à la clé météo
-(`:89`, `launchermodular.dataSync.register(weatherItem.syncKey, …)`).
+**État mesuré avant le lot, état actuel.** Quand ce design a été écrit,
+`qml/widgets/Weather.qml` possédait ses deux modèles, qui se chargeaient
+**eux-mêmes** dès que `weatherReady && weatherConfigured` était vrai, et
+s'abonnait à la clé météo. **Le lot M1 est fait** : les deux modèles, la
+souscription et les règles « ville/clé/mode démo » vivent maintenant dans
+`qml/helpers/WeatherSource.qml` (les modèles à `:194` et `:209`, la souscription
+à `:95`), et le widget de l'accueil (`qml/widgets/Weather.qml`) n'en est qu'une
+**vue** : il s'`attach` à la source et lit `current`/`forecast`. C'est l'option A
+du tableau ci-dessous, implémentée comme décrite.
 
 **Le piège, mesuré et documenté.** Le moteur de rafraîchissement garde tous les
 abonnés d'une clé mais **ne réveille que le dernier**
@@ -63,6 +68,23 @@ télécharger pour personne. Le widget actuel ne vit que dans l'unique page
 d'accueil ; déplacée dans `Main.qml`, la source se chargerait à chaque lancement
 même sans météo affichée. D'où `attach`/`detach` : `source` des modèles reste
 `""` tant qu'aucune vue n'est attachée, et redevient `""` au dernier `detach()`.
+
+**Deux écarts assumés à l'implémentation (M1, 29 décembre), consignés ici pour
+que le design et le code disent la même chose :**
+
+- la source est **instanciée directement** dans `qml/Main.qml` (comme
+  `snapshotStore`), et non derrière un `Loader` « actif sur la présence d'une
+  vue » : un `Loader` ne peut pas dépendre de `attach()` puisque c'est la source
+  qui tient les attaches — il faudrait déjà un objet vivant pour les compter. Le
+  coût d'un `Item` et de deux modèles vides est négligeable, et ce qui coûtait
+  vraiment (la requête) est gardé par la source vide ;
+- les décisions sont sorties dans `qml/helpers/WeatherRules.js`
+  (`.pragma library`) : construction de l'URL, découpe de la langue, « ce qu'un
+  modèle a le droit de lire », ajout/retrait d'une vue. C'est la règle du
+  chantier (les décisions pures sont testées par `tools/tests/run.mjs`, que CI
+  ne court pas mais qu'aucun appareil ne remplace pour elles), et le test
+  `tools/tests/weatherrules.test.mjs` prouve que l'URL rendue est **identique** à
+  l'expression inline du widget sur une matrice de villes, unités et locales.
 
 **Ce qui ne change pas** : le mode démo (`launchermodular.tutorialRequested`),
 l'unité, la langue (`Qt.locale()`), la clé chiffrée
