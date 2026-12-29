@@ -621,6 +621,17 @@ choix et peuvent avancer seules.
 - [ ] 5.2 Réduire ce que la base désigne, dans l'ordre des 5 pistes du
   §7.2 (index Fichiers, CalDAV hors GUI, instantanés JSON bornés,
   vignettes, cache u1db d'abord mesuré).
+  **Pistes complémentaires consignées le 29 décembre, non prioritaires** :
+  cibler les gros consommateurs plutôt que paginer à l'aveugle —
+  - vignettes de la galerie : `cacheBuffer`, résolution de décodage et
+    relâchement des images hors écran ;
+  - modèle XMLTV parsé et coût des pages voisines ;
+  - composants QML compilés conservés dans `pageComponents` : envisager
+    une libération LRU des composants des pages lointaines, avec mesure du
+    coût de rechargement ;
+  - `keepAlive` de Musique : le rendre conditionnel à la lecture active
+    serait une piste, à condition de mesurer le gain réel et de préserver
+    la playlist et l'état de sélection.
 - [ ] 5.3 Borer les instantanés JSON des réglages
   (`nextcloudCalendarCacheJson`, `nextcloudFoldersCacheJson`,
   `pageConfigsJson`) : plafond d'entrées, ou déplacement vers
@@ -690,7 +701,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   changer de backend** (`Qt.labs.settings` reste le magasin des deux cibles).
   → vérif : une préférence nouvelle ajoutée sans modifier `Main.qml` ;
   `qml-compile-check.sh` vert.
-- [ ] 5bis.6 **Secrets** : vérifier sur **les deux cibles** si le trousseau du
+- [x] 5bis.6 **Secrets** : vérifier sur **les deux cibles** si le trousseau du
   bureau (`org.freedesktop.secrets`) est joignable depuis une application
   click. S'il l'est, proposition de l'utiliser (le secret ne vivrait plus dans
   le fichier de configuration) ; sinon `SecureStore` est **conservé** avec ses
@@ -702,6 +713,15 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   en cas de migration, test de reprise des secrets déjà chiffrés.
   Corollaire : `AGENTS.md` dit « Nextcloud credentials are stored in clear
   text » : **faux aujourd'hui**, correction à proposer (fichier normatif).
+  **Inventaire fait le 29 décembre — pas de migration** (détail au §8.2.1 du
+  design) : sur l'appareil 24.04 (`72acb974`), `gnome-keyring-daemon` tourne
+  et `org.freedesktop.secrets` est joignable depuis le profil click
+  (`GetNameOwner` : `:1.22`, `Peer.Ping` OK) ; le conteneur 24.04 l'expose
+  aussi ; le conteneur 20.04 a le fichier service mais son activation échoue
+  (`Spawn.ExecFailed: Operation not permitted`, aucun propriétaire du nom).
+  Le trousseau n'est donc **pas garanti sur les deux cibles maintenues** ;
+  `SecureStore` reste la solution de référence, aucun repli en clair n'est
+  introduit et aucune migration n'est engagée.
 - [ ] 5bis.7 **Vue « mes accès »** : lister les serveurs et identifiants
   enregistrés (Nextcloud, Kodi, TvHeadend, OpenWeatherMap) et permettre de les
   supprimer. C'est une exigence de lisibilité pour une application qui stocke

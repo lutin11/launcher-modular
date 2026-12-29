@@ -2565,6 +2565,40 @@ et arm64 rc=0 ; `qml-compile-check.sh` 89 fichiers / 0 erreur sur les deux
 images. Paquet arm64 installé sur `72acb974` (pid 33254) : l'accueil affiche
 toujours horloge et météo côte à côte, aucune erreur QML dans le journal.
 
+### Pistes mémoire futures consignées le 29 décembre (non prioritaires)
+
+Le mainteneur demande de consigner, sans les prioriser, quatre cibles
+d'optimisation ciblée plutôt qu'un mécanisme de décharge RAM → disque :
+
+- vignettes de la galerie (`cacheBuffer`, résolution de décodage, relâchement
+  hors écran) ;
+- modèle XMLTV parsé et coût des pages voisines ;
+- libération LRU éventuelle des composants QML de `pageComponents`, avec
+  mesure du rechargement ;
+- `keepAlive` de Musique conditionnel à la lecture, en préservant playlist et
+  sélection.
+
+Elles sont inscrites dans la tâche 5.2 et au §7.5 du design. La conclusion
+retenue reste : pas de pagination RAM → disque générique des pages QML.
+
+### Tâche 5bis.6 — trousseau système inventorié, `SecureStore` conservé
+
+Inventaire DBus du 29 décembre (détail au §8.2.1 du design) :
+
+- appareil `72acb974` (24.04.5) : `gnome-keyring-daemon` tourne,
+  `org.freedesktop.secrets` est joignable depuis le profil click
+  (`GetNameOwner` → `:1.22`, `Peer.Ping` OK) ;
+- toolkit 24.04 `lm-demo` : `gnome-keyring-daemon` présent, `Peer.Ping` OK ;
+- toolkit 20.04 `lm-demo-2004` : fichier service présent mais activation
+  refusée (`Spawn.ExecFailed: Operation not permitted`), aucun propriétaire
+  du nom.
+
+Le trousseau n'étant pas garanti sur la cible 20.04 maintenue, `SecureStore`
+reste la solution de référence ; aucune migration de secret ni repli en clair
+n'est engagé. La tâche 5bis.6 est fermée sur son critère d'inventaire et de
+recommandation ; une migration future demanderait une dépendance
+supplémentaire (`libsecret`/QtKeychain) et une décision du mainteneur.
+
 ### Tâche 5.1 — base `VmRSS` au repos établie le 29 décembre
 
 Protocole §7.1 exécuté sur `72acb974` avec le paquet arm64 `d829f7f` (md5

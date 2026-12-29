@@ -313,6 +313,22 @@ avait été pris après usage et avec le journal de débogage actif ; l'écart
 n'est pas attribué sans mesure complémentaire. Les deux points secondaires
 (tour complet des pages puis retour, repos de 10 min) restent à faire.
 
+### 7.5 Pistes complémentaires consignées le 29 décembre (non prioritaires)
+
+Le mainteneur demande de les garder pour une évolution future, sans en faire
+une priorité. Elles visent des consommateurs identifiés, jamais un mécanisme
+générique de pagination RAM → disque des pages QML (voir la réponse du
+29 décembre : les pages lointaines sont déjà détruites par le `Loader`, les
+pages voisines et Musique sont gardées pour la fluidité et la lecture, et le
+noyau gère déjà swap et pages fichier).
+
+| Cible | Levier à mesurer | Risque UX à contrôler |
+|---|---|---|
+| Vignettes de la galerie | `cacheBuffer`, résolution de décodage (`sourceSize`), relâchement des images hors écran | netteté des vignettes, délai d'apparition, fluidité du défilement |
+| Modèle XMLTV et pages voisines | libération du modèle parsé hors page, coût réel des voisins | retour sur le guide sans blocage ni écran vide |
+| `pageComponents` | libération LRU des composants des pages lointaines | temps de recompilation/rechargement au retour |
+| `keepAlive` de Musique | le rendre conditionnel à la lecture active | lecture qui continue, playlist et sélection conservées |
+
 ### 7.2 Les 5 pistes, par gain attendu (**estimations non mesurées**)
 
 | Piste | Gains attendu (ordre de grandeur) | Vérification |
@@ -441,6 +457,23 @@ que tout le reste** (difficile à exclure d'une sauvegarde, et la copie du
 fichier + la copie de la clé se recouvrent), et **il n'existe aucune vue
 « mes accès »** permettant à l'utilisateur de voir et révoquer les serveurs
 enregistrés.
+
+#### 8.2.1 Trousseau système (`org.freedesktop.secrets`) — inventaire du 29 décembre
+
+| Cible | État observé | Preuve |
+|---|---|---|
+| Appareil `72acb974` (24.04.5) | disponible | `gnome-keyring-daemon --components=pkcs11,secrets` (pid 3829) ; `GetNameOwner org.freedesktop.secrets` → `:1.22` ; `Peer.Ping` OK sous le profil click `launchermodular.lut11_launchermodular_2.5.0` |
+| Conteneur toolkit 24.04 (`lm-demo`) | disponible | `gnome-keyring-daemon --components=secrets` ; `dbus-send ... org.freedesktop.DBus.Peer.Ping` OK, propriétaire `:1.44` |
+| Conteneur toolkit 20.04 (`lm-demo-2004`) | **indisponible à l'activation** | fichier `org.freedesktop.secrets.service` présent, aucun propriétaire ; appel → `org.freedesktop.DBus.Error.Spawn.ExecFailed: Failed to execute program org.freedesktop.secrets: Operation not permitted` |
+
+Le trousseau n'étant pas disponible sur la cible 20.04 maintenue, il ne peut
+pas remplacer `SecureStore` sans un repli par cible et une dépendance
+supplémentaire (`libsecret`/QtKeychain) non nécessaire aujourd'hui. Décision
+du 29 décembre : **conserver `SecureStore`** (AES-256-GCM, clé `0600`, refus
+de stocker si le chiffrement est indisponible) ; aucune migration de secret
+n'est engagée et aucun repli en clair n'est autorisé. Une usage futur du
+trousseau devra d'abord être garanti sur les deux cibles et validé par le
+mainteneur.
 
 ### 8.3 Trois architectures cibles, évaluées
 
