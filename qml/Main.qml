@@ -949,6 +949,22 @@ MainView {
         property var selectedCalendarIds: []
         property var selectedCalendarPageIds: []
 
+        // « Aujourd'hui » page (qml/pages/Today.qml, docs/work/page-aujourdhui):
+        // its own settings, never the home widgets' (widgetVisible* stays the
+        // home page's, selectedCalendarIds the Event widget's). Sections are
+        // independent; the order is a list of section names; the two calendar
+        // selections are page-owned (phone calendars ids, Nextcloud "url|href"
+        // keys, empty = all configured) and the window defaults to the day.
+        property bool todayShowAgenda: true
+        property bool todayShowWeather: true
+        property bool todayShowCalls: true
+        property bool todayShowMessages: true
+        property bool todayShowFavorites: true
+        property int todayAgendaDays: 1
+        property var todaySectionOrder: []
+        property var todayCalendarIds: []
+        property var todayNextcloudCalendars: []
+
         property bool fullScreen: false
 
         property string nextcloudUser: ''
@@ -1017,6 +1033,15 @@ MainView {
     readonly property var weatherSource: weatherSourceRef
     Helpers.WeatherSource {
         id: weatherSourceRef
+    }
+
+    // Launches the actions of application shortcuts and favourite apps with
+    // the same rules and messages from the home page and the « Aujourd'hui »
+    // page (qml/components/ActionLauncher.qml). It sits in the window root so
+    // the PopupUtils dialogs it opens have a window to attach to.
+    readonly property var actionLauncher: actionLauncherRef
+    ActionLauncher {
+        id: actionLauncherRef
     }
 
     // One cached-HTTP helper for the whole launcher, reached by the news page

@@ -224,7 +224,7 @@ d'historique) **n'est pas vérifiée ici et ne doit pas être inventée**.
    **asynchrone**, aucun appel bloquant dans le fil UI — règle AGENTS),
    widget `widgets/Notifications.qml` + son `Settings.qml` (nombre max,
    toucher = action possible), Loader dans `Home.qml` **placé après le bloc
-   `Event.qml`** (`Home.qml:517`), réglage `widgetVisibleNotifications`
+   `Event.qml`** (`Home.qml:465`), réglage `widgetVisibleNotifications`
    (widget optionnel : défaut désactivé, position « sous Événements » dès
    l'activation) ;
 3. **si aucune API d'historique** : variante dégraissée (le launcher
@@ -241,7 +241,7 @@ desktop prouve le comportement) :
 
 1. **Faux positifs — ne pas toucher au code** :
    - « Duplicate label » dans `LomiriShape { source: Image { source: … } }`
-     (`PagesSetup.qml:363/465`, ancienne ligne 1917 citée plus bas) : deux
+     (`PagesSetup.qml:369/465`, ancienne ligne 1917 citée plus bas) : deux
      propriétés `source` dans des objets distincts ; correct en QML (vérifié
      `qmllint`). Dans `Main.qml`, l'`Image` est désormais déclarée à part
      (invisible) et passée à `LomiriShape.source`, comme dans

@@ -28,8 +28,8 @@ La page agrège **ce que le lanceur sait déjà** (décision D3.4). Concrètemen
 |---|---|---|---|
 | Agenda | `NextcloudCalendarModel.upcoming(days, from)` (`qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:404`), `configured` (`:42`) pour la moitié Nextcloud ; `OrganizerModel` du système monté sous `Loader` par `qml/components/AgendaFeed.qml:59` (`active: Platform.hasCalendarFeature`) et filtré par `CollectionFilter` (`:51`) ; la fusion des deux moitiés est `AgendaMerge.mergeEvents` (`qml/pages/nextcloudcalendar/AgendaMerge.js:148`) | `QtOrganizer` (`Platform.hasOrganizerModule`), `Lomiri.*` non requis | section agenda retirée si `QtOrganizer` manque ; moitié Nextcloud seule si le système n'a pas de fournisseur (`Platform.hasCalendarFeature`) |
 | Météo (actuel + 8 créneaux de 3 h) | les deux `XmlListModel` depuis le lot M1 : `modelWeather` (`qml/helpers/WeatherSource.qml:194`) et `modelWeatherNext` (`:209`), exposés en alias `current` (`:29`) et `forecast` (`:30`) par la source partagée ; le rôle `timefrom` (`:215`) porte l'heure de chaque créneau | `QtQuick.XmlListModel` (`Platform.hasXmlListModelModule`) | la section disparaît (pas de texte d'erreur sur un module absent : c'est une capacité de la machine, pas un réglage de l'utilisateur) |
-| Derniers appels | `qml/widgets/Lastcall.qml` | `Lomiri.History`, `Lomiri.Contacts` (`Platform.hasHistoryModule`, `hasContactsModule`) | section retirée, comme `qml/pages/Home.qml:648-652` le fait déjà pour le widget |
-| Derniers messages | `qml/widgets/Lastmessage.qml` | idem | idem (`Home.qml:657-659`) |
+| Derniers appels | `qml/widgets/Lastcall.qml` | `Lomiri.History`, `Lomiri.Contacts` (`Platform.hasHistoryModule`, `hasContactsModule`) | section retirée, comme `qml/pages/Home.qml:596-600` le fait déjà pour le widget |
+| Derniers messages | `qml/widgets/Lastmessage.qml` | idem | idem (`Home.qml:605-607`) |
 | Favoris | `qml/widgets/FavoriteApp.qml` (liste `settings.favoriteApps`) | aucun | liste vide = section retirée |
 
 Aucune de ces sources n'est nouvelle : **la page n'ajoute pas une voie de
@@ -42,7 +42,7 @@ désactivés sur la page Home. » Ce que le code impose, vérifié par lecture l
 29 décembre :
 
 - sur l'accueil, un widget n'existe que si son interrupteur est vrai
-  (`qml/pages/Home.qml:590-669`, `Loader { active: settings.widgetVisibleX }`) :
+  (`qml/pages/Home.qml:538-617`, `Loader { active: settings.widgetVisibleX }`) :
   la page **n'emprunte donc pas** l'instance de l'accueil, chaque section monte
   son propre composant ;
 - les composants de section ne lisent **aucun** `widgetVisible*` : le drapeau

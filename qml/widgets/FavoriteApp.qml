@@ -9,7 +9,10 @@ import Lomiri.Components.Popups 1.3
 
 Column {
     id: widgetFavoriteApps
-    visible: if(searchField.text.length > 0){false}else{true}
+    // Hidden while the page's search is active. A page without a search field
+    // (the « Aujourd'hui » page) keeps the default and shows the widget.
+    property bool searchActive: false
+    visible: !searchActive
 
     // `count` is a number: compared strictly with the string "0" it never
     // matched, so the header and the grid reserved their rows even without

@@ -15,6 +15,10 @@ Item {
         
     property ListModel messageList:  ListModel {}
 
+    // How many messages the widget shows, read the same way as the calls
+    // (qml/pages/Today.qml, the bilan of the day).
+    readonly property int count: messageList.count
+
     ContactHelper {
         id: contactHelper
     }

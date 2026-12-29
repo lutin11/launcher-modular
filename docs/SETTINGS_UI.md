@@ -58,14 +58,39 @@ The picker contract is either `settingName` (global settings) or
   part of the first phase.
 - A shortcut must remain harmless on Ubuntu Touch (external keyboard included).
 
+## Small controls (measured 2026-12-29)
+
+Two rules learned by screenshot, both from `qml/pages/today/Settings.qml`:
+
+- **an inline help mark is an icon, not a `Button`.** A Lomiri `Button` around
+  a help icon paints a grey slab twice the height of its own row; five of them
+  in one card doubled the card (demo capture of 29 December). Use `Item` +
+  `Icon` + `MouseArea`, and keep what a `Button` gives for free:
+  `Accessible.name` and a keyboard path (`activeFocusOnTab`,
+  `Keys.onReturnPressed`, `FocusFrame`), which is what the reorder chevrons of
+  the same file do (`qml/pages/today/Settings.qml:292-320`).
+- **a `Switch` has already flipped by the time `clicked` fires.**
+  `onClicked: settings.someFlag = !checked` therefore writes back the value the
+  user just left: measured on 2026-12-29, switching the weather section off left
+  `todayShowWeather: true` in the profile file and the section stayed on the
+  page. Flip the **setting** instead (`qml/pages/home/Settings.qml:393-396`,
+  and `qml/pages/today/Settings.qml:87` for the multi-section form). Binding
+  `checked` to the setting is safe; writing the control's own state back is not
+  — see also the imperative `checked` write explained in the Appearance card
+  above (a user click replaces the binding).
+
 ## Migration status
 
 - Migrated (shared `SettingsPage`/`SettingsSection`/`SettingsCard`):
   **Picture**, **Music**, **Videos** (shared folder picker and back action),
   **Folders**, **Todo**, **Kodi**, **TV guide**, **TvHeadend**, **News
   feeds** (Feeds and Refresh cards, the feed list being a card of its own),
-  **Home settings** (Applications, Search, Appearance and Widgets cards) and
-  the **Clock widget**.
+  **Home settings** (Applications, Search, Appearance and Widgets cards),
+  the **Clock widget** and the **« Aujourd'hui » page** (written with the
+  shared frame from the start on 2026-12-29: three sections, the help card in
+  `overlay`, and two **named** calendar groups — phone and Nextcloud — because
+  the two lists answer to different settings and the page must stay usable
+  while either origin is unavailable).
 - Not migrated yet: **Calendar**, **Clock**, **Notes**, **Nextcloud
   calendar**, **Nextcloud folders**, and the remaining widget settings.
   Nextcloud folders has no local folder picker: its “Starting folder” is a

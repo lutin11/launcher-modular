@@ -650,7 +650,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
        `synced` signal (`qml/pages/Rss.qml:100-111`, `:174-180`, `:408-463`);
      - header actions declared `enabled: false` (Reload while loading or
        without uid) still took keyboard focus and reacted to Enter/Space
-       (`qml/Main.qml:1466-1480`); focus and key handlers now honour
+       (`qml/Main.qml:1491-1505`); focus and key handlers now honour
        `enabled`;
      - Files, Music and Videos never passed `rootAvailable` to
        `FolderSearch`, so a missing folder was reported as an empty one, and
@@ -743,18 +743,18 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      clock (`pages/Clock.qml:102`, the handler is `onDoubleClicked`) or a single
      tap on a photo (`pages/Picture.qml:67`, and `:276` when a thumbnail opens
      the viewer) sets the global `settings.fullScreen`, which makes the pager
-     `interactive: false` (`qml/Main.qml:1646-1647`) and hides the bottom bar
-     (`qml/Main.qml:1907`). Full screen also hides the shared header
-     (`qml/Main.qml:1412`) and sets `pageHeaderHeight` to 0
+     `interactive: false` (`qml/Main.qml:1671-1672`) and hides the bottom bar
+     (`qml/Main.qml:1932`). Full screen also hides the shared header
+     (`qml/Main.qml:1437`) and sets `pageHeaderHeight` to 0
      (`qml/Main.qml:385-386`), so its band belongs to the page: the clock is
      black edge to edge (0.999 of pure-black pixels measured on the toolkit,
      both runtimes, against 0.902 while the header was still drawn) and a
      photo fills the screen. Swipes and keys do nothing there — the page is
      not frozen, the controls are gone; the same double click (or tap on the
-     photo) returns to windowed mode, and `qml/Main.qml:1157` resets the
+     photo) returns to windowed mode, and `qml/Main.qml:1182` resets the
      setting at launch, so a start after a kill cannot stay locked. Screen
      blanking is inhibited **only** in full screen by the single `ScreenSaver`
-     of `qml/Main.qml:1059-1062` (`screenSaverEnabled: !fullScreen`);
+     of `qml/Main.qml:1084-1087` (`screenSaverEnabled: !fullScreen`);
      `qml/pages/Music.qml:33-35` keeps its own instance while a track plays.
      Until 29 December the clock disabled blanking whenever its page was
      visible (`onVisibleChanged`), and a double click does not change
@@ -856,6 +856,31 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      Note the same trap in the other direction: `new Date("2026-12-29T12:00:00")`
      in QML's JS reads an unmarked time as **local**, so formatting these values
      without converting shifts them a second time.
+
+35. **The page that is last in the pager's model is handed the screen for one
+     instantiation at startup** (measured 2026-12-29 in the demo container, not
+     fixed): the pager opens with `currentIndex: 1` (`qml/Main.qml:1676`, repeated
+     at `qml/Main.qml:1732`) and keeps wrap-around clones at display 0 and
+     `pageCount + 1` (`qml/Main.qml:1751`), and while its content model settles the
+     current entry passes through the clone of the **last** page. The page item
+     takes over for one instantiation and gives the screen back, with no user
+     gesture, because its visibility is bound to the current entry
+     (`qml/Main.qml:1892`). Measured with the « Aujourd'hui » page last in a
+     19-page model: before any navigation, and while the home page was on screen,
+     the log printed `DataSync: subscription nextcloud-calendar` and
+     `DataSync: subscription weather`, then `plus aucun abonne … cle rendue` for
+     both. Consequences for any page placed last: its `onVisibleChanged` reload
+     hooks run once at every launch, and a page holding a `DataSync` key claims it
+     and hands it back — which can start a request, since `register()` pumps a key
+     that has never been attempted (`qml/helpers/DataSync.qml:185-186`). Not fixed
+     here: a fix belongs to that `visible` binding, and it changes when **every**
+     page's reload hooks fire. The « Aujourd'hui » lot therefore only removed the
+     larger half of the problem — a section no longer subscribes while its page is
+     merely a neighbour of the current entry (`qml/Main.qml:1829`), which is what
+     `viewActive` and `pageOnScreen` decide
+     (`docs/ARCHITECTURE.md` §8.3). To reproduce: add any page that holds a
+     `DataSync` key as the last page of a multi-page profile, start the launcher on
+     the home page, read the log.
 
 ## 3. Portability and framework compliance
 
@@ -1104,3 +1129,4 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 | 27 | Full screen now has no shared header and restores screen blanking on exit (see §2.30) — **fixed 2026-12-29**, verified on the toolkit in both runtimes; clock and picture full screen validated on the device by the maintainer on 29 December, screen blanking there still due; the pager stays locked by design and the exit gesture has no visible hint (task 6.12) | Medium | Low |
 | 28 | `loadTrack()` copied the whole audio file on the GUI thread (3-4 s frozen on a 184 MB file). The direct `file://` path failed on the device (`InsufficientAppArmorPermissions`), so the cache path stays; a **hard link** under the cache now avoids the copy on the same filesystem, with a synchronous copy fallback only for a music folder on another filesystem. **Fixed and validated on the device 2026-12-29** (`nlink=2` during playback, stop removes the link, no AppArmor/Binding/Audio error; see §2.31) | Medium | Medium |
 | 29 | The music player read `Audio.position`/`duration` in QML bindings (binding-loop warnings) and cleared `Audio.source` on stop (MediaHub `Failed to open uri` Audio error) — **fixed 2026-12-29**, device log clean after rebuild; audible micro-dropouts still to listen-check (see §2.32) | Low | Low |
+| 30 | The page placed last in the pager's model is handed the screen for one instantiation at startup, so its reload hooks fire and a `DataSync` key it holds is claimed and handed back, possibly starting a request (see §2.35) — reported 2026-12-29 by the « Aujourd'hui » lot, which removed only the neighbour-creation half | Medium | Medium |

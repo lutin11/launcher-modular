@@ -163,7 +163,8 @@ function internalPageFileName(actionPath) {
 var BUNDLED_PAGES = [
     "Calendar.qml", "Clock.qml", "Folders.qml", "Home.qml", "Kodi.qml",
     "Music.qml", "NextcloudCalendar.qml", "NextcloudFolders.qml",
-    "Notes.qml", "Picture.qml", "Rss.qml", "Todo.qml", "TvGuide.qml",
+    "Notes.qml", "Picture.qml", "Rss.qml", "Todo.qml", "Today.qml",
+    "TvGuide.qml",
     "TvHeadend.qml", "Videos.qml"
 ]
 

@@ -185,14 +185,58 @@ Item {
         // calendar pages share, so that the agenda shows something even when no
         // calendar page has ever been opened. Several subscribers to this key
         // are safe: each refreshes the same shared model, which every view
-        // reads (docs/ARCHITECTURE.md §8.1).
+        // reads (docs/ARCHITECTURE.md §8.1). A view that is not on the screen
+        // claims nothing (see `active`).
+        if (viewActive)
+            claimKey()
+    }
+
+    function fetchEvents(finir) {
+        NextcloudCalendarModel.refreshWith(finir, 60, 180)
+    }
+
+    // Whether the view that owns this feed is on the screen. Configuring the
+    // shared model and claiming the key are two different things: a feed built
+    // while its page is only a neighbour of the current entry (the pager
+    // instantiates the neighbours, Main.qml:1829) still reads the saved copy, but
+    // it must not hold the key, or the server is queried for a page nobody is
+    // looking at. Measured on 29 December in the demo container: a calendar and a
+    // weather subscription at startup, with the home page on screen and every
+    // widget turned off. The default keeps the widget of the home page, and every
+    // view that says nothing, behaving exactly as before.
+    property bool viewActive: true
+
+    onViewActiveChanged: {
+        if (viewActive) {
+            // loadAccounts() again rather than only the key: the accounts may
+            // have been added while the view was hidden, and register() keeps
+            // one entry per owner, so a second claim cannot double a refresh.
+            loadAccounts()
+            rebuild()
+        } else
+            releaseKey()
+    }
+
+    // Whether this feed holds the key right now. Handing back a key that was
+    // never claimed is not a no-op in the log: unregister() prints « plus aucun
+    // abonne pour <key>, cle rendue » whenever the key ends with no subscriber,
+    // so a view that never claimed one would report a handback that never
+    // happened (measured on 29 December in the demo container, where a feed
+    // created inactive printed exactly that line at startup).
+    property bool keyClaimed: false
+
+    function claimKey() {
+        keyClaimed = true
         launchermodular.dataSync.register(launchermodular.dataSync.calendarKey,
                                           feed, feed.fetchEvents,
                                           NextcloudCalendarModel.cachedAt)
     }
 
-    function fetchEvents(finir) {
-        NextcloudCalendarModel.refreshWith(finir, 60, 180)
+    function releaseKey() {
+        if (!keyClaimed)
+            return
+        keyClaimed = false
+        launchermodular.dataSync.unregister(launchermodular.dataSync.calendarKey, feed)
     }
 
     Component.onCompleted: {
@@ -200,8 +244,7 @@ Item {
         rebuild()
     }
 
-    Component.onDestruction:
-        launchermodular.dataSync.unregister(launchermodular.dataSync.calendarKey, feed)
+    Component.onDestruction: releaseKey()
 
     Connections {
         target: NextcloudCalendarModel

@@ -210,7 +210,7 @@ normalement.
 
 - **le détachement à chaud** (masquer le widget alors que l'application tourne →
   `plus aucun abonne pour weather, cle rendue`) n'a pas pu être déclenché ici :
-  la page Accueil est `keepAlive` (`qml/Main.qml:1781`), donc s'éloigner de
+  la page Accueil est `keepAlive` (`qml/Main.qml:1806`), donc s'éloigner de
   l'accueil ne détruit pas le widget — vérifié, trois changements de page ne
   rendent aucune ligne de rendu de clé. Il reste donc la page de réglages, et je
   n'ai pas placé le tap sur l'interrupteur « Météo » avec certitude (voir plus
@@ -318,7 +318,7 @@ Ce que la lecture du code dit le jour même — trois points déjà acquis, un s
 vrai dépendant :
 
 - **sur l'accueil, un widget n'existe que si son interrupteur est vrai**
-  (`qml/pages/Home.qml:590-669`, `Loader { active: settings.widgetVisibleX }`) :
+  (`qml/pages/Home.qml:538-617`, `Loader { active: settings.widgetVisibleX }`) :
   la page ne peut donc pas s'appuyer sur l'instance de l'accueil, elle monte ses
   propres composants ;
 - **aucun composant de section ne lit `widgetVisible*`** : le drapeau n'apparaît
@@ -499,3 +499,106 @@ les réglages les séparent (spec §3.8, design §4 point 6, tâche M3.1, décis
 complétée). Le rôle `source` reste dans le `ListModel` (tests, et le widget ne
 l'a jamais affiché non plus) : rien à changer dans `AgendaFeed` ni dans
 `AgendaMerge`.
+
+## 29 décembre 2026 — lot M3 : la page « Aujourd'hui » est écrite et vue à l'écran
+
+**Ce qui a été écrit.**
+
+| Fichier | Rôle |
+|---|---|
+| `qml/pages/Today.qml` (294 lignes) | la page : en-tête partagé (titre + recharge), `Flickable`, bilan chiffré, sections montées par `Loader` **sur URL**, conditionnées à une capacité machine et à un booléen de réglage |
+| `qml/pages/today/AgendaSection.qml` | vue d'agenda de la page : un `AgendaFeed` (`dedupe: true`, `todayCalendarIds`, `todayNextcloudCalendars`, `todayAgendaDays`), une seule liste, **l'origine jamais affichée**, ligne d'état de copie (fraîche / ancienne datée / erreur), état vide **avec sa cause** |
+| `qml/pages/today/WeatherSection.qml` | vue météo : l'actuel puis les créneaux du jour **convertis** (`WeatherRules.daySlots`, `firstDaySlots` en mode tutoriel), créneaux passés gardés et grisés, bouton d'accès aux réglages météo quand ni ville ni clé |
+| `qml/pages/today/Settings.qml` (496 lignes) | les réglages de la page : interrupteur + aide « ? » par section, réordonnancement, jours d'agenda, **deux groupes nommés** (téléphone / Nextcloud, clé `url|href`), renvoi vers les réglages de la page Calendrier |
+| `qml/pages/today/PhoneCalendars.qml` | la liste des agendas du téléphone (cochés = `todayCalendarIds`), case « tous » incluse |
+| `qml/pages/today/TodayRules.js` | `.pragma library` : quelles sections, dans quel ordre, quel état de copie, que dit le bilan |
+| `qml/components/ActionLauncher.qml` (156 lignes) | le lancement des raccourcis et favoris, **extrait de `pages/Home.qml`** pour que la page lance les mêmes icônes avec les mêmes règles et les mêmes cartes de refus ; instancié dans `Main.qml`, atteint par `launchermodular.actionLauncher` |
+| `qml/widgets/Lastcall.qml`, `qml/widgets/Lastmessage.qml` | un `readonly property int count` (le bilan de la page en a besoin) ; `qml/widgets/FavoriteApp.qml` appelle maintenant l'`ActionLauncher` |
+| `qml/pages/today/assets/{icon.svg,page.png}`, entrée de catalogue `qml/PagesSetup.qml`, `UrlGuard.BUNDLED_PAGES`, neuf clés dans `Main.qml:958-966` | intégration |
+
+`page.png` (l'aperçu de la page dans « Choisir une page ») est un **dessin
+provisoire fait à la main** : il rend les formes de la page, pas un rendu réel.
+Un vrai captura d'écran de la page sur l'appareil le remplacera au lot M4.
+
+**Quatre défauts trouvés en validant desktop, tous corrigés dans le lot.** Le
+point commun : aucun des quatre ne se voyait à la lecture du code, et deux ne
+sortaient de rien dans le journal.
+
+1. **un `Button` pour l'aide « ? » est une dalle grise.** Cinq icônes d'aide dans
+   une même carte prenaient deux fois la hauteur de leur ligne (capture
+   `m3-set-01`). Remplacé par une `Item`+`Icon`+`MouseArea` avec l'`Accessible`
+   et le focus clavier conservés — le nom d'icône est celui que `Main.qml`
+   emploie déjà pour sa propre action d'aide.
+2. **un `Switch` dont `onClicked` écrit `!checked` n'écrit rien.** L'interrupteur
+   s'éteint à l'écran et le réglage garde sa valeur : la section météo restait
+   sur la page (mesuré : `todayShowWeather=true` dans le fichier de profil après
+   l'extinction). La convention du dépôt (`qml/pages/home/Settings.qml:393-398`)
+   est de relire le réglage, pas le contrôle. Corrigé en `toggleSectionShown`.
+3. **attacher une source à la construction abonne une page qui n'est pas à
+   l'écran.** Le pager instancie une page dès qu'elle est voisine de l'entrée
+   courante (`qml/Main.qml:1829`), donc l'ajout de la page causait `subscription
+   weather` **et** `subscription nextcloud-calendar` au démarrage, accueil à
+   l'écran. D'où `viewActive`, injecté par la page depuis `pageOnScreen`
+   (`qml/pages/Today.qml:92`, `:271`) ; `AgendaFeed` (défaut vrai, le widget de
+   l'accueil ne dit rien) rend et reprend `calendarKey`, `WeatherSection`
+   (défaut faux) attache et détache la source. Contrat écrit dans
+   `docs/ARCHITECTURE.md` §8.3.
+4. **`onViewActiveChanged` testait `active`, un nom que le fichier ne déclare
+   pas** (reste du renommage `active` → `viewActive`). Rien n'est levé : le nom se
+   résout plus haut dans la chaîne de portée et la clé n'était jamais rendue.
+   C'est `docs/KNOWN_ISSUES.md` §2.21, reproduit sur mon propre code quatre jours
+   après que le dépôt l'a documenté. Qui l'a vu : `qml-compile-check.sh`
+   (« Cannot assign to non-existent property "onActiveChanged" » puis, pour le
+   corps du test, le journal du conteneur qui ne rendait plus la clé). Qui ne l'a
+   pas vu : `connections-syntax-check.sh` (0 handler inline, il ne cherche que la
+   forme `function onX()`), et la lecture du fichier, qui ne dit rien.
+
+**Deux faits de mesure, écrits pour ne pas les repayer.**
+
+- **`visible` vaut `true` pendant toute la construction d'une page.** `Main.qml`
+  écrit le `false` forcé *après* que les enfants existent
+  (`qml/Main.qml:1891`), donc un `attach` conditionné à `visible` part quand même
+  au démarrage. Le premier signal de visibilité est le seul fiable, d'où
+  `visibilityTold` ;
+- **la dernière page du modèle est tenue pour l'entrée courante le temps d'une
+  instanciation au démarrage** : avec la page en position 18 sur 19, le journal
+  rend une paire `subscription` / `cle rendue` avant tout geste. Consigné au point
+  **35** de `docs/KNOWN_ISSUES.md` (et ligne 30 du sommaire), **non corrigé** :
+  le correctif est dans la liaison `visible` du pager et change le moment où les
+  crochets de toutes les pages partent.
+
+**L'état des lieux desktop, séparé par niveau.**
+
+| Niveau | Ce qui a couru | Résultat |
+|---|---|---|
+| Compile | `clickable build --arch amd64` 24.04 (plusieurs fois) et 20.04 ; `--arch arm64` 24.04 | rc = 0 ; `po/` rendu à son état après chaque build |
+| Compile | `--arch arm64` 20.04 | **n'a pas abouti, et ce n'est pas un résultat** : l'image focal de traversée n'a pas de `/usr/bin/gmake` (CMake abandonne à `CMakeLists.txt:2 (project)`) ; avec un lien `gmake → make` dans une image dérivée locale, la configuration passe et la **liaison** échoue sur `qrc_resources.cpp.o: undefined reference to qt_resourceFeatureZlib` (symbol interne de Qt5Core, produit par tout `rcc`). Aucun lot antérieur n'a couru ce chemin |
+| Sonde QML | `qml-compile-check.sh` (quatre fichiers du lot) dans les deux images | 4 compilent, 0 hors portée, 0 erreur — c'est cette sonde qui a refusé le défaut 4 |
+| Sonde QML | même sonde sur **tout l'arbre**, image 20.04 | 95 compilent, 0 erreur, 6 hors portée (imports absents de l'image) |
+| Forme | `connections-syntax-check.sh` | 0 handler inline |
+| Tests purs | `node tools/tests/run.mjs` | **190 / 190** (dont `todayrules.test.mjs` et les heures météo) |
+| Sonde dédiée | `agenda-feed-check.sh` | 24 contrôles PASS sur l'arbre, mutant refusé |
+| Desktop | conteneur `lm-demo`, faux OWM au format corrigé, faux CalDAV | page rendue (agenda, météo convertie, appels, messages), réglages utilisables (aide, interrupteur qui masque, chevron qui réordonne), scénario M3.8 : six `widgetVisible*` à faux → la page montre tout ; journal : abonnement à l'arrivée, `cle rendue` au départ, aucune souscription météo sans la page |
+
+**Ce que le conteneur ne peut pas prouver, et qui reste dû.**
+
+- **les cases des agendas du téléphone** : le conteneur n'a aucun agenda EDS
+  (`OrganizerModel` avec `manager: "eds"` → `COLLECTIONS {}`, et
+  `alarm manager "eds" not installed, using "memory"`), donc « aucun agenda sur ce
+  téléphone » y est l'état honnête ; les cases, la case « tous » et leur effet ne
+  seront vus que sur l'appareil (M5.6) ;
+- **la moitié Nextcloud mélangée à la moitié système dans une même liste**, le
+  dédoublonnage sur des événements réels, et l'effet de `todayAgendaDays` > 1 ;
+- **le détachement quand l'application tourne vraiment** (ici le pager détruit la
+  page voisine, ce qui rend la clé ; sur l'appareil il faut vérifier aussi le cas
+  où la page reste chargée) ;
+- **20.04 sur appareil**, qui n'est pas l'image du téléphone du mainteneur.
+
+**Faits d'outillage.** Le faux OpenWeatherMap du toolkit renvoyait des horodatages
+en forme ICS (`20261229T150000Z`), que le service réel n'envoie jamais : la copie
+**du conteneur** a été corrigée (`iso_owm` → `%Y-%m-%dT%H:%M:%S`), pas la copie de
+l'hôte (hors dépôt, à corriger avec l'accord du mainteneur). Le pilote de démo
+recadre ses captures sous le bandeau de titre (`OFF_Y = 44`) : un tap doit être
+converti (soustraire 44 en y avant de diviser par `DEMO_SCALE`), sinon il tombe
+une ligne plus bas et la conclusion tirée est fausse — deux lectures erronées de
+cette session viennent de là.

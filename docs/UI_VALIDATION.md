@@ -387,7 +387,7 @@ qu'elle est accrochée en bas de la page.
 
 Le clavier (`Left`/`Right`) reste le déplacement le plus fiable entre deux
 mesures — mais il ne passe ni quand un champ a le focus, ni en plein écran (le
-pager est verrouillé à dessein, `Main.qml:1646-1647`).
+pager est verrouillé à dessein, `Main.qml:1671-1672`).
 
 ### Ce qui casse la mesure, pas l'application
 
@@ -408,3 +408,11 @@ pager est verrouillé à dessein, `Main.qml:1646-1647`).
   répond plus », vérifier la fenêtre (`driver/xwins` : la fenêtre de
   l'application doit être `viewable`) et refaire un geste de contrôle sur une
   page connue.
+- **Un tap ne se lit pas sur une capture** (mesuré 2026-12-29) : les captures du
+  toolkit sont **recadrées** sous le bandeau de titre (`OFF_Y = 44` dans le
+  pilote), les taps visent la scène entière, puis sont divisés par `DEMO_SCALE`.
+  Un tap recopié depuis une capture tombe une ligne plus bas et **clique autre
+  chose** — deux conclusions fausses de cette session viennent de là (un chevron
+  jugé inerte, un interrupteur jugé non enregistré). Convertir
+  (`y_scène = y_capture + 44` avant de diviser) et conclure sur l'**effet** (le
+  journal ou le fichier de profil), jamais sur la seule capture suivante.

@@ -15,6 +15,10 @@ Item {
 
     property ListModel callList:  ListModel {}
 
+    // How many calls the widget shows. The « Aujourd'hui » page reads it for the
+    // bilan of the day (qml/pages/Today.qml); nothing here depends on it.
+    readonly property int count: callList.count
+
     ContactHelper {
         id: contactHelper
     }

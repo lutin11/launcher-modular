@@ -202,7 +202,7 @@ Règles du chantier, rappelées parce qu'elles décident de l'ordre :
 
 ## M3 — la page
 
-- [ ] M3.0 Refaire le fixture de démonstration de la météo **à la forme réelle
+- [x] M3.0 Refaire le fixture de démonstration de la météo **à la forme réelle
   du service** (créneaux de 3 h, séparateur `T`, horodatages UTC relatifs au
   moment où le fixture est lu) : celui d'aujourd'hui est journalier, figé en
   2030, séparateur espace (`qml/widgets/weather/assets/demo-forecast.xml`), donc
@@ -210,7 +210,7 @@ Règles du chantier, rappelées parce qu'elles décident de l'ordre :
   soit (mesuré le 29 décembre, design §7). Le fixture doit couvrir le cas où un
   créneau **bascule de jour après conversion** (23:00 UTC à Paris), c'est
   exactement ce que la conversion a de fragile.
-- [ ] M3.1 `qml/pages/Today.qml` : en-tête standard, sections agenda / appels /
+- [x] M3.1 `qml/pages/Today.qml` : en-tête standard, sections agenda / appels /
   messages / favoris derrière leurs `Loader` et leurs booléens, chaque section
   avec ses états (chargement, vide **avec la cause**, ancienne copie datée,
   échec visible). Section agenda : un `AgendaFeed` par vue avec `dedupe: true`
@@ -220,10 +220,10 @@ Règles du chantier, rappelées parce qu'elles décident de l'ordre :
   delegate ne montre pas l'origine** d'un événement (ni texte, ni badge, ni
   couleur ; précision du 29 décembre) : `source` reste dans le modèle, jamais
   affiché.
-- [ ] M3.2 Section météo : d'abord l'actuel ; l'échelle des 8 créneaux de 3 h
+- [x] M3.2 Section météo : d'abord l'actuel ; l'échelle des 8 créneaux de 3 h
   **seulement après** M0.3 (fait le 29 décembre : l'heure est en UTC, donc la
   page convertit avant d'afficher — voir design §7).
-- [ ] M3.3 `qml/pages/today/Settings.qml` : les booléens de sections avec leur
+- [x] M3.3 `qml/pages/today/Settings.qml` : les booléens de sections avec leur
   aide « ? » (ce que la section lit, d'où vient la donnée, ce qu'elle coûte —
   décision 5), la sélection des agendas **propre à la page** dans **deux groupes
   distincts et nommés** (précision du 29 décembre) : « Calendriers du téléphone
@@ -234,18 +234,18 @@ Règles du chantier, rappelées parce qu'elles décident de l'ordre :
   origines. L'ordre des sections (`todaySectionOrder`, geste repris de
   `qml/Pagemanagement.qml`), un accès direct aux réglages de la page Calendrier
   Nextcloud quand aucun compte n'est configuré. Pas de création de compte ici.
-- [ ] M3.4 Déclarer les nouvelles clés dans le bloc `settings` de `Main.qml`
+- [x] M3.4 Déclarer les nouvelles clés dans le bloc `settings` de `Main.qml`
   (règle 1 d'`AGENTS.md`) avec leur commentaire.
-- [ ] M3.5 Ne pas réveiller le moteur pour une section masquée : **Q2 tranché le
+- [x] M3.5 Ne pas réveiller le moteur pour une section masquée : **Q2 tranché le
   29 décembre dans ce sens** (la section masquée ne se rafraîchit pas, son cache
   reste ; cycle par défaut `settings.dataRefreshMinutes` ou manuel). La page ne
   `register` donc une clé que pour les sections affichées.
-- [ ] M3.6 **Test Node** des décisions de la page qui sont pures (quelles
+- [x] M3.6 **Test Node** des décisions de la page qui sont pures (quelles
   sections sont montées selon les booléens et les capacités ; quel état de
   section pour quel âge de copie).
-- [ ] M3.7 Builds deux frameworks / deux arches + `qml-compile-check.sh` deux
+- [x] M3.7 Builds deux frameworks / deux arches + `qml-compile-check.sh` deux
   images + `connections-syntax-check.sh` ; commit.
-- [ ] M3.8 **Autonomie vis-à-vis de l'accueil** (précision du 29 décembre) :
+- [x] M3.8 **Autonomie vis-à-vis de l'accueil** (précision du 29 décembre) :
   profil avec **tous** les `widgetVisible*` à faux et la page Calendrier
   Nextcloud jamais ouverte → la page montre agenda, météo (si ville + clé),
   appels, messages et favoris ; au journal, **un seul** abonnement météo (la vue
@@ -253,6 +253,120 @@ Règles du chantier, rappelées parce qu'elles décident de l'ordre :
   `calendarKey` ; réciproque : page Aujourd'hui absente et widgets d'accueil
   désactivés → aucune ligne `DataSync: subscription weather`. Desktop, puis
   appareil (M5.6).
+
+**Résultat du lot M3 (écrit et validé le 29 décembre, commit local en fin de
+tâche).** Par tâche, avec le niveau de preuve :
+
+- **M3.0 — fait, avec un écart assumé.** `qml/widgets/weather/assets/demo-forecast.xml`
+  est refait à la forme réelle du service : cinq jours × huit créneaux de 3 h,
+  séparateur `T`, **sans `Z` ni décalage** (l'entête du fichier le dit et explique
+  ce que chaque vue y lit). Écart : les horodatages restent **fixes en 2030**, ils
+  ne sont pas relatifs à la lecture — le fixture sert au tutoriel guidé, dont les
+  dates ne doivent jamais expirer, et un fichier XML statique ne peut pas se dated
+  lui-même. La partie « relative à maintenant » est couverte ailleurs : le faux
+  OpenWeatherMap du toolkit de démo, dont la réponse a dû être **corrigée dans le
+  conteneur** (elle envoyait `20261229T150000Z`, une forme ICS qu'aucun service
+  n'envoie — la copie de l'hôte, hors dépôt, n'est pas corrigée). Le cas « créneau
+  qui change de jour après conversion » est couvert par les bornes de `daySlots`
+  (à UTC+3, le créneau 21:00 UTC du fixture tombe le lendemain local) et par les
+  tests, pas par une date du fixture.
+- **M3.1 — fait.** `qml/pages/Today.qml` (294 lignes) : en-tête partagé (titre,
+  recharge), `Flickable`, bilan chiffré en tête, sections montées par `Loader`
+  **sur URL** (`source:`, jamais `asynchronous:` — la deadlock est mesurée sur
+  N10), `AgendaFeed` avec `dedupe: true`, `calendarIds: todayCalendarIds`,
+  `nextcloudFilter: todayNextcloudCalendars` ; le delegate de
+  `qml/pages/today/AgendaSection.qml` **ne lit pas** `source`. Vu à l'écran :
+  une seule liste mêlant les origines, « Groceries » au 29 déc. 18:00 (capture
+  `m3e-today`).
+- **M3.2 — fait.** `qml/pages/today/WeatherSection.qml` : l'actuel (ville, icône,
+  température, mot du service) puis les créneaux du jour **converti** par
+  `WeatherRules.daySlots` (heure écrite depuis `hour`/`minute`, jamais
+  `Qt.formatTime` sur un instant non converti), créneaux passés gardés et grisés,
+  largeur de tuile `min(gu(4), largeur partagée)` (mesuré en démo à 3 créneaux :
+  partager la largeur dans tous les cas rend trois chiffres déconnectés), plus un
+  bouton « régler la météo » quand ni ville ni clé — le seul chemin précédent était
+  l'appui long sur un widget que l'utilisateur de cette page a justement éteint.
+  Vu à l'écran : « Paris 11 °C / scattered clouds » et les tuiles aux heures UTC
+  du service, sans double décalage.
+- **M3.3 — fait.** `qml/pages/today/Settings.qml` (496 lignes) : un interrupteur
+  et une aide « ? » par section (carte `CardDialog` rendue dans `overlay`, pas
+  dans le contenu qui défile), réordonnancement par chevrons (`todaySectionOrder`),
+  « jours d'agenda » (`todayAgendaDays`), et **deux groupes nommés** :
+  « Calendriers du téléphone » et « Calendriers Nextcloud » (clé `url|href`),
+  chacun avec son état vide et, côté Nextcloud, un renvoi vers les réglages de la
+  page Calendrier. Vu à l'écran : carte d'aide ouverte, interrupteur qui masque la
+  section météo sur la page, Weather passé avant Agenda par le chevron (captures
+  `m3b-help4`, `m3c-woff`, `m3c-reorder`). **Non vu** : les cases des agendas du
+  téléphone — le conteneur n'a **aucun** agenda EDS (`OrganizerModel` avec
+  `manager: "eds"` rend `COLLECTIONS {}`, et le journal dit `alarm manager "eds"
+  not installed, using "memory"`), donc son état « aucun agenda sur ce téléphone »
+  est l'état honnête là-bas ; les cases elles-mêmes ne seront vues que sur
+  l'appareil (M5.6).
+- **M3.4 — fait.** Neuf clés déclarées dans le bloc `settings` de `Main.qml`
+  (`:958-966`) : `todayShowAgenda`, `todayShowWeather`, `todayShowCalls`,
+  `todayShowMessages`, `todayShowFavorites`, `todayAgendaDays`,
+  `todaySectionOrder`, `todayCalendarIds`, `todayNextcloudCalendars`.
+- **M3.5 — fait, et c'est là que le desktop a trouvé deux défauts.** Le contrat
+  est `viewActive` (voir `docs/ARCHITECTURE.md` §8.3) : la page injecte
+  `pageOnScreen` (`qml/pages/Today.qml:92`, `:271`) dans les sections qui
+  déclarent la propriété ; `WeatherSection.qml:115` attache/détache la source
+  météo, `AgendaFeed.qml:207` prend et rend `calendarKey`. Trois défauts mesurés
+  le 29 décembre dans le conteneur, tous corrigés dans le lot :
+  1. **attacher à la construction** abonnait la page-voisin : le pager instancie
+     une page dès `displayDistance <= 1` (`qml/Main.qml:1829`), donc l'ajout de la
+     page causait un abonnement météo **et** une inscription `calendarKey` au
+     démarrage, accueil à l'écran ;
+  2. **`visible` vaut `true` pendant la construction** de la page : `Main.qml`
+     écrit le `false` forcé *après* que les enfants sont construits
+     (`qml/Main.qml:1891`), d'où `visibilityTold` — sans quoi le premier cycle
+     attachait puis détachait, avec les modèles déjà lancés ;
+  3. un gestionnaire qui teste un nom **non déclaré** ne lève rien :
+     `onViewActiveChanged` testait `active` (le nom d'avant le renommage), se
+     résolvait plus haut dans la chaîne de portée, et la clé n'était jamais rendue
+     — exactement `docs/KNOWN_ISSUES.md` §2.21, reproducteur `connections-
+     syntax-check.sh` muet sur ce cas, c'est `qml-compile-check.sh` qui a refusé
+     le fichier (et l'invention du nom, pas la liaison).
+  Résidu **consigné sans le corriger** : la page placée **dernière** du modèle est
+  tenue pour l'entrée courante le temps d'une instanciation au démarrage, et
+  prend/rend donc ses deux clés une fois par lancement (point **35** de
+  `docs/KNOWN_ISSUES.md`, backlog 30). Le lot ne touche pas au pager.
+- **M3.6 — fait.** `tools/tests/todayrules.test.mjs` : quelles sections montent
+  selon booléens et capacités, ordre demandé + sections nouvelles ou parties,
+  ordre normalisé, état d'une copie (fraîche / ancienne / aucune), bilan d'une
+  journée vide. Suite complète `node tools/tests/run.mjs` : **190 / 190**.
+- **M3.7 — fait, à une exception d'environnement près.** Builds amd64
+  `ubuntu-touch-24.04-1.x` et `ubuntu-sdk-20.04` rc = 0 (plusieurs fois, `po/`
+  rendu à son état après chacun) ; build **arm64** `ubuntu-touch-24.04-1.x`
+  rc = 0. Le build **arm64 `ubuntu-sdk-20.04` n'a pas pu être couru ici** et ce
+  n'est pas un résultat : l'image de traversée focal est cassée avant le projet
+  (`/usr/bin/gmake` absent, CMake 3.22 l'abandonne à `CMakeLists.txt:2 (project)`
+  ; avec un lien `gmake → make` ajouté dans une image dérivée locale, la
+  configuration passe et c'est la **liaison** qui échoue sur
+  `qrc_resources.cpp.o: undefined reference to qt_resourceFeatureZlib`, un symbol
+  interne de Qt5Core que produit tout `rcc`, quel que soit son contenu). Ce
+  chemin n'est donc pas validé par ce lot ; il n'est validé par aucun lot antérieur
+  non plus (M1 note déjà « le build arm64 20.04 n'a pas été relancé »). Ce qui
+  tient pour 20.04 sur ce lot : build amd64 rc = 0 et **sonde QML sur tout
+  l'arbre** dans l'image 20.04. Le lot ne change ni C++, ni `CMakeLists.txt`, ni
+  ressource compilée ; la fermeture du sujet demande un image focal arm64 en état
+  (CI, qui installe `clickable-ut` à zéro) ;
+  `qml-compile-check.sh` sur **les quatre fichiers du lot** dans les deux images
+  (4 compilent, 0 hors portée, 0 erreur) et sur **tout l'arbre** dans l'image 20.04
+  (95 compilent, 0 erreur, 6 hors portée) ;
+  `sh tools/debug/connections-syntax-check.sh` : 0 handler inline ;
+  `sh tools/debug/agenda-feed-check.sh` : 24 contrôles PASS sur l'arbre, mutant
+  refusé.
+- **M3.8 — fait sur desktop, l'appareil reste dû (M5.6).** Profil avec les six
+  `widgetVisible*` à `false` (le journal ne montre alors sur l'accueil que le
+  champ de recherche et les favoris, capture `m38-home`) : la page « Aujourd'hui »
+  montre agenda, météo, appels et messages (capture `m38-page`, puis `m3e-today`
+  après les correctifs). Journal : à l'arrivée sur la page, `subscription
+  nextcloud-calendar` et `subscription weather` ; au retour sur l'accueil,
+  `plus aucun abonne pour nextcloud-calendar, cle rendue` et idem météo ; en
+  l'absence de la page et de tout widget, **aucune** ligne `subscription weather`.
+  Le rafraîchissement à l'échéance est passé par la page (`rafraichissement de
+  nextcloud-calendar (periodicite)`) : c'est bien la vue de la page qui tient la
+  clé.
 
 ## M4 — intégration, traduction, documentation
 

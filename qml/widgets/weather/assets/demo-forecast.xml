@@ -1,11 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Sample forecast of the guided tour (see qml/widgets/Weather.qml): the shape
-  of an OpenWeatherMap /data/2.5/forecast?mode=xml reply, read by the widget's
-  next-days model in place of the service while the tour runs and the widget
-  is unconfigured. The dates are deliberately far in the future: the strip of
-  the next days shows one entry per day other than today at noon, and these
-  entries must stay eligible however late the tour is opened.
+  Sample forecast of the guided tour (see qml/widgets/Weather.qml and
+  qml/helpers/WeatherSource.qml): the real shape of an OpenWeatherMap
+  /data/2.5/forecast?mode=xml reply. Five days from 2030-01-01 to 2030-01-05,
+  eight three-hourly slots per day at 00:00, 03:00, ..., 21:00 UTC, written
+  with the service's `T` separator and no `Z` or offset: the times are UTC
+  (design page-aujourdhui §7) and must be converted explicitly before showing
+  a local hour.
+
+  The two views read it differently:
+  - the widget's next-days strip (qml/widgets/Weather.qml, nextWeather) shows
+    one icon per entry whose time is "12:00" and whose date is not today, so
+    there is exactly one such entry per day here (five in all);
+  - the « Aujourd'hui » page reads the eight slots of the current local day
+    (WeatherRules.daySlots), and the guided tour reads the first local day of
+    this fixture (WeatherRules.firstDaySlots), whose dates are fixed far in the
+    future so they stay eligible however late the tour is opened.
 -->
 <weatherdata>
   <location>
@@ -13,55 +23,405 @@
     <country>FR</country>
   </location>
   <forecast>
-    <time from="2030-01-01 12:00:00" to="2030-01-01 15:00:00">
-      <symbol number="800" name="clear sky" var="01d"/>
+    <time from="2030-01-01T00:00:00" to="2030-01-01T03:00:00">
+      <symbol number="800" name="clear sky" var="01n"/>
       <precipitation/>
       <windDirection deg="310" code="NW" name="Northwest"/>
-      <windSpeed mps="3.6" name="Gentle Breeze"/>
-      <temperature value="19.4" min="14.1" max="19.4" unit="celsius"/>
-      <humidity value="68" unit="%"/>
-      <pressure value="1018" unit="hPa"/>
-      <clouds value="4" name="sky clear"/>
+      <windSpeed mps="3.2" name="Gentle Breeze"/>
+      <temperature value="4.2" min="3.8" max="4.6" unit="celsius"/>
+      <humidity value="82" unit="%"/>
+      <pressure value="1021" unit="hPa"/>
+      <clouds value="0" name="sky clear"/>
     </time>
-    <time from="2030-01-02 12:00:00" to="2030-01-02 15:00:00">
+    <time from="2030-01-01T03:00:00" to="2030-01-01T06:00:00">
+      <symbol number="800" name="clear sky" var="01n"/>
+      <precipitation/>
+      <windDirection deg="300" code="NW" name="Northwest"/>
+      <windSpeed mps="2.8" name="Light breeze"/>
+      <temperature value="3.8" min="3.4" max="4.2" unit="celsius"/>
+      <humidity value="84" unit="%"/>
+      <pressure value="1020" unit="hPa"/>
+      <clouds value="0" name="sky clear"/>
+    </time>
+    <time from="2030-01-01T06:00:00" to="2030-01-01T09:00:00">
+      <symbol number="801" name="few clouds" var="02n"/>
+      <precipitation/>
+      <windDirection deg="350" code="N" name="North"/>
+      <windSpeed mps="2.4" name="Light breeze"/>
+      <temperature value="3.5" min="3.1" max="4.0" unit="celsius"/>
+      <humidity value="86" unit="%"/>
+      <pressure value="1020" unit="hPa"/>
+      <clouds value="20" name="few clouds"/>
+    </time>
+    <time from="2030-01-01T09:00:00" to="2030-01-01T12:00:00">
       <symbol number="802" name="scattered clouds" var="03d"/>
       <precipitation/>
-      <windDirection deg="250" code="WSW" name="West-southwest"/>
-      <windSpeed mps="4.7" name="Gentle Breeze"/>
-      <temperature value="17.2" min="12.8" max="17.9" unit="celsius"/>
-      <humidity value="76" unit="%"/>
-      <pressure value="1015" unit="hPa"/>
-      <clouds value="48" name="scattered clouds"/>
+      <windDirection deg="40" code="NE" name="Northeast"/>
+      <windSpeed mps="3.0" name="Gentle Breeze"/>
+      <temperature value="4.1" min="3.9" max="4.8" unit="celsius"/>
+      <humidity value="78" unit="%"/>
+      <pressure value="1021" unit="hPa"/>
+      <clouds value="42" name="scattered clouds"/>
     </time>
-    <time from="2030-01-03 12:00:00" to="2030-01-03 15:00:00">
+    <time from="2030-01-01T12:00:00" to="2030-01-01T15:00:00">
+      <symbol number="802" name="scattered clouds" var="03d"/>
+      <precipitation/>
+      <windDirection deg="70" code="ENE" name="East-northeast"/>
+      <windSpeed mps="3.6" name="Gentle Breeze"/>
+      <temperature value="5.6" min="5.1" max="6.0" unit="celsius"/>
+      <humidity value="70" unit="%"/>
+      <pressure value="1019" unit="hPa"/>
+      <clouds value="45" name="scattered clouds"/>
+    </time>
+    <time from="2030-01-01T15:00:00" to="2030-01-01T18:00:00">
+      <symbol number="803" name="broken clouds" var="04d"/>
+      <precipitation/>
+      <windDirection deg="120" code="SE" name="Southeast"/>
+      <windSpeed mps="3.9" name="Gentle Breeze"/>
+      <temperature value="6.4" min="5.8" max="6.6" unit="celsius"/>
+      <humidity value="66" unit="%"/>
+      <pressure value="1018" unit="hPa"/>
+      <clouds value="70" name="broken clouds"/>
+    </time>
+    <time from="2030-01-01T18:00:00" to="2030-01-01T21:00:00">
+      <symbol number="803" name="broken clouds" var="04d"/>
+      <precipitation/>
+      <windDirection deg="170" code="S" name="South"/>
+      <windSpeed mps="3.1" name="Gentle Breeze"/>
+      <temperature value="6.0" min="5.4" max="6.1" unit="celsius"/>
+      <humidity value="72" unit="%"/>
+      <pressure value="1018" unit="hPa"/>
+      <clouds value="68" name="broken clouds"/>
+    </time>
+    <time from="2030-01-01T21:00:00" to="2030-01-02T00:00:00">
+      <symbol number="804" name="overcast clouds" var="04n"/>
+      <precipitation/>
+      <windDirection deg="220" code="SW" name="Southwest"/>
+      <windSpeed mps="2.7" name="Light breeze"/>
+      <temperature value="5.1" min="4.6" max="5.5" unit="celsius"/>
+      <humidity value="78" unit="%"/>
+      <pressure value="1017" unit="hPa"/>
+      <clouds value="88" name="overcast clouds"/>
+    </time>
+    <time from="2030-01-02T00:00:00" to="2030-01-02T03:00:00">
+      <symbol number="804" name="overcast clouds" var="04n"/>
+      <precipitation/>
+      <windDirection deg="220" code="SW" name="Southwest"/>
+      <windSpeed mps="3.0" name="Light breeze"/>
+      <temperature value="4.8" min="4.4" max="5.2" unit="celsius"/>
+      <humidity value="80" unit="%"/>
+      <pressure value="1016" unit="hPa"/>
+      <clouds value="90" name="overcast clouds"/>
+    </time>
+    <time from="2030-01-02T03:00:00" to="2030-01-02T06:00:00">
+      <symbol number="520" name="shower rain" var="09n"/>
+      <precipitation mode="rain"/>
+      <windDirection deg="210" code="SSW" name="South-southwest"/>
+      <windSpeed mps="3.8" name="Gentle Breeze"/>
+      <temperature value="4.2" min="3.9" max="4.7" unit="celsius"/>
+      <humidity value="86" unit="%"/>
+      <pressure value="1015" unit="hPa"/>
+      <clouds value="95" name="overcast clouds"/>
+    </time>
+    <time from="2030-01-02T06:00:00" to="2030-01-02T09:00:00">
+      <symbol number="520" name="shower rain" var="09d"/>
+      <precipitation mode="rain"/>
+      <windDirection deg="230" code="SW" name="Southwest"/>
+      <windSpeed mps="4.1" name="Gentle Breeze"/>
+      <temperature value="4.0" min="3.7" max="4.5" unit="celsius"/>
+      <humidity value="88" unit="%"/>
+      <pressure value="1014" unit="hPa"/>
+      <clouds value="96" name="overcast clouds"/>
+    </time>
+    <time from="2030-01-02T09:00:00" to="2030-01-02T12:00:00">
       <symbol number="500" name="light rain" var="10d"/>
       <precipitation mode="rain"/>
-      <windDirection deg="200" code="SSW" name="South-southwest"/>
+      <windDirection deg="250" code="WSW" name="West-southwest"/>
+      <windSpeed mps="4.6" name="Gentle Breeze"/>
+      <temperature value="5.0" min="4.6" max="5.4" unit="celsius"/>
+      <humidity value="85" unit="%"/>
+      <pressure value="1013" unit="hPa"/>
+      <clouds value="92" name="overcast clouds"/>
+    </time>
+    <time from="2030-01-02T12:00:00" to="2030-01-02T15:00:00">
+      <symbol number="500" name="light rain" var="10d"/>
+      <precipitation mode="rain"/>
+      <windDirection deg="260" code="W" name="West"/>
       <windSpeed mps="5.1" name="Fresh Breeze"/>
-      <temperature value="15.0" min="11.3" max="15.6" unit="celsius"/>
+      <temperature value="5.8" min="5.3" max="6.2" unit="celsius"/>
+      <humidity value="82" unit="%"/>
+      <pressure value="1012" unit="hPa"/>
+      <clouds value="90" name="overcast clouds"/>
+    </time>
+    <time from="2030-01-02T15:00:00" to="2030-01-02T18:00:00">
+      <symbol number="500" name="light rain" var="10n"/>
+      <precipitation mode="rain"/>
+      <windDirection deg="280" code="W" name="West"/>
+      <windSpeed mps="4.9" name="Gentle Breeze"/>
+      <temperature value="5.2" min="4.8" max="5.6" unit="celsius"/>
       <humidity value="84" unit="%"/>
+      <pressure value="1011" unit="hPa"/>
+      <clouds value="88" name="overcast clouds"/>
+    </time>
+    <time from="2030-01-02T18:00:00" to="2030-01-02T21:00:00">
+      <symbol number="520" name="shower rain" var="09n"/>
+      <precipitation mode="rain"/>
+      <windDirection deg="300" code="NW" name="Northwest"/>
+      <windSpeed mps="4.2" name="Gentle Breeze"/>
+      <temperature value="4.4" min="4.0" max="4.9" unit="celsius"/>
+      <humidity value="87" unit="%"/>
+      <pressure value="1012" unit="hPa"/>
+      <clouds value="80" name="broken clouds"/>
+    </time>
+    <time from="2030-01-02T21:00:00" to="2030-01-03T00:00:00">
+      <symbol number="804" name="overcast clouds" var="04n"/>
+      <precipitation/>
+      <windDirection deg="330" code="NNW" name="North-northwest"/>
+      <windSpeed mps="3.6" name="Gentle Breeze"/>
+      <temperature value="4.0" min="3.6" max="4.4" unit="celsius"/>
+      <humidity value="88" unit="%"/>
+      <pressure value="1013" unit="hPa"/>
+      <clouds value="85" name="overcast clouds"/>
+    </time>
+    <time from="2030-01-03T00:00:00" to="2030-01-03T03:00:00">
+      <symbol number="500" name="light rain" var="10n"/>
+      <precipitation mode="rain"/>
+      <windDirection deg="350" code="N" name="North"/>
+      <windSpeed mps="3.4" name="Gentle Breeze"/>
+      <temperature value="4.1" min="3.7" max="4.5" unit="celsius"/>
+      <humidity value="86" unit="%"/>
+      <pressure value="1014" unit="hPa"/>
+      <clouds value="90" name="overcast clouds"/>
+    </time>
+    <time from="2030-01-03T03:00:00" to="2030-01-03T06:00:00">
+      <symbol number="201" name="thunderstorm with rain" var="11n"/>
+      <precipitation mode="rain"/>
+      <windDirection deg="10" code="N" name="North"/>
+      <windSpeed mps="4.8" name="Gentle Breeze"/>
+      <temperature value="3.9" min="3.5" max="4.3" unit="celsius"/>
+      <humidity value="90" unit="%"/>
+      <pressure value="1013" unit="hPa"/>
+      <clouds value="95" name="overcast clouds"/>
+    </time>
+    <time from="2030-01-03T06:00:00" to="2030-01-03T09:00:00">
+      <symbol number="201" name="thunderstorm with rain" var="11d"/>
+      <precipitation mode="rain"/>
+      <windDirection deg="30" code="NNE" name="North-northeast"/>
+      <windSpeed mps="5.2" name="Fresh Breeze"/>
+      <temperature value="4.5" min="4.1" max="4.9" unit="celsius"/>
+      <humidity value="89" unit="%"/>
+      <pressure value="1012" unit="hPa"/>
+      <clouds value="94" name="overcast clouds"/>
+    </time>
+    <time from="2030-01-03T09:00:00" to="2030-01-03T12:00:00">
+      <symbol number="201" name="thunderstorm with rain" var="11d"/>
+      <precipitation mode="rain"/>
+      <windDirection deg="60" code="ENE" name="East-northeast"/>
+      <windSpeed mps="5.5" name="Fresh Breeze"/>
+      <temperature value="5.2" min="4.8" max="5.7" unit="celsius"/>
+      <humidity value="85" unit="%"/>
       <pressure value="1011" unit="hPa"/>
       <clouds value="92" name="overcast clouds"/>
     </time>
-    <time from="2030-01-04 12:00:00" to="2030-01-04 15:00:00">
-      <symbol number="804" name="overcast clouds" var="04d"/>
+    <time from="2030-01-03T12:00:00" to="2030-01-03T15:00:00">
+      <symbol number="520" name="shower rain" var="09d"/>
+      <precipitation mode="rain"/>
+      <windDirection deg="80" code="E" name="East"/>
+      <windSpeed mps="4.7" name="Gentle Breeze"/>
+      <temperature value="5.5" min="5.1" max="5.9" unit="celsius"/>
+      <humidity value="82" unit="%"/>
+      <pressure value="1010" unit="hPa"/>
+      <clouds value="88" name="overcast clouds"/>
+    </time>
+    <time from="2030-01-03T15:00:00" to="2030-01-03T18:00:00">
+      <symbol number="520" name="shower rain" var="09d"/>
+      <precipitation mode="rain"/>
+      <windDirection deg="110" code="ESE" name="East-southeast"/>
+      <windSpeed mps="4.2" name="Gentle Breeze"/>
+      <temperature value="5.0" min="4.6" max="5.4" unit="celsius"/>
+      <humidity value="84" unit="%"/>
+      <pressure value="1010" unit="hPa"/>
+      <clouds value="84" name="overcast clouds"/>
+    </time>
+    <time from="2030-01-03T18:00:00" to="2030-01-03T21:00:00">
+      <symbol number="803" name="broken clouds" var="04d"/>
+      <precipitation/>
+      <windDirection deg="150" code="SSE" name="South-southeast"/>
+      <windSpeed mps="3.5" name="Gentle Breeze"/>
+      <temperature value="4.6" min="4.2" max="5.0" unit="celsius"/>
+      <humidity value="80" unit="%"/>
+      <pressure value="1011" unit="hPa"/>
+      <clouds value="70" name="broken clouds"/>
+    </time>
+    <time from="2030-01-03T21:00:00" to="2030-01-04T00:00:00">
+      <symbol number="804" name="overcast clouds" var="04n"/>
       <precipitation/>
       <windDirection deg="180" code="S" name="South"/>
       <windSpeed mps="3.0" name="Light breeze"/>
-      <temperature value="16.3" min="12.0" max="16.8" unit="celsius"/>
-      <humidity value="80" unit="%"/>
-      <pressure value="1013" unit="hPa"/>
-      <clouds value="100" name="overcast clouds"/>
+      <temperature value="3.8" min="3.4" max="4.2" unit="celsius"/>
+      <humidity value="83" unit="%"/>
+      <pressure value="1012" unit="hPa"/>
+      <clouds value="85" name="overcast clouds"/>
     </time>
-    <time from="2030-01-05 12:00:00" to="2030-01-05 15:00:00">
+    <time from="2030-01-04T00:00:00" to="2030-01-04T03:00:00">
+      <symbol number="701" name="mist" var="50n"/>
+      <precipitation/>
+      <windDirection deg="190" code="S" name="South"/>
+      <windSpeed mps="1.4" name="Light air"/>
+      <temperature value="1.2" min="0.8" max="1.6" unit="celsius"/>
+      <humidity value="95" unit="%"/>
+      <pressure value="1014" unit="hPa"/>
+      <clouds value="20" name="few clouds"/>
+    </time>
+    <time from="2030-01-04T03:00:00" to="2030-01-04T06:00:00">
+      <symbol number="701" name="mist" var="50n"/>
+      <precipitation/>
+      <windDirection deg="200" code="SSW" name="South-southwest"/>
+      <windSpeed mps="1.1" name="Light air"/>
+      <temperature value="1.0" min="0.6" max="1.4" unit="celsius"/>
+      <humidity value="96" unit="%"/>
+      <pressure value="1014" unit="hPa"/>
+      <clouds value="25" name="few clouds"/>
+    </time>
+    <time from="2030-01-04T06:00:00" to="2030-01-04T09:00:00">
+      <symbol number="701" name="mist" var="50d"/>
+      <precipitation/>
+      <windDirection deg="220" code="SW" name="Southwest"/>
+      <windSpeed mps="1.2" name="Light air"/>
+      <temperature value="1.5" min="1.1" max="1.9" unit="celsius"/>
+      <humidity value="94" unit="%"/>
+      <pressure value="1015" unit="hPa"/>
+      <clouds value="30" name="scattered clouds"/>
+    </time>
+    <time from="2030-01-04T09:00:00" to="2030-01-04T12:00:00">
+      <symbol number="802" name="scattered clouds" var="03d"/>
+      <precipitation/>
+      <windDirection deg="240" code="WSW" name="West-southwest"/>
+      <windSpeed mps="1.8" name="Light breeze"/>
+      <temperature value="3.4" min="3.0" max="3.8" unit="celsius"/>
+      <humidity value="86" unit="%"/>
+      <pressure value="1016" unit="hPa"/>
+      <clouds value="40" name="scattered clouds"/>
+    </time>
+    <time from="2030-01-04T12:00:00" to="2030-01-04T15:00:00">
+      <symbol number="801" name="few clouds" var="02d"/>
+      <precipitation/>
+      <windDirection deg="260" code="W" name="West"/>
+      <windSpeed mps="2.2" name="Light breeze"/>
+      <temperature value="5.6" min="5.2" max="6.0" unit="celsius"/>
+      <humidity value="76" unit="%"/>
+      <pressure value="1016" unit="hPa"/>
+      <clouds value="20" name="few clouds"/>
+    </time>
+    <time from="2030-01-04T15:00:00" to="2030-01-04T18:00:00">
+      <symbol number="801" name="few clouds" var="02d"/>
+      <precipitation/>
+      <windDirection deg="290" code="WNW" name="West-northwest"/>
+      <windSpeed mps="2.5" name="Light breeze"/>
+      <temperature value="6.2" min="5.8" max="6.5" unit="celsius"/>
+      <humidity value="72" unit="%"/>
+      <pressure value="1016" unit="hPa"/>
+      <clouds value="18" name="few clouds"/>
+    </time>
+    <time from="2030-01-04T18:00:00" to="2030-01-04T21:00:00">
+      <symbol number="802" name="scattered clouds" var="03n"/>
+      <precipitation/>
+      <windDirection deg="310" code="NW" name="Northwest"/>
+      <windSpeed mps="2.0" name="Light breeze"/>
+      <temperature value="5.0" min="4.6" max="5.4" unit="celsius"/>
+      <humidity value="80" unit="%"/>
+      <pressure value="1017" unit="hPa"/>
+      <clouds value="36" name="scattered clouds"/>
+    </time>
+    <time from="2030-01-04T21:00:00" to="2030-01-05T00:00:00">
+      <symbol number="801" name="few clouds" var="02n"/>
+      <precipitation/>
+      <windDirection deg="340" code="NNW" name="North-northwest"/>
+      <windSpeed mps="1.6" name="Light breeze"/>
+      <temperature value="2.8" min="2.4" max="3.2" unit="celsius"/>
+      <humidity value="87" unit="%"/>
+      <pressure value="1018" unit="hPa"/>
+      <clouds value="22" name="few clouds"/>
+    </time>
+    <time from="2030-01-05T00:00:00" to="2030-01-05T03:00:00">
+      <symbol number="600" name="snow" var="13n"/>
+      <precipitation mode="snow"/>
+      <windDirection deg="360" code="N" name="North"/>
+      <windSpeed mps="2.4" name="Light breeze"/>
+      <temperature value="-0.5" min="-0.9" max="-0.1" unit="celsius"/>
+      <humidity value="90" unit="%"/>
+      <pressure value="1019" unit="hPa"/>
+      <clouds value="60" name="snow"/>
+    </time>
+    <time from="2030-01-05T03:00:00" to="2030-01-05T06:00:00">
+      <symbol number="600" name="snow" var="13n"/>
+      <precipitation mode="snow"/>
+      <windDirection deg="20" code="NNE" name="North-northeast"/>
+      <windSpeed mps="2.8" name="Light breeze"/>
+      <temperature value="-0.8" min="-1.2" max="-0.4" unit="celsius"/>
+      <humidity value="91" unit="%"/>
+      <pressure value="1019" unit="hPa"/>
+      <clouds value="65" name="snow"/>
+    </time>
+    <time from="2030-01-05T06:00:00" to="2030-01-05T09:00:00">
+      <symbol number="600" name="snow" var="13d"/>
+      <precipitation mode="snow"/>
+      <windDirection deg="40" code="NE" name="Northeast"/>
+      <windSpeed mps="3.1" name="Gentle Breeze"/>
+      <temperature value="-0.2" min="-0.6" max="0.2" unit="celsius"/>
+      <humidity value="88" unit="%"/>
+      <pressure value="1020" unit="hPa"/>
+      <clouds value="70" name="snow"/>
+    </time>
+    <time from="2030-01-05T09:00:00" to="2030-01-05T12:00:00">
       <symbol number="800" name="clear sky" var="01d"/>
       <precipitation/>
-      <windDirection deg="320" code="NW" name="Northwest"/>
+      <windDirection deg="60" code="ENE" name="East-northeast"/>
       <windSpeed mps="2.6" name="Light breeze"/>
-      <temperature value="18.1" min="10.5" max="18.6" unit="celsius"/>
+      <temperature value="2.8" min="2.4" max="3.2" unit="celsius"/>
+      <humidity value="78" unit="%"/>
+      <pressure value="1021" unit="hPa"/>
+      <clouds value="8" name="sky clear"/>
+    </time>
+    <time from="2030-01-05T12:00:00" to="2030-01-05T15:00:00">
+      <symbol number="800" name="clear sky" var="01d"/>
+      <precipitation/>
+      <windDirection deg="90" code="E" name="East"/>
+      <windSpeed mps="2.2" name="Light breeze"/>
+      <temperature value="5.4" min="5.0" max="5.8" unit="celsius"/>
+      <humidity value="68" unit="%"/>
+      <pressure value="1021" unit="hPa"/>
+      <clouds value="4" name="sky clear"/>
+    </time>
+    <time from="2030-01-05T15:00:00" to="2030-01-05T18:00:00">
+      <symbol number="801" name="few clouds" var="02d"/>
+      <precipitation/>
+      <windDirection deg="110" code="ESE" name="East-southeast"/>
+      <windSpeed mps="2.0" name="Light breeze"/>
+      <temperature value="6.1" min="5.7" max="6.4" unit="celsius"/>
       <humidity value="64" unit="%"/>
-      <pressure value="1019" unit="hPa"/>
-      <clouds value="0" name="sky clear"/>
+      <pressure value="1020" unit="hPa"/>
+      <clouds value="16" name="few clouds"/>
+    </time>
+    <time from="2030-01-05T18:00:00" to="2030-01-05T21:00:00">
+      <symbol number="800" name="clear sky" var="01d"/>
+      <precipitation/>
+      <windDirection deg="130" code="SE" name="Southeast"/>
+      <windSpeed mps="1.8" name="Light breeze"/>
+      <temperature value="4.3" min="3.9" max="4.7" unit="celsius"/>
+      <humidity value="72" unit="%"/>
+      <pressure value="1020" unit="hPa"/>
+      <clouds value="6" name="sky clear"/>
+    </time>
+    <time from="2030-01-05T21:00:00" to="2030-01-06T00:00:00">
+      <symbol number="800" name="clear sky" var="01n"/>
+      <precipitation/>
+      <windDirection deg="150" code="SSE" name="South-southeast"/>
+      <windSpeed mps="1.5" name="Light air"/>
+      <temperature value="0.8" min="0.4" max="1.2" unit="celsius"/>
+      <humidity value="82" unit="%"/>
+      <pressure value="1021" unit="hPa"/>
+      <clouds value="2" name="sky clear"/>
     </time>
   </forecast>
 </weatherdata>

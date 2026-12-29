@@ -9,15 +9,12 @@ import "../widgets"
 import QtQuick.Controls 2.2
 import Lomiri.Components.Popups 1.3
 import Terminalaccess 1.0
-import LibertineLauncher 1.0
 import CalculatorHelper 1.0
 import Platform 1.0
-import MySettings 1.0
 import Lomiri.Components.ListItems 1.3 as ListItem
 import Lomiri.Components.Themes 1.3
 import "./music/"
 import "../components"
-import "../helpers/UrlGuard.js" as UrlGuard
 
 Item {
     id: home
@@ -72,55 +69,6 @@ Item {
         id:refreshafteruninstall
         interval: 500; running: false; repeat: false
         onTriggered: {home.refreshHomePage();}
-    }
-
-    // Shown when an icon tries to run a command that is not allowed without
-    // developer mode, or to open an address or page with a refused scheme.
-    Component {
-        id: actionBlockedDialog
-        Dialog {
-            id: actionBlockedDialogue
-            property string blockedText: ""
-            title: i18n.tr("Action refused")
-            width: parent.width
-            text: blockedText
-
-            Button {
-                width: parent.width
-                height: units.gu(4)
-                text: i18n.tr("Close")
-                onClicked: PopupUtils.close(actionBlockedDialogue)
-            }
-        }
-    }
-
-    function blockedActionMessage(kind) {
-        if (kind === "command")
-            return i18n.tr("This command is not allowed. Enable developer mode in the settings to run custom terminal commands.")
-        if (kind === "url")
-            return i18n.tr("This address uses an unsafe protocol. Only web addresses (http and https) can be opened.")
-        return i18n.tr("This internal page cannot be opened. Only pages of this launcher and of the personal pages directory can be linked.")
-    }
-
-    // Shown when a shortcut cannot be started or an app cannot be uninstalled.
-    // A console message alone leaves the user clicking on nothing (audit U8).
-    Component {
-        id: launchFailedDialog
-        Dialog {
-            id: launchFailedDialogue
-            property string failedTitle: i18n.tr("Cannot start")
-            property string failedText: ""
-            title: failedTitle
-            width: parent.width
-            text: failedText
-
-            Button {
-                width: parent.width
-                height: units.gu(4)
-                text: i18n.tr("Close")
-                onClicked: PopupUtils.close(launchFailedDialogue)
-            }
-        }
     }
 
     Connections {
@@ -691,6 +639,7 @@ Item {
             FavoriteApp {
                 id: favoriteAppWidget
                 width: parent.width
+                searchActive: searchField.text.length > 0
             }
 
             Loader {
@@ -717,77 +666,7 @@ Item {
                 }
 
                 function doLaunchAction(action, container) {
-                    if (DEBUG_MODE) console.log("app:", JSON.stringify(action));
-                    if(container.length > 0) {
-                        // A Libertine container application can only be started
-                        // through lomiri-app-launch. Without it nothing would
-                        // happen, so the console says so instead of leaving the
-                        // user clicking on nothing.
-                        if (Platform.canLaunchLibertine) {
-                            LibertineLauncher.launchLibertineApp(container, action);
-                        } else {
-                            console.log("Libertine launch skipped: lomiri-app-launch or container missing")
-                            PopupUtils.open(launchFailedDialog,
-                                            {"failedText": i18n.tr("This application runs in a Libertine container. lomiri-app-launch or the container is not available on this system.")})
-                        }
-                    } else if(action.startsWith("application:///")) {
-                        // On Ubuntu Touch the application:/// scheme is handled
-                        // by Lomiri. On a desktop the same call goes through
-                        // xdg-open, which rejects it: start the desktop entry
-                        // through gio instead.
-                        if (Platform.isTouch) {
-                            Qt.openUrlExternally(action);
-                        } else if (!AppHandler.launchApp(action)) {
-                            console.log("Launch failed for " + action);
-                            PopupUtils.open(launchFailedDialog,
-                                            {"failedText": i18n.tr("The application could not be started.")})
-                        }
-                    } else if(action.startsWith("terminal:///")) {
-                        var actionterm = action.replace(/^terminal:\/\/\//, "")
-                        var actionsudo = actionterm.replace(/^sudo /, "sudo -S ")
-                        // Icon actions are persisted and can come from an
-                        // imported collection: without developer mode only the
-                        // simple allow-listed commands are run.
-                        if (!launchermodular.settings.developerModeEnabled
-                                && !Terminalaccess.isCommandAllowed(actionsudo)) {
-                            console.log("Terminal action refused: " + actionsudo)
-                            PopupUtils.open(actionBlockedDialog,
-                                            {"blockedText": home.blockedActionMessage("command")})
-                        } else {
-                            Terminalaccess.run(actionsudo);
-                        }
-                    } else if(action.startsWith("browser:///")) {
-                        var actionUrl = action.replace(/^browser:\/\/\//, "")
-                        if (UrlGuard.isHttpUrl(actionUrl)) {
-                            Qt.openUrlExternally(actionUrl);
-                        } else {
-                            console.log("Browser action refused: " + actionUrl)
-                            PopupUtils.open(actionBlockedDialog,
-                                            {"blockedText": home.blockedActionMessage("url")})
-                        }
-                    } else if(action.startsWith("internal:///")) {
-                        // Only a page shipped with the launcher or present in
-                        // the personal pages directory; never an arbitrary
-                        // local QML file named by the settings.
-                        var internalPath = action.replace(/^internal:\/\/\//, "")
-                        var internalName = UrlGuard.internalPageFileName(internalPath)
-                        var internalUrl = ""
-                        if (internalName.length > 0) {
-                            if (UrlGuard.isBundledPage(internalName))
-                                internalUrl = Qt.resolvedUrl(internalName)
-                            else if (Terminalaccess.fileExists(MySettings.getHomeLocation()
-                                        + "/.launchermodular/pages/" + internalName))
-                                internalUrl = "file://" + MySettings.getHomeLocation()
-                                        + "/.launchermodular/pages/" + internalName
-                        }
-                        if (internalUrl.length > 0) {
-                            pageStack.push(internalUrl)
-                        } else {
-                            console.log("Internal action refused: " + internalPath)
-                            PopupUtils.open(actionBlockedDialog,
-                                            {"blockedText": home.blockedActionMessage("internal")})
-                        }
-                    }
+                    launchermodular.actionLauncher.launch(action, container);
                 }
 
                 // Shared cell metrics: the flat grid and the grids of the
@@ -904,15 +783,15 @@ Item {
                                                             Terminalaccess.run("sudo -S click unregister --user=phablet " + packageName)
                                                         } else {
                                                             console.log("Uninstall refused for invalid package name")
-                                                            PopupUtils.open(launchFailedDialog,
-                                                                            {"failedTitle": i18n.tr("Cannot uninstall"),
-                                                                             "failedText": i18n.tr("The package name of this application is invalid, uninstalling it was refused.")})
+                                                            launchermodular.actionLauncher.failed(
+                                                                                i18n.tr("Cannot uninstall"),
+                                                                                i18n.tr("The package name of this application is invalid, uninstalling it was refused."))
                                                         }
                                                     } else {
                                                         console.log("Uninstall skipped: click tool not available")
-                                                        PopupUtils.open(launchFailedDialog,
-                                                                        {"failedTitle": i18n.tr("Cannot uninstall"),
-                                                                         "failedText": i18n.tr("Uninstalling applications is only possible on Ubuntu Touch (the click tool is not available here).")})
+                                                        launchermodular.actionLauncher.failed(
+                                                                            i18n.tr("Cannot uninstall"),
+                                                                            i18n.tr("Uninstalling applications is only possible on Ubuntu Touch (the click tool is not available here)."))
                                                     }
 
                                                 } else {

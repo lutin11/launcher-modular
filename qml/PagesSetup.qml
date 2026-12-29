@@ -78,6 +78,12 @@ SettingsPage {
             needsSetup: false
         },
         {
+            file: "Today.qml",
+            title: i18n.tr("Today"),
+            description: i18n.tr("Agenda, weather, last calls and messages, favourite applications."),
+            needsSetup: false
+        },
+        {
             file: "Rss.qml",
             title: i18n.tr("News feeds"),
             description: i18n.tr("Follow your news feeds."),

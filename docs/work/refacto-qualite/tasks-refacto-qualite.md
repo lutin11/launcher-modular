@@ -307,7 +307,7 @@ choix et peuvent avancer seules.
     → fiche Édition → Save ; glissement Tâches → Edit → fiche → Save, sans
     erreur au journal) ; reste l'appareil.
   - [ ] 3.8.c Piloter l'inventaire applicatif par le moteur et en persister
-    une copie (`Home.qml:1059-1074` et `:340-367`, scan C++
+    une copie (`Home.qml:938-953` et `:340-367`, scan C++
     `apphandler.cpp:82-85`), comme l'agenda et les dossiers. Bénéfice :
     accueil utilisable sans balayage a chaque creation de page. Coût : M.
     **Cartographie faite le 27 decembre (lecture seule, lignes verifiees) ;
@@ -533,7 +533,7 @@ choix et peuvent avancer seules.
   `avancement-refacto-qualite.md` du 29 décembre.
 - [ ] 4.3 Lightbox de la galerie : `asynchronous: true` et `sourceSize`
   multiplié par `Screen.devicePixelRatio` (`Picture.qml:46-57`, motif déjà
-  utilisé `Home.qml:829`, `Weather.qml:87`). → vérif : netteté et attente
+  utilisé `Home.qml:708`, `Weather.qml:87`). → vérif : netteté et attente
   perçue comparées sur l'appareil.
 - [ ] 4.4 Parsing CalDAV hors du thread GUI dans un `WorkerScript`
   (`CalDav.js`, gabarit `CachedHttpRequest.qml:46`) **ou** borné par pages.
@@ -559,7 +559,7 @@ choix et peuvent avancer seules.
   appareil** (petit écran/rotation/lecture du bas) avant de cocher.
   Couts : 1 fichier, classe A.
 - [ ] 4.6 Alléger les délégués et borner les listes non virtualisées :
-  grille d'accueil (`Home.qml:982-1040`), grilles EPG par `Repeater`
+  grille d'accueil (`Home.qml:861-919`), grilles EPG par `Repeater`
   (`TvHeadend.qml:648` pour les chaînes, `TvHeadend.qml:693` pour l'en-tête
   d'heures et `TvHeadend.qml:706` pour les lignes, chacune portant son `Repeater`
   de programmes à `TvHeadend.qml:714`, le tout dans le `Flickable` ouvert à
@@ -686,7 +686,7 @@ choix et peuvent avancer seules.
 - [ ] 5.5 Mesurer le coût réel du clonage de pages par le pager (deux
   instances coexistent pendant l'enroulement) : ce qui est dupliqué, ce qui
   pourrait être partagé. **Ne pas toucher `keepAlive` sans preuve** :
-  l'`Audio` de la musique meurt sans lui (`Main.qml:1787`).
+  l'`Audio` de la musique meurt sans lui (`Main.qml:1812`).
 
 ## 5 bis. Persistance (paramètres, données, secrets)
 
@@ -701,7 +701,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   d'écriture, le déclencheur, la classe de fréquence, la taille que la structure
   permet et l'aire. Chiffres mesurés par deux extractions indépendantes :
   **131 écritures**, 73 propriétés écrites, 12 jamais écrites. Le comptage de
-  départ est repris : **85 propriétés** (`Main.qml:853-990`, deux méthodes), et
+  départ est repris : **85 propriétés** (`Main.qml:853-1007` depuis le lot « Aujourd'hui », deux méthodes), et
   non « ~94 » — les 134 lignes `property` de `Main.qml` incluent celles hors
   bloc. Top écritures : `home/Settings.qml` 30, `Main.qml` 24,
   `clock/Settings.qml` 16. Deux pièges relevés au passage : un motif
@@ -864,7 +864,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
 ## 6. Navigation et UX
 
 - [x] 6.1 **Un seul chemin vers les réglages d'une page** — **fait le
-  28 décembre**. `Pagemanagement.qml:565` et `PagesSetup.qml:265` appellent
+  28 décembre**. `Pagemanagement.qml:565` et `PagesSetup.qml:271` appellent
   `launchermodular.openPageSettings(index)`, `Rss.qml:460` appelle
   `openCurrentPageSettings()` ; les deux fonctions vérifient désormais
   `pageHasSettings()` (`Main.qml:479-505`, `:532-543`) et injectent
@@ -891,7 +891,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   et TvHeadend, sur le modèle exact de `Rss.qml:23-29`. **Code en place**
   (`TvGuide.qml:39-49`, `TvHeadend.qml:36-47`) et **actions d'en-tête
   désormais inertes au clavier quand elles sont désactivées**
-  (`Main.qml:1466-1480`, corrigé le 28 décembre : focus et Entrée/Espace
+  (`Main.qml:1491-1505`, corrigé le 28 décembre : focus et Entrée/Espace
   étaient encore actifs). Vérifié par lecture et compilation des deux
   cibles ; clic/touche réel et clavier externe restent à confirmer.
 - [ ] 6.4 Harmoniser l'indicateur d'activité sur `ActivityIndicator`
@@ -933,7 +933,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   (`docs/KNOWN_ISSUES.md` §2.11). Le tirage-pour-rafraîchir étendu aux
   pages synchronisées est **suspendu** à cette seconde décision.
 - [ ] 6.9 **Tiroir du bas : geste et accessibilité** (audit UI/UX du
-  28 décembre) : les entrées (`Main.qml:2599`, `:2606`, `:2647`, `:2682`,
+  28 décembre) : les entrées (`Main.qml:2624`, `:2606`, `:2647`, `:2682`,
   `:2717`) déclenchent sur `onPressed`, donc un glissement commencé sur une
   entrée navigue déjà ; les passer sur `onClicked` (relâchement), ajouter
   `Accessible.role/name`, l'accès clavier et `FocusFrame` comme sur les
@@ -964,7 +964,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   Musique à l'arrêt, c'est le haut de la barre du bas (`bottomBarHeight:
   units.gu(5)`, `qml/Main.qml:409`), donc le comportement normal de la barre.
   Le même motif de saisie est un
-  `QControls.TextField` sur cinq pages (`Home.qml:32`, `Todo.qml:148`,
+  `QControls.TextField` sur cinq pages (`Home.qml:29`, `Todo.qml:148`,
   `Videos.qml:101`, `Folders.qml:164`, `NextcloudCalendar.qml:1204`) — lecture
   de code, pas mesure.
   **Contrainte** : `DragHandler` (le filtre d'orientation qui réglerait le
@@ -975,8 +975,8 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
 - [ ] 6.12 **Un double appui sur l'horloge, ou un appui sur une photo, verrouille
   la navigation sans commande visible** (mesuré le 29 décembre sur le toolkit, les deux images ;
   voir `docs/KNOWN_ISSUES.md` §2.30) : `settings.fullScreen` met le pager
-  `interactive: false` (`qml/Main.qml:1646-1647`) et masque la barre du bas
-  (`qml/Main.qml:1907`) ; il ne reste que le même appui pour sortir, et une
+  `interactive: false` (`qml/Main.qml:1671-1672`) et masque la barre du bas
+  (`qml/Main.qml:1932`) ; il ne reste que le même appui pour sortir, et une
   page qui n'est pas gelée mais sans sortie visible ressemble à « impossible de
   changer de page ».
   **Précisions et correctifs du 29 décembre** : le plein écran est le mode
@@ -985,10 +985,10 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   (`qml/Main.qml:385-386`, `:1390`) — mesuré 0,999 de pixels noirs sur
   l'horloge dans les deux images, au lieu de 0,902 quand l'en-tête restait
   dessiné ; la veille n'est bloquée qu'en plein écran par un `ScreenSaver`
-  unique (`qml/Main.qml:1059-1062`) et rétablie au retour en mode fenêtré,
+  unique (`qml/Main.qml:1084-1087`) et rétablie au retour en mode fenêtré,
   alors que l'ancien code de `Clock.qml` la désactivait dès que la page était
   visible et ne la réactivait jamais au retour du plein écran. La remise à zéro
-  au lancement (`qml/Main.qml:1157`) est en place et vérifiée. Le plein écran
+  au lancement (`qml/Main.qml:1182`) est en place et vérifiée. Le plein écran
   de l'horloge et de l'image a été validé sur appareil par le mainteneur le
   29 décembre ; **reste la validation appareil** de la mise en veille réelle
   avant de cocher.
@@ -1008,7 +1008,7 @@ qu'elle remplace (lancer l'application depuis la grille).
   `SearchContact.qml`) ; `Platform` expose déjà `hasHistoryModule`,
   `hasContactsModule`, `hasQtContactsModule` (`plugins/Platform/platform.h:62-64`)
   pour dégrader proprement ; le geste de composeur existe tel quel
-  (`SearchContact.qml:231` et `:243`, `Lastcall.qml:182-183`).
+  (`SearchContact.qml:231` et `:243`, `Lastcall.qml:186-187`).
   → vérif avant code : `Platform.diagnostics()` sur l'appareil prouvant que le
   service d'historique répond sur 24.04 **et** sur 20.04 ; procédure d'ajout de
   page suivie (`docs/ARCHITECTURE.md`) ; état vide avec cause si le module
@@ -1029,7 +1029,7 @@ qu'elle remplace (lancer l'application depuis la grille).
 - [ ] 6bis.3 **P3 — Raccourcis du tiroir du bas** (lanterne, muet, capture
   d'écran, verrouillage) : découper selon la preuve. Classe A pour ce qui
   passe par `application:///…desktop` (mécanisme de `AppHandler`, déjà utilisé
-  `Lastcall.qml:182`) ; classe B pour la lanterne (DBus à confirmer) ; classe
+  `Lastcall.qml:186`) ; classe B pour la lanterne (DBus à confirmer) ; classe
   C (donc abandon) pour le muet sans API confirmée.
 - [ ] 6bis.4 **Écartées, à ne pas relancer sans element nouveau** :
   notifications (classe C, aucun service vérifié, spike `qdbus` préalable
@@ -1237,7 +1237,7 @@ lancé par la CI.
   change une mécanique (§8.1 moteur, §8 persistance, chargement des pages).
 - [x] 9.9 Appliquer au §8 de `docs/ARCHITECTURE.md` la même relecture qu'au §8
   du design : **fait le 27 décembre**. Le §8 annonce les propriétés du bloc
-  `Main.qml:853-990`, nomme les quatre bases LocalStorage avec leur identifiant,
+  `Main.qml:853-1007` (bornes reprises après le lot « Aujourd'hui »), nomme les quatre bases LocalStorage avec leur identifiant,
   sort les playlists de « Fichiers », énonce les trois comportements mesurés de
   `QtQuick.LocalStorage` et renvoie à la carte des écritures (§8.5 du design).
   Le « ≈65 réglages » qui restait au §6.1 est corrigé, et suit le même nombre
