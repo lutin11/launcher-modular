@@ -307,7 +307,7 @@ choix et peuvent avancer seules.
     → fiche Édition → Save ; glissement Tâches → Edit → fiche → Save, sans
     erreur au journal) ; reste l'appareil.
   - [ ] 3.8.c Piloter l'inventaire applicatif par le moteur et en persister
-    une copie (`Home.qml:1057-1072` et `:340-367`, scan C++
+    une copie (`Home.qml:1059-1074` et `:340-367`, scan C++
     `apphandler.cpp:82-85`), comme l'agenda et les dossiers. Bénéfice :
     accueil utilisable sans balayage a chaque creation de page. Coût : M.
     **Cartographie faite le 27 decembre (lecture seule, lignes verifiees) ;
@@ -517,7 +517,7 @@ choix et peuvent avancer seules.
   cités le 27 décembre ne désignaient pas ces minuteurs, citation fausse dans la base, corrigée le 28 décembre). **Étendu le 28 décembre** : le minuteur de `Clock.qml` est lié à `clock.visible` (plus de `running: true` avant `onVisibleChanged`) et celui de `qml/pages/clock/Settings.qml` à `clockSettingsPicture.visible`. La case reste ouverte pour la preuve par journal sur l'appareil : arrêt du tic hors page visible et ligne « maintenant » juste au retour.
 - [ ] 4.3 Lightbox de la galerie : `asynchronous: true` et `sourceSize`
   multiplié par `Screen.devicePixelRatio` (`Picture.qml:46-57`, motif déjà
-  utilisé `Home.qml:827`, `Weather.qml:182`). → vérif : netteté et attente
+  utilisé `Home.qml:829`, `Weather.qml:182`). → vérif : netteté et attente
   perçue comparées sur l'appareil.
 - [ ] 4.4 Parsing CalDAV hors du thread GUI dans un `WorkerScript`
   (`CalDav.js`, gabarit `CachedHttpRequest.qml:46`) **ou** borné par pages.
@@ -543,7 +543,7 @@ choix et peuvent avancer seules.
   appareil** (petit écran/rotation/lecture du bas) avant de cocher.
   Couts : 1 fichier, classe A.
 - [ ] 4.6 Alléger les délégués et borner les listes non virtualisées :
-  grille d'accueil (`Home.qml:980-1038`), grilles EPG par `Repeater`
+  grille d'accueil (`Home.qml:982-1040`), grilles EPG par `Repeater`
   (`TvHeadend.qml:643`, `:679` et `:692` dans le Flickable ouvert à `:616`,
   `kodi/TvGrid.qml` ; la plage citée le 27 décembre commençait sur un
   `EmptyStateMessage`, citation fausse dans la base, corrigée le 28 décembre). **Contrainte absolue** :
@@ -605,8 +605,19 @@ choix et peuvent avancer seules.
 
 ## 5. Emprise mémoire
 
-- [ ] 5.1 Exécuter le protocole §7.1 du design (médiane de 3 `VmRSS` au
+- [x] 5.1 Exécuter le protocole §7.1 du design (médiane de 3 `VmRSS` au
   repos) et consigner la base avec le hash du build. **Préalable du lot.**
+  **Base établie le 29 décembre** sur l'appareil `72acb974` (build `d829f7f`,
+  paquet arm64 md5 `c64c1e3d82c05bd1e88e27d3ffbc22af`, binaire installé md5
+  `caf467f74a149da739616ae34b0506a0`), profil fixe 13 pages, portrait,
+  `debugLoggingEnabled = false` (valeur temporaire, restaurée à `true` après
+  mesure), 3 lancements Lomiri normaux, lecture 30 s après une attente de
+  démarrage de 8 s : `VmRSS` = 206 368 / 206 824 / 207 332 kB, **médiane
+  206 824 kB (~202 Mio)** ; `RssAnon` = 69 604 / 71 708 / 70 860 kB
+  (médiane 70 860) ; `RssFile` = 136 628 / 134 980 / 136 336 kB (médiane
+  136 336) ; `VmHWM` = 206 480 / 206 936 / 207 420 kB ; 25 threads. Détail au
+  §7.4 du design. Les deux points secondaires (tour des pages avec retour,
+  repos de 10 min) ne sont pas encore faits.
 - [ ] 5.2 Réduire ce que la base désigne, dans l'ordre des 5 pistes du
   §7.2 (index Fichiers, CalDAV hors GUI, instantanés JSON bornés,
   vignettes, cache u1db d'abord mesuré).
@@ -989,19 +1000,31 @@ qu'elle remplace (lancer l'application depuis la grille).
   compilation sur les images 5.12.8 et 5.15.13 et par les builds amd64 des
   deux cibles). `QtQml.Models 2.2` de `Rss.qml` reste isolé (version
   standard Qt, sans divergence de cible).
-- [ ] 7.4 Croiser l'inventaire d'imports réel avec `PageRequirements.js` et
+- [x] 7.4 Croiser l'inventaire d'imports réel avec `PageRequirements.js` et
   les booléens `Platform.has*Module`, et compléter les trous. → vérif : tout
   module importé est connu de l'un ou de l'autre.
   **Audit plateforme du 28 décembre** : `hasOrganizerModule` et
   `hasQtContactsModule` désormais nommés dans `MODULES`
-  (`PageRequirements.js:43-44`) ; reste `QtQuick.XmlListModel` (6 imports :
+  (`PageRequirements.js`) ; restait `QtQuick.XmlListModel` (6 imports :
   `Rss.qml:3`, `TvGuide.qml:6`, `Weather.qml:6`, `Feed.qml:4`,
   `RssChannel.qml:1`, `RssChannelItems.qml:1`) sans booléen
   `Platform.hasXmlListModelModule` ni exigence dans `PageRequirements`, et
-  11 dépendances dures de `Main.qml` (`Lomiri.Components`, `Controls`,
-  `QtGraphicalEffects`, `Qt.labs.settings`, `folderlistmodel`,
-  `Connectivity`, etc.) à documenter comme telles plutôt que promettre une
-  dégradation.
+  les dépendances dures de `Main.qml` à documenter comme telles plutôt que
+  promettre une dégradation.
+  **Fait le 29 décembre** : `Platform` expose `hasXmlListModelModule`
+  (détection `QtQuick/XmlListModel`, ligne dans `diagnostics()`),
+  `PageRequirements` le mappe vers `QtQuick.XmlListModel` et l'exige pour
+  `Rss.qml` et `TvGuide.qml` ; le `Loader` Météo de `Home.qml` n'est actif
+  que si le module est présent (et l'horloge reprend toute la largeur sinon).
+  `docs/ARCHITECTURE.md` liste les dépendances dures (`Main.qml` et
+  `QtQml.Models` pour `Rss.qml`). Un test Node parcourt désormais tous les
+  `.qml` et échoue si un module importé n'est ni dans `MODULES` ni dans cette
+  liste dure ; `node tools/tests/run.mjs` passe à **145/145**. Nouvelle suite
+  QtTest `tests/platform/` (module présent/absent + diagnostics), 1/1 sur
+  Qt 5.15.13 et Qt 5.12.8 ; builds amd64 24.04/20.04 et arm64 rc=0 ; sondes
+  QML 89 fichiers / 0 erreur sur les deux images. Paquet arm64 installé sur
+  l'appareil : l'accueil affiche toujours horloge et météo côte à côte,
+  aucune erreur QML dans le journal.
 - [ ] 7.5 Consigner la couture musique : `QtMultimedia` confiné à
   `music/MusicPlayer.qml`, type `Audio` interdit ailleurs (l'invariant
   `keepAlive` du pager en dépend).
@@ -1060,7 +1083,7 @@ lancé par la CI.
   et schémas d'URL), `kodicconfig.test.mjs` (11 cas, migration et
   endpoint), `pagerequirements.test.mjs` (7 cas, disponibilité et modules
   manquants ; a révélé `hasOrganizerModule` non nommé, corrigé dans
-  `PageRequirements.js:43`) ; `node tools/tests/run.mjs` passe à
+  `PageRequirements.js:45`) ; `node tools/tests/run.mjs` passe à
   **143/143**. Restent `FeedItemsParser.js` (WorkerScript) et les cas
   limites de 8.7.
 - [ ] 8.5 Pour toute fonction pure touchée à l'occasion d'un défaut : test

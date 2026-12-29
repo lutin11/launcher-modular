@@ -540,7 +540,7 @@ En préparant la page « Aujourd'hui », j'avais repéré que `subscriber()`
 clé, et j'en concluais un défaut : deux vues météo vivantes en même temps, et
 l'une des deux ne se rafraîchirait plus. **Vérifié fichier par fichier, et
 faux** : les widgets sont des `Loader` uniques de l'unique page d'accueil
-(`qml/pages/Home.qml:608`), `PagesModal.qml:63` **refuse un second Home**, et
+(`qml/pages/Home.qml:610`), `PagesModal.qml:63` **refuse un second Home**, et
 `RssModel` est un `pragma Singleton` (`qml/pages/rss/RssModel.qml:1`). Je
 n'ai donc rien « corrigé » : le risque n'était pas dans le code.
 
@@ -1294,7 +1294,7 @@ symbole n'a pas été provoquée volontairement).
 Vérifié : `nm -D` sur le module construit (aarch64) ; comptage des usages
 d'`AppHandler` par fichier ; emplacements relus (`DataSync.qml:415`,
 `TvGuide.qml:819`, `TvHeadend.qml:571`, `Main.qml:960/965/971/977`,
-`Home.qml:1050`, `apphandler.cpp:39-43/57-68/426-435`) ; après corrections,
+`Home.qml:1052`, `apphandler.cpp:39-43/57-68/426-435`) ; après corrections,
 `sh tools/debug/doc-line-check.sh` sortie 0 et `git diff` relu.
 
 Non vérifié : tout le reste de la cartographie qui demande l'appareil (coût du
@@ -2546,3 +2546,40 @@ La tâche 4.8 est validée sur l'appareil pour le cas réel `/home` (musique et
 cache sur le même système de fichiers) ; le repli `copyFile` reste pour un
 dossier musique situé sur un autre système de fichiers, non mesuré par cette
 passe.
+
+### Tâche 7.4 — `QtQuick.XmlListModel` couvert par Platform et PageRequirements
+
+`Platform` expose `hasXmlListModelModule` (détection `QtQuick/XmlListModel`,
+ligne ajoutée à `diagnostics()`), `PageRequirements` le mappe vers
+`QtQuick.XmlListModel` et l'exige pour `Rss.qml` et `TvGuide.qml`. Le `Loader`
+du widget Météo de `Home.qml` reste inactif sans ce module, et l'horloge
+reprend alors toute la largeur. Les dépendances dures de `Main.qml` et
+`QtQml.Models` pour `Rss.qml` sont écrites dans `docs/ARCHITECTURE.md`.
+
+Un test Node parcourt maintenant tous les `.qml` et refuse tout module importé
+qui ne serait ni dans `PageRequirements.MODULES` ni dans la liste des
+dépendances dures documentées : `node tools/tests/run.mjs` **145/145**.
+Nouvelle suite `tests/platform/` dans `tests/run.sh` (présent/absent +
+diagnostics) : **1/1** sur Qt 5.15.13 et Qt 5.12.8. Builds amd64 24.04/20.04
+et arm64 rc=0 ; `qml-compile-check.sh` 89 fichiers / 0 erreur sur les deux
+images. Paquet arm64 installé sur `72acb974` (pid 33254) : l'accueil affiche
+toujours horloge et météo côte à côte, aucune erreur QML dans le journal.
+
+### Tâche 5.1 — base `VmRSS` au repos établie le 29 décembre
+
+Protocole §7.1 exécuté sur `72acb974` avec le paquet arm64 `d829f7f` (md5
+`c64c1e3d82c05bd1e88e27d3ffbc22af`, binaire md5
+`caf467f74a149da739616ae34b0506a0`), profil 13 pages, portrait,
+`debugLoggingEnabled=false` (valeur restaurée à `true` ensuite), trois
+lancements normaux, lecture 30 s après une attente de démarrage de 8 s :
+
+- `VmRSS` : 206 368 / 206 824 / 207 332 kB, **médiane 206 824 kB (~202 Mio)** ;
+- `RssAnon` : 69 604 / 71 708 / 70 860 kB (médiane 70 860) ;
+- `RssFile` : 136 628 / 134 980 / 136 336 kB (médiane 136 336) ;
+- `VmHWM` : 206 480 / 206 936 / 207 420 kB ; 25 threads à chaque fois.
+
+Une série complémentaire à ~70 s après lancement donne 206 548 / 207 732 /
+210 244 kB : l'ordre de grandeur est stable. L'ancien relevé de 312 Mio
+(§7.3) datait d'un usage réel avec le débogage actif ; l'écart n'est pas
+attribué. Les points secondaires (tour des pages puis retour, repos de 10 min)
+restent à mesurer. Détail et tableau au §7.4 du design.

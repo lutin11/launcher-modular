@@ -1,7 +1,7 @@
 #!/bin/sh
-# Build and run the QtTest suites (XmltvHelper, ContactHelper, Terminalaccess)
-# inside the Clickable container (Qt + zlib + cmake are already in the image).
-# From the project root:
+# Build and run the QtTest suites (XmltvHelper, ContactHelper, Terminalaccess,
+# Platform) inside the Clickable container (Qt + zlib + cmake are already in
+# the image). From the project root:
 #
 #   CLICKABLE_FRAMEWORK=ubuntu-touch-24.04-1.x clickable run tests/run.sh
 #   CLICKABLE_FRAMEWORK=ubuntu-sdk-20.04 clickable run tests/run.sh
@@ -68,4 +68,16 @@ cmake -S "$HERE/terminalaccess" -B "$BUILD_TERMINAL" \
       -DCMAKE_BUILD_TYPE=Release
 cmake --build "$BUILD_TERMINAL" -j"$(nproc)"
 cd "$BUILD_TERMINAL"
+ctest --output-on-failure
+
+# Quatrième suite : la détection de QtQuick.XmlListModel par Platform.
+BUILD_PLATFORM="${TMPDIR:-/tmp}/platform-tests-qt${QT_VERSION}"
+echo
+echo "Tests Platform - Qt=$QT_VERSION"
+echo "Répertoire de build: $BUILD_PLATFORM"
+
+cmake -S "$HERE/platform" -B "$BUILD_PLATFORM" \
+      -DCMAKE_BUILD_TYPE=Release
+cmake --build "$BUILD_PLATFORM" -j"$(nproc)"
+cd "$BUILD_PLATFORM"
 ctest --output-on-failure

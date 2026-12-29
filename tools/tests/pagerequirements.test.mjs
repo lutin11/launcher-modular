@@ -12,11 +12,37 @@
 // has no module label is still not silently forgotten.
 
 import assert from "node:assert/strict"
+import { readdirSync, readFileSync } from "node:fs"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
 import { loadLibrary } from "./harnais.mjs"
 
 const PageRequirements = loadLibrary(
     "qml/helpers/PageRequirements.js",
-    ["isAvailable", "missingModules"])
+    ["isAvailable", "missingModules", "MODULES"])
+
+const QML_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../qml")
+const HARD_MODULES = new Set([
+    "QtQuick", "QtQuick.Layouts", "QtQuick.Window", "QtQuick.Controls",
+    "QtGraphicalEffects", "Qt.labs.settings", "Qt.labs.folderlistmodel",
+    "QtQml.Models", "Lomiri.Components", "Lomiri.Components.ListItems",
+    "Lomiri.Components.Popups", "Lomiri.Components.Themes",
+    "MySettings", "AppHandler", "Terminalaccess", "Platform", "SecureStore",
+    "NetworkHelper", "XmltvHelper", "ContactHelper", "LibertineLauncher",
+    "CalculatorHelper"
+])
+
+function qmlFiles(directory) {
+    const files = []
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+        const full = path.join(directory, entry.name)
+        if (entry.isDirectory())
+            files.push(...qmlFiles(full))
+        else if (entry.name.endsWith(".qml"))
+            files.push(full)
+    }
+    return files
+}
 
 function platformWith(capabilities) {
     return Object.assign({}, capabilities)
@@ -75,5 +101,40 @@ export default {
         assert.equal(PageRequirements.isAvailable(platform, "Calendar.qml"), false)
         assert.deepEqual(PageRequirements.missingModules(platform, "Calendar.qml"),
                        ["QtOrganizer"])
+    },
+
+    "Rss and TvGuide require QtQuick.XmlListModel": () => {
+        const platform = platformWith({
+            "hasConnectivityModule": true,
+            "hasLocalStorageModule": true,
+            "hasU1dbModule": true,
+            "hasXmlListModelModule": false
+        })
+        assert.equal(PageRequirements.isAvailable(platform, "Rss.qml"), false)
+        assert.deepEqual(PageRequirements.missingModules(platform, "Rss.qml"),
+                         ["QtQuick.XmlListModel"])
+        assert.equal(PageRequirements.isAvailable(platform, "TvGuide.qml"), false)
+        assert.deepEqual(PageRequirements.missingModules(platform, "TvGuide.qml"),
+                         ["QtQuick.XmlListModel"])
+        platform.hasXmlListModelModule = true
+        assert.equal(PageRequirements.isAvailable(platform, "Rss.qml"), true)
+        assert.equal(PageRequirements.isAvailable(platform, "TvGuide.qml"), true)
+    },
+
+    "every imported QML module is known to Platform or a documented hard dependency": () => {
+        const knownModules = new Set(Object.values(PageRequirements.MODULES))
+        const unknown = []
+        for (const file of qmlFiles(QML_ROOT)) {
+            const source = readFileSync(file, "utf8")
+            for (const line of source.split(/\r?\n/)) {
+                const match = line.match(/^\s*import\s+([A-Za-z][A-Za-z0-9_.]*)/)
+                if (!match)
+                    continue
+                const module = match[1]
+                if (!knownModules.has(module) && !HARD_MODULES.has(module))
+                    unknown.push(module + " (" + path.relative(QML_ROOT, file) + ")")
+            }
+        }
+        assert.deepEqual(unknown, [])
     }
 }

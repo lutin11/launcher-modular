@@ -164,7 +164,7 @@ plugins sont indépendants entre eux** et ne communiquent que par QML.
 | `ContactHelper` | Nom d'un contact depuis son id (backend `galera` codé en dur) | Qml, Quick, DBus, Contacts | `Lastcall`, `Lastmessage` |
 | `LibertineLauncher` | Lance une app Libertine via `lomiri-app-launch` | Core, Qml, Quick, DBus | `Home` |
 | `CalculatorHelper` | Mini-calculatrice (regex puis `QJSEngine`) | Core, Qml, Quick, DBus | `Home`, `widgets/Calculator` |
-| `Platform` | Dépendances réellement présentes (fichiers, binaires du `PATH`, providers, un seul service D-Bus évalué paresseusement) et texte de diagnostic | Core, Qml, Quick, DBus | `Main`, `Home`, `Help`, `Pagemanagement`, `home/Settings`, `SearchContact`, `FavoriteContact` |
+| `Platform` | Dépendances réellement présentes (fichiers, binaires du `PATH`, providers, modules QML dont `QtQuick/XmlListModel`, un seul service D-Bus évalué paresseusement) et texte de diagnostic | Core, Qml, Quick, DBus | `Main`, `Home`, `Help`, `Pagemanagement`, `home/Settings`, `SearchContact`, `FavoriteContact` |
 | `SecureStore` | Chiffrement AES-256-GCM des mots de passe persistés, clé locale 0600 séparée de la configuration | Core, Qml, OpenSSL | `Main`, pages Kodi/TVHeadend, réglages Nextcloud |
 | `XmltvHelper` | Téléchargement XMLTV, décompression gzip/zip vers le cache, extraction de la liste des chaînes ; `slim()` produit en arrière-plan (QtConcurrent) une copie filtrée sur une fenêtre horaire pour les gros flux nationaux ; `requestIcon()` télécharge les icônes distantes une par une dans le cache (User-Agent descriptif, réessai sur 429/5xx) pour que les `Image` lisent des fichiers locaux. Fonctions pures dans `xmltvcore.cpp`, couvertes par `tests/xmltvhelper` | Core, Qml, Network, Concurrent, zlib | `TvGuide`, `tvguide/Settings` |
 
@@ -507,9 +507,15 @@ pour lancer les entrées `.desktop` hors Ubuntu Touch
 
 Ces modules ne sont **pas** garantis hors Ubuntu Touch. `Platform` (§5) teste
 ceux dont dépend une fonctionnalité, et le code QML retire la fonction plutôt
-que de l'afficher vide (§6.4). Les modules importés par `Main.qml`
-(`QtGraphicalEffects`, `Qt.labs.folderlistmodel`, `Lomiri.Components`) restent
-des dépendances **dures** du démarrage.
+que de l'afficher vide (§6.4). `QtQuick.XmlListModel` est testé par
+`Platform.hasXmlListModelModule` et exigé par `PageRequirements` pour `Rss.qml`
+et `TvGuide.qml` ; le widget Météo de l'accueil (`Home.qml`) n'est chargé que
+si ce booléen est vrai. Les modules importés par `Main.qml` (`QtQuick`,
+`QtQuick.Layouts`, `QtQuick.Window`, `QtGraphicalEffects`,
+`Qt.labs.settings`, `Qt.labs.folderlistmodel`, `QtQuick.Controls`,
+`Lomiri.Components` + `ListItems`/`Popups`/`Themes`, `Lomiri.Connectivity`,
+`QtSystemInfo`) restent des dépendances **dures** du démarrage, comme
+`QtQml.Models` pour `Rss.qml` ; ils ne sont pas testés dans `Platform`.
 
 ## 8. Données et persistance
 
@@ -604,8 +610,8 @@ attente sur le fil graphique.
   job `verify` n'a jamais tourné sur GitHub Actions : ne pas le compter comme
   preuve tant qu'il n'a pas produit un run vert.
 - Tests : `tests/run.sh` (QtTest, `tests/xmltvhelper/`,
-  `tests/contacthelper/` et `tests/terminalaccess/`, exige un TTY),
-  `node tools/tests/run.mjs`
+  `tests/contacthelper/`, `tests/terminalaccess/` et `tests/platform/`,
+  exige un TTY), `node tools/tests/run.mjs`
   (bibliothèques JavaScript pures), `tools/debug/qml-compile-check.sh`
   (imports QML résolus, arbre de build du même framework) et les autres
   sondes de `tools/debug/` listées dans `AGENTS.md`. Un test vert ne prouve

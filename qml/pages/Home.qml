@@ -589,7 +589,8 @@ Item {
                     id: clockWidget
                     active: launchermodular.settings.widgetVisibleClock
                     source: "../widgets/Clock.qml"
-                    width: launchermodular.settings.widgetVisibleWeather ? listColumn.width/2 : listColumn.width
+                    width: launchermodular.settings.widgetVisibleWeather
+                           && Platform.hasXmlListModelModule ? listColumn.width/2 : listColumn.width
                     height: active ? units.gu(24) : 0
                     // The root of these widgets sizes itself with the id
                     // `listColumn`, which is not visible from its own file.
@@ -605,6 +606,7 @@ Item {
                 Loader {
                     id: weatherWidget
                     active: launchermodular.settings.widgetVisibleWeather
+                            && Platform.hasXmlListModelModule
                     source: "../widgets/Weather.qml"
                     width: active ? listColumn.width/2 : 0
                     height: active ? units.gu(24) : 0

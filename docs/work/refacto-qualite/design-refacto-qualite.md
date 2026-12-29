@@ -103,8 +103,8 @@ déjà par un `WorkerScript` ; `Lastcall.qml:95` utilise `Qt.callLater`.
 
 | Risque | Où | Pourquoi ça gèle |
 |---|---|---|
-| Exécution de commande shell bloquante | `plugins/Terminalaccess/terminalaccess.cpp:69/79/86` (`waitForStarted(5000)`, puis `waitForFinished()` **sans délai maximal**), un seul `QProcess` partagé ; appelants dont `Home.qml:755` et `:902` (`sudo`) | le thread GUI attend la fin du processus, sans plafond |
-| Inventaire applicatif complet | `Home.qml:1057-1072` à la création, `:340-367` au rafraîchissement ; scan C++ `apphandler.cpp:82-85` et recherche d'icônes `:196-225` | synchrone, proportionnel au nombre d'applications |
+| Exécution de commande shell bloquante | `plugins/Terminalaccess/terminalaccess.cpp:69/79/86` (`waitForStarted(5000)`, puis `waitForFinished()` **sans délai maximal**), un seul `QProcess` partagé ; appelants dont `Home.qml:757` et `:902` (`sudo`) | le thread GUI attend la fin du processus, sans plafond |
+| Inventaire applicatif complet | `Home.qml:1059-1074` à la création, `:340-367` au rafraîchissement ; scan C++ `apphandler.cpp:82-85` et recherche d'icônes `:196-225` | synchrone, proportionnel au nombre d'applications |
 | Rendu du calendrier en année | `NextcloudCalendar.qml:1188` (504 cellules, chacune avec un scan d'événements) | le plus gros rendu synchrone identifié |
 | Rendu du mois | `NextcloudCalendar.qml:808-818` (42 cellules × scan complet) | idem, moindre |
 | Relecture de la configuration à chaque visibilité | `NextcloudCalendar.qml:135-138` et `:185-231` (boucle sur le modèle de pages, `JSON.parse`, révélation des secrets) | synchrone à chaque arrivée sur la page |
@@ -112,7 +112,7 @@ déjà par un `WorkerScript` ; `Lastcall.qml:95` utilise `Qt.callLater`.
 | Tri des flux avec `JSON.parse`/`stringify` par élément | **supprimé le 27 décembre** (5bis.10, décision D10) : `qml/components/FeedsModel.qml` ne déclare plus qu'un `ListModel` en `dynamicRoles` | quadratique à gros volume — n'existe plus |
 | Ouverture de bases locales | `rss/RssModel.qml`, `todo/TodoModel.qml`, `notes/NotesModel.qml`, `music/PlaylistManager.qml` | SQL synchrone à l'ouverture |
 | Appels de sélection dans des bindings | `NextcloudFolders.qml:737/749/758` (au lieu de `:731/752/761`, qui désignaient des ancres : citation fausse dans la base, corrigée le 28 décembre) | coût répété à chaque rendu de ligne |
-| Listes non virtualisées | `Home.qml:980-1038` (grille de hauteur `contentHeight`, sans `cacheBuffer`), grilles EPG par `Repeater` (`TvHeadend.qml:616-682`, `kodi/TvGrid.qml`) | tous les délégués instanciés d'un coup |
+| Listes non virtualisées | `Home.qml:982-1040` (grille de hauteur `contentHeight`, sans `cacheBuffer`), grilles EPG par `Repeater` (`TvHeadend.qml:616-682`, `kodi/TvGrid.qml`) | tous les délégués instanciés d'un coup |
 
 ## 5. Navigation telle qu'elle est (revue UI/UX, recoupée)
 
@@ -169,7 +169,7 @@ plus sûr au moins sûr :
 3. **Decodage d'image** : la lightbox de la galerie (`Picture.qml:46-57`)
    n'a pas `asynchronous: true` et son `sourceSize` n'est pas multiplié
    par `Screen.devicePixelRatio` — le motif correct existe déjà
-   (`Home.qml:827`, `Weather.qml:182`). Classe A, 1 fichier.
+   (`Home.qml:829`, `Weather.qml:182`). Classe A, 1 fichier.
 4. **Parsing CalDAV hors du thread GUI** : `CalDav.js` est un
    `.pragma library` de fonctions pures **déjà testées** par
    `tools/tests/caldav.test.mjs` ; le gabarit `WorkerScript` existe
@@ -284,12 +284,34 @@ Ce que la forme des données dit, et ce qu'elle ne dit pas :
   7,9 Mio (§8.1) et la page TvHeadend était ouverte ; l'aperçu des réglages de
   l'horloge tournait, avec son minuteur à 1 s et son flot d'avertissements
   (§6.1). Les deux sont des candidats, aucun n'est établi.
-- **ce qui manque pour que ça devienne la base de référence** (§7.1) : trois
+- **ce qui manquait pour que ça devienne la base de référence** (§7.1) : trois
   relances normales de l'application, lecture 30 s après le rendu de l'accueil,
   écran au repos, `debugLoggingEnabled = false`, profil fixé. Un relancement est
   une action sur l'appareil : elle est faite par le mainteneur, ou avec son
-  accord explicite. La tâche 5.1 reste donc ouverte, avec cette observation
+  accord explicite. La tâche 5.1 restait donc ouverte, avec cette observation
   comme point de départ.
+
+### 7.4 Base de référence du 29 décembre (tâche 5.1)
+
+Protocole §7.1 exécuté sur `72acb974` (OnePlus Nord N10, 24.04.5 aarch64),
+paquet arm64 `d829f7f` (md5 `c64c1e3d82c05bd1e88e27d3ffbc22af`, binaire installé
+md5 `caf467f74a149da739616ae34b0506a0`), profil fixe 13 pages, portrait,
+`debugLoggingEnabled = false` (modifié pour la mesure puis restauré à `true`),
+lancements Lomiri normaux, attente de démarrage de 8 s puis lecture à +30 s :
+
+| lancement | lancement → mesure | VmRSS (kB) | RssAnon (kB) | RssFile (kB) | VmHWM (kB) | threads |
+|---|---|---|---|---|---|---|
+| 1 | 10:27:09 → 10:27:47 | 206 368 | 69 604 | 136 628 | 206 480 | 25 |
+| 2 | 10:27:49 → 10:28:27 | 206 824 | 71 708 | 134 980 | 206 936 | 25 |
+| 3 | 10:28:29 → 10:29:07 | 207 332 | 70 860 | 136 336 | 207 420 | 25 |
+
+Médiane : **206 824 kB (~202 Mio)**, `RssAnon` 70 860 kB, `RssFile`
+136 336 kB, 25 threads. Une première série à ~70 s après lancement avec le
+même état donnait 206 548 / 207 732 / 210 244 kB : l'empreinte est stable
+autour de 202-205 Mio dans ces conditions. L'ancien relevé de 312 Mio (§7.3)
+avait été pris après usage et avec le journal de débogage actif ; l'écart
+n'est pas attribué sans mesure complémentaire. Les deux points secondaires
+(tour complet des pages puis retour, repos de 10 min) restent à faire.
 
 ### 7.2 Les 5 pistes, par gain attendu (**estimations non mesurées**)
 
@@ -590,7 +612,7 @@ elles, déplacer les six propriétés de la classe C reste une hypothèse de gai
 | `limiteDaysWidgetEvent` (`:925`) | int | widgets/event/Settings.qml:116 (1) | une saisie (réglages) | A | scalaire | configuration |
 | `limiteItemWidgetEvent` (`:926`) | int | widgets/event/Settings.qml:158 (1) | une saisie (réglages) | A | scalaire | configuration |
 | `page` (`:928`) | var | Pagemanagement.qml:38; components/PagesModal.qml:43 +5 (7) | gestes de gestion des pages (retour, fermeture du panneau, `PagesSetup`) ; réécrit au démarrage (liste par défaut, attribution des uid) et à la destruction | B | liste, une entrée par page (`name`, `icon`, `data`) ; **jamais purgée** | configuration |
-| `customIcon` (`:929`) | var | pages/Home.qml:925; Main.qml:1176 +2 (4) | retrait d'une icône personnalisée ; réécrit au démarrage si absent et à la destruction | B | liste, une entrée par icône (`name`, `icon`, `action`) ; **jamais purgée** | configuration |
+| `customIcon` (`:929`) | var | pages/Home.qml:927; Main.qml:1176 +2 (4) | retrait d'une icône personnalisée ; réécrit au démarrage si absent et à la destruction | B | liste, une entrée par icône (`name`, `icon`, `action`) ; **jamais purgée** | configuration |
 | `favoriteApps` (`:930`) | var | pages/home/Settings.qml:136; pages/home/Settings.qml:144 +2 (4) | ajout ou retrait d'un favori ; réécrit au démarrage si absent et à la destruction | B | liste, une entrée par favori | configuration |
 | `newsBackgroundOpacity` (`:932`) | bool | — | jamais | — | scalaire | **morte — supprimée le 28/12** |
 | `widgetMessageClick` (`:933`) | string | widgets/lastmessage/Settings.qml:137 (1) | un choix dans une liste (réglages) | A | scalaire | configuration |
@@ -728,7 +750,7 @@ Les pages candidates sont traitées à part, au §11.
 | 10 | Job CI des dispositifs de vérification (écrit, jamais exécuté) | A (CI) | S | moins de versions cassées à l'installation | §9.3 |
 | 11 | Tirage-pour-rafraîchir sur les pages synchronisées | A mais **bloqué appareil** | 4 fichiers | geste unique pour recharger | priorité de gestes `KNOWN_ISSUES.md` §2.11 |
 | 12 | Plier les trois voies HTTP en une seule (voir §10.1) | A | 4 fichiers + 3 | un seul endroit où traiter le hors réseau, le délai et l'erreur | §4.1 |
-| 13 | Inventaire applicatif piloté par le moteur, avec copie persistée | A | 2-3 fichiers | accueil utilisable immédiatement, plus de balayage à chaque création de page | `Home.qml:1057-1072` |
+| 13 | Inventaire applicatif piloté par le moteur, avec copie persistée | A | 2-3 fichiers | accueil utilisable immédiatement, plus de balayage à chaque création de page | `Home.qml:1059-1074` |
 | 14 | Persistance en **trois aires** (configuration / données / code), caches hors du fichier de profil, schéma versionné, vue « mes accès » | A, puis B pour le trousseau | M par tranches | mises à jour qui ne cassent plus les profils, profil léger, secrets sortis du fichier de travail | §8 |
 
 Le point le plus coûteux et le plus dangereux du dépôt — `Terminalaccess`
@@ -1331,9 +1353,9 @@ son gain, et c'est écrit ici plutôt que laissé à une hypothèse favorable.
 synchrone à la construction du plugin (`apphandler.cpp:39-43, 57-68`), et à chaque
 `reload()` tout est libéré et rescanné (`:426-435`) — il n'existe aucun cache
 côté C++. Cinq appels de filtre ou de tri émettent `appinfoChanged` à la création
-de la grille (`Home.qml:1057-1072`), chacun relançant un parcours complet QML
+de la grille (`Home.qml:1059-1074`), chacun relançant un parcours complet QML
 (`Home.qml:256-259`) ; chaque icône personnalisée ajoute une émission
-(`Home.qml:1050` → `apphandler.cpp:390-398`). Le changement de page et le retour
+(`Home.qml:1052` → `apphandler.cpp:390-398`). Le changement de page et le retour
 du premier plan ne déclenchent rien (aucun hook dans `Home.qml`, vérifié). Enfin
 le cache HTTP `u1db` n'a ici **aucun** rôle : ni l'agenda ni les dossiers ne
 l'utilisent, il n'y a qu'un seul consommateur (`qml/pages/Rss.qml`).
