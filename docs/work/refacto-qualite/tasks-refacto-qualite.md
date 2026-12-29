@@ -179,7 +179,7 @@ choix et peuvent avancer seules.
   d'indicateur pendant les vignettes (`Picture`), la musique et les
   fichiers ; pas d'erreur pour un agenda système muet (`Calendar.qml`) ni
   pour une erreur audio noyée dans `DEBUG_MODE`
-  (`music/MusicPlayer.qml:122`) ; un dossier absent traité comme « vide »
+  (`music/MusicPlayer.qml:129`) ; un dossier absent traité comme « vide »
   (`Videos`, `docs/KNOWN_ISSUES.md` §5.13).
   **Fait le 28 décembre** : `Rss.qml:100-111`, `:174-180` et `:408-463`
   séparent désormais chargement, vide et erreur avec Reload (l'ancien
@@ -576,8 +576,8 @@ choix et peuvent avancer seules.
   not allowed to access: file:///home/phablet/Music/… »), puis `Audio error`
   et aucune lecture. La copie dans `~/.cache/launchermodular.lut11/` est donc
   la condition d'accès de MediaHub/AppArmor ; le code de `loadTrack()` a été
-  rétabli sur `copyToCache()` (`qml/pages/music/MusicPlayer.qml:324-341`),
-  `cleanupCache()` reste au démarrage (`:444-446`). Sur appareil, le build
+  rétabli sur `copyToCache()` (`qml/pages/music/MusicPlayer.qml:331-352`),
+  `cleanupCache()` reste au démarrage (`:461-463`). Sur appareil, le build
   restauré joue de nouveau depuis le cache (`Alone.mp3` 0:09 / 2:38 puis
   `Lily.mp3`), le bouton suivant et la fin de piste enchaînent sans rester à
   0:00, sans erreur AppArmor. La tâche **reste ouverte et bloquée** :
@@ -821,8 +821,8 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   `docs/KNOWN_ISSUES.md` §2.29) : la barre de recherche de la page Musique
   (`qml/pages/Music.qml:219`, un `TextInput`) occupe toute la largeur et prend
   l'appui qu'elle ait le focus ou non ; le curseur de progression le prend
-  aussi dès qu'une piste joue (`qml/pages/music/MusicPlayer.qml:661-663`,
-  `enabled: audioPlayer.duration > 0`), sur toute la hauteur de sa ligne
+  aussi dès qu'une piste joue (`qml/pages/music/MusicPlayer.qml:680-682`,
+  `enabled: musicPlayer.currentDuration > 0`), sur toute la hauteur de sa ligne
   (mesuré scène 542-556 pendant la lecture, la même bande étant glissable à
   l'arrêt) ; la ligne « Select all » et les lignes de liste laissent passer le
   glissement dans les deux images. Une bande inerte à partir de la scène 560 a

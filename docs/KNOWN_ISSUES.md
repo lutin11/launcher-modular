@@ -719,8 +719,8 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
        `Home.qml`, `Todo.qml`, `Videos.qml` and `Folders.qml` (read in code,
        not measured there);
      - the progress slider takes it **while a track plays**, because it is
-       `enabled: audioPlayer.duration > 0`
-       (`qml/pages/music/MusicPlayer.qml:661-663`): measured at scene y 542,
+       `enabled: musicPlayer.currentDuration > 0`
+       (`qml/pages/music/MusicPlayer.qml:680-682`): measured at scene y 542,
        548, 552 and 556 while a track plays, every one of them inert, while the
        same heights swipe normally once playback is stopped.
      A third height, scene y 560 and below, is inert **on every page tested and
@@ -783,8 +783,8 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      allowed to access: file:///home/phablet/Music/… » — followed by the QML
      `Audio error`, and nothing played. The copy into
      `~/.cache/launchermodular.lut11/` is therefore required for MediaHub's
-     AppArmor check on Ubuntu Touch; `qml/pages/music/MusicPlayer.qml:324-341`
-     copies the track again and keeps `cleanupCache()` at startup (`:444-446`)
+     AppArmor check on Ubuntu Touch; `qml/pages/music/MusicPlayer.qml:331-352`
+     copies the track again and keeps `cleanupCache()` at startup (`:461-463`)
      for stale copies. The `EndOfMedia` deferral (commit `73654bf`) stays.
      After restore, the arm64 build was checked on the device on 29 December:
      `Alone.mp3` then `Lily.mp3` played from `~/.cache/launchermodular.lut11/`
@@ -795,6 +795,31 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      asynchronous copy or a permitted MediaHub URI path, neither implemented.
      Related: §1.2 (the blocking `QProcess` paths of the same plugin); the copy
      itself does not use a `QProcess`.
+
+32. **Reading `Audio.position`/`duration` inside QML bindings logged
+     binding-loop errors during playback, and clearing `Audio.source` on stop
+     logged a MediaHub error** (seen on the device 2026-12-29 on build
+     `0529445`, fixed the same day): starting a track logged
+     `MusicPlayer.qml:660:13: QML Slider: Binding loop detected for property
+     "enabled"` and a seek logged `:703:9: QML Rectangle: Binding loop
+     detected for property "width"`; stopping logged `Audio error: Warning:
+     Failed to open uri  because it can't be found.` because `resetPlayback()`
+     assigned `audioPlayer.source = ""`. The player now mirrors position and
+     duration in plain `currentPosition`/`currentDuration` properties fed only
+     by the `Audio` signals (`qml/pages/music/MusicPlayer.qml:49-50`, `:90-101`),
+     so the UI bindings no longer read the backend getters; the progress fill
+     uses those properties and is clamped to `progressBar.width`
+     (`:724-725`); `resetPlayback()` keeps the loaded source instead of
+     assigning an empty URL and stops the seek timer (`:360-381`). Verified on
+     the device after rebuilding: no binding-loop or Audio-error line on start,
+     next/previous, slider seek, automatic end-of-track advance or stop;
+     progress shows 0:11 / 3:15 on `Lily.mp3`. A 21.9 s PulseAudio monitor
+     capture of `Alone.mp3` matched the decoded source envelope with no missing
+     10 ms window (an earlier 31.1 s capture before the fix was also clean).
+     The audible micro-dropout reported by the maintainer still needs a
+     listening check with the new build: only the logged QML errors above
+     could be reproduced; no dropout was measured in the PulseAudio stream.
+     Related: §2.31 (cache copy), task 4.8.
 
 ## 3. Portability and framework compliance
 
@@ -1042,3 +1067,4 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 | 26 | A swipe that starts on a text field or on the progress slider is never handed to the pager — the search bars of five pages and the slider while a track plays take the press (see §2.29). **Deferred 2026-12-29**: stay on Qt 5.12, revisit with `DragHandler` at the Qt 6 port (task 6.11) | Medium | Medium |
 | 27 | Full screen now has no shared header and restores screen blanking on exit (see §2.30) — **fixed 2026-12-29**, verified on the toolkit in both runtimes; clock and picture full screen validated on the device by the maintainer on 29 December, screen blanking there still due; the pager stays locked by design and the exit gesture has no visible hint (task 6.12) | Medium | Low |
 | 28 | `loadTrack()` copies the whole audio file on the GUI thread before playing it (3-4 s frozen on a 184 MB file, longer on the device's slower storage). Removing the copy by using a direct `file://` path **failed on the device**: MediaHub rejects it with `InsufficientAppArmorPermissions`; the copy is restored, task 4.8 stays open (see §2.31) | Medium | Medium |
+| 29 | The music player read `Audio.position`/`duration` in QML bindings (binding-loop warnings) and cleared `Audio.source` on stop (MediaHub `Failed to open uri` Audio error) — **fixed 2026-12-29**, device log clean after rebuild; audible micro-dropouts still to listen-check (see §2.32) | Low | Low |

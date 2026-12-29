@@ -2186,7 +2186,7 @@ glissement, et ce qui n'a jamais été observé.
   les autres pages ; en plein écran la page est noire, ce qu'attend un écran
   resté allumé. Le commentaire qui promettait « jamais de fond opaque » est
   réécrit avec la règle.
-- **`qml/pages/music/MusicPlayer.qml:97-115`** — le traitement `EndOfMedia` est
+- **`qml/pages/music/MusicPlayer.qml:104-122`** — le traitement `EndOfMedia` est
   reporté d'un tour de boucle par `Qt.callLater` : `seek(0)` + `play()` en
   répétition unique, `advanceTrack()` sinon. Modifier `Audio.source` et rappeler
   `play()` **dans** le handler d'état laissait le moteur arrêté à 0:00 sur la
@@ -2448,3 +2448,47 @@ La copie dans le cache est donc bien la condition d'accès de MediaHub sur
 l'appareil et la lecture y est rétablie. Non rejoués sur l'appareil dans ce
 passage : un chemin accentué et un fichier de plus de 50 Mo (la copie reste
 sur le fil graphique, tâche 4.8 ouverte).
+
+### Correctif des erreurs QML de lecture (29 décembre)
+
+Le journal de l'appareil, pendant la lecture et à l'arrêt, contenait encore
+trois erreurs côté application :
+
+- au démarrage d'une piste,
+  `MusicPlayer.qml:660:13: QML Slider: Binding loop detected for property
+  "enabled"` ; lors d'un déplacement du curseur,
+  `MusicPlayer.qml:703:9: QML Rectangle: Binding loop detected for property
+  "width"` — les liaisons QML lisaient directement `audioPlayer.duration` et
+  `audioPlayer.position` ;
+- à l'arrêt, `qml: Audio error: Warning: Failed to open uri  because it can't
+  be found.` (et `** Media playback error`) : `resetPlayback()` remettait
+  `audioPlayer.source = ""`, ce qui demandait à AalMediaPlayer/MediaHub
+  d'ouvrir une URI vide.
+
+`qml/pages/music/MusicPlayer.qml` ne lit plus les accesseurs `Audio` dans les
+liaisons : `currentPosition` et `currentDuration` sont des propriétés locales
+alimentées par les signaux `onPositionChanged` / `onDurationChanged`
+(`:49-50`, `:90-101`, `:123`, `:147`). Le curseur et les libellés s'appuient
+dessus ; la largeur de la barre de progression est bornée à
+`progressBar.width` (`:724-725`). `resetPlayback()` ne vide plus la source
+(`:360-381`), arrête aussi `seekGuardTimer` et remet position, durée et état
+de glissement à zéro ; `loadTrack()` fait de même avant de poser la nouvelle
+source (`:346-349`).
+
+Vérifié sur l'appareil avec le build arm64 reconstruit (pid 26387) : aucune
+ligne `Binding loop`, `Audio error` ou `Failed to open uri` au démarrage, au
+bouton suivant, au bouton précédent, au glissement près de la fin qui enchaîne
+seul sur `Lily.mp3`, ni à l'arrêt ; la capture d'écran montre `0:11 / 3:15`
+et la barre remplie. Une capture du moniteur PulseAudio de 21,9 s sur
+`Alone.mp3` correspond à l'enveloppe du MP3 décodé sans fenêtre de 10 ms
+manquante (la capture de 31,1 s d'avant correctif était elle aussi sans
+coupure mesurée). Les microcoupures entendues par le mainteneur restent donc
+à réécouter avec ce build : seules les erreurs QML ci-dessus ont été
+reproduites dans les journaux, aucune coupure n'a été mesurée dans le flux
+PulseAudio.
+
+Contrôles : builds amd64 20.04 et 24.04 rc=0, build arm64 rc=0,
+`qml-compile-check.sh` 89 fichiers / 0 erreur sur les deux images, `qmllint`
+sans nouveau message, `connections-syntax-check.sh` 0, tests JS 143/143 ;
+`chaining_check.py` sur les deux conteneurs : la barre de progression avance
+et le bouton stop ne produit plus d'`Audio error`.

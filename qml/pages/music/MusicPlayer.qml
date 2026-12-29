@@ -42,6 +42,12 @@ Rectangle {
     property string tempCacheDir: MySettings.getHomeLocation() + "/.cache/launchermodular.lut11/"
     property string currentCacheFile: ""
     property int copyIndex: 0
+    // Mirror Audio.position/duration in plain properties: reading the Audio
+    // getters directly from bindings triggered QML binding loops on the
+    // device (Slider enabled, progress bar width) and those warnings fired
+    // while a track was loading.
+    property real currentPosition: 0
+    property real currentDuration: 0
     property bool showingPlaylists: false
     property var playHistory: []
     property int historyPosition: -1
@@ -82,15 +88,16 @@ Rectangle {
         }
 
         onPositionChanged: {
+            currentPosition = position > 0 ? position : 0
             if (!progressSlider.pressed && !progressSlider.seeking) {
-                progressSlider.value = position
+                progressSlider.value = currentPosition
             }
         }
 
         onDurationChanged: {
             if (DEBUG_MODE) console.log("onDurationChanged:" + duration)
             if (duration > 0) {
-                progressSlider.maximumValue = duration
+                currentDuration = duration
             }
         }
 
@@ -113,7 +120,7 @@ Rectangle {
                 }
             } else if (status === Audio.Loaded || status === Audio.Buffered) {
                 if (duration > 0) {
-                    progressSlider.maximumValue = duration
+                    currentDuration = duration
                 }
             }
         }
@@ -137,7 +144,7 @@ Rectangle {
         property int attempts: 0
         onTriggered: {
             if (audioPlayer.duration > 0) {
-                progressSlider.maximumValue = audioPlayer.duration
+                currentDuration = audioPlayer.duration
             } else if (attempts < 5) {
                 attempts++
                 interval = interval * 2 // 48, 96, 192, 384, 768 ms
@@ -336,6 +343,10 @@ Rectangle {
             console.log("MusicPlayer: could not cache", path)
             return
         }
+        currentPosition = 0
+        currentDuration = 0
+        progressSlider.value = 0
+        progressSlider.seeking = false
         // QMediaPlayer expects a URL; a bare absolute path is not always
         // resolved on a desktop GStreamer backend.
         audioPlayer.source = "file://" + cachedPath
@@ -348,7 +359,10 @@ Rectangle {
 
     function resetPlayback() {
         audioPlayer.stop()
-        audioPlayer.source = ""
+        // Do not clear audioPlayer.source here: setting an empty URL asks
+        // AalMediaPlayer/MediaHub to open "" and logs « Failed to open uri »
+        // plus a QML Audio error on every stop. The next loadTrack replaces
+        // the source, and after stop the UI cannot call play() on this one.
         deleteFromCache(currentCacheFile)
         isPlaying = false
         currentIndex = -1
@@ -360,8 +374,11 @@ Rectangle {
         historyPosition = -1
         shuffleRemaining = []
         durationRefreshTimer.stop()
+        seekGuardTimer.stop()
+        currentPosition = 0
+        currentDuration = 0
+        progressSlider.seeking = false
         progressSlider.value = 0
-        progressSlider.maximumValue = 0
     }
 
     function playList(songs) {
@@ -652,7 +669,7 @@ Rectangle {
             spacing: units.gu(1)
 
             Label {
-                text: formatTime(audioPlayer.position)
+                text: formatTime(musicPlayer.currentPosition)
                 color: "#FFFFFF"
                 fontSize: "small"
             }
@@ -660,10 +677,9 @@ Rectangle {
             Slider {
                 id: progressSlider
                 Layout.fillWidth: true
-                enabled: audioPlayer.duration > 0
+                enabled: musicPlayer.currentDuration > 0
                 minimumValue: 0
-                maximumValue: audioPlayer.duration
-                value: audioPlayer.position
+                maximumValue: musicPlayer.currentDuration
                 // Empêche onPositionChanged d'écraser la valeur qu'on vient de cliquer
                 // avec un signal transitoire encore basé sur l'ancienne position.
                 property bool seeking: false
@@ -684,7 +700,7 @@ Rectangle {
             }
 
             Label {
-                text: formatTime(audioPlayer.duration)
+                text: formatTime(musicPlayer.currentDuration)
                 color: "#FFFFFF"
                 fontSize: "small"
             }
@@ -705,7 +721,9 @@ Rectangle {
             anchors.left: parent.left
             anchors.bottom: parent.bottom
             height: parent.height
-            width: audioPlayer.duration > 0 ? (audioPlayer.position / audioPlayer.duration) * parent.width : 0
+            width: musicPlayer.currentDuration > 0
+                   ? Math.min(1, Math.max(0, musicPlayer.currentPosition / musicPlayer.currentDuration)) * progressBar.width
+                   : 0
             color: "#E95420"
         }
     }
