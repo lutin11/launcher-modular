@@ -957,6 +957,10 @@ MainView {
         // keys, empty = all configured) and the window defaults to the day.
         property bool todayShowAgenda: true
         property bool todayShowWeather: true
+        // The alarms of the phone clock that ring on the shown day
+        // (qml/pages/today/AlarmsSection.qml, maintainer 30 December). It reads
+        // Lomiri.Components' AlarmModel and writes nothing.
+        property bool todayShowAlarms: true
         property bool todayShowCalls: true
         property bool todayShowMessages: true
         property var todaySectionOrder: []

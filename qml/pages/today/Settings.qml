@@ -105,6 +105,8 @@ SettingsPage {
             return i18n.tr("Agenda")
         if (name === "weather")
             return i18n.tr("Weather")
+        if (name === "alarms")
+            return i18n.tr("Alarms")
         if (name === "calls")
             return i18n.tr("Last calls")
         if (name === "messages")
@@ -118,6 +120,8 @@ SettingsPage {
             helpText = i18n.tr("Events from the phone calendars and Nextcloud calendars checked below. Nextcloud calendars follow the launcher refresh period.")
         else if (name === "weather")
             helpText = i18n.tr("The city and key already configured for the weather widget, refreshed at the launcher refresh period.")
+        else if (name === "alarms")
+            helpText = i18n.tr("The alarms of the clock app on this phone. Only those which ring on the day you chose are listed; set them in the clock app.")
         else if (name === "calls")
             helpText = i18n.tr("Your local call history, read on the device; no network.")
         else if (name === "messages")
@@ -148,7 +152,7 @@ SettingsPage {
      */
     function aboutPage() {
         helpTitle = i18n.tr("About this page")
-        helpText = i18n.tr("This page only reads: it shows what your calendars, the weather service, the call log and the message log already hold. It never creates, sends or deletes anything.")
+        helpText = i18n.tr("This page only reads: it shows what your calendars, the weather service, the alarm clock, the call log and the message log already hold. It never creates, sends or deletes anything.")
         helpText += "\n\n" + i18n.tr("A section missing from the list below is one this device cannot provide, because the module it needs is not installed. It is not one you turned off.")
         helpText += "\n\n" + i18n.tr("The agenda and the weather may be a copy of an earlier answer: they are refreshed at the refresh period you chose for the launcher, and an older copy stays on screen when nothing answers.")
         helpDialog.open()
@@ -159,6 +163,8 @@ SettingsPage {
             return launchermodular.settings.todayShowAgenda
         if (name === "weather")
             return launchermodular.settings.todayShowWeather
+        if (name === "alarms")
+            return launchermodular.settings.todayShowAlarms
         if (name === "calls")
             return launchermodular.settings.todayShowCalls
         if (name === "messages")
@@ -177,6 +183,8 @@ SettingsPage {
             launchermodular.settings.todayShowAgenda = !launchermodular.settings.todayShowAgenda
         else if (name === "weather")
             launchermodular.settings.todayShowWeather = !launchermodular.settings.todayShowWeather
+        else if (name === "alarms")
+            launchermodular.settings.todayShowAlarms = !launchermodular.settings.todayShowAlarms
         else if (name === "calls")
             launchermodular.settings.todayShowCalls = !launchermodular.settings.todayShowCalls
         else if (name === "messages")

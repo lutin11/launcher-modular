@@ -267,6 +267,12 @@ images; nothing else is required on the host).
   the scope chain, onto an inherited property such as `Item.data`, and the page
   keeps running with a wrong value (measured 2026-12-27,
   `tools/debug/signal-param-probe-check.sh`, `docs/KNOWN_ISSUES.md` §2.21).
+- In a signal handler, do not read a property **derived** from the one the signal
+  announces: the handler runs before the engine re-evaluates that binding, so it
+  sees the previous value while the logs stay clean and the file compiles. Build
+  the value at the moment of the read, or listen to the derived property itself
+  (measured 2026-12-30 in both images, `tools/debug/derived-property-lag-check.sh`,
+  `docs/KNOWN_ISSUES.md` §2.41).
 - Provide for loading, empty-content, error, and success states when the
   feature requires it.
 - Take into account screen sizes, orientation, touch targets, and the
@@ -294,7 +300,7 @@ images; nothing else is required on the host).
   CI proves neither correct behavior nor the presence of QML modules at runtime.
   Always distinguish "compiles", "tested by `tests/run.sh`", "tested on
   desktop", and "tested on device".
-- **Fourteen more verification devices exist and must be used too:**
+- **Seventeen more verification devices exist and must be used too:**
   - `tools/tests/run.mjs` runs the pure-JavaScript tests of the QML the app
     loads at runtime (`node tools/tests/run.mjs`, e.g. `CalDav.js`,
     `Duration.js`); it needs Node, not Docker, and CI does not run it either.
@@ -391,6 +397,15 @@ bytes of a generated probe across every shell of the machine — the CI red of r
     Needs Docker, no build tree, no network; a silent image proves nothing, so the
     script exits 1 when an image sends no report or a declared name returns
     nothing.
+  - `tools/debug/derived-property-lag-check.sh` answers what a handler sees when it
+    reads a property **derived** from the one its signal announces — the trap that
+    made the alarms card of tomorrow list today's alarms on 2026-12-30. Both
+    maintained images run the handler first and re-evaluate the dependent binding
+    afterwards, so the handler reads the previous value; the scalar itself is fresh,
+    and the derived property is correct one statement later. Needs Docker, no build
+    tree, no network; it prints the four reports it expects, refuses a copy where
+    the value comes back fresh (shown the same day with a patched copy: exit 1), and
+    exits 1 on an image that prints nothing.
   - `tools/debug/rss-model-guard-check.sh` runs the `RssModel` singleton and
     what its address guard decides (empty row, spaces, `file:`, `https://`), plus
     the insertion of a valid address, `update()` (refused/valid/invalid index)
@@ -521,15 +536,20 @@ bytes of a generated probe across every shell of the machine — the CI red of r
     per day, what a `HistoryEventModel` filtered exactly like the widgets returns
     with what SQL counts in the same container — expectations come from the
     journal that was really seeded, never invented; « today » and « tomorrow » are
-    checked even when empty. 14 checks green in both containers on 30 December,
+    checked even when empty, and every event of the journal is checked back to its
+    thread (`rattachement-conversations`, with a timed wait so an unanswered model
+    cannot pass it by accident). 15 checks green in both containers on 30 December,
     midnight boundary included (a 00:03:24 row belongs to its own day). Shown able
-    to fail on two mutants: high bound removed (the whole next day came back:
-    `jour-2026-12-18-messages` n=5 attendu=0) and the filter put on the
+    to fail on three mutants: high bound removed (the whole next day came back:
+    `jour-2026-12-18-messages` n=5 attendu=0), the filter put on the
     **conversations** instead of the events — which measured something on its own:
     that model returned another day's rows as if an intersection filter were never
-    applied, one more reason a day is only ever filtered on events
-    (`docs/KNOWN_ISSUES.md` §3.6 has the three measured facts, including
-    `HistoryFilter {}` answering 0 rows on an event model).
+    applied, one more reason a day is only ever filtered on events — and the join
+    taken from the **call** threads while the compared events are SMS
+    (`orphelins=5`). `docs/KNOWN_ISSUES.md` §3.6 has the four measured facts,
+    including `HistoryFilter {}` answering 0 rows on an event model and the two
+    models not naming a participant the same way (a thread gives `["33612345678"]`,
+    an event `tel:+336…`, and an SMS event carries no participants at all).
   - The `verify` job of `.github/workflows/main.yml` is written to run the
     guard, the JavaScript tests, the QML probe and the QtTest suites on both
     frameworks, but **it has never run on GitHub Actions**: until it is green,

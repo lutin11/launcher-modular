@@ -60,7 +60,13 @@ Item {
         "agenda": Platform.hasOrganizerModule,
         "weather": Platform.hasXmlListModelModule,
         "calls": Platform.hasHistoryModule && Platform.hasContactsModule,
-        "messages": Platform.hasHistoryModule && Platform.hasContactsModule
+        "messages": Platform.hasHistoryModule && Platform.hasContactsModule,
+        // The alarms come from Lomiri.Components itself, the module this page
+        // already imports: `AlarmModel` is in the plugins.qmltypes of both
+        // maintained images (checked 30 December 2026). Nothing to install, so
+        // nothing to take away — a phone without an alarm simply answers none,
+        // and the section says so.
+        "alarms": true
     })
 
     // What the user asked for — the settings of this page, never those of the
@@ -68,6 +74,7 @@ Item {
     readonly property var sectionVisibility: ({
         "agenda": launchermodular.settings.todayShowAgenda,
         "weather": launchermodular.settings.todayShowWeather,
+        "alarms": launchermodular.settings.todayShowAlarms,
         "calls": launchermodular.settings.todayShowCalls,
         "messages": launchermodular.settings.todayShowMessages
     })
@@ -150,15 +157,14 @@ Item {
         return day
     }
 
-    readonly property string shownDayLabel: {
-        if (todayPage.dayOffset === 0)
-            return i18n.tr("Today")
-        if (todayPage.dayOffset === -1)
-            return i18n.tr("Yesterday")
-        if (todayPage.dayOffset === 1)
-            return i18n.tr("Tomorrow")
-        return Qt.formatDateTime(todayPage.shownDay, "dddd d MMMM")
-    }
+    // The name of the shown day: the weekday, in the language of the phone.
+    // « Today » and « Tomorrow » were asked off the page (maintainer,
+    // 30 December): the line already carries the full date under the name, so
+    // a relative word says less than the weekday, and the « today » icon at
+    // the right end is what marks the day of the clock. `dddd` is filled by Qt
+    // from the system locale, which is what a user of the phone reads
+    // (« Mercredi » on a French device) — it is not a translatable string.
+    readonly property string shownDayLabel: Qt.formatDateTime(todayPage.shownDay, "dddd")
 
     function moveDay(step) {
         todayPage.dayOffset += step
@@ -180,6 +186,8 @@ Item {
             return "today/AgendaSection.qml"
         if (name === "weather")
             return "today/WeatherSection.qml"
+        if (name === "alarms")
+            return "today/AlarmsSection.qml"
         if (name === "calls")
             return "../widgets/Lastcall.qml"
         if (name === "messages")
@@ -189,14 +197,15 @@ Item {
 
     // --- the zero bilan (decision Q3) ---------------------------------------
     //
-    // A day with nothing in it says « 0 events, 0 calls, 0 messages » instead of
-    // a « free day »: only a number tells the user the sections did read
+    // A day with nothing in it says « 0 · 0 · 0 · 0 » under four icons instead
+    // of a « free day »: only a number tells the user the sections did read
     // something and found none. A section which reports no count (the weather,
-    // or a section not loaded) is left out of the sentence; a section reporting
-    // 0 stays in it.
+    // or a section not loaded) is left out of the line; a section reporting
+    // 0 stays in it. The icons replace the words (maintainer, 30 December).
     property var agendaCount: undefined
     property var callsCount: undefined
     property var messagesCount: undefined
+    property var alarmsCount: undefined
 
     // A section answers its count through `setSectionCount`; the weather does
     // not, which is what `bilanParts` is for.
@@ -207,17 +216,24 @@ Item {
             todayPage.callsCount = count
         else if (name === "messages")
             todayPage.messagesCount = count
+        else if (name === "alarms")
+            todayPage.alarmsCount = count
     }
 
     readonly property var bilan: TodayRules.bilanParts(
             todayPage.sections,
             { "agenda": todayPage.agendaCount,
+              "alarms": todayPage.alarmsCount,
               "calls": todayPage.callsCount,
               "messages": todayPage.messagesCount })
 
-    // The sentence stands only for a day with nothing anywhere: as soon as one
-    // section has something, its own list says more than the bilan.
+    // The bilan is the answer to « is this day empty? ». Asked on the day of
+    // the clock only (maintainer, 30 December): on a day reached with the
+    // arrows, the sections themselves say what they hold, and a line of zeros
+    // about a day three weeks away reads as an error.
     readonly property bool showBilan: {
+        if (todayPage.dayOffset !== 0)
+            return false
         if (bilan.length === 0)
             return false
         for (var index = 0; index < bilan.length; index++)
@@ -226,13 +242,33 @@ Item {
         return true
     }
 
+    // The drawing of a part: an icon and a number, not a word. The icons are
+    // the ones the sections already carry (agenda, alarms, calls, messages),
+    // so the line and the cards below it read as the same four things
+    // (maintainer, 30 December).
+    function bilanIcon(section) {
+        if (section === "agenda")
+            return "event"
+        if (section === "alarms")
+            return "alarm"
+        if (section === "calls")
+            return "call-start"
+        if (section === "messages")
+            return "message"
+        return ""
+    }
+
+    // Still a sentence for whoever reads the screen aloud: the icon carries the
+    // meaning only for an eye.
     function bilanPartText(section, count) {
         if (section === "agenda")
-            return i18n.tr("%1 events").arg(count)
+            return i18n.tr("%1 events")
+        if (section === "alarms")
+            return i18n.tr("%1 alarms")
         if (section === "calls")
-            return i18n.tr("%1 calls").arg(count)
+            return i18n.tr("%1 calls")
         if (section === "messages")
-            return i18n.tr("%1 messages").arg(count)
+            return i18n.tr("%1 messages")
         return ""
     }
 
@@ -281,29 +317,43 @@ Item {
             Item {
                 id: dayHeader
                 width: parent.width
-                height: dayLabel.implicitHeight
+                // The height of the touch zones, not of the date: gu(3) is
+                // taller than the line of text, and the arrows are aimed at
+                // with a thumb (maintainer, 30 December: « rendre la zone
+                // sensible des chevrons un peu plus large »).
+                height: Math.max(dayLabel.implicitHeight, units.gu(3))
 
-                Icon {
-                    id: dayPrevious
-                    width: units.gu(2)
-                    height: units.gu(2)
+                // Each arrow is a gu(4) zone with its drawing centred in it —
+                // the same shape as the reorder chevrons of the settings page
+                // (qml/pages/today/Settings.qml). The hit area used to be the
+                // icon plus 0.6gu on every side: the drawing is gu(2) wide and
+                // the line of the header barely taller, so most taps landed
+                // beside the arrow and nothing moved.
+                Item {
+                    id: dayPreviousZone
+                    width: units.gu(4)
+                    height: parent.height
                     anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: "go-previous"
-                    color: launchermodular.settings.textColor
+
+                    Icon {
+                        anchors.centerIn: parent
+                        width: units.gu(2)
+                        height: units.gu(2)
+                        name: "go-previous"
+                        color: launchermodular.settings.textColor
+                    }
+
                     MouseArea {
                         anchors.fill: parent
-                        anchors.margins: -units.gu(0.6)
                         onClicked: todayPage.moveDay(-1)
                     }
                 }
 
                 Label {
                     id: dayLabel
-                    anchors.left: dayPrevious.right
-                    anchors.leftMargin: units.gu(0.5)
-                    anchors.right: dayNext.left
-                    anchors.rightMargin: units.gu(0.5)
+                    anchors.left: dayPreviousZone.right
+                    anchors.right: dayNextZone.left
+                    anchors.margins: units.gu(0.5)
                     anchors.verticalCenter: parent.verticalCenter
                     // The full date, not just "today": whoever stepped
                     // back three days must see which day the list is
@@ -317,20 +367,27 @@ Item {
                     maximumLineCount: 1
                 }
 
-                Icon {
-                    id: dayNext
-                    width: units.gu(2)
-                    height: units.gu(2)
-                    anchors.right: dayToday.left
-                    // 1.2gu, not 0.5: each icon's MouseArea reaches 0.6gu past
-                    // its drawing, so the two touch zones must not overlap.
-                    anchors.rightMargin: units.gu(1.2)
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: "go-next"
-                    color: launchermodular.settings.textColor
+                // gu(2) of clear space between this zone and the « today »
+                // icon (maintainer, 30 December): the two zones are gu(4) each
+                // and a tap between them must answer to the arrow, not to the
+                // calendar.
+                Item {
+                    id: dayNextZone
+                    width: units.gu(4)
+                    height: parent.height
+                    anchors.right: dayTodayZone.left
+                    anchors.rightMargin: units.gu(2)
+
+                    Icon {
+                        anchors.centerIn: parent
+                        width: units.gu(2)
+                        height: units.gu(2)
+                        name: "go-next"
+                        color: launchermodular.settings.textColor
+                    }
+
                     MouseArea {
                         anchors.fill: parent
-                        anchors.margins: -units.gu(0.6)
                         onClicked: todayPage.moveDay(1)
                     }
                 }
@@ -338,30 +395,35 @@ Item {
                 // One tap back to the current day: whoever walked to Friday
                 // must not have to count again. An icon, always in the line
                 // (hidden rather than removed) so the date and the arrows do
-                // not move when the day changes.
-                Icon {
-                    id: dayToday
-                    width: units.gu(2)
-                    height: units.gu(2)
+                // not move when the day changes — the zone keeps its gu(4).
+                Item {
+                    id: dayTodayZone
+                    width: units.gu(4)
+                    height: parent.height
                     anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: "calendar-today"
-                    color: launchermodular.settings.textColor
-                    visible: todayPage.dayOffset !== 0
-                    activeFocusOnTab: visible
-                    Accessible.role: Accessible.Button
-                    Accessible.name: i18n.tr("Back to today")
-                    Keys.onReturnPressed: todayPage.dayOffset = 0
-                    Keys.onSpacePressed: todayPage.dayOffset = 0
 
-                    MouseArea {
-                        anchors.fill: parent
-                        anchors.margins: -units.gu(0.6)
-                        onClicked: todayPage.dayOffset = 0
-                    }
+                    Icon {
+                        id: dayToday
+                        anchors.centerIn: parent
+                        width: units.gu(2)
+                        height: units.gu(2)
+                        name: "calendar-today"
+                        color: launchermodular.settings.textColor
+                        visible: todayPage.dayOffset !== 0
+                        activeFocusOnTab: visible
+                        Accessible.role: Accessible.Button
+                        Accessible.name: i18n.tr("Back to today")
+                        Keys.onReturnPressed: todayPage.dayOffset = 0
+                        Keys.onSpacePressed: todayPage.dayOffset = 0
 
-                    FocusFrame {
-                        target: dayToday
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: todayPage.dayOffset = 0
+                        }
+
+                        FocusFrame {
+                            target: dayToday
+                        }
                     }
                 }
             }
@@ -376,21 +438,50 @@ Item {
                 color: launchermodular.settings.textColor
             }
 
-            // The bilan of an empty day, above the sections it describes.
-            Label {
+            // The bilan of an empty day, above the sections it describes: an
+            // icon and a number for each, no words (maintainer, 30 December).
+            // The icons are those of the cards below, so the line and the cards
+            // say the same four things.
+            Row {
                 width: parent.width
+                spacing: units.gu(2)
                 visible: todayPage.showBilan
-                wrapMode: Text.WordWrap
-                color: launchermodular.settings.textColor
-                text: {
-                    var parts = []
-                    for (var index = 0; index < todayPage.bilan.length; index++) {
-                        var text = todayPage.bilanPartText(todayPage.bilan[index].section,
-                                                           todayPage.bilan[index].count)
-                        if (text.length > 0)
-                            parts.push(text)
+
+                Repeater {
+                    model: todayPage.bilan
+
+                    delegate: Item {
+                        id: bilanPart
+                        readonly property string section: modelData.section
+                        readonly property int countValue: modelData.count
+                        width: bilanNumber.x + bilanNumber.implicitWidth
+                        height: bilanNumber.implicitHeight
+
+                        Icon {
+                            id: partIcon
+                            width: units.gu(1.6)
+                            height: units.gu(1.6)
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: todayPage.bilanIcon(bilanPart.section)
+                            color: launchermodular.settings.textColor
+                        }
+
+                        Label {
+                            id: bilanNumber
+                            anchors.left: partIcon.right
+                            anchors.leftMargin: units.gu(0.4)
+                            anchors.verticalCenter: parent.verticalCenter
+                            font.pixelSize: units.gu(1.4)
+                            color: launchermodular.settings.textColor
+                            text: bilanPart.countValue
+                            // The number alone says nothing to an ear: the
+                            // sentence is kept for the screen reader.
+                            Accessible.name: todayPage.bilanPartText(
+                                    bilanPart.section, bilanPart.countValue)
+                                    .arg(bilanPart.countValue)
+                        }
                     }
-                    return parts.join(", ")
                 }
             }
 

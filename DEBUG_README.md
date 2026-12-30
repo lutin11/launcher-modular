@@ -358,7 +358,13 @@ les widgets (`HistoryIntersectionFilter` sur `timestamp`, bornes calculées par 
 vrai `TodayRules.historyDayRange`), et compare, jour par jour, ce que le modèle
 rend à ce que **SQL** compte dans le même container : les attendus viennent du
 journal réellement seedé, pas d'une fixture inventée. Elle garde « aujourd'hui »
-et « demain » même vides — une journée vide doit se lire vide.
+et « demain » même vides — une journée vide doit se lire vide. Elle vérifie enfin
+que **chaque événement du journal retrouve sa conversation** (`threadId` présent, et
+présent dans le `HistoryThreadModel`) : c'est là que les deux widgets prennent le nom
+du contact, un événement orphelin s'afficherait donc sans nom. Ce troisième contrôle
+attend que les deux modèles aient répondu (`Timer` de 400 ms, quinze essais) — sinon
+un modèle vide rendrait « aucun orphelin » par accident. Quinze contrôles PASS dans
+chaque container.
 
 Pourquoi elle tourne dans le container de demo et pas dans une image nue : le
 module `Lomiri.History` ne lit pas le fichier SQLite, il parle à
@@ -373,10 +379,9 @@ Elle est montrée refusant trois mutants : borne haute retirée (le lendemain en
 revient dans la journée), filtre posé sur les conversations au lieu des
 événements, et jointure cherchée du côté des conversations **d'appels** quand les
 événements comparés sont des SMS (`orphelins=5` — exactement ce qui, dans
-l'application, laisserait une ligne du jour sans nom de contact).
-Trois mutants sont donc refusés, et le troisième a été trouvé le 30 décembre en
-écrivant la jointure, pas en la lisant. Voir `docs/KNOWN_ISSUES.md` §3.6 pour les mesures qui
-bornent ce niveau.
+l'application, laisserait une ligne du jour sans nom de contact). Ce troisième
+mutant a été trouvé le 30 décembre en écrivant la jointure, pas en la lisant.
+Voir `docs/KNOWN_ISSUES.md` §3.6 pour les mesures qui bornent ce niveau.
 
 Deux vérifications ne regardent que le dessin ajouté le 30 décembre : la flèche de
 vent tourne de 45 degrés pour le code `SW` (`fleche-vent-tour`) et ne se dessine pas
@@ -391,7 +396,74 @@ répondu **à l'heure** (24 relevés), les quatre jours suivants restent à troi
 heures, la forme habituelle de la réponse gratuite. C'est ce qui permet de tester
 24 colonnes de 06:00 à 21:00 sans un compte payant.
 
+### 6.1septi Sonder le décalage d'une propriété dérivée — `derived-property-lag-check.sh`
+
+```sh
+sh tools/debug/derived-property-lag-check.sh
+QML_PROBE_IMAGE=clickable/amd64-20.04-amd64 sh tools/debug/derived-property-lag-check.sh
+```
+
+Ni arbre de build, ni réseau : la sonde écrit elle-même un QML de vingt lignes et
+demande au conteneur ce que voit un gestionnaire `onXChanged` qui lit une propriété
+**calculée à partir de** `X`. Réponse des deux images maintenues, mesurée le
+30 décembre 2026 :
+
+```text
+SONDE base=30
+SONDE premier=30 scalaire=1
+SONDE apres=31
+SONDE second=31
+```
+
+C'est-à-dire : le gestionnaire s'exécute bien **après** l'écriture (`scalaire=1`),
+mais la propriété dérivée qu'il lit rend encore l'ancienne valeur (`premier=30`),
+et la même propriété, lue une ligne plus tard hors du gestionnaire, rend la bonne
+(`apres=31`). Une seconde écriture décale de nouveau d'un cran (`second=31`), donc
+ce n'est pas un artefact du premier changement.
+
+La sonde existe parce que ce fait a produit un défaut invisible : la carte «
+Alarms » de la page « Aujourd'hui » écoutait `dayOffsetChanged` et lisait
+`shownDay`, une propriété dérivée — la carte du jeudi portait les alarmes du
+mercredi, le fichier compilait et le journal restait propre
+(`docs/KNOWN_ISSUES.md` §2.41). Elle est montrée refusant une copie où la valeur
+revient fraîche (le gestionnaire recalcule au lieu de lire la liaison) : `exit 1`
+sur « pas de `SONDE premier=30 scalaire=1` ».
+
+Pour regarder le même effet dans l'application plutôt que dans une sonde, le
+journal d'alarmes du conteneur se remplace à la main, tant que l'application est
+arrêtée :
+
+```sh
+docker exec lm-demo pkill -f launchermodular
+docker cp mes-alarms.json \
+  lm-demo:/root/.local/share/launchermodular.lut11/alarms.json
+```
+
+**Ce chemin est mesuré, pas deviné** (30 décembre au soir) : c'est
+`~/.local/share/<nom de l'application>/alarms.json`, ici
+`~/.local/share/launchermodular.lut11/alarms.json`. Une copie posée sous
+`~/.local/share/QtProject/launchermodular.lut11/` — l'autre endroit où l'on
+pourrait chercher — **ne change rien à ce que la page affiche** : la carte a
+continué de rendre les cinq alarmes du premier fichier tant que le second n'était
+pas remplacé. Une sonde QML lancée par `qmlscene`, elle, écrit sous
+`~/.local/share/QtProject/QtQmlViewer/`, du nom d'application que `qmlscene` se
+donne : les trois fichiers coexistent dans `lm-demo` et chacun ne parle qu'à son
+émetteur.
+
+Le fichier porte, par alarme, `date` (forme `Wed Dec 30 09:25:00 2026`), `days`
+(les bits des jours), `enabled`, `message`, `sound`, `type` — ce sont les champs
+que le service écrit lui-même, vérifiés en le laissant écrire. L'application
+**ne réécrit pas** ce fichier en lisant : le md5 reste le même après une session
+(mesuré le 30 décembre), ce qui est la preuve attendue de « cette page ne fait
+que lire ». Ce que la carte rend pour chaque contenu du fichier a été revu à
+l'écran le même soir : cinq alarmes dont trois sonnent ce jour-là (les trois
+lignes, dans l'ordre des heures), deux alarmes dont aucune ne sonne aujourd'hui
+(« No alarm rings on this day. »), et un journal vide (« No alarm is set on this
+phone. »).
+
 ### 6.2 Préparer un état de départ — `set-pages.py`, `seed-customicon.py`
+
+
 
 
 ```sh
