@@ -483,19 +483,22 @@ bytes of a generated probe across every shell of the machine — the CI red of r
     `WeatherSource` that journals `attach`/`detach`. It measures what a binding
     only a device would have taught: that a slice-count or hour change moves the
     drawing on its own, that `dayOffset` re-reads the same answer for another day
-    without a request, that the vertical fallback is decided by the measured
-    column width, that a column carries the mean temperature, the **strongest**
+    without a request, that a column never gets squeezed below the legible floor
+    (the day overflows and slides horizontally instead, and a day that fits is not
+    slid), that the wind arrow turns with the service's code and is not drawn
+    without a reading, that a column carries the mean temperature, the **strongest**
     wind with its own direction and the mean humidity, and that the section
-    attaches to the shared source only while its page is on screen (33 checks,
-    three mutants: constant slice count, no `onDayOffsetChanged`, no `attach`).
+    attaches to the shared source only while its page is on screen (37 checks,
+    four mutants: constant slice count, no `onDayOffsetChanged`, no `attach`,
+    no column floor).
     Needs Docker and a build tree of the same framework
     (`WEATHER_SECTION_BUILD`, `WEATHER_SECTION_IMAGE`), no network; `KEEP=1`
     leaves the work directory with each target's raw container output. It exits 1
-    on no summary, on a real target below 33 passes, on any line matching
+    on no summary, on a real target below 37 passes, on any line matching
     `Cannot specify|will not function` (a `Row`/`Column` that refuses to lay out
     prints neither « error » nor « warning » — see `docs/KNOWN_ISSUES.md` §2.36),
-    and on a mutant not refused. Shown able to fail on 30 December with the three
-    mutants (7, 4 and 1 failures). **Three limits of this harness are measured,
+    and on a mutant not refused. Shown able to fail on 30 December with the four
+    mutants (9, 4, 1 and 3 failures). **Three limits of this harness are measured,
     not assumed**: a Lomiri `Button` segfaults `UCLomiriShape::updatePaintNode`
     without a GL context (under `-platform offscreen`, even with
     `visible: false`, and the image has no software GL driver, so Xvfb does not

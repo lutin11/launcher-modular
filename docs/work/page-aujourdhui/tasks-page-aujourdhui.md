@@ -310,7 +310,7 @@ tâche).** Par tâche, avec le niveau de preuve :
   est `viewActive` (voir `docs/ARCHITECTURE.md` §8.3) : la page injecte
   `pageOnScreen` (`qml/pages/Today.qml:127`, `qml/pages/Today.qml:428`)
   dans les sections qui
-  déclarent la propriété ; `WeatherSection.qml:181` attache/détache la source
+  déclarent la propriété ; `WeatherSection.qml:187` attache/détache la source
   météo, `AgendaFeed.qml:226` prend et rend `calendarKey`. Trois défauts mesurés
   le 29 décembre dans le conteneur, tous corrigés dans le lot :
   1. **attacher à la construction** abonnait la page-voisin : le pager instancie
@@ -437,15 +437,22 @@ Le lot touche `qml/pages/today/WeatherSection.qml` (réécrite),
   SVG du service portent leur `#000000`), température moyenne, vent **le plus
   fort de la tranche avec sa propre orientation**, humidité moyenne ; colonne
   traversée encadrée, colonnes passées atténuées.
-  **Niveaux** : sonde `weather-section-check.sh` (cible réelle : 33 contrôles
+  **Niveaux** : sonde `weather-section-check.sh` (cible réelle : 37 contrôles
   PASS) ; captures du conteneur, fond sombre (8 tranches, `00:00`–`21:00`) et
-  fond clair (`Paris`, `9°C · overcast clouds`, vent `N 6`, `64 %`).
-- [x] W.3 **Repli vertical mesuré** : quand la largeur calculée d'une colonne
-  descend sous `gu(3.4)`, la journée se dessine en lignes dans un `Flickable`
-  borné à `gu(16)`. Ce n'est pas une taille d'écran : c'est la largeur réellement
-  attribuée à la colonne.
-  **Niveaux** : sonde (la décision est jugée sur la largeur mesurée) ; capture du
-  conteneur à 24 tranches, la liste verticale courant au-delà du bas de la carte.
+  fond clair (`Paris`, `9°C · overcast clouds`, vent `N 6`, `64 %`). Le lot du
+  30 décembre (M4.9) a agrandi ces colonnes et remplacé le texte du vent par une
+  flèche ; le contrôle du vent `N 6` est donc une capture d'avant ce lot.
+- [x] W.3 **Largeur plancher d'une colonne** : la journée ne se serre pas, elle
+  déborde et se glisse. Décidé le 29 décembre comme un **repli vertical** mesuré
+  (`columnWidth >= gu(3.4)`, `Flickable` borné à `gu(16)`), **remplacé le
+  30 décembre** par le mainteneur sur l'appareil : « il devrait y avoir un scroll
+  horizontal permis pour toutes les voir ». Le plancher (`gu(4)`, la ligne du
+  vent) rend la liste verticale inaccessible — plus de largeur où elle se
+  déclencherait ; le bloc vit dans le commit `6271c20`. Ce n'est toujours pas une
+  taille d'écran : c'est la largeur réellement attribuée à la colonne.
+  **Niveaux** : sonde (`largeur-jamais-serree`, `largeur-plancher-24`,
+  `jour-glissable-24`, `jour-non-glisse-2`, mutant `sans-plancher` refusé) ;
+  **reste à l'appareil** : glisser du doigt une journée à 24 colonnes.
 - [x] W.4 **Vue semaine** : le jour affiché puis les six suivants, basculée par
   une icône en fin de ligne de titre (`calendar` tant que le jour est affiché,
   `clock` dans l'autre sens), réglage `todayWeatherWeekly` partagé avec les
@@ -520,9 +527,13 @@ Le lot touche `qml/pages/today/WeatherSection.qml` (réécrite),
   Le générateur est ramené à 60–96 % et le faux service avec lui ; vérifié à la
   source (valeurs distinctes de la réponse) et à l'écran.
 
-**Reste à valider pour ce lot.** Le 20.04 (sonde et `qml-compile-check.sh` dans
-l'image 20.04) : non fait, faute d'arbre 20.04 (l'image 20.04 du poste n'a pas de
-`gmake`, et l'image dérivée échoue à l'édition de liens). L'appareil : les
+**Reste à valider pour ce lot.** Le 20.04 a été fait le 30 décembre (build amd64
+avec `CLICKABLE_FRAMEWORK=ubuntu-sdk-20.04`, `qml-compile-check.sh` 4/4 et
+`weather-section-check.sh` 37 PASS dans l'image `clickable/amd64-20.04-amd64`) ;
+**le 20.04 en arm64 reste impossible** sur ce poste (l'image n'a pas de
+`/usr/bin/gmake`, et l'image dérivée échoue à l'édition de liens), et l'appareil du
+mainteneur est en 24.04 : la cible 20.04 sur matériel reste donc non vue.
+L'appareil : les
 collisions tactiles des flèches et de l'icône de bascule, la rotation avec 24
 colonnes, et la lecture réelle du liseré de carte sur un fond clair choisi par
 l'utilisateur. La liste verticale à 24 colonnes n'a été vue qu'en sombre.
@@ -603,13 +614,14 @@ l'utilisateur. La liste verticale à 24 colonnes n'a été vue qu'en sombre.
   §8.3 la source et ses vues) ; le 30 décembre la ligne §6.2 a été reprise pour
   le lot météo (colonnes, repli vertical, semaine, déplacement du jour, les
   quatre réglages et la sonde) et la participation à la visite guidée y est
-  ajoutée.
+  ajoutée ; le soir du 30 décembre la même ligne a repris le plancher de largeur
+  et le glissement horizontal (M4.9), le repli vertical n'y est plus.
 - [ ] M4.6 `docs/UI_VALIDATION.md` coché pour les écrans touchés (accueil +
   widget Météo + page nouvelle), avec ce qui ne peut être vérifié que sur
   l'appareil. La checklist est reprise à chaque livrable et son journal
   aussi (les collisions tactiles des flèches et de la bascule, la rotation avec
-  24 colonnes, la liste verticale en mode clair, les cases des agendas du
-  téléphone restent à l'appareil) ; le 30 décembre y ajoute une mesure de
+  24 colonnes, la journée glissée et ses flèches de vent (mode clair comme mode
+  sombre), les cases des agendas du téléphone restent à l'appareil) ; le 30 décembre y ajoute une mesure de
   pilotage (§9 : **calibrer** le tap sur l'endroit où le pointeur se dessine,
   ne pas recopier une formule) et deux pièges déjà écrits (l'encre mesurée sur un
   PNG RGBA, l'édition de profil sans `-i`). La dernière case de la checklist elle-même
@@ -636,6 +648,53 @@ l'utilisateur. La liste verticale à 24 colonnes n'a été vue qu'en sombre.
   2 min 30 avant, **0 jiffy sur 20 s** au repos contre 40 s de CPU par minute. **Reste ouvert** : vérifier qu'un décochage change bien la
   liste de la page (l'écran a été ouvert, pas le geste fait), et le `TypeError` de
   `qml/components/AgendaFeed.qml:133`, vu une fois sur l'appareil, jamais depuis.
+- [x] M4.9 Quatre défauts signalés sur l'appareil le 30 décembre, avec deux
+  captures à l'appui. Chacun a été **mesuré avant d'être corrigé** :
+  - **« les calendriers se superposent »** : le `Loader` de
+    `qml/pages/today/Settings.qml` prenait sa hauteur de `item.height`, et la
+    racine de `PhoneCalendars.qml` est une `Column`, dont la hauteur propre reste
+    **0** — les cases se peignaient sur la section Nextcloud. Corrigé par
+    `item.implicitHeight` (`docs/KNOWN_ISSUES.md` §2.40, ligne 37 du filet).
+    Aucune sonde ne voit cette classe de défaut : un mauvais layout n'est pas une
+    erreur, ce sont des pixels.
+  - **« l'affichage de la meteo est trop petit et peu visible »** : icône de
+    `gu(2.5)` à `gu(3.4)`, heures et températures au-dessus du seuil de lecture,
+    table à `gu(11)` ; la semaine suit (`gu(2.4)` d'icône, `gu(2.6)` de rangée).
+  - **« il devrait y avoir un scroll horizontal permis pour toutes les voir »** :
+    une colonne ne descend plus sous `gu(4)` (la ligne du vent), la journée déborde
+    et se glisse (`scrollsHorizontally`). Cela **remplace** le repli vertical du
+    29 décembre, que ce plancher rendait inaccessible ; le bloc vit dans
+    `6271c20` (voir W.3).
+  - **« remplacer le texte de la direction du vent par des fleches »** :
+    `qml/pages/today/WindArrow.qml`, tourné par la règle pure
+    `WeatherRules.windArrowRotation` (le code du service dit d'où vient le vent, la
+    flèche pointe où va l'air) ; aucune flèche sans relevé. Vue journalière et
+    semaine.
+  **Niveaux** : `node tools/tests/run.mjs` **216 / 216** (dont deux cas pour la
+  règle de la flèche, `constructor` et `toString` refusés) ;
+  `weather-section-check.sh` **37 PASS / 0** et **quatre** mutants refusés, dans
+  l'image 24.04 **et** dans l'image 20.04 (`fleche-vent-tour`,
+  `fleche-vent-absente`, `largeur-plancher-24`, `jour-glissable-24`,
+  `jour-non-glisse-2`) ; `qml-compile-check.sh` **3/3** avec l'image 24.04 sur les
+  trois fichiers touchés. **Reste à l'appareil** : glisser la journée du doigt, lire
+  les flèches sur l'écran, et juger si la taille est maintenant suffisante — les
+  deux points non ambigus sur les quatre signalés.
+- [ ] M4.10 Deux points du même signalement **non résolus faute d'être compris**,
+  mesurés d'abord dans le profil du téléphone (`todayWeatherSlices=8`,
+  `todayWeatherStartHour=3`, `todayWeatherEndHour=21`) :
+  - « je ne peux pas choisir le nombre d'heures d'affichage » et « de … a … ne
+    fonctionne pas correctement » : la fenêtre **est** appliquée (la journée dessinée
+    allait de 06:00 à 18:00, bornes de 03:00 à 21:00), et les colonnes absentes sont
+    les tranches que le service n'a pas renseignées. Ce que le mainteneur attend à la
+    place de ce comportement **reste à dire** : dessiner une colonne vide pour une
+    heure sans relevé, ou autre chose. Le texte d'aide de la fenêtre a été réécrit pour
+    ne plus laisser lire un réglage désobéissant.
+  - Une fois répondu, la règle `sliceDay` (et ses tests) suit la réponse.
+  - **Confirmé sur l'appareil le 30 décembre au soir** (capture en lecture seule
+    à 09:32, build du lot vérifié dans le fichier installé) : cinq colonnes de
+    06:00 à 18:00 à ces réglages, la carte pleine largeur et lisible — ce sont
+    les colonnes qui manquent, pas la fenêtre. La question ci-dessus reste donc
+    la seule à trancher, et elle est au mainteneur.
 
 ## M5 — validations qui restent à l'appareil
 
@@ -643,7 +702,19 @@ l'utilisateur. La liste verticale à 24 colonnes n'a été vue qu'en sombre.
   enroulement), aucune perte de fluidité, aucune page voisine cassée.
 - [ ] M5.2 Hors ligne (mode avion) : ce que la page montre, et qu'elle ne
   prétend pas à jour une copie ancienne.
-- [ ] M5.3 Rotation et petits écrans ; cibles tactiles des sections.
+- [ ] M5.3 Rotation et petits écrans ; cibles tactiles des sections. Depuis le
+  30 décembre s'y ajoutent, sur la météo : **glisser** une journée à 24 colonnes
+  du doigt (le plancher de largeur fait déborder la journée), lire les **flèches
+  de vent** (direction réelle d'un vent connu, et absence de flèche là où le vent
+  manque), et juger si la **taille** des colonnes répond à « trop petit et peu
+  visible » — les trois points sont au réglage du mainteneur (`8` tranches,
+  `3` à `21`) comme au réglage le plus large.
+  Avancé par la capture de 09:32 le 30 décembre (mode sombre, portrait, build du
+  lot) : les flèches **se dessinent et tournent** (trois orientations sur cinq
+  colonnes), et la journée à cinq colonnes est lisible en entier. Reste vu sur
+  aucun écran : le **geste** de glissement (rien ne déborde à cinq colonnes), la
+  **vue semaine**, le **mode clair**, la **rotation**, et la taille réelle des
+  cibles tactiles des flèches et de la bascule jour/semaine.
 - [ ] M5.4 Cycle de vie : la page détruite puis recréée (swipe loin / retour)
   ne laisse ni abonnement orphelin ni modèle fantôme (compteur d'abonnés en
   `DEBUG_MODE`).

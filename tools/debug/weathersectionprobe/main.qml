@@ -158,6 +158,13 @@ Item {
     readonly property var composantSection:
         Qt.createComponent(Qt.resolvedUrl("pages/today/WeatherSection.qml"))
 
+    // The wind arrow, measured on its own: the section only ever shows it, and
+    // what a device would otherwise teach is that the rule reaches the drawing
+    // (a `dir` of "SW" turns it 45 degrees) and that a wind nobody reported
+    // draws nothing (a null there must not leave a full-size arrow on screen).
+    readonly property var arrowComponent:
+        Qt.createComponent(Qt.resolvedUrl("pages/today/WindArrow.qml"))
+
     function creerSection(props) {
         if (racine.composantSection.status !== Component.Ready) {
             check("chargement", false, racine.composantSection.errorString())
@@ -257,8 +264,14 @@ Item {
               matin ? "vent=" + matin.windSpeed + " " + matin.windDir : "rien")
         check("colonne-traversee-8", section.nowIndex === Math.floor(heureCourante / 3),
               "index=" + section.nowIndex + " heure=" + heureCourante)
-        check("largeur-table-8", section.horizontalFits === true,
-              "largeur=" + section.columnWidth)
+        // Une colonne n'est jamais serree sous la largeur lisible : a huit
+        // tranches dans une section de gu(30), la part qui lui reviendrait
+        // (3.575) est sous le plancher — c'est donc le plancher qui s'applique,
+        // et la journee se fait glisser. Demandé sur l'appareil le
+        // 30 decembre : « il devrait y avoir un scroll horizontal permis pour
+        // toutes les voir ».
+        check("largeur-jamais-serree", section.columnWidth >= section.minColumnWidth,
+              "largeur=" + section.columnWidth + " plancher=" + section.minColumnWidth)
 
         // --- un reglage change le dessin sans attendre le service --------
         fauxReglages.todayWeatherSlices = 24
@@ -270,8 +283,23 @@ Item {
         check("une-releve-par-colonne", toutesComptees(section.slicesList))
         check("colonne-traversee-24", section.nowIndex === heureCourante,
               "index=" + section.nowIndex + " heure=" + heureCourante)
-        check("repli-vertical", section.horizontalFits === false,
+        // Vingt-quatre tranches : le plancher tient, c'est la journee qui
+        // deborde et se glisse. C'est ce que la sonde refuse de voir cassé —
+        // l'ancienne liste verticale est partie avec cette regle (le bloc
+        // n'avait plus de largeur ou il pouvait se declencher).
+        check("largeur-plancher-24", section.columnWidth === section.minColumnWidth,
               "largeur=" + section.columnWidth)
+        check("jour-glissable-24", section.scrollsHorizontally === true,
+              "colonnes=" + section.slicesList.length)
+        // Deux tranches : la journee tient dans la section, il n'y a donc rien a
+        // glisser. Le scroll n'est pas un geste permanent pose sous la meteo, il
+        // apparait quand le contenu deborde — et la place disponible va aux
+        // colonnes au lieu de rester vide.
+        fauxReglages.todayWeatherSlices = 2
+        check("jour-non-glisse-2", section.scrollsHorizontally === false
+                                   && section.columnWidth > section.minColumnWidth,
+              "largeur=" + section.columnWidth)
+        fauxReglages.todayWeatherSlices = 24
 
         // Les heures demandees par le mainteneur (06:00 a 21:00) : les tranches
         // ouvertes apres la derniere heure ne sont pas montees.
@@ -283,6 +311,16 @@ Item {
               "n=" + section.slicesList.length + " " + heures(section.slicesList))
         fauxReglages.todayWeatherStartHour = 0
         fauxReglages.todayWeatherEndHour = 24
+
+        // The arrow of the wind, measured on the drawing object itself: the
+        // rule is under test in tools/tests/, but that the section's ink reaches
+        // it and that an absent reading draws nothing is only visible here.
+        var fleche = arrowComponent.createObject(racine, { dir: "SW" })
+        check("fleche-vent-tour", fleche !== null && fleche.turn === 45 && fleche.known === true,
+              fleche ? "tour=" + fleche.turn : "creation impossible")
+        var flecheVide = arrowComponent.createObject(racine, { dir: "" })
+        check("fleche-vent-absente", flecheVide !== null && flecheVide.known === false,
+              flecheVide ? "connue=" + flecheVide.known : "creation impossible")
 
         // --- les passees restent visibles, attenuees ---------------------
         var passeesJustes = true

@@ -767,7 +767,7 @@ seule la mesure a vus.
 | Ce que la page montre | Niveau où c'est jugé |
 |---|---|
 | Une colonne par tranche : heure d'ouverture en en-tête, dessin du ciel teinté de l'encre du thème, température moyenne, vent **le plus fort de la tranche avec sa propre orientation**, humidité moyenne | sonde `weather-section-check.sh` (33 contrôles) ; captures du conteneur en sombre et en clair |
-| Repli en **liste verticale** quand la colonne mesurée descend sous `gu(3.4)` | sonde (décision jugée sur la largeur mesurée) ; capture à 24 tranches, la liste dépasse le bas de la carte |
+| Repli en **liste verticale** quand la colonne mesurée descend sous `gu(3.4)` | sonde (décision jugée sur la largeur mesurée) ; capture à 24 tranches, la liste dépasse le bas de la carte. **Emporté le soir même par le plancher de largeur et le glissement horizontal** (M4.9, section de fin de journée) : cette largeur n'existe plus |
 | Vue **semaine** (le jour lu puis six), basculée par l'icône de fin de titre | sonde ; captures en sombre et en clair, ligne du jour en gras et encadrée |
 | **Flèches de jour** + en-tête daté + bouton « Today », sans requête de plus | sonde (mutant « sans-jour » refusé) ; capture du 31 décembre, agenda du 31 rendu |
 | Réglages `todayWeatherSlices` / `StartHour` / `EndHour` / `Weekly` | `Main.qml` (bloc `settings`, règle 1 du projet) ; sonde (un réglage change le dessin à lui seul) ; valeur relue dans le profil du conteneur |
@@ -856,13 +856,17 @@ lui ; vérifié à la source (valeurs relues de la réponse) et à l'écran.
 ### Ce qui reste dû à ce lot
 
 - **20.04** : `weather-section-check.sh` et `qml-compile-check.sh` dans l'image
-  20.04 — non faits, faute d'arbre 20.04 (son image n'a pas de `gmake`, et
-  l'image dérivée échoue à l'édition de liens). Ce lot n'est donc validé que sur
-  24.04 amd64, bureau.
+  20.04 — non faits à la livraison de ce lot, faute d'arbre 20.04 (son image
+  d'arm64 n'a pas de `gmake`, et l'image dérivée échoue à l'édition de liens).
+  **Levé le soir même** : un arbre **amd64** 20.04 se construit
+  (`CLICKABLE_FRAMEWORK=ubuntu-sdk-20.04 clickable build --arch amd64`), et les
+  deux outils y passent (`qml-compile-check.sh` 4/4, sonde 37 PASS / quatre
+  mutants refusés). Ce qui reste non vu est **l'appareil en 20.04**, pas l'image.
 - **Appareil** : collisions tactiles des flèches de jour et de l'icône de
   bascule, rotation avec 24 colonnes, rendu réel du liseré de carte sur un fond
   clair choisi par l'utilisateur, et la liste verticale à 24 colonnes en mode
-  clair (vue seulement en sombre).
+  clair (vue seulement en sombre) — cette vue n'existe plus depuis M4.9 le soir
+  même, remplacée par le glissement horizontal.
 - Les validations M5 déjà ouvertes (glissement, hors ligne, cycle de vie, cases
   des agendas du téléphone) ne sont pas avancées par ce lot.
 
@@ -1002,3 +1006,143 @@ valeur qu'il vient de rendre : pas de recréation de délégué donc pas de bouc
 sont notés ici pour que le prochain balayage ne reparte pas de zéro. La règle, elle, est
 écrite : **une case dont `checked` vient d'un réglage ne compare d'abord avec ce réglage
 avant d'écrire** (`docs/KNOWN_ISSUES.md` §2.39).
+
+## 30 décembre 2026 (fin de journée) — quatre défauts d'affichage signalés sur l'appareil
+
+Le mainteneur a renvoyé deux captures et six phrases. Deux se lisaient comme un
+réglage qui désobéit, quatre comme un dessin raté. Les deux premières ont été
+**mesurées avant d'être touchées**, et ce n'est pas un réglage cassé.
+
+### Ce que le profil du téléphone répondait
+
+`todayWeatherSlices=8`, `todayWeatherStartHour=3`, `todayWeatherEndHour=21` : la
+fenêtre est **appliquée**, elle va bien de 03:00 à 21:00. La journée dessinée sur la
+capture allait de 06:00 à 18:00 — cinq colonnes sur huit — parce que la réponse du
+service, en pas de trois heures, **démarre à 06:00** : la tranche 03:00 existe dans
+la fenêtre et n'a aucun relevé, et `WeatherRules.sliceDay` refuse de dessiner une
+colonne sans relevé (règle écrite le 30 décembre, sous test). Le réglage n'était
+donc pas ignoré ; **le texte d'aide ne le disait pas**, et se lisait comme une
+promesse non tenue. Réécrit (`qml/pages/today/Settings.qml`) : il nomme maintenant
+la seconde raison des colonnes manquantes.
+
+Ce que le mainteneur attend à la place de cette règle **reste à dire** (tâche
+M4.10) : dessiner une colonne vide pour une heure sans relevé change `sliceDay`, ses
+tests et le design §12.2 — ce n'est pas un ajustement de largeur. Je n'ai pas pris
+la décision à sa place.
+
+### Ce qui a été corrigé
+
+- **La liste des agendas du téléphone se peignait sur la section Nextcloud**
+  (« les calendriers se superposent »). Le `Loader` de `qml/pages/today/Settings.qml`
+  prenait `item.height`, et la racine de `qml/pages/today/PhoneCalendars.qml` est une
+  `Column` : la hauteur propre d'un positionneur reste **0**, ses enfants ne sont
+  comptés que dans `implicitHeight`. Le Loader réservait donc 0 px pendant que ses
+  cases s'affichaient là où elles voulaient. Corrigé par `item.implicitHeight`, écrit
+  à `docs/KNOWN_ISSUES.md` §2.40 (ligne 37 du filet priorisé). **Aucun outil de
+  `tools/` ne voit cette classe de défaut** : un layout faux n'imprime ni erreur ni
+  avertissement, ce sont des pixels. C'est une capture qui l'a montré, une capture
+  qui le vérifiera.
+- **Une colonne ne descend plus sous ce qui se lit** (`minColumnWidth` `gu(4)`, la
+  ligne la plus longue étant le vent) : la journée déborde de la section et le doigt
+  la **glisse** horizontalement. Cela remplace le repli vertical du 29 décembre, que
+  ce plancher rendait inaccessible — plus de largeur où il se déclencherait. Le bloc
+  n'est pas détruit sans trace : il vit dans le commit `6271c20` et son contrôle
+  (`repli-vertical` dans la sonde) est remplacé par trois contrôles de largeur et un
+  quatrième mutant (`sans-plancher`), pas supprimé en silence.
+- **La taille** : icône de la journée `gu(2.5)` → `gu(3.4)`, heure `gu(1)` → `gu(1.1)`,
+  température `gu(1.2)` → `gu(1.4)`, table `gu(8)` → `gu(11)` ; la semaine suit
+  (icône `gu(2.4)`, rangée `gu(2.6)`).
+- **Le vent se dessine, il ne s'épelle plus** : `qml/pages/today/WindArrow.qml`,
+  tourné par `WeatherRules.windArrowRotation`. La convention est écrite dans la règle
+  pure et sous test : le code du service dit **d'où** vient le vent, une flèche pointe
+  **où va l'air**, donc au cap à l'envers — `S` ne tourne pas, `N` fait demi-tour,
+  `SW` part de 45 degrés à droite. Un code inconnu ou absent répond `null` et la vue
+  ne dessine **rien** : une direction inventée se lirait une relevée réussie. Le
+  dessin est fait de quatre `Rectangle` : un caractère `↑` dépendrait d'une police
+  portant ce codepoint sur les deux images (rien ne l'a vérifié), un `Canvas` serait
+  une surface de peinture par colonne (24 au réglage le plus large), et un asset ne
+  pourrait pas suivre l'encre du thème.
+
+### Les niveaux de vérification, tenus séparés
+
+| Niveau | Ce qui a tourné | Résultat |
+|---|---|---|
+| Compilé | `clickable build --arch amd64` dans l'image 24.04, puis dans l'image 20.04 | `rc=0` dans les deux ; `po/` restitué après chaque build |
+| Règles pures | `node tools/tests/run.mjs` | **216 / 216** (deux cas de plus : les seize codes de la boussole, et `constructor` / `toString` qui ne doivent pas répondre un cap par le prototype) |
+| Sonde de section | `sh tools/debug/weather-section-check.sh`, image 24.04 **et** image 20.04 | **`checks=37 failures=0`** dans les deux, quatre mutants refusés dans les deux (`sans-reglage` 9 échecs, `sans-jour` 4, `sans-abonnement` 1, `sans-plancher` 3) |
+| Compilation QML avec imports | `tools/debug/qml-compile-check.sh` sur les trois fichiers touchés | **3/3** avec l'image 24.04 ; **4/4** avec l'image 20.04 (arbre reconstruit avec `CLICKABLE_FRAMEWORK=ubuntu-sdk-20.04`) |
+| Conteneur de démonstration | build neuf copié dans `lm-demo`, application lancée, deux captures | **la page n'y a pas été revue** : le profil de ce conteneur n'a pas la page « Aujourd'hui » dans sa liste (`page=` vide), les deux taps visés sont restés sur l'accueil, et écrire ce profil serait une écriture — la capture ne montre donc que la météo de l'accueil |
+| Appareil | capture **en lecture seule** (`mirscreencast`, aucun geste injecté) à 09:32, sur le build installé (vérifié : `WindArrow` cité deux fois et `minColumnWidth: units.gu(4)` à la ligne 209 du fichier installé) | la journée en colonnes avec ses flèches, à l'écran sur le téléphone du mainteneur — section suivante |
+
+Un détail de la sonde, parce qu'il a faussé une lecture : `checks=37` n'a pas été
+trouvé en comptant les `check("…")` du fichier, il est venu du **rapport** d'une
+cible réelle. Écrire `EXPECTED=36` d'après le diff a fait échouer la première passe
+avec un message disant que la cible réelle ne rendait pas le compte — c'est le
+message qui a raison, et le diff qui ment sur ce que le fichier évalue.
+
+## 30 décembre 2026 (soir) — la journée en colonnes est vue sur l'appareil, et l'application meurt une fois
+
+Le mainteneur a relancé l'application après le lot et a signalé une mort brutale.
+Le journal de l'appareil (28 décembre 15:47 → maintenant, lecture seule) et une
+**capture en lecture seule** (`mirscreencast`, aucun geste injecté, aucun fichier
+écrit sur le téléphone) répondent aux deux points séparément.
+
+### Ce que la capture de 09:32 montre du lot météo
+
+Le build installé est bien celui du lot : `WindArrow` est cité deux fois dans le
+`WeatherSection.qml` installé et `minColumnWidth: units.gu(4)` s'y trouve à la
+ligne 209. Sur l'écran, en portrait et en mode sombre, à ses réglages
+(`8` tranches, `3` à `21`) :
+
+- la carte météo tient sa largeur avec **cinq colonnes** (06:00, 09:00, 12:00,
+  15:00, 18:00), chacune à l'heure d'ouverture, l'icône du ciel teintée de
+  l'encre du thème, la température moyenne (`11° 11° 10° 9° 7°`), le vent et
+  **sa flèche** (`5.15`, `6.95`, `4.04`, `4.95`, `6.02`), l'humidité moyenne
+  (`93 94 94 92 85 %`) ; la colonne traversée (09:00) est encadrée ;
+- **les flèches tournent** : trois orientations distinctes sur les cinq
+  colonnes (vers le haut-droite, vers la droite, vers le bas-droite). C'est la
+  première fois qu'une direction de vent se voit sur un écran réel, et elle
+  vient du code du service, pas d'un dessin fixe ;
+- la carte est **lisible** aux tailles neuves (`gu(3.4)` pour l'icône du jour,
+  table à `gu(11)`) — le « trop petit et peu visible » du signalement ne se
+  retrouve pas à cinq colonnes ;
+- **cinq colonnes alors que la fenêtre demande `3` à `21`** : c'est exactement
+  le diagnostic de M4.10, confirmé sur l'appareil — la réponse en trois heures
+  commence à 06:00, donc `03:00` et `21:00` n'ont pas de relevée et
+  `sliceDay` les laisse tomber. Le texte d'aide réécrit dit cette chose-là.
+
+Ce que la capture ne dit pas, parce qu'elle ne le montre pas : le glissement du
+doigt d'une journée à 24 colonnes (à cinq colonnes rien ne déborde, donc rien ne
+se glisse), la vue semaine (le téléphone est en vue du jour), le mode clair, la
+rotation, et la taille des cibles tactiles des flèches.
+
+### La mort par `SIGSEGV` de 09:28:02
+
+Une seule dans tout le journal conservé (les sorties du 29 décembre sont
+`status=9/KILL`, des tueries délibérées pendant les installations). Les faits,
+dans l'ordre :
+
+1. 09:28:00-02 — navigation : les abonnements `nextcloud-calendar` montent et
+   descendent (2 → 3 → 2 → 3), les frames coûtent 69 à 72 ms ;
+2. 09:28:01 — le lanceur résout l'application Agenda
+   (`qml: Agenda`, `calendar.ubports_calendar_1.3.1`, son icône) : le
+   mainteneur a touché un événement ;
+3. 09:28:02 — la dernière ligne de l'application est
+   `qml/widgets/Alarm.qml:50: TypeError: Cannot read property 'width' of null`,
+   `qtmir.sessions: onSessionStopping` est imprimée **avant** la mort, et
+   `ApplicationManager` déclare ensuite l'application « not managing » ;
+4. `Main process exited, code=killed, status=11/SEGV`, `Consumed 17.198s CPU`.
+
+Ce que cela ne dit pas : **la cause**. L'appareil n'a ni core, ni `/var/crash`,
+ni `coredumpctl` — il n'y a donc pas de pile. Le même `TypeError` est apparu 30
+fois aujourd'hui et 57 fois la veille sans tuer l'application, il n'est pas une
+preuve. Ce qui est mesuré, c'est le contexte : l'application est morte **pendant
+l'arrêt de sa session**, une seconde après le lancement d'une autre application.
+Rien dans le journal ne rattache cette mort à la page « Aujourd'hui ».
+
+Suite proposé au mainteneur (lecture seule de mon côté) : `adb shell
+"journalctl --user -f"` pendant qu'il refait « ouvrir Aujourd'hui → toucher un
+événement → laisser Agenda passer au premier plan → revenir ». Si cela se
+reproduit, l'ordre de destruction de `qml/widgets/Alarm.qml` (dont le délégué
+lit `parent.width`) est le premier suspect, et c'est un défaut de l'accueil, pas
+de ce chantier (`docs/KNOWN_ISSUES.md` lignes 36 et 38).

@@ -647,7 +647,14 @@ SettingsPage {
                     wrapMode: Text.WordWrap
                     color: appearanceInkDim
                     font.pixelSize: units.gu(1.3)
-                    text: i18n.tr("From 0 to 24, midnight to midnight by default. A column opening after the last hour is not shown.")
+                    // Dit deux choses, pas une : la fenetre coupe, et le service
+                    // ne repond parfois pas de la journee entiere. Mesure sur
+                    // l'appareil le 30 decembre (reglages 8 tranches, 3 a 21) :
+                    // la journee dessinait 5 colonnes de 06:00 a 18:00, parce
+                    // que la reponse en trois heures ne couvrait ni 03:00 ni
+                    // 21:00. Sans cette phrase, le reglage se lit comme
+                    // n'obeissant pas.
+                    text: i18n.tr("From 0 to 24, midnight to midnight by default. Only the hours the service answers are drawn: an answer starting at 06:00 shows no column at 03:00.")
                 }
             }
         }
@@ -665,7 +672,13 @@ SettingsPage {
                 Loader {
                     id: phoneCalendarsLoader
                     width: parent.width
-                    height: active && item ? item.height : 0
+                    // implicitHeight, not height: the loaded file is a Column,
+                    // and a positionner's own height stays 0 — its children are
+                    // only counted into implicitHeight. Measured on the device
+                    // on 30 December: the Loader was 0 tall, the check boxes
+                    // still painted themselves over the Nextcloud section below,
+                    // which is what « les calendriers se superposent » meant.
+                    height: active && item ? item.implicitHeight : 0
                     active: Platform.hasOrganizerModule
                     source: "PhoneCalendars.qml"
                 }

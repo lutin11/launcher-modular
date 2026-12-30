@@ -16,8 +16,12 @@
 #     reponse n'arrive jamais ;
 #   - que le jour deplace par les fleches de la page relit LA MEME reponse
 #     (aucune requete de plus) et rend l'autre jour ;
-#   - que le repli vertical est decide par la largeur mesuree, pas par une
-#     taille d'ecran : 24 colonnes ne tiennent pas lisiblement, 8 oui ;
+#   - que la largeur mesuree decide du glissement, pas une taille d'ecran : une
+#     colonne ne descend jamais sous le plancher lisible, et c'est la journee
+#     qui deborde alors (demande du 30 decembre, qui remplace la liste verticale
+#     du 29 decembre — le plancher rendait cette porte irreversible) ;
+#   - que la fleche de vent tourne selon le code du service et ne se dessine pas
+#     sans releve ;
 #   - qu'une colonne porte la temperature moyenne, le vent **le plus fort avec
 #     son orientation**, l'humidite moyenne ; que la colonne traversée est mise
 #     a part et que les passees restent visibles ;
@@ -38,17 +42,20 @@
 # Un arbre de build est necessaire, du meme framework que l'image :
 #   CLICKABLE_FRAMEWORK=ubuntu-touch-24.04-1.x clickable build --arch amd64
 #
-# Quatre cibles dans chaque image :
+# Cinq cibles dans chaque image :
 #   arbre            — la section telle que le build la livre, tout doit PASS ;
 #   sans-reglage     — le nombre de tranches lu a une constante : la sonde DOIT
 #                      refuser que le reglage suive ;
 #   sans-jour        — l'ecoute de dayOffset retiree : elle DOIT refuser que le
 #                      jour deplace change les colonnes ;
 #   sans-abonnement  — l'appel a attach() retire : elle DOIT refuser que la vue
-#                      affichee reclame la cle meteo.
+#                      affichee reclame la cle meteo ;
+#   sans-plancher    — la largeur minimale de colonne retiree : elle DOIT refuser
+#                      que la journee soit serree au lieu de deborder (le
+#                      scroll horizontal demande sur l'appareil le 30 decembre).
 #
-# Sortie : 0 si la cible reelle rend checks=33 failures=0 sans ligne d'erreur et
-# si les trois mutants sont refuses ; 1 sinon.
+# Sortie : 0 si la cible reelle rend checks=37 failures=0 sans ligne d'erreur et
+# si les quatre mutants sont refuses ; 1 sinon.
 
 set -u
 
@@ -198,12 +205,15 @@ neutraliser_bouton() {
     fi
 }
 
-for cible in arbre sans-reglage sans-jour sans-abonnement; do
+for cible in arbre sans-reglage sans-jour sans-abonnement sans-plancher; do
     mkdir -p "$WORK/$cible/pages/today" "$WORK/$cible/helpers" \
              "$WORK/$cible/widgets/weather/assets" "$WORK/$cible/fixtures"
     cp "$MAIN" "$WORK/$cible/main.qml"
     cp "$SECTION" "$WORK/$cible/pages/today/WeatherSection.qml"
     cp "$BUILD/qml/pages/today/TodayRules.js" "$WORK/$cible/pages/today/"
+    # Le dessin de la fleche de vent, que la section monte pour ses deux vues:
+    # sans ce fichier, chaque delegate imprime une erreur de composant inconnu.
+    cp "$BUILD/qml/pages/today/WindArrow.qml" "$WORK/$cible/pages/today/"
     cp "$BUILD/qml/helpers/WeatherRules.js" "$WORK/$cible/helpers/"
     # Les dessins sont cherches par la section en ../../widgets/weather/assets :
     # sans eux, chaque Image imprime un avertissement et le controle
@@ -241,6 +251,11 @@ muter sans-reglage 'launchermodular\.settings\.todayWeatherSlices,' \
 # L'ecoute du jour deplace : les fleches de la page ne changent plus rien.
 muter sans-jour 'onDayOffsetChanged: weatherSection\.reload()' \
      '/onDayOffsetChanged: weatherSection\.reload()/d'
+
+# Le plancher de largeur retire : les colonnes seraient serrees sous ce qui se
+# lit, au lieu que la journee deborde et se glisse. La sonde doit le refuser.
+muter sans-plancher 'return Math\.max(weatherSection\.minColumnWidth, share)' \
+     's/return Math\.max(weatherSection\.minColumnWidth, share)/return share/'
 
 # L'attache a la source partagee : la page affichee ne reclamerait plus rien.
 muter sans-abonnement 'launchermodular\.weatherSource\.attach(weatherSection)' \
@@ -285,9 +300,10 @@ run_target arbre
 run_target sans-reglage
 run_target sans-jour
 run_target sans-abonnement
+run_target sans-plancher
 
 # Cible reelle : chaque verification doit PASS et le resume doit compter 0 echec.
-EXPECTED=33
+EXPECTED=37
 if ! grep -q "^SONDE arbre SUMMARY checks=$EXPECTED failures=0\$" "$WORK/arbre.out"; then
     echo "--- ECHEC: la cible arbre n'a pas rendu checks=$EXPECTED failures=0"
     FAILED=1
@@ -322,6 +338,7 @@ verifier_mutant() {
 verifier_mutant sans-reglage reglage-tranche-suivi
 verifier_mutant sans-jour jour-suivant-tranches
 verifier_mutant sans-abonnement affichee-abonnee
+verifier_mutant sans-plancher largeur-plancher-24
 
 # Le contraste n'est pas une mesure d'ecran, c'est une presence de code : les
 # SVG du service sont a l'encre noire (mesure du 29 decembre), donc chaque dessin
@@ -341,6 +358,6 @@ else
 fi
 
 if [ "$FAILED" -eq 0 ]; then
-    echo "--- rapport conforme: $EXPECTED controles PASS en mode reel, trois mutants refuses"
+    echo "--- rapport conforme: $EXPECTED controles PASS en mode reel, quatre mutants refuses"
 fi
 exit "$FAILED"

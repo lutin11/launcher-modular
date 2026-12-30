@@ -313,7 +313,8 @@ sans se fier à une capture.
 
 `qml/pages/today/WeatherSection.qml` est le seul endroit où une journée devient
 des colonnes : elle lit les deux modèles météo, demande à `WeatherRules` les
-tranches et la semaine, et décide à l'écran du tableau ou de la liste verticale.
+tranches et la semaine, et décide à l'écran de la largeur de chaque colonne — donc
+de savoir si la journée déborde et se glisse.
 Les règles pures sont couvertes par `tools/tests/run.mjs` ; la section, non, et
 `qml-compile-check.sh` charge un fichier **sans jamais évaluer une liaison**. La
 sonde crée donc de vrais `XmlListModel` sur des fixtures écrites à la forme du
@@ -323,16 +324,23 @@ service (horodatages ISO UTC **sans `Z`**, rôles identiques à
 
 ```sh
 CLICKABLE_FRAMEWORK=ubuntu-touch-24.04-1.x clickable build --arch amd64
-sh tools/debug/weather-section-check.sh          # 4 cibles, 33 vérifications
+sh tools/debug/weather-section-check.sh          # 5 cibles, 37 vérifications
 WEATHER_SECTION_IMAGE=clickable/amd64-20.04-amd64 sh tools/debug/weather-section-check.sh
 KEEP=1 sh tools/debug/weather-section-check.sh   # garde le répertoire de travail
 ```
 
-Quatre cibles : la section telle que le build la livre (`arbre`), puis trois
+Cinq cibles : la section telle que le build la livre (`arbre`), puis quatre
 mutants qui doivent être **refusés** — nombre de tranches lu à une constante
 (`sans-reglage`), écoute de `dayOffset` retirée (`sans-jour`), appel à `attach()`
-retiré (`sans-abonnement`). Un mutant qui passe veut dire que la sonde ne mesure
-pas ce qu'elle croit mesurer.
+retiré (`sans-abonnement`), plancher de largeur de colonne retiré
+(`sans-plancher`, le scroll horizontal demandé sur l'appareil le 30 décembre).
+Un mutant qui passe veut dire que la sonde ne mesure pas ce qu'elle croit mesurer.
+
+Deux vérifications ne regardent que le dessin ajouté le 30 décembre : la flèche de
+vent tourne de 45 degrés pour le code `SW` (`fleche-vent-tour`) et ne se dessine pas
+là où personne n'a relevé de vent (`fleche-vent-absente`). `WindArrow.qml` est copié
+à côté de la section dans chaque cible ; sans ce fichier, chaque délégué imprime une
+erreur de composant inconnu et la sonde ne mesure plus rien.
 
 Le jeu de données de démonstration vient de
 `tools/debug/make-demo-forecast.py`, qui régénère

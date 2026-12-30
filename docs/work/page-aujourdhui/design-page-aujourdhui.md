@@ -487,26 +487,47 @@ l'image, vérifié le 29 décembre ; `view-calendar`, `view-daily` et
 `clock-symbolic` **n'y sont pas**).
 
 Chaque colonne est un `Rectangle` de `columnWidth` : l'heure en gras si c'est la
-tranche traversée, le dessin, la température, le vent sous forme `NE 4.1` (le code
-du service, court et universel ; le mot long du widget, « du nord-nord-est », ne
-tient pas dans une colonne), l'humidité. La colonne traversée reçoit le traitement
-de la colonne « maintenant » du guide TV (`qml/pages/TvGuide.qml`) : fond
-`#26E95420`, liseré `#E95420`. Une tranche passée reste **visible** et atténuée
-(`opacity: 0.45`) : « il a plu ce matin » est une information.
+tranche traversée, le dessin, la température, le vent sous forme de **flèche** et de
+force (`WindArrow.qml`, depuis le 30 décembre : « remplacer le texte de la direction
+du vent par des fleches » — trois lettres dans une colonne de `gu(4)` se lisent en
+traduisant, une flèche se lit d'un coup d'œil), l'humidité. La colonne traversée
+reçoit le traitement de la colonne « maintenant » du guide TV
+(`qml/pages/TvGuide.qml`) : fond `#26E95420`, liseré `#E95420`. Une tranche passée
+reste **visible** et atténuée (`opacity: 0.45`) : « il a plu ce matin » est une
+information.
+
+Le dessin de la flèche est décidé par la règle pure `WeatherRules.windArrowRotation`
+: le code du service dit **d'où** le vent vient, une flèche pointe **où va l'air**,
+donc au cap à l'envers (`S` ne tourne pas, `N` fait demi-tour, `SW` part de 45
+degrés à droite). Un code inconnu ou absent répond `null` et la vue ne dessine rien
+: une direction inventée sur une colonne se lirait comme une relevée réussie. Le
+fichier se dessine avec quatre `Rectangle` — pas un caractère `\u2191` (rien n'a
+vérifié que la police des deux images porte ce codepoint), pas un `Canvas` (une
+surface de peinture par colonne, 24 au réglage le plus large), pas un asset (il ne
+pourrait pas suivre l'encre du thème, et les SVG du service portent leur `#000000`).
 
 `TodayRules.nowSlotIndex` donne la colonne à mettre à part : le premier créneau
 non passé, `-1` quand tout le jour est derrière nous — surligner une colonne finie
 serait mentir, la rangée garde donc ses heures.
 
-### 12.3 Le repli vertical est décidé par la mesure, pas par une taille d'écran
+### 12.3 Une colonne ne descend jamais sous ce qui se lit : la journée déborde
 
-`columnWidth >= minColumnWidth` (`gu(3.4)`, de quoi lire « 14:00 » et « -4° », le
-vent étant la ligne la plus longue). En dessous, la même journée devient une liste
-de rangées dans un `Flickable` vertical de hauteur plafonnée (`listHeight`,
-`gu(16)`) — **hauteur explicite**, sinon la section prendrait la hauteur de son
-contenu et repousserait les sections suivantes hors de l'écran : le défaut du
-29 décembre, version verticale. C'est aussi la seule façon de lire 24 tranches sur
-un téléphone, ce que le jeu d'essai du §12.5 permet de vérifier.
+`columnWidth` est la part qui revient à une colonne, **jamais moins que**
+`minColumnWidth` (`gu(4)` depuis le 30 décembre : la ligne la plus longue d'une
+colonne est le vent, flèche plus force, devant « 14:00 »). Quand les colonnes ne
+tiennent plus dans la section, c'est la journée qui déborde et que le doigt **glisse**
+horizontalement (`scrollsHorizontally`, `Flickable` borné) — ce que le mainteneur a
+demandé sur l'appareil le 30 décembre : « il devrait y avoir un scroll horizontal
+permis pour toutes les voir ».
+
+Cela remplace le **repli vertical** décidé le 29 décembre par la même mesure : avec
+un plancher, la largeur où les colonnes n'étaient pas lisibles n'existe plus, donc
+la liste verticale n'avait plus où se déclencher. Le bloc n'est pas perdu — il
+vivait dans le commit `6271c20`, avec ses contrôles. Un `Flickable` vertical dans
+une page qui est déjà un défilement vertical est de plus un geste équivoque sous le
+pouce : le jour se lit donc **uniquement** à l'horizontale. Seule la largeur
+**mesurée** décide du glissement, jamais une taille d'écran ; deux tranches dans une
+section de `gu(30)` ne glissent pas et prennent toute la place.
 
 ### 12.4 La semaine
 

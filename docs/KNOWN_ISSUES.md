@@ -971,6 +971,19 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
       open the « Aujourd'hui » settings on a phone holding at least one calendar and
       read the log.
 
+ 40. **A `Loader` sizing itself from `item.height` reserves nothing for a
+      `Column`** (seen on the maintainer's phone on 2026-12-30, in a screenshot: the
+      phone's calendar check boxes were painted over the Nextcloud section below
+      them, which is what « les calendriers se superposent » meant). The loaded file,
+      `qml/pages/today/PhoneCalendars.qml`, has a `Column` for its root, and a
+      positioner's own `height` stays 0 — its children are only counted into
+      `implicitHeight`. The Loader therefore reserved 0 px while its content still
+      painted, on top of whatever followed. **Fixed 2026-12-30**: that Loader takes
+      `item.implicitHeight`. Nothing in `tools/` sees this class of defect — a wrong
+      layout is neither a compile error nor a printed warning, it is pixels — so a
+      `Loader` given a height from its item has to be looked at by a human, or shown
+      in a capture, whenever the loaded file is a positioner.
+
 ## 3. Portability and framework compliance
 
 1. **Hard-coded import path in `main.cpp`**:
@@ -1238,4 +1251,6 @@ still due: a **green** run of the workflow, which needs the branch pushed | Medi
 | 33 | Opening the « Aujourd'hui » settings wrote `todayWeatherSlices` back from the selector's index while its list was still provisional: a stored 24 came back as 1 (see §2.37) — **fixed 2026-12-30**, only `delegateClicked` writes; re-checked on screen | Low | Low |
 | 34 | A day cut into fewer columns than its own 06:00-21:00 window drew a weather card with a title and no column (see §2.38) — **fixed 2026-12-30** in `sliceDay` (a slice crossing the window is kept when nothing else is), covered by `tools/tests/weatherrules.test.mjs` | Low | Very low |
 | 35 | A settings check box bound to a setting and writing that setting from `onCheckedChanged` printed a binding loop thirteen times a second while the phone refreshed its calendars: the render thread ran at 45% of a core and the application looked frozen (see §2.39) — **fixed 2026-12-30** at the four lists that had it, guarded the way `qml/pages/tvguide/Settings.qml:380` already guards | High | Low |
-| 36 | `qml/widgets/Alarm.qml:50` printed `TypeError: Cannot read property 'width' of null` four times while the home page was open on the device (2026-12-30): the delegate reads `parent.width` while its parent is gone. Old defect of that widget, unrelated to the « Aujourd'hui » page, **not investigated and not fixed** | Low | Low |
+| 36 | `qml/widgets/Alarm.qml:50` printed `TypeError: Cannot read property 'width' of null` **thirty times on 2026-12-30 and fifty-seven times on 2026-12-29** while the home page was open on the device (the widget is loaded by `qml/pages/Home.qml:588`): the delegate reads `parent.width` while its parent is gone. Old defect of that widget, unrelated to the « Aujourd'hui » page, **not investigated and not fixed**. It is the last line the application printed before dying once (see row 38), so it is the first thing to investigate — on the home page, not in this chantier | Medium | Low |
+| 38 | The application died of `SIGSEGV` **once**, 2026-12-30 09:28:02, on the maintainer's phone: the only death by signal in the retained journal (28 December 15:47 → now; the 29 December exits were `status=9/KILL`, deliberate kills during installs). It died **while its session was stopping** — `qtmir.sessions: onSessionStopping` prints before the exit line and `ApplicationManager` then says the app is « not managing » — one second after the launcher resolved the calendar application (`qml: Agenda`, `calendar.ubports_calendar_1.3.1`, its icon: the maintainer had tapped an event), and its last own line is the `Alarm.qml:50` `TypeError` of row 36. **No core, no `/var/crash`, no `coredumpctl` on the image, so there is no stack and no root cause**; nothing in the journal ties it to the « Aujourd'hui » page. To go further: `adb shell "journalctl --user -f"` while repeating « open Today → tap an event → let the calendar app take the foreground → come back », and only then read the teardown order of `qml/widgets/Alarm.qml` | High | Unknown (1 occurrence) |
+| 37 | The phone's calendar list painted itself over the Nextcloud section below it (« les calendriers se superposent ») because the `Loader` reserving its height read `item.height` from a `Column` root, which stays 0 (see §2.40) — **fixed 2026-12-30** with `item.implicitHeight` | Medium | Very low |

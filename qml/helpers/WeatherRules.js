@@ -354,6 +354,40 @@ function strongestWind(members) {
     return best
 }
 
+// The bearing a compass code names, in degrees clockwise from north. The service
+// answers `windDirection/@code` (the 16 codes, and `deg` beside them); the page
+// draws an arrow, which needs a number. An empty or unknown code says nothing
+// (null) rather than pointing north: a wrong arrow on a column is worse than a
+// missing one. `hasOwnProperty` is what keeps "constructor" from answering a
+// bearing through the prototype.
+var COMPASS_BEARINGS = {
+    N: 0, NNE: 22.5, NE: 45, ENE: 67.5, E: 90, ESE: 112.5, SE: 135, SSE: 157.5,
+    S: 180, SSW: 202.5, SW: 225, WSW: 247.5, W: 270, WNW: 292.5, NW: 315,
+    NNW: 337.5
+}
+
+function windBearing(code) {
+    if (typeof code !== "string")
+        return null
+    var key = code.trim().toUpperCase()
+    if (!Object.prototype.hasOwnProperty.call(COMPASS_BEARINGS, key))
+        return null
+    return COMPASS_BEARINGS[key]
+}
+
+// How far an up-pointing arrow must turn, clockwise, to show the wind: the code
+// names where the wind comes FROM, so the arrow of a south wind points up (the
+// air goes north), and a south-west wind turns it 45 degrees to the right.
+// Asked on the device on 30 December: « remplacer le texte de la direction du
+// vent par des fleches ». null when the code says nothing, and the drawer shows
+// no arrow at all.
+function windArrowRotation(code) {
+    var from = windBearing(code)
+    if (from === null)
+        return null
+    return (from + 180) % 360
+}
+
 function sliceDay(slots, sliceCount, startHour, endHour, nowMs) {
     if (Object.prototype.toString.call(slots) !== "[object Array]" || slots.length === 0)
         return []

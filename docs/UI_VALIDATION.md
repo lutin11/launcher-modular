@@ -36,6 +36,19 @@ jamais coché par défaut.
       réserve sa place dans les éléments voisins (`rightMargin` de la rangée
       de recherche quand l'engrenage est visible ; `anchors.right` du
       `PageIndicator` borné par le bouton trois points).
+- [ ] **Un `Loader` dimensionné par son contenu** prend `item.implicitHeight`,
+      pas `item.height` : un positionneur (`Column`, `Row`, `Grid`) garde une
+      `height` à **0** et ses enfants se peignent par-dessus la section suivante.
+      Vu sur l'appareil le 30 décembre sur la liste des agendas du téléphone
+      (`docs/KNOWN_ISSUES.md` §2.40) ; aucune sonde ne le voit — un mauvais
+      layout n'imprime rien, ce sont des pixels, donc **une capture** reste
+      seule juge de la hauteur réservée à une liste montée par `Loader`.
+- [ ] **Contenu plus large que sa colonne** : soit il est réduit jusqu'à une
+      largeur **lisible** et borné, soit il déborde et se **glisse** — jamais
+      coupé sans geste. Décidé le 30 décembre pour les colonnes météo
+      (`minColumnWidth`, `scrollsHorizontally`) ; le glissement se vérifie du
+      doigt sur l'appareil, un `Flickable` immobile à l'écran ne prouve pas
+      qu'il glisse.
 
 ## 2. Interaction
 
@@ -203,7 +216,12 @@ GLIBC_TUNABLES=glibc.rtld.optional_static_tls=1048576 \
 
 `--query` confirme ce que rend la capture (ici `RGBA`, `1080x2400`) ; le fichier
 n'est **pas** un PNG, il faut le convertir (`PIL.Image.frombytes("RGBA",
-(1080, 2400), brut)`). Deux précautions mesurées le même jour :
+(1080, 2400), brut)`). Vérifié le 30 décembre : **l'image brute est déjà droite**
+en portrait, une rotation appliquée « par réflexe » la couche sur le côté. Le
+binaire `screencap` n'est d'ailleurs **pas dans le PATH** de l'appareil
+(`screencap: command not found`), seule cette commande capture. La capture est
+une lecture : elle ne dérange pas l'utilisateur qui navigue, contrairement à tout
+geste injecté. Deux précautions mesurées le même jour :
 
 - **un geste injecté n'agit que si le device `uinput` existe avant le
   démarrage de l'application** (le brancher après le démarrage donne

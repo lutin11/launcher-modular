@@ -19,7 +19,8 @@ const Rules = loadLibrary("qml/helpers/WeatherRules.js",
                            "attachView", "detachView", "parseUtc", "daySlots",
                            "firstDaySlots", "stepMinutes", "allowedSliceCounts",
                            "sliceDay", "weekDays", "DEFAULT_STEP_MINUTES",
-                           "DEFAULT_SLICE_COUNT"])
+                           "DEFAULT_SLICE_COUNT", "windBearing",
+                           "windArrowRotation"])
 
 // The expression qml/widgets/Weather.qml carried, recopied from the file as it
 // was before the extraction (kind substituted for the two hard-coded paths).
@@ -522,5 +523,39 @@ export default {
             sansTemp.push({ timefrom: "2026-12-29T" + String(h).padStart(2, "0") + ":00:00",
                             icon: "02d", temp: "", humidityvalue: "" })
         assert.deepEqual(Rules.weekDays(sansTemp, maintenant, 0, 0, 7), [])
+    },
+
+    // La fleche de vent (demandee sur l'appareil le 30 decembre : « remplacer le
+    // texte de la direction du vent par des fleches »). Le code du service dit
+    // D'OU vient le vent ; une fleche qui tourne de 0 degre pointe vers le haut,
+    // donc vers le nord : un vent du sud (S) ne tourne pas du tout, un vent du
+    // nord (N) fait demi-tour, et un vent du sud-ouest (SW) part de 45 degres a
+    // droite. C'est la seule convention qui lise juste a l'oeil nu ; l'autre
+    // moitie de la question est ce que le code designe, et le service le dit.
+    "windArrowRotation tourne la fleche la ou l'air va": () => {
+        assert.equal(Rules.windArrowRotation("S"), 0)
+        assert.equal(Rules.windArrowRotation("N"), 180)
+        assert.equal(Rules.windArrowRotation("SW"), 45)
+        assert.equal(Rules.windArrowRotation("E"), 270)
+        // Les seize codes du service tournent regulierement de 22,5 degres.
+        assert.equal(Rules.windBearing("NNE"), 22.5)
+        assert.equal(Rules.windBearing("NNW"), 337.5)
+        // Le service repond en majuscules, mais une valeur saisie ou reprise
+        // d'ailleurs ne doit pas empecher le dessin.
+        assert.equal(Rules.windArrowRotation(" ne "), 225)
+    },
+
+    // Un vent que personne n'a releve ne doit pointer nulle part : la vue
+    // n'imprime aucune fleche la ou `windArrowRotation` dit null.
+    "windArrowRotation refuse un code inconnu": () => {
+        assert.equal(Rules.windArrowRotation(""), null)
+        assert.equal(Rules.windArrowRotation("   "), null)
+        assert.equal(Rules.windArrowRotation("X"), null)
+        assert.equal(Rules.windArrowRotation(undefined), null)
+        assert.equal(Rules.windArrowRotation(12), null)
+        // Un code qui existe sur l'objet mais pas sur la boussole : la lookup
+        // ne doit pas tomber sur le prototype.
+        assert.equal(Rules.windArrowRotation("constructor"), null)
+        assert.equal(Rules.windArrowRotation("toString"), null)
     }
 }

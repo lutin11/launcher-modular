@@ -87,3 +87,14 @@ qml/Main.qml:1240              # journal d'un repositionnement de citation (1240
 # telephone 24.04). Le controleur ne lit que l'arbre du projet, il ne peut pas
 # ouvrir ce chemin. Exempter ici vaut trace du lieu de mesure.
 /usr/share/lomiri//OrientedShell.qml:297   # fichier de l'appareil (pas du depot), ligne relevée dans le journal le 30 decembre 2026
+
+# Deux fois la meme citation du journal du 30 decembre 2026 (avancement de la page
+# « Aujourd'hui », lot « l'application est figee ») : le numero est la sortie
+# VERBATIM du journal de l'appareil (`qml/pages/today/Settings.qml:728: QML CheckBox:
+# Binding loop detected for property "checked"`), releve par `adb shell journalctl
+# --user` sur le build D'AVANT le correctif. Ce n'est pas une adresse dans l'arbre
+# courant : le repositionner ferait croire que le telephone imprimait une ligne du
+# fichier d'aujourd'hui. doc-line-drift.py le redemande a chaque lot touchant ce
+# fichier (il proposait 728 -> 741 le 30 decembre, apres les lignes ajoutees sur la
+# liste des agendas).
+qml/pages/today/Settings.qml:728   # sortie verbatim du journal de l'appareil (build d'avant le correctif du 30 decembre), pas une adresse dans l'arbre courant

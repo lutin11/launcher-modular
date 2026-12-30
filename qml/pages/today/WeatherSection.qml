@@ -23,16 +23,22 @@ import "TodayRules.js" as TodayRules
 // and this engine would apply the device zone a second time, design §7), no
 // average computed here, no day walked here.
 //
-// The shape follows what the maintainer asked on the device (29 December): the
-// city once, in the header of the table — not written again in every column;
-// the hour as the header row; in each column the icon, the temperature, the
-// wind (its force and its direction) and the humidity; a small icon at the end
-// of the section title to flip the day to a week (today, then the six next
-// days); the column of the hour the day is living through picked out. And when
-// the columns would not be legible in the available width, the same rows are
-// laid out vertically inside a vertical scroll — the maintainer named that
-// fallback, and a row running past the screen is a defect no compile probe can
-// see (measured 29 December in the demo container).
+// The shape follows what the maintainer asked on the device (29 and 30
+// December): the city once, in the header of the table — not written again in
+// every column; the hour as the header row; in each column the icon, the
+// temperature, the wind (an arrow and its force) and the humidity; a small icon
+// at the end of the section title to flip the day to a week (today, then the six
+// next days); the column of the hour the day is living through picked out.
+//
+// A column is never narrower than what can be read: a day with more columns than
+// the width allows is slid horizontally (`scrollsHorizontally`), which is what
+// the maintainer asked on 30 December (« il devrait y avoir un scroll horizontal
+// permis pour toutes les voir »). That replaces the vertical list the same day
+// had been given on 29 December: with a floor and a scroll there is no width
+// left where columns would not be legible, so that layout had become
+// unreachable. It is not lost — the block lived in the weather lot of commit
+// 6271c20, and it took its checks with it (`repli-vertical` in
+// tools/debug/weathersectionprobe/main.qml is now `largeur-plancher`).
 //
 // The icons are the widget's own files, so the section and the widget never
 // disagree about what a code looks like — and they are tinted with
@@ -196,23 +202,34 @@ Item {
     // when its last view is gone, not when this one is.
     Component.onDestruction: launchermodular.weatherSource.detach(weatherSection)
 
-    // The narrowest a column may get and still be read: the hour ("14:00") and
-    // a temperature ("-4°") set that floor, the wind being the longest line.
-    // Below it the day is laid out as rows and scrolled vertically instead —
-    // named by the maintainer, and the reason a 24-column day is possible on a
-    // phone at all.
-    readonly property real minColumnWidth: units.gu(3.4)
+    // The narrowest a column may get and still be read. The longest line of a
+    // column sets it: the wind, since 30 December — the arrow (gu(1.3)), its
+    // spacing and the force ("10.5" at gu(1)) — ahead of the hour ("14:00" at
+    // gu(1.1)) and the temperature.
+    readonly property real minColumnWidth: units.gu(4)
 
-    // The width each column would have in the day view, and whether it
-    // is legible: that is the decision between the horizontal table and
-    // the vertical list.
+    // The width of a column: the share of the width when it is legible, the
+    // floor otherwise. Squeezing a column past that floor is refused — asked on
+    // the device on 30 December: « il devrait y avoir un scroll horizontal
+    // permis pour toutes les voir ». The row then runs past the section and the
+    // Flickable below slides it, which is how a 24-column day is read on a
+    // phone without drawing anything illegible.
     readonly property real columnWidth: {
         var n = Math.max(weatherSection.slicesList.length, 1)
-        return (weatherSection.width - units.gu(0.2) * (n - 1)) / n
+        var share = (weatherSection.width - units.gu(0.2) * (n - 1)) / n
+        return Math.max(weatherSection.minColumnWidth, share)
     }
-    readonly property bool horizontalFits:
-            weatherSection.slicesList.length === 0
-            || weatherSection.columnWidth >= weatherSection.minColumnWidth
+
+    // Whether the day is wider than the section, i.e. whether there is anything
+    // to slide. The scroll is allowed either way (a Flickable whose content fits
+    // simply does not move); this tells the reader there is more to see, and the
+    // probe asserts both cases.
+    readonly property bool scrollsHorizontally: {
+        var n = weatherSection.slicesList.length
+        if (n < 2)
+            return false
+        return columnWidth * n + units.gu(0.2) * (n - 1) > weatherSection.width
+    }
 
     // The height of a list view: every row when they fit in gu(16), a
     // vertical scroll otherwise. An explicit height is what lets the
@@ -375,21 +392,23 @@ Item {
         }
 
         // -----------------------------------------------------------------
-        // Day view — table: the hour as the header, one column per
-        // slice. When the columns would not be legible, the same day
-        // becomes a vertical list with a vertical scroll.
+        // Day view — table: the hour as the header, one column per slice.
+        // The columns keep a legible floor, so a long day runs past the
+        // section and the Flickable below slides it (30 December).
         // -----------------------------------------------------------------
 
-        // The horizontal table.
+        // The horizontal table: one column per slice, the hour as its header.
+        // Wider than the section when the day asks for more columns than the
+        // width can show legibly, and slid by the finger (30 December).
         Flickable {
             id: dayGrid
             visible: !weatherSection.weekly && weatherSection.slicesList.length > 0
-                     && weatherSection.horizontalFits
             width: parent.width
-            height: units.gu(8)
+            height: units.gu(11)
             contentWidth: gridRow.width
             contentHeight: height
             flickableDirection: Flickable.HorizontalFlick
+            boundsBehavior: Flickable.StopAtBounds
             clip: true
 
             Row {
@@ -407,7 +426,7 @@ Item {
                         // dimmed — "it rained this morning" is
                         // information.
                         width: weatherSection.columnWidth
-                        height: units.gu(8)
+                        height: units.gu(11)
                         radius: units.gu(0.4)
                         color: index === weatherSection.nowIndex ? "#26E95420" : "transparent"
                         border.width: index === weatherSection.nowIndex ? 1 : 0
@@ -416,7 +435,7 @@ Item {
 
                         Column {
                             anchors.centerIn: parent
-                            spacing: units.gu(0.2)
+                            spacing: units.gu(0.25)
 
                             // The header of the table: the hour. It comes
                             // from the fields the rule converted, written
@@ -424,7 +443,7 @@ Item {
                             // apply the device zone a second time.
                             Label {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                font.pixelSize: units.gu(1)
+                                font.pixelSize: units.gu(1.1)
                                 font.bold: index === weatherSection.nowIndex
                                 color: launchermodular.settings.textColor
                                 text: (modelData.hour < 10 ? "0" : "") + modelData.hour + ":"
@@ -438,10 +457,15 @@ Item {
                             // function" (measured 30 December in the image:
                             // three sites, every delegate of the table and
                             // of both lists).
+                            //
+                            // gu(3.4) since 30 December: « l'affichage de la
+                            // meteo est trop petit et peu visible ». The floor
+                            // a column may take (`minColumnWidth`) is what
+                            // keeps this drawing from being squeezed.
                             Item {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                width: units.gu(2.5)
-                                height: units.gu(2.5)
+                                width: units.gu(3.4)
+                                height: units.gu(3.4)
 
                                 Image {
                                     id: sliceIcon
@@ -460,135 +484,41 @@ Item {
 
                             Label {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                font.pixelSize: units.gu(1.2)
+                                font.pixelSize: units.gu(1.4)
                                 font.bold: true
                                 color: launchermodular.settings.textColor
                                 text: modelData.temp.length > 0
                                       ? modelData.temp + "°" : "-"
                             }
 
-                            // The wind: its force and its direction, on
-                            // one line. The direction is the service's
-                            // code (N, NE, E...), short and universal;
-                            // the widget's long word ("from the
-                            // north-north-east") does not fit in a
-                            // column — and the number is the one the
-                            // widget shows, in the same unit.
-                            Label {
-                                visible: text.length > 0
+                            // The wind: an arrow for its direction, its force
+                            // beside it (asked 30 December). The arrow points
+                            // where the air goes — the service's code names
+                            // where the wind comes FROM, and the rule turns it
+                            // accordingly. The number is the one the widget
+                            // shows, in the same unit.
+                            Row {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                font.pixelSize: units.gu(0.9)
-                                color: launchermodular.settings.textColor
-                                opacity: 0.75
-                                text: modelData.windSpeed.length > 0
-                                      ? modelData.windDir + " " + modelData.windSpeed : ""
-                            }
+                                spacing: units.gu(0.3)
 
-                            Label {
-                                visible: text.length > 0
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                font.pixelSize: units.gu(0.9)
-                                color: launchermodular.settings.textColor
-                                opacity: 0.75
-                                text: modelData.humidity.length > 0
-                                      ? modelData.humidity + "%" : ""
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // The day as a vertical list: the same columns, stacked as rows,
-        // with a vertical scroll. That is the asked-for fallback when
-        // the width is not enough — and the only way to read 24 slices
-        // on a phone.
-        Flickable {
-            id: dayList
-            visible: !weatherSection.weekly && weatherSection.slicesList.length > 0
-                     && !weatherSection.horizontalFits
-            width: parent.width
-            height: weatherSection.listHeight(weatherSection.slicesList.length,
-                                              units.gu(2.2))
-            contentHeight: listColumn.height
-            flickableDirection: Flickable.VerticalFlick
-            boundsBehavior: Flickable.StopAtBounds
-            clip: true
-
-            Column {
-                id: listColumn
-                width: parent.width
-                spacing: units.gu(0.3)
-
-                Repeater {
-                    model: weatherSection.slicesList
-
-                    delegate: Rectangle {
-                        width: parent.width
-                        height: units.gu(2.2)
-                        radius: units.gu(0.4)
-                        color: index === weatherSection.nowIndex ? "#26E95420" : "transparent"
-                        border.width: index === weatherSection.nowIndex ? 1 : 0
-                        border.color: "#E95420"
-                        opacity: modelData.past ? 0.45 : 1.0
-
-                        Row {
-                            anchors { fill: parent; leftMargin: units.gu(0.6);
-                                      rightMargin: units.gu(0.6) }
-                            spacing: units.gu(0.5)
-
-                            Label {
-                                width: units.gu(3.4)
-                                anchors.verticalCenter: parent.verticalCenter
-                                font.pixelSize: units.gu(1.1)
-                                font.bold: index === weatherSection.nowIndex
-                                color: launchermodular.settings.textColor
-                                text: (modelData.hour < 10 ? "0" : "") + modelData.hour + ":"
-                                      + (modelData.minute < 10 ? "0" : "") + modelData.minute
-                            }
-
-                            Item {
-                                width: units.gu(2)
-                                height: units.gu(2)
-                                anchors.verticalCenter: parent.verticalCenter
-
-                                Image {
-                                    id: rowIcon
-                                    anchors.fill: parent
-                                    smooth: true
-                                    source: "../../widgets/weather/assets/"
-                                            + modelData.icon + ".svg"
+                                WindArrow {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    dir: modelData.windDir
                                 }
 
-                                ColorOverlay {
-                                    anchors.fill: parent
-                                    source: rowIcon
+                                Label {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    font.pixelSize: units.gu(1)
                                     color: launchermodular.settings.textColor
+                                    opacity: 0.75
+                                    text: modelData.windSpeed
                                 }
                             }
 
                             Label {
-                                width: units.gu(2.6)
-                                anchors.verticalCenter: parent.verticalCenter
-                                font.pixelSize: units.gu(1.2)
-                                font.bold: true
-                                color: launchermodular.settings.textColor
-                                text: modelData.temp.length > 0
-                                      ? modelData.temp + "°" : "-"
-                            }
-
-                            Label {
-                                anchors.verticalCenter: parent.verticalCenter
-                                font.pixelSize: units.gu(1.1)
-                                color: launchermodular.settings.textColor
-                                opacity: 0.75
-                                text: modelData.windSpeed.length > 0
-                                      ? modelData.windDir + " " + modelData.windSpeed : ""
-                            }
-
-                            Label {
-                                anchors.verticalCenter: parent.verticalCenter
-                                font.pixelSize: units.gu(1.1)
+                                visible: text.length > 0
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                font.pixelSize: units.gu(1)
                                 color: launchermodular.settings.textColor
                                 opacity: 0.75
                                 text: modelData.humidity.length > 0
@@ -599,6 +529,12 @@ Item {
                 }
             }
         }
+
+        // The day has no vertical list any more. It had one since 29 December,
+        // as the fallback for a width too narrow for the columns; since the
+        // columns keep a legible floor and the row slides horizontally, that
+        // width does not exist and the layout was unreachable (see the note on
+        // minColumnWidth above, and the maintainer's ask of 30 December).
 
         // -----------------------------------------------------------------
         // Week view: the day the page shows, then the six next, as the
@@ -610,7 +546,7 @@ Item {
             visible: weatherSection.weekly && weatherSection.weekList.length > 0
             width: parent.width
             height: weatherSection.listHeight(weatherSection.weekList.length,
-                                              units.gu(2.2))
+                                              units.gu(2.6))
             contentHeight: weekColumn.height
             flickableDirection: Flickable.VerticalFlick
             boundsBehavior: Flickable.StopAtBounds
@@ -626,7 +562,7 @@ Item {
 
                     delegate: Rectangle {
                         width: parent.width
-                        height: units.gu(2.2)
+                        height: units.gu(2.6)
                         // The day the page is living through is picked
                         // out, like the « now » column of the day view.
                         color: index === 0 ? "#26E95420" : "transparent"
@@ -642,15 +578,15 @@ Item {
                             Label {
                                 width: units.gu(5)
                                 anchors.verticalCenter: parent.verticalCenter
-                                font.pixelSize: units.gu(1.1)
+                                font.pixelSize: units.gu(1.2)
                                 font.bold: index === 0
                                 color: launchermodular.settings.textColor
                                 text: weatherSection.dayName(modelData.dayUtcMs)
                             }
 
                             Item {
-                                width: units.gu(2)
-                                height: units.gu(2)
+                                width: units.gu(2.4)
+                                height: units.gu(2.4)
                                 anchors.verticalCenter: parent.verticalCenter
 
                                 Image {
@@ -669,26 +605,34 @@ Item {
                             }
 
                             Label {
-                                width: units.gu(4.6)
+                                width: units.gu(5.2)
                                 anchors.verticalCenter: parent.verticalCenter
-                                font.pixelSize: units.gu(1.2)
+                                font.pixelSize: units.gu(1.3)
                                 font.bold: true
                                 color: launchermodular.settings.textColor
                                 text: modelData.tempMin + "° / " + modelData.tempMax + "°"
                             }
 
-                            Label {
+                            // The wind, as an arrow and its force: same rule
+                            // as the day view, so the two never disagree
+                            // about what a code looks like.
+                            WindArrow {
                                 anchors.verticalCenter: parent.verticalCenter
-                                font.pixelSize: units.gu(1.1)
-                                color: launchermodular.settings.textColor
-                                opacity: 0.75
-                                text: modelData.windSpeed.length > 0
-                                      ? modelData.windDir + " " + modelData.windSpeed : ""
+                                dir: modelData.windDir
+                                ink: launchermodular.settings.textColor
                             }
 
                             Label {
                                 anchors.verticalCenter: parent.verticalCenter
-                                font.pixelSize: units.gu(1.1)
+                                font.pixelSize: units.gu(1.2)
+                                color: launchermodular.settings.textColor
+                                opacity: 0.75
+                                text: modelData.windSpeed
+                            }
+
+                            Label {
+                                anchors.verticalCenter: parent.verticalCenter
+                                font.pixelSize: units.gu(1.2)
                                 color: launchermodular.settings.textColor
                                 opacity: 0.75
                                 text: modelData.humidity.length > 0
