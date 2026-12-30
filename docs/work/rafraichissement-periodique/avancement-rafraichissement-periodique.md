@@ -262,7 +262,7 @@ résolvent l'expéditeur de chaque ligne d'historique. Deux lignes par salve =
 les deux widgets. Elles sont déclenchées par `refreshHomePage()`
 (`qml/pages/Home.qml:288-309`, appelé par le tirevers, après une désinstallation
 et après l'édition d'une icône) ou par `onCountChanged` du modèle d'historique
-(`qml/widgets/Lastmessage.qml:177`) — pas par la page Nextcloud, qui ne lit pas
+(`qml/widgets/Lastmessage.qml:236`) — pas par la page Nextcloud, qui ne lit pas
 les contacts. Ce bavardage est antérieur à cette fonctionnalité ; le rendre
 muet (retirer les `qDebug` ou ne les garder que derrière `DEBUG_MODE`) est une
 modification à part, à décider.

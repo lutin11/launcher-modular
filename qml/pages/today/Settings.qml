@@ -197,14 +197,6 @@ SettingsPage {
         launchermodular.settings.todaySectionOrder = order
     }
 
-    function applyAgendaDays(textValue) {
-        var value = parseInt(textValue)
-        if (isNaN(value))
-            value = 1
-        value = Math.max(1, Math.min(31, value))
-        launchermodular.settings.todayAgendaDays = value
-    }
-
     function isNextcloudSelected(key) {
         var current = launchermodular.settings.todayNextcloudCalendars
         return !current || current.length === 0 || current.indexOf(key) !== -1
@@ -487,52 +479,6 @@ SettingsPage {
                         Layout.alignment: Qt.AlignVCenter
                         wrapMode: Text.WordWrap
                     }
-                }
-            }
-        }
-    }
-
-    SettingsSection {
-        title: i18n.tr("Calendar window")
-        description: i18n.tr("Number of days covered by the agenda section.")
-
-        SettingsCard {
-            Column {
-                width: parent.width
-                spacing: units.gu(1)
-
-                Label {
-                    text: i18n.tr("Days shown")
-                    color: appearanceInk
-                }
-
-                LauncherTextField {
-                    id: agendaDaysField
-                    width: parent.width
-                    inputMethodHints: Qt.ImhDigitsOnly
-                    text: launchermodular.settings.todayAgendaDays
-                    Accessible.name: i18n.tr("Days shown")
-                    onTextChanged: {
-                        var value = parseInt(text)
-                        if (!isNaN(value) && value >= 1 && value <= 31)
-                            launchermodular.settings.todayAgendaDays = value
-                    }
-                    onEditingFinished: {
-                        todaySettings.applyAgendaDays(text)
-                        text = String(launchermodular.settings.todayAgendaDays)
-                    }
-                    onAccepted: {
-                        todaySettings.applyAgendaDays(text)
-                        text = String(launchermodular.settings.todayAgendaDays)
-                    }
-                }
-
-                Label {
-                    width: parent.width
-                    wrapMode: Text.WordWrap
-                    color: appearanceInkDim
-                    font.pixelSize: units.gu(1.3)
-                    text: i18n.tr("From 1 to 31 days. 1 shows the current day only.")
                 }
             }
         }

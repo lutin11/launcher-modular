@@ -121,3 +121,47 @@ function nowSlotIndex(slots) {
     }
     return -1
 }
+
+// Which column or row of the weather section may be picked out. Only the day
+// the clock is living through has a "now": when the page shows another day
+// (dayOffset !== 0), nothing is highlighted — neither a column of the day view
+// nor the first row of the week view (maintainer, 30 December 2026). A day
+// whose slices are all past keeps -1 from nowSlotIndex.
+function highlightedIndex(index, dayOffset) {
+    if (dayOffset !== 0)
+        return -1
+    if (typeof index !== "number" || !isFinite(index) || index < 0)
+        return -1
+    return index
+}
+
+function pad2(value) {
+    return value < 10 ? "0" + value : String(value)
+}
+
+// The local calendar day `dayOffset` (0 today, -1 yesterday, 1 tomorrow) as
+// the SQL strings the history models compare their timestamps against:
+// "YYYY-MM-DD HH:MM:SS", `start` inclusive and `end` exclusive. The history
+// service writes and compares those columns as local wall-clock values, not
+// UTC: measured in the demo container on 30 December 2026 (the library turns
+// a UTC instant into local time before writing, `toLocalTimeString`, and a
+// filter returns a row stamped 07:12 as 07:12 in Paris as in Tokyo). The
+// boundaries therefore follow the local calendar; setDate crosses a daylight
+// saving change (a day of 23 or 25 hours) instead of adding 24 hours.
+function historyDayRange(now, dayOffset) {
+    var day = new Date(now)
+    if (isNaN(day.getTime()))
+        return { start: "", end: "" }
+    if (typeof dayOffset === "number" && dayOffset !== 0)
+        day.setDate(day.getDate() + dayOffset)
+    day.setHours(0, 0, 0, 0)
+    var next = new Date(day.getTime())
+    next.setDate(next.getDate() + 1)
+    function sqlLocal(value) {
+        return value.getFullYear() + "-" + pad2(value.getMonth() + 1)
+                + "-" + pad2(value.getDate()) + " "
+                + pad2(value.getHours()) + ":" + pad2(value.getMinutes())
+                + ":" + pad2(value.getSeconds())
+    }
+    return { start: sqlLocal(day), end: sqlLocal(next) }
+}

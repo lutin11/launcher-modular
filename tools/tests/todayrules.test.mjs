@@ -17,7 +17,7 @@ import { loadLibrary } from "./harnais.mjs"
 const Rules = loadLibrary("qml/pages/today/TodayRules.js",
                           ["DEFAULT_ORDER", "normaliseOrder",
                            "visibleSections", "copyState", "bilanParts",
-                           "nowSlotIndex"])
+                           "nowSlotIndex", "highlightedIndex", "historyDayRange"])
 
 // La météo est première depuis le 29 décembre (demande du mainteneur sur
 // l'appareil : la journée s'ouvre sur le ciel). Un ordre enregistré par une
@@ -192,6 +192,54 @@ export default {
         assert.equal(Rules.nowSlotIndex(null), -1)
         assert.equal(Rules.nowSlotIndex("x"), -1)
         assert.equal(Rules.nowSlotIndex([null, { past: true }, {}]), 2)
+    },
+
+    // Un autre jour que celui de l'horloge n'a pas de « maintenant » : ni
+    // colonne du jour ni ligne de la semaine ne doit etre mise en avant
+    // (demande du mainteneur, 30 decembre 2026).
+    "highlightedIndex ne surligne que le jour courant": () => {
+        assert.equal(Rules.highlightedIndex(2, 0), 2)
+        assert.equal(Rules.highlightedIndex(0, 0), 0)
+        assert.equal(Rules.highlightedIndex(2, 1), -1)
+        assert.equal(Rules.highlightedIndex(2, -1), -1)
+        assert.equal(Rules.highlightedIndex(0, 3), -1)
+        assert.equal(Rules.highlightedIndex(-1, 0), -1)
+        assert.equal(Rules.highlightedIndex("2", 0), -1)
+        assert.equal(Rules.highlightedIndex(2, undefined), -1)
+        assert.equal(Rules.highlightedIndex(2, NaN), -1)
+    },
+
+    // Les bornes du jour choisi pour le journal d'appels/messages suivent le
+    // calendrier local : le service stocke et compare les horodatages en heure
+    // locale (mesure du 30 decembre 2026 dans lm-demo, a Paris comme a Tokyo).
+    "historyDayRange donne les bornes du jour local": () => {
+        const previous = process.env.TZ
+        try {
+            process.env.TZ = "Europe/Paris"
+            const now = Date.UTC(2026, 11, 19, 10, 0, 0) // 11:00 local
+            assert.deepEqual(Rules.historyDayRange(now, 0),
+                             { start: "2026-12-19 00:00:00",
+                               end: "2026-12-20 00:00:00" })
+            assert.deepEqual(Rules.historyDayRange(now, 1),
+                             { start: "2026-12-20 00:00:00",
+                               end: "2026-12-21 00:00:00" })
+            assert.deepEqual(Rules.historyDayRange(now, -1),
+                             { start: "2026-12-18 00:00:00",
+                               end: "2026-12-19 00:00:00" })
+            // Changement d'heure a Paris (29 mars 2026) : la journee dure 23 h,
+            // mais le jour calendaire reste le 29 pour les deux bornes.
+            assert.deepEqual(Rules.historyDayRange(Date.UTC(2026, 2, 29, 12, 0, 0), 0),
+                             { start: "2026-03-29 00:00:00",
+                               end: "2026-03-30 00:00:00" })
+            // Une date illisible ne fabrique pas de bornes.
+            assert.deepEqual(Rules.historyDayRange("pas une date", 0),
+                             { start: "", end: "" })
+        } finally {
+            if (previous === undefined)
+                delete process.env.TZ
+            else
+                process.env.TZ = previous
+        }
     },
 
     // Le bilan suit l'ordre des sections visibles, et les zeros restent

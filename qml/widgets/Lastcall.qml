@@ -7,6 +7,7 @@ import Qt.labs.settings 1.0
 import Lomiri.History 0.1
 import Lomiri.Contacts 0.1
 import ContactHelper 1.0
+import "../pages/today/TodayRules.js" as TodayRules
 
 Item {
     id: widgetLastCall
@@ -18,6 +19,25 @@ Item {
     // How many calls the widget shows. The « Aujourd'hui » page reads it for the
     // bilan of the day (qml/pages/Today.qml); nothing here depends on it.
     readonly property int count: callList.count
+
+    // The « Aujourd'hui » page sets dayScoped to true and injects its dayOffset
+    // (0 today, -1 yesterday, 1 tomorrow): the list then holds only the calls
+    // of that local day, read from the event model by timestamp. The home
+    // widget leaves both untouched and keeps its recent history exactly as
+    // before.
+    property bool dayScoped: false
+    property int dayOffset: 0
+
+    // Today's bounds must be refreshed when the page is opened again, not
+    // frozen at the widget's creation far from midnight.
+    property var clockTick: Date.now()
+    onVisibleChanged: if (visible) clockTick = Date.now()
+    onDayOffsetChanged: refresh()
+    onDayScopedChanged: refresh()
+    onClockTickChanged: refresh()
+
+    readonly property var dayRange: TodayRules.historyDayRange(clockTick, dayOffset)
+    onDayRangeChanged: refresh()
 
     ContactHelper {
         id: contactHelper
@@ -53,23 +73,60 @@ Item {
         widgetLastCall.refillWanted = false
 
         var numberOfVisibleItems = launchermodular.settings.numberOfCallWidget;
-        var count = Math.min(historyCallModel.count, numberOfVisibleItems);
 
         // Build the rows first: the visible list is only touched by the
         // clear + append below, which no other pass can interrupt.
         var rows = [];
-        for (let i = 0; i < count; i++) {
-            var event = historyCallModel.get(i);
-            let contactId = event.properties.participants[0].contactId;
-            var contactFullName = fetchContactById(contactId);
-            var participants = event.participants;
-            var participantsString = participants.toString();
+        if (widgetLastCall.dayScoped) {
+            var dayCount = Math.min(dayCallEvents.count, numberOfVisibleItems);
+            for (let i = 0; i < dayCount; i++) {
+                var callEvent = dayCallEvents.get(i);
+                var callProps = callEvent.properties || {};
+                var participantProps = callProps.participants
+                        ? callProps.participants[0] : null;
+                // A call event names its own thread (measured 30 December 2026
+                // in both demo containers: the rows carry threadId, participants
+                // and properties.participants[0].contactId).
+                var callThread = findCallThread(callEvent.threadId
+                                                || callProps.threadId || "");
+                // The thread carries the participant list the home widget has
+                // always shown (and the tel link the delegate builds); the
+                // event carries the contact id and the same participant object
+                // shape. Fall back to the event if the thread is not there.
+                var participantSource = callThread && callThread.participants
+                        ? callThread.participants : callEvent.participants;
+                // Threads list their participants as bare numbers (measured:
+                // ["442079460012"]), events name them "tel:+44..." — and the
+                // delegate builds "tel:///" + participants. Normalise the event
+                // fallback to the shape the delegate has always received.
+                var participantString = participantSource
+                        ? String(participantSource).replace(/tel:/g, "") : "";
+                var contactId = participantProps ? participantProps.contactId : "";
+                if (!contactId && callThread && callThread.properties
+                        && callThread.properties.participants
+                        && callThread.properties.participants[0])
+                    contactId = callThread.properties.participants[0].contactId || "";
+                rows.push({
+                    participants: participantString,
+                    contactFullName: fetchContactById(contactId),
+                    timestamp: callEvent.timestamp
+                });
+            }
+        } else {
+            var count = Math.min(historyCallModel.count, numberOfVisibleItems);
+            for (let i = 0; i < count; i++) {
+                var event = historyCallModel.get(i);
+                let contactId = event.properties.participants[0].contactId;
+                var contactFullName = fetchContactById(contactId);
+                var participants = event.participants;
+                var participantsString = participants.toString();
 
-            rows.push({
-                participants: participantsString,
-                contactFullName: contactFullName,
-                timestamp: event.timestamp
-            });
+                rows.push({
+                    participants: participantsString,
+                    contactFullName: contactFullName,
+                    timestamp: event.timestamp
+                });
+            }
         }
 
         callList.clear();
@@ -85,6 +142,20 @@ Item {
 
     function updateListViewHeight() {
       // force view to refresh
+    }
+
+    // A call event names its thread; the thread model still carries the
+    // participant list and contact details the widget shows. Return null while
+    // it has not answered yet.
+    function findCallThread(threadId) {
+        if (!threadId)
+            return null;
+        for (var index = 0; index < historyCallModel.count; index++) {
+            var thread = historyCallModel.get(index);
+            if (thread && thread.threadId === threadId)
+                return thread;
+        }
+        return null;
     }
 
     /* Filling the list reads the address book over D-Bus, blocking, once per
@@ -165,6 +236,45 @@ Item {
             onCountChanged: widgetLastCall.refresh()
         }
 
+        // Day-scoped calls of the « Aujourd'hui » page. A thread only knows its
+        // last event: filtering threads by lastEventTimestamp would drop a
+        // contact who called on the chosen day and again later, so the day is
+        // applied to the events themselves. The thread model above stays as
+        // the source of participant names and contact ids.
+        HistoryEventModel {
+            id: dayCallEvents
+            type: HistoryEventModel.EventTypeVoice
+            filter: HistoryIntersectionFilter {
+                filters: [
+                    // A bound that matches nothing while the widget is not day
+                    // scoped ("timestamp" < "" is false for every row, measured
+                    // 30 December 2026): the home page then asks the daemon for
+                    // an empty set instead of a day nobody reads.
+                    HistoryFilter {
+                        filterProperty: "timestamp"
+                        filterValue: widgetLastCall.dayScoped
+                                     ? widgetLastCall.dayRange.start : ""
+                        matchFlags: HistoryFilter.MatchGreaterOrEquals
+                    },
+                    HistoryFilter {
+                        filterProperty: "timestamp"
+                        filterValue: widgetLastCall.dayScoped
+                                     ? widgetLastCall.dayRange.end : ""
+                        matchFlags: HistoryFilter.MatchLess
+                    }
+                ]
+            }
+            sort: HistorySort {
+                sortField: "timestamp"
+                sortOrder: HistorySort.DescendingOrder
+            }
+            // Only the day-scoped list reads these rows: the home widget must
+            // not run a fill pass (with its blocking contact lookups) for a
+            // model it never shows.
+            onCountChanged: if (widgetLastCall.dayScoped)
+                                widgetLastCall.refresh()
+        }
+
         ListView {
             id: listCall
             anchors.top: rectLastCallTitle.bottom
@@ -217,7 +327,9 @@ Item {
             anchors.top: rectLastCallTitle.bottom
             visible: listCall.count == 0
             height: units.gu(3)
-            text: i18n.tr("No recent calls")
+            text: widgetLastCall.dayScoped
+                  ? i18n.tr("No calls on this day")
+                  : i18n.tr("No recent calls")
             color: launchermodular.settings.textColor
         }
     }

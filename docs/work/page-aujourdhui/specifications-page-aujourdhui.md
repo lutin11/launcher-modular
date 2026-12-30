@@ -29,10 +29,10 @@ composée de sections :
 
 | Section | Contenu attendu | Ce qu'elle ne contient pas |
 |---|---|---|
-| **Agenda du jour** | les rendez-vous du jour, à l'heure locale, **mélangés et triés** quelle que soit leur origine : agendas du téléphone et agendas Nextcloud. **Un même rendez-vous présent dans deux calendriers (même heure de début, même nom) n'apparaît qu'une fois.** L'origine d'un rendez-vous (téléphone ou Nextcloud) **n'est pas indiquée** dans la liste. Un rendez-vous déjà passé reste visible, en aspect atténué : « ce que j'ai fait » fait partie de « aujourd'hui ». | les jours suivants, sauf si l'utilisateur a réglé une fenêtre plus large ; les anniversaires et les jours fériés masqués dans les réglages des agendas |
-| **Météo du jour** | la température actuelle et **le déroulé de la journée par créneaux de trois heures** (huit créneaux). Chaque créneau se lit **le dessin d'abord** (les mêmes fichiers que le widget Météo), **l'heure sous le dessin, la température sous l'heure** (disposition demandée par le mainteneur le 29 décembre) ; le créneau que la journée est en train de vivre est **nommé « Maintenant »** au lieu d'être numéroté | l'heure par heure au sens strict (24 points) : la donnée disponible ne le permet pas, et l'exiger imposerait à tous de ressaisir une clé API (voir §7) |
-| **Derniers appels** | les deux ou trois derniers appels, dans le même format que le widget existant | un historique complet, une interface d'appel |
-| **Derniers messages** | les deux ou trois derniers messages reçus, même format que le widget existant | la lecture ou la réponse : la page **ouvre** l'application concernée |
+| **Agenda du jour** | les rendez-vous du **jour affiché**, à l'heure locale, **mélangés et triés** quelle que soit leur origine : agendas du téléphone et agendas Nextcloud. **Un même rendez-vous présent dans deux calendriers (même heure de début, même nom) n'apparaît qu'une fois.** L'origine d'un rendez-vous (téléphone ou Nextcloud) **n'est pas indiquée** dans la liste. Un rendez-vous déjà passé reste visible, en aspect atténué : « ce que j'ai fait » fait partie de « aujourd'hui ». | les jours suivants : plus de fenêtre réglable depuis le 30 décembre 2026 (§3.15) ; les anniversaires et les jours fériés masqués dans les réglages des agendas |
+| **Météo du jour** | la température actuelle et **le déroulé de la journée par créneaux de trois heures** (huit créneaux). Chaque créneau se lit **le dessin d'abord** (les mêmes fichiers que le widget Météo), **l'heure sous le dessin, la température sous l'heure** (disposition demandée par le mainteneur le 29 décembre) ; le créneau que la journée est en train de vivre est **nommé « Maintenant »** au lieu d'être numéroté — **seulement quand le jour affiché est celui de l'horloge** (§3.15) | l'heure par heure au sens strict (24 points) : la donnée disponible ne le permet pas, et l'exiger imposerait à tous de ressaisir une clé API (voir §7) |
+| **Appels du jour affiché** | les appels **du jour affiché** dans le même format que le widget de l'accueil ; sur l'accueil, le widget reste l'historique récent (§3.15) | un historique complet, une interface d'appel |
+| **Messages du jour affiché** | les messages **du jour affiché**, même format que le widget de l'accueil ; sur l'accueil, le widget reste l'historique récent (§3.15) | la lecture ou la réponse : la page **ouvre** l'application concernée |
 
 **Les favoris ne font plus partie de la page** (décision du mainteneur,
 29 décembre, après le premier lancement sur l'appareil) : l'accueil est déjà la
@@ -106,6 +106,17 @@ enregistré par une version antérieure perd simplement ce nom.
    section masquée, ou une page jamais ouverte, ne demande rien au réseau.
    Précision du mainteneur, 29 décembre 2026.
 
+15. **Rien sur la page ne décrit un autre jour que celui de l'en-tête.** Les
+   quatre sections suivent le jour que les flèches ont choisi : l'agenda ne couvre
+   que ce jour-là (le réglage « nombre de jours » est retiré avec cette règle), les
+   appels et les messages sont ceux **enregistrés ce jour-là** — et non la dernière
+   activité de chaque conversation, qui ferait disparaître un contact appelé le jour
+   choisi et rappelé depuis. La météo, elle, ne met **aucune colonne en évidence**
+   tant que le jour affiché n'est pas celui de l'horloge : un jour qu'on est allé
+   chercher à gauche ou à droite n'a pas de « maintenant ». Les widgets de
+   l'accueil gardent leur historique récent, la règle étant propre à la page.
+   Demande du mainteneur, 30 décembre 2026.
+
 ## 4. Réglages de la page
 
 La page a ses propres réglages, accessibles par la roue dentée de son en-tête,
@@ -115,7 +126,7 @@ comme les autres pages :
 |---|---|
 | **Sections affichées** | chaque section (agenda, météo, appels, messages) est **indépendamment visible ou masquée**, par un interrupteur **propre à la page**. Masquer une section ne supprime aucun réglage d'origine : les agendas cochés et la ville météo restent ce qu'ils sont pour les autres pages et widgets. Ces interrupteurs ne touchent pas aux widgets de l'accueil et ne dépendent pas d'eux : des widgets tous désactivés sur l'accueil ne masquent aucune section ici |
 | **Agendas affichés** | deux listes **propres à la page**, présentées dans **deux groupes distincts et nommés** : « Calendriers du téléphone (Ubuntu Touch) » (réglage de la page, distinct de celui du widget Agenda de l'accueil, qui n'est pas modifié) et « Calendriers Nextcloud » (ceux configurés dans la page Calendrier Nextcloud, filtrés ici sans changer ce que cette page affiche). Une case par agenda, avec le nom de son origine, et l'état propre du groupe quand il n'y a rien (aucun agenda sur ce téléphone ; aucun compte Nextcloud → renvoi aux réglages de la page Calendrier Nextcloud). Les réglages disent que cette sélection est propre à la page. **L'affichage, lui, ne sépare pas les origines** : les événements des calendriers cochés, des deux origines, sont mêlés dans une seule liste triée (et sans doublon, §3.8). Rien ici crée de compte |
-| **Fenêtre de l'agenda** | le nombre de jours couverts, par défaut le jour courant |
+| **Fenêtre de l'agenda** | **supprimé le 30 décembre 2026** : la page montre le jour de son en-tête, un seul jour, donc il n'y a plus de nombre de jours à régler (§3.15). La clé `todayAgendaDays` et son groupe ont été retirés ; le widget Agenda de l'accueil garde le sien (`limiteDaysWidgetEvent`) |
 | **Ordre des sections** | **réglable par l'utilisateur** : l'ordre de lecture est une liste qu'il réordonne dans les réglages (geste repris de l'ordre des pages du lanceur). Depuis le 30 décembre 2026, la météo est **la première** de l'ordre par défaut, l'agenda ensuite : ce que le temps fait aujourd'hui se lit avant l'agenda. Un ordre déjà enregistré garde sa séquence, l'application ne le réécrit pas |
 | **Découpage de la journée** | le nombre de colonnes (ou de lignes) du jour : 1, 2, 3, 4, 6, 8, 12 ou 24. Ce ne sont pas des chiffres inventés : une tranche doit contenir un nombre **entier** de relevés du service, donc la liste proposée suit la précision mesurée dans la dernière réponse (8 par défaut avec la réponse gratuite à trois heures, 24 quand le service répond à l'heure). Un réglage hérité d'une installation plus précise reste atteignable par le sélecteur. Réglé par un seul geste sur une ligne de la liste, et **rien d'autre ne l'écrit** : la page ouverte sans y toucher ne change pas le réglage (défaut corrigé le 30 décembre, `docs/KNOWN_ISSUES.md` §2.37) |
 | **Heure de début / heure de fin** | la fenêtre de la journée affichée, par heure entière de 0 à 23 et de 1 à 24, 0 et 24 par défaut (« toute la journée »). Une fenêtre dont la fin n'est pas après le début est refusée et la journée entière est dessinée. Si aucune tranche n'ouvre dans la fenêtre — le cas d'un découpage plus large qu'elle, p. ex. une seule colonne de 24 h demandée de 06:00 à 21:00 —, c'est la tranche qui **la traverse** qui est dessinée : une journée n'est jamais dessinée vide (`docs/KNOWN_ISSUES.md` §2.38) |

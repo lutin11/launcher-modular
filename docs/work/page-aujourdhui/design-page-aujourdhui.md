@@ -589,15 +589,102 @@ traverse un changement d'heure d'été (un jour de 23 ou 25 heures) ; une additi
 millisecondes décalerait d'une heure un jour de transition.
 
 `dayOffset` est **injecté** dans les sections qui déclarent la propriété (l'agenda
-par `AgendaFeed.dayOffset`, la météo par `WeatherSection.dayOffset`), et cette
-existence est vérifiée avant d'écrire : atteindre une propriété absente ne lève
-rien et laisserait la page travailler sur une valeur fausse
-(`docs/KNOWN_ISSUES.md` §2.21). **Les appels et les messages ne suivent pas la
-date** : ce sont les widgets de l'accueil, qui listent l'historique récent sans
-fenêtre de date, et cette page n'est pas propriétaire de leur règle. C'est écrit
-dans le fichier plutôt que laissé à croire que tout suit la date.
+par `AgendaFeed.dayOffset`, la météo par `WeatherSection.dayOffset`, les appels et
+les messages par `dayOffset` + `dayScoped`), et cette existence est vérifiée avant
+d'écrire : atteindre une propriété absente ne lève rien et laisserait la page
+travailler sur une valeur fausse (`docs/KNOWN_ISSUES.md` §2.21). Jusqu'au
+30 décembre, les appels et les messages restaient l'historique récent de l'accueil
+et le fichier le disait ; la demande du 30 décembre (§13) a supprimé cette
+exception.
 
 Ce qu'une fenêtre passée **peut** montrer est borné par les fournisseurs : le
 téléphone et le cache Nextcloud n'ont été cherchés qu'à partir d'aujourd'hui, donc
 un jour antérieur liste ce que les modèles tiennent déjà — c'est dit ici et dans
 le fichier, pas masqué par un faux jour vide.
+
+## 13. Rien sur la page ne décrit un autre jour que celui de l'en-tête (demande du 30 décembre)
+
+Le mainteneur a demandé, après la livraison de l'en-tête : « L'agenda, les appels
+et messages doivent être uniquement ceux du jour choisi. Si le jour choisi n'est
+pas aujourd'hui alors dans l'encadré météo, il ne faut pas mettre en surbrillance
+une colonne en particulier. » Deux règles, appliquées chacune là où la décision
+se prend.
+
+### 13.1 L'agenda ne couvre plus qu'un jour
+
+`qml/pages/today/AgendaSection.qml` passe `days: 1` à son `AgendaFeed` : la page
+montre la journée écrite dans son en-tête, jamais les suivantes. La clé
+`todayAgendaDays` (réglée de 1 à 31) et son groupe « Calendar window / Days shown »
+sont retirés avec cette règle, ainsi que la propriété dans le bloc `settings` de
+`Main.qml` ; le texte vide ne dit plus « dans les %1 prochains jours » mais
+« Nothing scheduled on this day. ». Le widget Event de l'accueil n'est pas touché :
+il garde sa propre fenêtre (`limiteDaysWidgetEvent`).
+
+Une borne est **commune au widget depuis toujours** et n'a pas été changée ici :
+`AgendaMerge.dayBaseline` ouvre la fenêtre à **00:01** et `windowEnd` la ferme
+24 h plus tard, donc un événement entre 00:00 et 00:01 du jour choisi manque, et
+un événement posé exactement à 00:01 du lendemain y entre. Corriger la base
+changerait la liste du widget d'accueil, ce que cette page ne décide pas ; c'est
+signalé au mainteneur plutôt que corrigé en passant.
+
+### 13.2 Les appels et les messages suivent le jour, par les événements
+
+`qml/widgets/Lastcall.qml` et `qml/widgets/Lastmessage.qml` gagnent deux
+propriétés : `dayScoped` (faux par défaut) et `dayOffset` (0). La page les met à
+vrai et y injecte son décalage (`qml/pages/Today.qml`, même précaution sur
+l'existence de la propriété) ; la page d'accueil ne dit rien et garde donc sa
+liste récente, ligne pour ligne comme avant.
+
+Quand `dayScoped` est vrai, la liste vient d'un `HistoryEventModel` filtré par
+`HistoryIntersectionFilter` sur les bornes du jour (`TodayRules.historyDayRange`,
+sous test dans `tools/tests/todayrules.test.mjs`) ; le `HistoryThreadModel`
+d'origine reste vivant comme source des noms (un événement ne porte pas les
+participants : mesure du 30 décembre dans le container de demo, `participants` y
+est vide pour un SMS, et `senderId` vaut `self` ou un `tel:`). Les deux modèles ne
+se ressemblent pas : un événement donne `threadId`, `senderId`, `textMessage` et le
+`contactId` d'un appel, une conversation donne `threadId` et des participants en
+**numéros nus** (`["33612345678"]`). Le délégué construit `tel:///…` et
+`message:///…` avec cette chaîne : une ligne de jour prend donc ses participants à
+la conversation, et le repli sur l'événement **retire `tel:`** — sinon le lien
+deviendrait `tel:///tel:+…`.
+
+**Pourquoi filtrer les événements et non les conversations** : une conversation ne
+connaît que son dernier événement (`threads.lastEventTimestamp`), donc un contact
+qui a appelé le jour choisi et a rappelé après n'apparaîtrait pas ce jour-là. La
+sonde l'a mesuré (`tools/debug/history-day-check.sh`) : le même filtre posé sur le
+modèle de conversations a rendu les lignes du surlendemain pour la veille, **comme
+si le filtre n'avait jamais été appliqué** — un autre raison de ne pas le faire.
+
+Deux mesures de bas étage comptent ici, toutes deux du 30 décembre dans les deux
+images :
+
+- les horodatages du journal sont comparés **en heures locales** (le daemon écrit
+  l'heure locale, la comparaison est une comparaison de chaînes) : les bornes sont
+  donc écrites `yyyy-MM-dd HH:mm:ss` avec les champs locaux, pas en UTC ;
+- `HistoryFilter {}` — le filtre vide des widgets — **ne rend aucune ligne** sur un
+  `HistoryEventModel`. C'est pour ça que les widgets gardent leur modèle de
+  conversations non filtré quand la page ne réclame pas de jour, et que les bornes
+  du modèle de jours sont vidées (`""`) tant que `dayScoped` est faux : la page
+  d'accueil ne demande alors au daemon qu'un ensemble vide.
+
+### 13.3 Pas de surbrillance sans « maintenant »
+
+`TodayRules.highlightedIndex(index, dayOffset)` rend `-1` dès que `dayOffset` n'est
+pas 0 (et pour tout index qui n'est pas un nombre positif). `WeatherSection` l'utilise
+deux fois : `nowIndex` pour la colonne traversée (la vue jour) et `weekNowIndex`
+pour la première rangée (la vue semaine, qui est le jour affiché). Le surlignage,
+le liseré et le gras de la semaine ne comparent plus `index === 0` mais
+`index === weekNowIndex` : un jour qu'on est allé chercher à gauche ou à droite de
+l'horloge n'a pas de « maintenant », et écrire Maintenant sur une colonne déjà
+vécue serait un mensonge — la journée garde simplement ses heures.
+
+### 13.4 Ce qui vérifie ce lot
+
+| Niveau | Ce qui tourne | Ce que ça prouve |
+|---|---|---|
+| Nœud (`node tools/tests/run.mjs`) | `todayrules.test.mjs` | `highlightedIndex` (0 seul surligné), `historyDayRange` (bornes locales, changement d'heure, date illisible) |
+| Sonde QML (`tools/debug/weather-section-check.sh`) | 41 contrôles, six mutants | aucune colonne et aucune rangée surlignée un autre jour, et les deux règles refusées chacune par son mutant |
+| Sonde QML (`tools/debug/history-day-check.sh`, nouveau) | 15 contrôles par image | ce que le filtre de jour rend vraiment, jour par jour, comparé à SQL, sur les deux cibles |
+| Build | `clickable build --arch amd64` sur les deux frameworks, `qml-compile-check.sh` dans les deux images | les fichiers compilent avec les imports résolus |
+| Appareil | à faire | les sections affichent le jour choisi, la météo sans colonne marquée |
+

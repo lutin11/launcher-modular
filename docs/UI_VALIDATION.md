@@ -103,6 +103,26 @@ jamais coché par défaut.
       (§9) ; les mouvements obtenus étaient conformes au nouvel ordre sans le
       prouver.
 
+- [ ] **Déplacement du jour sur la page « Aujourd'hui » (demande du 30 décembre)** —
+      quatre vérifications d'un même geste, à faire sur l'appareil :
+      - [ ] toucher une flèche de l'en-tête change **les quatre sections** :
+            l'agenda ne montre que ce jour-là, les appels et les messages non plus
+            (une conversation active la veille et aujourd'hui doit être absente de
+            la veille si rien n'y a été enregistré ce jour-là, et présente
+            aujourd'hui) ;
+      - [ ] un jour **sans** activité affiche « Nothing scheduled on this day. »,
+            « No calls on this day », « No messages on this day » — jamais
+            l'activité de la veille remontée pour remplir le vide ;
+      - [ ] la météo de ce jour **n'a aucune colonne encadrée ni en gras**, et sa
+            vue semaine aucune rangée marquée ; revenu à aujourd'hui, la colonne
+            traversée reprend encadré et gras ;
+      - [ ] l'**accueil est inchangé** : ses widgets Appels et Messages listent
+            toujours l'historique récent, tous jours mêlés.
+      Ce qui est vérifié ailleurs que sur l'écran : `tools/debug/history-day-check.sh`
+      (les listes comparées à SQL, dans les deux images) et
+      `tools/debug/weather-section-check.sh` (la surbrillance, avec ses deux
+      mutants). Ces verts ne remplacent pas l'œil sur le téléphone.
+
 ## 3. États
 
 - [ ] **Données à distance (`qml/helpers/DataSync.qml`)** — contrôles de la
@@ -469,7 +489,7 @@ qu'elle est accrochée en bas de la page.
 
 Le clavier (`Left`/`Right`) reste le déplacement le plus fiable entre deux
 mesures — mais il ne passe ni quand un champ a le focus, ni en plein écran (le
-pager est verrouillé à dessein, `Main.qml:1683-1684`).
+pager est verrouillé à dessein, `Main.qml:1682-1683`).
 
 ### Ce qui casse la mesure, pas l'application
 

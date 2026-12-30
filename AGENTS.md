@@ -294,7 +294,7 @@ images; nothing else is required on the host).
   CI proves neither correct behavior nor the presence of QML modules at runtime.
   Always distinguish "compiles", "tested by `tests/run.sh`", "tested on
   desktop", and "tested on device".
-- **Thirteen more verification devices exist and must be used too:**
+- **Fourteen more verification devices exist and must be used too:**
   - `tools/tests/run.mjs` runs the pure-JavaScript tests of the QML the app
     loads at runtime (`node tools/tests/run.mjs`, e.g. `CalDav.js`,
     `Duration.js`); it needs Node, not Docker, and CI does not run it either.
@@ -488,17 +488,18 @@ bytes of a generated probe across every shell of the machine — the CI red of r
     slid), that the wind arrow turns with the service's code and is not drawn
     without a reading, that a column carries the mean temperature, the **strongest**
     wind with its own direction and the mean humidity, and that the section
-    attaches to the shared source only while its page is on screen (37 checks,
-    four mutants: constant slice count, no `onDayOffsetChanged`, no `attach`,
-    no column floor).
+    attaches to the shared source only while its page is on screen (41 checks,
+    six mutants: constant slice count, no `onDayOffsetChanged`, no `attach`, no
+    column floor, and a highlight that ignores the chosen day — once for the day
+    view's column, once for the week view's row).
     Needs Docker and a build tree of the same framework
     (`WEATHER_SECTION_BUILD`, `WEATHER_SECTION_IMAGE`), no network; `KEEP=1`
     leaves the work directory with each target's raw container output. It exits 1
-    on no summary, on a real target below 37 passes, on any line matching
+    on no summary, on a real target below 41 passes, on any line matching
     `Cannot specify|will not function` (a `Row`/`Column` that refuses to lay out
     prints neither « error » nor « warning » — see `docs/KNOWN_ISSUES.md` §2.36),
-    and on a mutant not refused. Shown able to fail on 30 December with the four
-    mutants (9, 4, 1 and 3 failures). **Three limits of this harness are measured,
+    and on a mutant not refused. Shown able to fail on 30 December with the six
+    mutants (10, 4, 1, 3, 1 and 1 failures). **Three limits of this harness are measured,
     not assumed**: a Lomiri `Button` segfaults `UCLomiriShape::updatePaintNode`
     without a GL context (under `-platform offscreen`, even with
     `visible: false`, and the image has no software GL driver, so Xvfb does not
@@ -509,6 +510,26 @@ bytes of a generated probe across every shell of the machine — the CI red of r
     root property; and a probe that does not call `Qt.quit()` is only stopped by
     the timeout (rc 124) and counts as having no summary. The probe needs
     `import Lomiri.Components` for `units`, like any file of the application.
+  - `tools/debug/history-day-check.sh` runs the day filter of
+    `qml/widgets/Lastcall.qml` and `qml/widgets/Lastmessage.qml` — what the
+    « Aujourd'hui » page shows when the arrows have chosen a day. Nothing else in
+    `tools/` reaches this layer: `Lomiri.History` answers through
+    `lomiri-history-daemon` over D-Bus, so a fixture database in another `HOME`
+    answers nothing (measured 2026-12-30) and a plain Clickable image has no
+    seeded journal. The script therefore `docker exec`s into the demo containers
+    (`HISTORY_DAY_CONTAINER`, default `lm-demo`, and `lm-demo-2004`) and compares,
+    per day, what a `HistoryEventModel` filtered exactly like the widgets returns
+    with what SQL counts in the same container — expectations come from the
+    journal that was really seeded, never invented; « today » and « tomorrow » are
+    checked even when empty. 14 checks green in both containers on 30 December,
+    midnight boundary included (a 00:03:24 row belongs to its own day). Shown able
+    to fail on two mutants: high bound removed (the whole next day came back:
+    `jour-2026-12-18-messages` n=5 attendu=0) and the filter put on the
+    **conversations** instead of the events — which measured something on its own:
+    that model returned another day's rows as if an intersection filter were never
+    applied, one more reason a day is only ever filtered on events
+    (`docs/KNOWN_ISSUES.md` §3.6 has the three measured facts, including
+    `HistoryFilter {}` answering 0 rows on an event model).
   - The `verify` job of `.github/workflows/main.yml` is written to run the
     guard, the JavaScript tests, the QML probe and the QtTest suites on both
     frameworks, but **it has never run on GitHub Actions**: until it is green,

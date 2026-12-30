@@ -650,7 +650,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
        `synced` signal (`qml/pages/Rss.qml:100-111`, `:174-180`, `:408-463`);
      - header actions declared `enabled: false` (Reload while loading or
        without uid) still took keyboard focus and reacted to Enter/Space
-       (`qml/Main.qml:1503-1517`); focus and key handlers now honour
+       (`qml/Main.qml:1502-1516`); focus and key handlers now honour
        `enabled`;
      - Files, Music and Videos never passed `rootAvailable` to
        `FolderSearch`, so a missing folder was reported as an empty one, and
@@ -743,18 +743,18 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      clock (`pages/Clock.qml:102`, the handler is `onDoubleClicked`) or a single
      tap on a photo (`pages/Picture.qml:67`, and `:276` when a thumbnail opens
      the viewer) sets the global `settings.fullScreen`, which makes the pager
-     `interactive: false` (`qml/Main.qml:1683-1684`) and hides the bottom bar
-     (`qml/Main.qml:1944`). Full screen also hides the shared header
-     (`qml/Main.qml:1449`) and sets `pageHeaderHeight` to 0
+     `interactive: false` (`qml/Main.qml:1682-1683`) and hides the bottom bar
+     (`qml/Main.qml:1943`). Full screen also hides the shared header
+     (`qml/Main.qml:1448`) and sets `pageHeaderHeight` to 0
      (`qml/Main.qml:385-386`), so its band belongs to the page: the clock is
      black edge to edge (0.999 of pure-black pixels measured on the toolkit,
      both runtimes, against 0.902 while the header was still drawn) and a
      photo fills the screen. Swipes and keys do nothing there — the page is
      not frozen, the controls are gone; the same double click (or tap on the
-     photo) returns to windowed mode, and `qml/Main.qml:1194` resets the
+     photo) returns to windowed mode, and `qml/Main.qml:1193` resets the
      setting at launch, so a start after a kill cannot stay locked. Screen
      blanking is inhibited **only** in full screen by the single `ScreenSaver`
-     of `qml/Main.qml:1096-1099` (`screenSaverEnabled: !fullScreen`);
+     of `qml/Main.qml:1095-1098` (`screenSaverEnabled: !fullScreen`);
      `qml/pages/Music.qml:33-35` keeps its own instance while a track plays.
      Until 29 December the clock disabled blanking whenever its page was
      visible (`onVisibleChanged`), and a double click does not change
@@ -859,13 +859,13 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 
 35. **The page that is last in the pager's model is handed the screen for one
      instantiation at startup** (measured 2026-12-29 in the demo container, not
-     fixed): the pager opens with `currentIndex: 1` (`qml/Main.qml:1688`, repeated
-     at `qml/Main.qml:1744`) and keeps wrap-around clones at display 0 and
-     `pageCount + 1` (`qml/Main.qml:1763`), and while its content model settles the
+     fixed): the pager opens with `currentIndex: 1` (`qml/Main.qml:1687`, repeated
+     at `qml/Main.qml:1743`) and keeps wrap-around clones at display 0 and
+     `pageCount + 1` (`qml/Main.qml:1762`), and while its content model settles the
      current entry passes through the clone of the **last** page. The page item
      takes over for one instantiation and gives the screen back, with no user
      gesture, because its visibility is bound to the current entry
-     (`qml/Main.qml:1904`). Measured with the « Aujourd'hui » page last in a
+     (`qml/Main.qml:1903`). Measured with the « Aujourd'hui » page last in a
      19-page model: before any navigation, and while the home page was on screen,
      the log printed `DataSync: subscription nextcloud-calendar` and
      `DataSync: subscription weather`, then `plus aucun abonne … cle rendue` for
@@ -876,7 +876,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      here: a fix belongs to that `visible` binding, and it changes when **every**
      page's reload hooks fire. The « Aujourd'hui » lot therefore only removed the
      larger half of the problem — a section no longer subscribes while its page is
-     merely a neighbour of the current entry (`qml/Main.qml:1841`), which is what
+     merely a neighbour of the current entry (`qml/Main.qml:1840`), which is what
      `viewActive` and `pageOnScreen` decide
      (`docs/ARCHITECTURE.md` §8.3). To reproduce: add any page that holds a
      `DataSync` key as the last page of a multi-page profile, start the launcher on
@@ -1041,6 +1041,44 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
     `toolkit_chevron-rtl_1gu`) are listed in `EXTRA_NAMES`. Measured in the
     build container (Suru present): 50 icons collected, 0 missing. Rendering
     on the maintainer's desktop is to be confirmed with 2.5.0-28.
+
+6. **`Lomiri.History` answers in local wall-clock strings, through its daemon**
+   (measured 2026-12-30 in both demo containers, 24.04 and 20.04, with
+   `tools/debug/history-day-check.sh` and two role probes). Four facts decide
+   what a day filter can look like, and none of them is visible in the QML:
+   * the timestamps of `text_events`/`voice_events` are `datetime` columns holding
+     `"YYYY-MM-DD HH:mm:ss"` in **local** time, compared as **strings**: a range
+     `2026-12-19 00:00:00`–`2026-12-20 00:00:00` returns exactly the rows written
+     that day, at `TZ=UTC` as at `TZ=Asia/Tokyo`. Writing the bounds in UTC (the
+     first draft of `TodayRules.historyDayRange`) drops an hour of the day on a
+     phone set to Paris;
+   * the QML module does **not** open the SQLite file: it speaks to
+     `/usr/libexec/lomiri-history-daemon` (`history-daemon` on 20.04). A fixture
+     database left in another `HOME` answers nothing — which is why the check runs
+     against the demo container's seeded log instead of a written fixture, and why
+     a plain Clickable image cannot answer anything about this layer;
+   * `HistoryFilter {}` — what the home widgets put on their thread models —
+     returns **no row at all** on a `HistoryEventModel` (0 where a filter with a
+     value returns 5), and a day filter put on `HistoryThreadModel` was **not
+     applied** (the rows of another day came back). So a day is only ever
+     filtered on the events, and the widgets keep their unfiltered thread model
+     for the names; when the « Aujourd'hui » page does not ask for a day, the
+     bounds are set to `""`, which asks the daemon for an empty set;
+   * the two models do **not** carry the same things, which is what forced the
+     merge in `Lastcall.qml`/`Lastmessage.qml` (rows read in both demo
+     containers on 2026-12-30): an event row exposes `timestamp`, `senderId`
+     (`self` or `tel:+…`), `threadId` and `textMessage` (an SMS), and for a call
+     also `properties.participants[0].contactId` — but for an **SMS** its
+     `participants` is `[]`, so the contact id of a text can only come from its
+     thread. A thread row exposes `threadId` and `participants` as **bare
+     numbers** (`["33612345678"]`) where the event writes them `tel:+336…`, and
+     the delegates build `tel:///` and `message:///` from that string: a day row
+     therefore takes its participants from the thread and normalises the `tel:`
+     prefix out of the event fallback.
+   Consequence for anything touching this layer: change `historyDayRange`, a
+   filter property or a `matchFlags`, and re-run
+   `sh tools/debug/history-day-check.sh` in both demo containers — no other tool
+   of `tools/` reaches the daemon.
 
 ## 4. Architecture and maintainability
 

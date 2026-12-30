@@ -324,17 +324,59 @@ service (horodatages ISO UTC **sans `Z`**, rôles identiques à
 
 ```sh
 CLICKABLE_FRAMEWORK=ubuntu-touch-24.04-1.x clickable build --arch amd64
-sh tools/debug/weather-section-check.sh          # 5 cibles, 37 vérifications
+sh tools/debug/weather-section-check.sh          # 7 cibles, 41 vérifications
 WEATHER_SECTION_IMAGE=clickable/amd64-20.04-amd64 sh tools/debug/weather-section-check.sh
 KEEP=1 sh tools/debug/weather-section-check.sh   # garde le répertoire de travail
 ```
 
-Cinq cibles : la section telle que le build la livre (`arbre`), puis quatre
-mutants qui doivent être **refusés** — nombre de tranches lu à une constante
+Sept cibles : la section telle que le build la livre (`arbre`), puis six mutants
+qui doivent être **refusés** — nombre de tranches lu à une constante
 (`sans-reglage`), écoute de `dayOffset` retirée (`sans-jour`), appel à `attach()`
 retiré (`sans-abonnement`), plancher de largeur de colonne retiré
-(`sans-plancher`, le scroll horizontal demandé sur l'appareil le 30 décembre).
+(`sans-plancher`, le scroll horizontal demandé sur l'appareil le 30 décembre), et
+les deux règles de surbrillance du 30 décembre au soir (`sans-surbrillance-jour`
+pour la colonne, `sans-surbrillance-semaine` pour la rangée : un jour qui n'est pas
+celui de l'horloge ne doit rien mettre en évidence).
 Un mutant qui passe veut dire que la sonde ne mesure pas ce qu'elle croit mesurer.
+
+### 6.1sexi Sonder le jour des appels et des messages — `history-day-check.sh`
+
+`qml/widgets/Lastcall.qml` et `qml/widgets/Lastmessage.qml` décident maintenant,
+sur la page « Aujourd'hui », de ne montrer que le jour choisi. Cette décision se
+prend dans le **daemon** d'historique, sur des chaînes de caractères, et aucun
+autre outil ne l'atteint : `qml-compile-check.sh` compile un fichier sans évaluer
+une liaison, `tools/tests/run.mjs` ne peut pas instancier `Lomiri.History`.
+
+```sh
+sh tools/debug/history-day-check.sh                       # container lm-demo
+HISTORY_DAY_CONTAINER=lm-demo-2004 sh tools/debug/history-day-check.sh
+HISTORY_DAY_PROBE=/chemin/copie/mutee/main.qml sh tools/debug/history-day-check.sh
+```
+
+La sonde (`tools/debug/historydayprobe/main.qml`) pose le filtre exactement comme
+les widgets (`HistoryIntersectionFilter` sur `timestamp`, bornes calculées par le
+vrai `TodayRules.historyDayRange`), et compare, jour par jour, ce que le modèle
+rend à ce que **SQL** compte dans le même container : les attendus viennent du
+journal réellement seedé, pas d'une fixture inventée. Elle garde « aujourd'hui »
+et « demain » même vides — une journée vide doit se lire vide.
+
+Pourquoi elle tourne dans le container de demo et pas dans une image nue : le
+module `Lomiri.History` ne lit pas le fichier SQLite, il parle à
+`lomiri-history-daemon` (mesure du 30 décembre 2026 — une base posée dans un `HOME`
+de change ne rend rien). Le daemon écrit et compare des **heures locales** ; c'est
+ce que `historyDayRange` produit, et la sonde vérifie aussi ces bornes. Elle
+constate au passage que `HistoryFilter {}` ne rend **aucune** ligne sur un modèle
+d'événements (les widgets gardent pour cette raison leur modèle de conversations
+non filtré côté accueil).
+
+Elle est montrée refusant trois mutants : borne haute retirée (le lendemain entier
+revient dans la journée), filtre posé sur les conversations au lieu des
+événements, et jointure cherchée du côté des conversations **d'appels** quand les
+événements comparés sont des SMS (`orphelins=5` — exactement ce qui, dans
+l'application, laisserait une ligne du jour sans nom de contact).
+Trois mutants sont donc refusés, et le troisième a été trouvé le 30 décembre en
+écrivant la jointure, pas en la lisant. Voir `docs/KNOWN_ISSUES.md` §3.6 pour les mesures qui
+bornent ce niveau.
 
 Deux vérifications ne regardent que le dessin ajouté le 30 décembre : la flèche de
 vent tourne de 45 degrés pour le code `SW` (`fleche-vent-tour`) et ne se dessine pas

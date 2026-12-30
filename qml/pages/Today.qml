@@ -131,14 +131,12 @@ Item {
     // The day the page tells.
     //
     // The page opens on today (0) and the arrows of its header move it:
-    // -1 yesterday, 1 tomorrow. Two sections follow that move, the
-    // agenda and the weather, both of which can read another day than
-    // the clock's. The calls and the messages stay what they are: the
-    // home page's widgets, which list the recent history with no date
-    // window. Imposing "the shown day" on them would mean changing
-    // those widgets, which this page does not own (docs/work/
-    // page-aujourdhui). That is written here rather than left to look
-    // as if everything followed the date.
+    // -1 yesterday, 1 tomorrow. All four sections follow that move: the
+    // agenda reads the chosen day through its feed, the weather re-cuts the
+    // same answer for that day, and the calls and messages are switched to
+    // their day-scoped mode (the home widgets keep their recent history
+    // when that mode is off). Nothing on this page describes another day
+    // than the one written in the header (maintainer, 30 December 2026).
     // ---------------------------------------------------------------------
     property int dayOffset: 0
 
@@ -324,7 +322,9 @@ Item {
                     width: units.gu(2)
                     height: units.gu(2)
                     anchors.right: dayToday.left
-                    anchors.rightMargin: units.gu(0.5)
+                    // 1.2gu, not 0.5: each icon's MouseArea reaches 0.6gu past
+                    // its drawing, so the two touch zones must not overlap.
+                    anchors.rightMargin: units.gu(1.2)
                     anchors.verticalCenter: parent.verticalCenter
                     name: "go-next"
                     color: launchermodular.settings.textColor
@@ -468,17 +468,23 @@ Item {
                                     return todayPage.pageOnScreen
                                 })
                             // The shown day travels to the sections
-                            // that say they can follow it (agenda,
-                            // weather). The home widgets have no such
+                            // that declare it (agenda, weather, calls,
+                            // messages). The home widgets have no such
                             // property, and that has to be checked
                             // before writing: reaching a missing
                             // property raises nothing, and the page
                             // would go on with a wrong value
-                            // (docs/KNOWN_ISSUES.md §2.21).
+                            // (docs/KNOWN_ISSUES.md §2.21). The calls
+                            // and messages also learn that on this page
+                            // they are day-scoped; the home page leaves
+                            // that switch off and keeps its recent
+                            // history.
                             if (item.dayOffset !== undefined)
                                 item.dayOffset = Qt.binding(function() {
                                     return todayPage.dayOffset
                                 })
+                            if (item.dayScoped !== undefined)
+                                item.dayScoped = true
                             if (item.count === undefined)
                                 return
                             todayPage.setSectionCount(sectionHost.sectionName, item.count)

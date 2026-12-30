@@ -98,3 +98,11 @@ qml/Main.qml:1240              # journal d'un repositionnement de citation (1240
 # fichier (il proposait 728 -> 741 le 30 decembre, apres les lignes ajoutees sur la
 # liste des agendas).
 qml/pages/today/Settings.qml:728   # sortie verbatim du journal de l'appareil (build d'avant le correctif du 30 decembre), pas une adresse dans l'arbre courant
+
+# Citation du journal du 29 decembre 2026 (avancement de la page « Aujourd'hui »,
+# lot M3) : « huit clés dans qml/Main.qml:958-965 » designe les huit proprietes
+# `today*` DECLAREES CE JOUR-LA, ligne pour ligne, dans le bloc `settings`. Le lot
+# « jour choisi » du 30 decembre au soir en a retire une (`todayAgendaDays`, avec
+# le reglage « Calendar window ») : le bloc en rend sept a 958-964. Repositionner
+# la citation ferait croire que le journal decrivait sept clés ce jour-la.
+qml/Main.qml:958-965   # journal du 29 decembre (huit clés today* declarees ce jour-la) ; todayAgendaDays retiree le 30 au soir, sept restantes a 958-964

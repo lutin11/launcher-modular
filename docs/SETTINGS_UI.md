@@ -68,7 +68,7 @@ Two rules learned by screenshot, both from `qml/pages/today/Settings.qml`:
   `Icon` + `MouseArea`, and keep what a `Button` gives for free:
   `Accessible.name` and a keyboard path (`activeFocusOnTab`,
   `Keys.onReturnPressed`, `FocusFrame`), which is what the reorder chevrons of
-  the same file do (`qml/pages/today/Settings.qml:391-450`),
+  the same file do (`qml/pages/today/Settings.qml:383-442`),
   both chevrons included.
 - **a `Switch` has already flipped by the time `clicked` fires.**
   `onClicked: settings.someFlag = !checked` therefore writes back the value the

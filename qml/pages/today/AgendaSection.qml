@@ -53,10 +53,14 @@ Item {
         dayOffset: agendaSection.dayOffset
         calendarIds: launchermodular.settings.todayCalendarIds
         nextcloudFilter: launchermodular.settings.todayNextcloudCalendars
-        days: launchermodular.settings.todayAgendaDays
+        // One day only: the page shows the day written in its header, never
+        // the following ones (maintainer, 30 December 2026). The window and
+        // its setting left with this rule; the home Event widget still has
+        // its own.
+        days: 1
         // The widget of the home page caps its list (`limiteItemWidgetEvent`);
-        // this page scrolls, so it shows the whole window. The number only
-        // keeps a runaway calendar from building a list of thousands of rows.
+        // this page scrolls, so it shows the whole day. The number only keeps
+        // a runaway calendar from building a list of thousands of rows.
         maxItems: 50
         dedupe: true
     }
@@ -214,8 +218,7 @@ Item {
         text: {
             if (!Platform.hasCalendarFeature && !NextcloudCalendarModel.configured)
                 return i18n.tr("No calendar is set up: add one on the phone, or a Nextcloud account in the settings of the Nextcloud calendar page.")
-            return i18n.tr("Nothing scheduled in the next %1 day(s).")
-                    .arg(launchermodular.settings.todayAgendaDays)
+            return i18n.tr("Nothing scheduled on this day.")
         }
     }
 }

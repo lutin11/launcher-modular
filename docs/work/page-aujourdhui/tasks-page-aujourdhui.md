@@ -305,21 +305,24 @@ tâche).** Par tâche, avec le niveau de preuve :
 - **M3.4 — fait.** Neuf clés déclarées dans le bloc `settings` de `Main.qml`
   (`:958-966`) : `todayShowAgenda`, `todayShowWeather`, `todayShowCalls`,
   `todayShowMessages`, `todayShowFavorites`, `todayAgendaDays`,
-  `todaySectionOrder`, `todayCalendarIds`, `todayNextcloudCalendars`.
+  `todaySectionOrder`, `todayCalendarIds`, `todayNextcloudCalendars`. Deux sont
+  sorties depuis : `todayShowFavorites` avec sa section le 29 décembre au soir,
+  `todayAgendaDays` avec la fenêtre d'agenda le 30 (M4.12) ; le bloc en rend
+  sept à `qml/Main.qml:958-964`.
 - **M3.5 — fait, et c'est là que le desktop a trouvé deux défauts.** Le contrat
   est `viewActive` (voir `docs/ARCHITECTURE.md` §8.3) : la page injecte
   `pageOnScreen` (`qml/pages/Today.qml:128`, `qml/pages/Today.qml:468`)
   dans les sections qui
-  déclarent la propriété ; `WeatherSection.qml:187` attache/détache la source
+  déclarent la propriété ; `WeatherSection.qml:194` attache/détache la source
   météo, `AgendaFeed.qml:226` prend et rend `calendarKey`. Trois défauts mesurés
   le 29 décembre dans le conteneur, tous corrigés dans le lot :
   1. **attacher à la construction** abonnait la page-voisin : le pager instancie
-     une page dès `displayDistance <= 1` (`qml/Main.qml:1841`), donc l'ajout de la
+     une page dès `displayDistance <= 1` (`qml/Main.qml:1840`), donc l'ajout de la
      page causait un abonnement météo **et** une inscription `calendarKey` au
      démarrage, accueil à l'écran ;
   2. **`visible` vaut `true` pendant la construction** de la page : `Main.qml`
      écrit le `false` forcé *après* que les enfants sont construits
-     (`qml/Main.qml:1903`), d'où `visibilityTold` — sans quoi le premier cycle
+     (`qml/Main.qml:1902`), d'où `visibilityTold` — sans quoi le premier cycle
      attachait puis détachait, avec les modèles déjà lancés ;
   3. un gestionnaire qui teste un nom **non déclaré** ne lève rien :
      `onViewActiveChanged` testait `active` (le nom d'avant le renommage), se
@@ -708,6 +711,46 @@ l'utilisateur. La liste verticale à 24 colonnes n'a été vue qu'en sombre.
   à la même place, icône cliquée qui ramène à « Today » (captures `back1`,
   `dayp2`, `daym3`, `backtoday`). **Reste à l'appareil** : le même geste, doigt
   sur le téléphone.
+
+- [x] M4.12 **Les quatre sections ne parlent que du jour choisi** (demande du
+  30 décembre : « L'agenda, les appels et messages doivent être uniquement ceux du
+  jour choisi »). L'agenda passe à `days: 1` : la clé `todayAgendaDays`, son groupe
+  de réglages et sa propriété dans `Main.qml` sont retirés, et le texte vide ne
+  parle plus de « prochains jours ». Les appels et les messages gagnent
+  `dayScoped` + `dayOffset` : sur cette page ils viennent d'un `HistoryEventModel`
+  filtré sur les bornes du jour (`TodayRules.historyDayRange`), et l'accueil, qui
+  laisse l'interrupteur éteint, garde son historique récent tel quel. **Vu à la
+  sonde** : `tools/debug/history-day-check.sh` compare le modèle à SQL jour par
+  jour dans les deux images (15 contrôles chacun, frontière de minuit comprise) ;
+  `tools/tests/todayrules.test.mjs` tient les bornes. **Reste à l'appareil** : le
+  jour choisi au doigt avec un vrai journal.
+- [x] M4.13 **Aucune surbrillance quand le jour n'est pas celui de l'horloge**
+  (même demande) : `TodayRules.highlightedIndex` rend `-1` hors du jour courant ;
+  la vue jour l'utilise pour sa colonne (`nowIndex`) et la vue semaine pour sa
+  première rangée (`weekNowIndex`, qui remplace `index === 0` sur le fond, le
+  liseré et le gras). **Vu à la sonde** : `tools/debug/weather-section-check.sh`,
+  41 contrôles et six mutants, les deux règles refusées chacune par son mutant.
+  **Reste à l'appareil** : l'aspect réel d'une journée sans colonne marquée.
+- [x] M4.14 **Sonde du filtre de jours** (`tools/debug/history-day-check.sh` +
+  `tools/debug/historydayprobe/main.qml`) : elle compare ce que le filtre de
+  `Lomiri.History` rend à ce que SQL compte, sur le journal réellement seedé du
+  container de demo, dans les deux images. Elle est née d'une hypothèse fausse
+  corrigée en route (les bornes avaient d'abord été écrites en UTC) et porte les
+  trois mesures qui bornent ce niveau : horodatages en heure locale,
+  `HistoryFilter {}` qui ne rend rien sur un modèle d'événements, et un jour filtré
+  sur les *conversations* qui n'est pas appliqué du tout.
+- [x] M4.15 **Une ligne du jour retrouve son contact** (complément du même jour,
+  né d'un doute sur les noms plutôt que sur les comptes) : le contrôle
+  `rattachement-conversations` de la sonde vérifie que chaque événement du journal a
+  un `threadId` présent dans le `HistoryThreadModel`, avec un délai d'attente pour
+  qu'un modèle vide ne prouve pas « aucun orphelin » par accident (15 contrôles).
+  Deux sondes ponctuelles ont comparé les lignes des deux modèles : un événement de
+  **SMS n'a pas de participants** (le contact ne vient que de la conversation) et une
+  conversation écrit ses numéros **sans `tel:`** là où l'événement les écrit avec.
+  Les deux widgets demandent donc la conversation avec le `threadId` de l'événement
+  et nettoient `tel:` du repli — sinon le lien devient `tel:///tel:+…`. Mesures au
+  §3.6 de `docs/KNOWN_ISSUES.md`. **Reste à l'appareil** : ouvrir l'appel ou le
+  message depuis une ligne d'un jour choisi.
 
 ## M5 — validations qui restent à l'appareil
 

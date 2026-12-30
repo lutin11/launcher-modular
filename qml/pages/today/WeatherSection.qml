@@ -100,11 +100,21 @@ Item {
     // being rebuilt, which is what a user who came here for the week expects.
     readonly property bool weekly: launchermodular.settings.todayWeatherWeekly
 
-    // Which column the day is living through: the first slice that is not past
-    // (TodayRules.nowSlotIndex, under test). -1 when the whole day is behind us,
-    // late in the evening: highlighting a finished column would lie, and the row
-    // then simply shows its hours.
-    readonly property int nowIndex: TodayRules.nowSlotIndex(weatherSection.slicesList)
+    // Which slice of the shown day the clock is living through, before the day
+    // rule is applied (TodayRules.nowSlotIndex, under test). -1 when the whole
+    // day is behind us, late in the evening.
+    readonly property int nowSlot: TodayRules.nowSlotIndex(weatherSection.slicesList)
+
+    // Which column may be picked out. -1 when the day is over, and -1 as well
+    // when the page shows another day than the clock's: that day has no
+    // "now" column to pick out (TodayRules.highlightedIndex, maintainer
+    // 30 December 2026).
+    readonly property int nowIndex: TodayRules.highlightedIndex(nowSlot, weatherSection.dayOffset)
+
+    // Which row of the week view is picked out: the first row is the day the
+    // page shows, so it is today only when dayOffset is 0. Same rule as the
+    // column of the day view: no row is highlighted for another day.
+    readonly property int weekNowIndex: TodayRules.highlightedIndex(0, weatherSection.dayOffset)
 
     // The unit follows the format the request asked for, like the widget: the
     // service answers in the system the query named, so the degree cannot be
@@ -564,9 +574,11 @@ Item {
                         width: parent.width
                         height: units.gu(2.6)
                         // The day the page is living through is picked
-                        // out, like the « now » column of the day view.
-                        color: index === 0 ? "#26E95420" : "transparent"
-                        border.width: index === 0 ? 1 : 0
+                        // out, like the « now » column of the day view;
+                        // never when the page shows another day.
+                        color: index === weatherSection.weekNowIndex
+                               ? "#26E95420" : "transparent"
+                        border.width: index === weatherSection.weekNowIndex ? 1 : 0
                         border.color: "#E95420"
 
                         Row {
@@ -579,7 +591,7 @@ Item {
                                 width: units.gu(5)
                                 anchors.verticalCenter: parent.verticalCenter
                                 font.pixelSize: units.gu(1.2)
-                                font.bold: index === 0
+                                font.bold: index === weatherSection.weekNowIndex
                                 color: launchermodular.settings.textColor
                                 text: weatherSection.dayName(modelData.dayUtcMs)
                             }

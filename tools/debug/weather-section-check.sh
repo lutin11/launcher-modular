@@ -42,7 +42,7 @@
 # Un arbre de build est necessaire, du meme framework que l'image :
 #   CLICKABLE_FRAMEWORK=ubuntu-touch-24.04-1.x clickable build --arch amd64
 #
-# Cinq cibles dans chaque image :
+# Sept cibles dans chaque image :
 #   arbre            — la section telle que le build la livre, tout doit PASS ;
 #   sans-reglage     — le nombre de tranches lu a une constante : la sonde DOIT
 #                      refuser que le reglage suive ;
@@ -52,10 +52,16 @@
 #                      affichee reclame la cle meteo ;
 #   sans-plancher    — la largeur minimale de colonne retiree : elle DOIT refuser
 #                      que la journee soit serree au lieu de deborder (le
-#                      scroll horizontal demande sur l'appareil le 30 decembre).
+#                      scroll horizontal demande sur l'appareil le 30 decembre) ;
+#   sans-surbrillance-jour   — la regle qui eteint la colonne un jour autre que
+#                              celui de l'horloge retiree : la sonde DOIT refuser
+#                              qu'une colonne reste surlignee ce jour-la ;
+#   sans-surbrillance-semaine — la regle qui eteint la rangee de la semaine
+#                              retiree : la sonde DOIT refuser que la premiere
+#                              rangee reste surlignee un autre jour.
 #
-# Sortie : 0 si la cible reelle rend checks=37 failures=0 sans ligne d'erreur et
-# si les quatre mutants sont refuses ; 1 sinon.
+# Sortie : 0 si la cible reelle rend checks=41 failures=0 sans ligne d'erreur et
+# si les six mutants sont refuses ; 1 sinon.
 
 set -u
 
@@ -205,7 +211,7 @@ neutraliser_bouton() {
     fi
 }
 
-for cible in arbre sans-reglage sans-jour sans-abonnement sans-plancher; do
+for cible in arbre sans-reglage sans-jour sans-abonnement sans-plancher sans-surbrillance-jour sans-surbrillance-semaine; do
     mkdir -p "$WORK/$cible/pages/today" "$WORK/$cible/helpers" \
              "$WORK/$cible/widgets/weather/assets" "$WORK/$cible/fixtures"
     cp "$MAIN" "$WORK/$cible/main.qml"
@@ -261,6 +267,17 @@ muter sans-plancher 'return Math\.max(weatherSection\.minColumnWidth, share)' \
 muter sans-abonnement 'launchermodular\.weatherSource\.attach(weatherSection)' \
      's/launchermodular\.weatherSource\.attach(weatherSection)//'
 
+# La colonne surlignee un autre jour : la regle de TodayRules.highlightedIndex
+# retiree, le premier creneau (non passe) reprendrait la surbrillance.
+muter sans-surbrillance-jour \
+     'TodayRules\.highlightedIndex(nowSlot, weatherSection\.dayOffset)' \
+     's/TodayRules\.highlightedIndex(nowSlot, weatherSection\.dayOffset)/nowSlot/'
+
+# La rangee surlignee un autre jour : la premiere rangee resterait marquee.
+muter sans-surbrillance-semaine \
+     'TodayRules\.highlightedIndex(0, weatherSection\.dayOffset)' \
+     's/TodayRules\.highlightedIndex(0, weatherSection\.dayOffset)/0/'
+
 echo "### $IMAGE"
 echo "### source: $SECTION"
 
@@ -301,9 +318,11 @@ run_target sans-reglage
 run_target sans-jour
 run_target sans-abonnement
 run_target sans-plancher
+run_target sans-surbrillance-jour
+run_target sans-surbrillance-semaine
 
 # Cible reelle : chaque verification doit PASS et le resume doit compter 0 echec.
-EXPECTED=37
+EXPECTED=41
 if ! grep -q "^SONDE arbre SUMMARY checks=$EXPECTED failures=0\$" "$WORK/arbre.out"; then
     echo "--- ECHEC: la cible arbre n'a pas rendu checks=$EXPECTED failures=0"
     FAILED=1
@@ -320,7 +339,7 @@ if [ -n "$bruit" ]; then
     FAILED=1
 fi
 
-# Les trois mutants DOIVET etre refuses, chacun sur ce qu'il neutralise : sans
+# Les six mutants DOIVENT etre refuses, chacun sur ce qu'il neutralise : sans
 # cela, la sonde ne mesure pas ce qu'elle pretend garder.
 verifier_mutant() {
     cible=$1
@@ -339,6 +358,8 @@ verifier_mutant sans-reglage reglage-tranche-suivi
 verifier_mutant sans-jour jour-suivant-tranches
 verifier_mutant sans-abonnement affichee-abonnee
 verifier_mutant sans-plancher largeur-plancher-24
+verifier_mutant sans-surbrillance-jour jour-suivant-sans-colonne
+verifier_mutant sans-surbrillance-semaine jour-suivant-sans-rangee
 
 # Le contraste n'est pas une mesure d'ecran, c'est une presence de code : les
 # SVG du service sont a l'encre noire (mesure du 29 decembre), donc chaque dessin
@@ -358,6 +379,6 @@ else
 fi
 
 if [ "$FAILED" -eq 0 ]; then
-    echo "--- rapport conforme: $EXPECTED controles PASS en mode reel, quatre mutants refuses"
+    echo "--- rapport conforme: $EXPECTED controles PASS en mode reel, six mutants refuses"
 fi
 exit "$FAILED"

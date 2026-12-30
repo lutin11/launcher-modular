@@ -210,7 +210,7 @@ normalement.
 
 - **le détachement à chaud** (masquer le widget alors que l'application tourne →
   `plus aucun abonne pour weather, cle rendue`) n'a pas pu être déclenché ici :
-  la page Accueil est `keepAlive` (`qml/Main.qml:1818`), donc s'éloigner de
+  la page Accueil est `keepAlive` (`qml/Main.qml:1817`), donc s'éloigner de
   l'accueil ne détruit pas le widget — vérifié, trois changements de page ne
   rendent aucune ligne de rendu de clé. Il reste donc la page de réglages, et je
   n'ai pas placé le tap sur l'interrupteur « Météo » avec certitude (voir plus
@@ -536,7 +536,7 @@ sortaient de rien dans le journal.
    est de relire le réglage, pas le contrôle. Corrigé en `toggleSectionShown`.
 3. **attacher une source à la construction abonne une page qui n'est pas à
    l'écran.** Le pager instancie une page dès qu'elle est voisine de l'entrée
-   courante (`qml/Main.qml:1841`), donc l'ajout de la page causait `subscription
+   courante (`qml/Main.qml:1840`), donc l'ajout de la page causait `subscription
    weather` **et** `subscription nextcloud-calendar` au démarrage, accueil à
    l'écran. D'où `viewActive`, injecté par la page depuis `pageOnScreen`
    (`qml/pages/Today.qml:128`, `qml/pages/Today.qml:468`) ;
@@ -558,7 +558,7 @@ sortaient de rien dans le journal.
 
 - **`visible` vaut `true` pendant toute la construction d'une page.** `Main.qml`
   écrit le `false` forcé *après* que les enfants existent
-  (`qml/Main.qml:1903`), donc un `attach` conditionné à `visible` part quand même
+  (`qml/Main.qml:1902`), donc un `attach` conditionné à `visible` part quand même
   au démarrage. Le premier signal de visibilité est le seul fiable, d'où
   `visibilityTold` ;
 - **la dernière page du modèle est tenue pour l'entrée courante le temps d'une
@@ -589,7 +589,8 @@ sortaient de rien dans le journal.
   téléphone » y est l'état honnête ; les cases, la case « tous » et leur effet ne
   seront vus que sur l'appareil (M5.6) ;
 - **la moitié Nextcloud mélangée à la moitié système dans une même liste**, le
-  dédoublonnage sur des événements réels, et l'effet de `todayAgendaDays` > 1 ;
+  dédoublonnage sur des événements réels (l'effet de `todayAgendaDays` > 1 n'a
+  plus à être vu : la fenêtre est devenue un seul jour le 30 décembre, M4.12) ;
 - **le détachement quand l'application tourne vraiment** (ici le pager détruit la
   page voisine, ce qui rend la clé ; sur l'appareil il faut vérifier aussi le cas
   où la page reste chargée) ;
@@ -731,8 +732,8 @@ Ce que la relecture a trouvé, vérifié ligne par ligne dans l'arbre du 30 déc
 |---|---|---|
 | `Today.qml:118` (trois documents) | un commentaire sur `visibilityTold`, pas la propriété | `Today.qml:128` (`readonly property bool pageOnScreen`) |
 | `Today.qml:456` | le commentaire au-dessus de l'injection | `Today.qml:468` (`item.viewActive = Qt.binding(...)`) |
-| `Today.qml:272` (sans nom de fichier, dans deux documents) | une ligne d'`Icon` du bandeau de date — donc **fausse déjà dans la base** | `qml/pages/Today.qml:468`, nom de fichier à chaque numéro |
-| `today/Settings.qml:391-419` | le premier chevron seulement, pour une phrase qui parle des deux | `380-439`, les deux `Item` |
+| `Today.qml:270` (sans nom de fichier, dans deux documents) | une ligne d'`Icon` du bandeau de date — donc **fausse déjà dans la base** | `qml/pages/Today.qml:468`, nom de fichier à chaque numéro |
+| `today/Settings.qml:383-411` | le premier chevron seulement, pour une phrase qui parle des deux | `380-439`, les deux `Item` |
 
 `doc-line-check.sh` passe (675 références, 26 exemptées). La leçon des numéros
 **sans nom de fichier** se répète pour la troisième fois : eux, aucun outil ne les
@@ -1181,3 +1182,109 @@ Deux retours du mainteneur, reçus après la capture de 09:32 :
   n'est pas aujourd'hui, et un clic dessus ramène à « Today » (`back1`, `dayp2`,
   `daym3`, `backtoday`).
   **Reste à l'appareil** : le même geste au doigt.
+
+## 30 décembre 2026 (dernier lot) — tout ce que dit la page ne parle que du jour choisi
+
+**La demande, telle quelle.** « points observer à corriger : # Page Today :
+L'agenda, les appels et messages doivent être uniquement ceux du jour choisi. Si
+le jour choisi n'est pas aujourd'hui alors dans l'encadré météo, il ne faut pas
+mettre en surbrillance une colonne en particulier. » Deux règles, chacune appliquée
+là où la décision se prend, et chacune avec son moyen de vérification.
+
+**Ce qui a été écrit.**
+
+| Fichier | Ce que ça change |
+|---|---|
+| `qml/pages/today/AgendaSection.qml` | `days: 1` : la page montre la journée de son en-tête, pas les suivantes ; l'état vide dit « Nothing scheduled on this day. » |
+| `qml/pages/today/Settings.qml`, `qml/Main.qml` | le groupe « Calendar window / Days shown », la fonction `applyAgendaDays` et la clé `todayAgendaDays` disparaissent avec la règle (règle 1 d'`AGENTS.md` : une clé lue ou écrite doit être déclarée — ici elle n'est plus ni lue ni écrite) |
+| `qml/widgets/Lastcall.qml`, `qml/widgets/Lastmessage.qml` | `dayScoped` (faux par défaut) et `dayOffset` : quand la page allume le premier, la liste vient d'un `HistoryEventModel` filtré sur les bornes du jour, le `HistoryThreadModel` restant la source des noms ; éteint, le widget d'accueil est inchangé, et les bornes posées à `""` ne réclament au daemon qu'un ensemble vide |
+| `qml/pages/Today.qml` | la page allume `dayScoped` et injecte `dayOffset` sur ce qui déclare ces propriétés (même précaution que pour `count`, §2.21) ; le commentaire qui assumait « les appels et messages ne suivent pas la date » est remplacé par la règle contraire |
+| `qml/pages/today/TodayRules.js` | `highlightedIndex(index, dayOffset)` (rend `-1` hors du jour de l'horloge, et pour tout index qui n'est pas un nombre positif) et `historyDayRange(now, dayOffset)` (les bornes SQL du jour local) |
+| `qml/pages/today/WeatherSection.qml` | `nowIndex` passe par `highlightedIndex` ; `weekNowIndex` apparaît, et la vue semaine compare `index === weekNowIndex` au lieu de `index === 0` pour son fond, son liseré et son gras |
+| `tools/debug/history-day-check.sh`, `tools/debug/historydayprobe/main.qml` | la sonde neuve qui compare le filtre de jours à SQL, jour par jour, dans le container de demo (voir plus bas) |
+| `tools/tests/todayrules.test.mjs` | les bornes du jour et la surbrillance, sous tests purs |
+
+**Une hypothèse fausse, démontée par mesure avant d'être livrée.** `historyDayRange`
+avait d'abord été écrit en **UTC** (« le service stocke en UTC »). Trois mesures
+dans le container de demo, le 30 décembre, ont dit l'inverse :
+
+- le module `Lomiri.History` ne lit **pas** le fichier SQLite : une base posée dans
+  un `HOME` de rechange ne rend rien, alors que la même base au `HOME` réel rend ses
+  lignes — c'est le daemon (`/usr/libexec/lomiri-history-daemon`, `history-daemon`
+  sur 20.04) qui répond, avec la base qu'il a ouverte ;
+- les horodatages comparés sont des **chaînes en heures locales** : une plage
+  `2026-12-19 00:00:00`–`2026-12-20 00:00:00` rend les lignes du 19 telles qu'elles
+  sont écrites, à `TZ=UTC` comme à `TZ=Asia/Tokyo` ;
+- `HistoryFilter {}` — le filtre vide que les widgets posent sur leurs
+  conversations — **ne rend aucune ligne** sur un `HistoryEventModel` (0, quand un
+  filtre avec valeur rend 5). C'est ce qui impose de garder le modèle de
+  conversations non filtré pour l'accueil, et de vider les bornes du modèle de jours
+  tant que `dayScoped` est faux.
+
+Le fichier écrit compare donc des champs **locaux** (`getFullYear`, `getHours`),
+seul chemin qui suive ce que le daemon stocke ; `setDate` traverse le changement
+d'heure d'été au lieu d'ajouter 24 heures.
+
+**La sonde du jour, et ce qu'elle a fallu pour qu'elle prouve quelque chose.**
+Elle ne pouvait pas s'inventer une fixture (le daemon répond pour sa base) : elle
+lit donc le journal réellement seedé du container et compare, pour chaque jour où
+SQL compte des lignes plus « aujourd'hui » et « demain », le nombre de lignes que
+rend le modèle au nombre que compte SQL. Elle est verte dans les deux images
+(15 contrôles chacun, `lm-demo` et `lm-demo-2004`), frontière de minuit comprise :
+le message du 29 à 00:03 n'est pas du 28. Deux mutants la refusent, comme il faut
+: borne haute retirée (le 18 rend « messages n=5 attendu=0 ») et filtre posé sur
+les **conversations** au lieu des événements — et ce second mutant dit plus que
+prévu : le `HistoryThreadModel` a rendu les lignes du surlendemain pour la veille,
+**comme si le filtre d'intersection n'avait jamais été appliqué**. Un jour ne se
+filtre donc que sur les événements ; c'est ce que font les deux widgets.
+
+Deux trappes de fabrication, mesurées le même jour : `new Date(a, m, j)` attend le
+**mois à zéro base** (avec 12, la sonde comparait janvier 2027 et passait à côté de
+tout), et une erreur QML ne doit jamais être filtrée à la source du rapport — la
+sonde imprime ses `CHECK` et le script refuse toute ligne d'erreur.
+
+**Un troisième contrôle né d'un doute sur les noms.** La sonde ne prouvait que le
+**nombre** de lignes du jour ; or une ligne s'affiche avec un contact, et les deux
+widgets le cherchent dans le `HistoryThreadModel`. Le contrôle
+`rattachement-conversations` vérifie donc que **chaque événement du journal retrouve
+sa conversation** (`threadId` présent et présent dans le modèle de conversations),
+avec un délai d'attente mesuré — sinon un modèle vide rendrait « aucun orphelin »
+par accident. Il est vert à 15 contrôles dans les deux images et refusé par un mutant
+qui cherche la jointure du côté des conversations **d'appels** quand les événements
+comparés sont des SMS (`orphelins=5`).
+
+Ce doute a été vidé par deux sondes ponctuelles dans les containers, et il a trouvé
+un défaut que la lecture du code laissait passer (mesuré 30 décembre, §3.6 de
+`docs/KNOWN_ISSUES.md`) :
+
+- un **événement** porte `threadId`, `senderId`, `textMessage` et le `contactId` d'un
+  appel, mais le `participants` d'un SMS y est **vide** — le contact d'un message ne
+  vient donc que de sa conversation ;
+- une **conversation** rend ses participants en **numéros nus** (`["33612345678"]`)
+  là où l'événement écrit `tel:+336…`, et les délégués construisent
+  `tel:///…`/`message:///…` avec cette chaîne.
+
+Les deux widgets ont donc été corrigés : ils demandent maintenant la conversation
+avec le `threadId` porté par l'événement (et non seulement celui de `properties`),
+et le repli sur l'événement **retire `tel:`** — sans quoi le lien devient
+`tel:///tel:+…`. C'est le genre de détail qu'aucune compilation ni aucune capture
+d'écran d'une page vide ne montre.
+
+**Ce qui a été vérifié, et à quel niveau.**
+
+| Niveau | Commande | Résultat |
+|---|---|---|
+| Nœud | `node tools/tests/run.mjs` | 218/218 (dont les deux règles pures) |
+| Sonde QML | `sh tools/debug/history-day-check.sh` | conforme dans `lm-demo` ; conforme dans `lm-demo-2004` |
+| Sonde QML | `sh tools/debug/weather-section-check.sh` | à relancer sur l'arbre reconstruit (41 contrôles attendus, six mutants) |
+| Syntaxe | `sh tools/debug/connections-syntax-check.sh` | 0 handler en forme inline |
+| Build | `CLICKABLE_FRAMEWORK=... clickable build --arch amd64` | en cours sur les deux frameworks |
+| Appareil | — | rien de ce lot n'est vu sur un téléphone |
+
+**Signalement au mainteneur (corriger ici dépasserait la page).** La fenêtre
+d'agenda commune au widget d'accueil s'ouvre à **00:01** (`AgendaMerge.dayBaseline`)
+et se ferme 24 h plus tard : un rendez-vous posé entre 00:00 et 00:01 du jour
+choisi manque, et un rendez-vous exactement à 00:01 du lendemain y entre. C'est le
+comportement du widget depuis toujours ; y toucher changerait la liste de
+l'accueil, ce que la page « Aujourd'hui » ne décide pas. C'est écrit dans
+`design-page-aujourdhui.md` §13.1 plutôt que corrigé en passant.

@@ -23,6 +23,8 @@ import Lomiri.Components 1.3
 //   - that a column holds the mean temperature, the **strongest** wind with its
 //     own direction, the mean humidity, and that the current column is picked
 //     out while the past ones stay visible;
+//   - that neither the column of the day view nor the first row of the week
+//     view is highlighted once the page shows another day than today's;
 //   - that the view attaches to the shared source only when the page is on
 //     screen, and hands the key back when it is not.
 //
@@ -264,6 +266,8 @@ Item {
               matin ? "vent=" + matin.windSpeed + " " + matin.windDir : "rien")
         check("colonne-traversee-8", section.nowIndex === Math.floor(heureCourante / 3),
               "index=" + section.nowIndex + " heure=" + heureCourante)
+        check("semaine-rangee-jour-courant", section.weekNowIndex === 0,
+              "index=" + section.weekNowIndex)
         // Une colonne n'est jamais serree sous la largeur lisible : a huit
         // tranches dans une section de gu(30), la part qui lui reviendrait
         // (3.575) est sous le plancher — c'est donc le plancher qui s'applique,
@@ -360,6 +364,12 @@ Item {
         check("jour-suivant-extremes", section.weekList[0].tempMin === "20"
                                        && section.weekList[0].tempMax === "27",
               "min=" + section.weekList[0].tempMin + " max=" + section.weekList[0].tempMax)
+        // Un autre jour que celui de l'horloge n'a pas de « maintenant » :
+        // ni colonne du jour ni rangee de la semaine ne doit etre surlignee.
+        check("jour-suivant-sans-colonne", section.nowIndex === -1,
+              "index=" + section.nowIndex)
+        check("jour-suivant-sans-rangee", section.weekNowIndex === -1,
+              "index=" + section.weekNowIndex)
 
         // Un jour hors de la reponse : rien, et surtout rien d'invente.
         section.dayOffset = 30
@@ -369,6 +379,9 @@ Item {
         section.dayOffset = 0
         check("retour-aujourdhui", section.slicesList.length === 24,
               "n=" + section.slicesList.length)
+        check("retour-surbrillance", section.nowIndex === heureCourante
+                                     && section.weekNowIndex === 0,
+              "col=" + section.nowIndex + " rangee=" + section.weekNowIndex)
 
         // --- l'abonnement, du cote de la source partagee ----------------
         fauxReglages.todayWeatherWeekly = false
