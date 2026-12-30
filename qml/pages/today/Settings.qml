@@ -127,6 +127,17 @@ SettingsPage {
         helpDialog.open()
     }
 
+    // Why a day can show fewer columns than the window asks for: asked on the
+    // device on 30 December, with the answer that the behaviour is right and a
+    // « ? » should explain it. The window chooses which hours to show; it does
+    // not invent a reading the service did not give.
+    function weatherHoursHelp() {
+        helpTitle = i18n.tr("Weather day")
+        helpText = i18n.tr("The window chooses which hours of the day are shown. It does not invent a reading the weather service did not give.")
+        helpText += "\n\n" + i18n.tr("The service answers only for the hours it covers, often every three hours starting at 06:00. An hour inside the window with no answer is not drawn, so a day may show fewer columns than the window asks for.")
+        helpDialog.open()
+    }
+
     /*
      * The user guide of the page, where whoever wonders why a section is
      * missing can ask it. It lives here rather than in a file of `docs/`
@@ -642,19 +653,49 @@ SettingsPage {
                     }
                 }
 
-                Label {
+                RowLayout {
                     width: parent.width
-                    wrapMode: Text.WordWrap
-                    color: appearanceInkDim
-                    font.pixelSize: units.gu(1.3)
-                    // Dit deux choses, pas une : la fenetre coupe, et le service
-                    // ne repond parfois pas de la journee entiere. Mesure sur
-                    // l'appareil le 30 decembre (reglages 8 tranches, 3 a 21) :
-                    // la journee dessinait 5 colonnes de 06:00 a 18:00, parce
-                    // que la reponse en trois heures ne couvrait ni 03:00 ni
-                    // 21:00. Sans cette phrase, le reglage se lit comme
-                    // n'obeissant pas.
-                    text: i18n.tr("From 0 to 24, midnight to midnight by default. Only the hours the service answers are drawn: an answer starting at 06:00 shows no column at 03:00.")
+                    spacing: units.gu(1)
+
+                    Label {
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
+                        wrapMode: Text.WordWrap
+                        color: appearanceInkDim
+                        font.pixelSize: units.gu(1.3)
+                        // Dit deux choses, pas une : la fenetre coupe, et le service
+                        // ne repond parfois pas de la journee entiere. Mesure sur
+                        // l'appareil le 30 decembre (reglages 8 tranches, 3 a 21) :
+                        // la journee dessinait 5 colonnes de 06:00 a 18:00, parce
+                        // que la reponse en trois heures ne couvrait ni 03:00 ni
+                        // 21:00. Sans cette phrase, le reglage se lit comme
+                        // n'obeissant pas.
+                        text: i18n.tr("From 0 to 24, midnight to midnight by default. Only the hours the service answers are drawn: an answer starting at 06:00 shows no column at 03:00.")
+                    }
+
+                    // The « ? » that says it at length: asked on the device on
+                    // 30 December with the answer that the behaviour is right
+                    // and a help icon should explain it. A bare icon, like the
+                    // other help icons of this page.
+                    Item {
+                        width: units.gu(3)
+                        height: units.gu(3)
+                        Layout.alignment: Qt.AlignVCenter
+                        Accessible.name: i18n.tr("Why some hours are not drawn")
+
+                        Icon {
+                            anchors.centerIn: parent
+                            name: "help"
+                            width: units.gu(1.8)
+                            height: units.gu(1.8)
+                            color: appearanceInkDim
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: todaySettings.weatherHoursHelp()
+                        }
+                    }
                 }
             }
         }

@@ -539,7 +539,7 @@ sortaient de rien dans le journal.
    courante (`qml/Main.qml:1841`), donc l'ajout de la page causait `subscription
    weather` **et** `subscription nextcloud-calendar` au démarrage, accueil à
    l'écran. D'où `viewActive`, injecté par la page depuis `pageOnScreen`
-   (`qml/pages/Today.qml:127`, `qml/pages/Today.qml:428`) ;
+   (`qml/pages/Today.qml:128`, `qml/pages/Today.qml:468`) ;
    `AgendaFeed` (défaut vrai, le widget de
    l'accueil ne dit rien) rend et reprend `calendarKey`, `WeatherSection`
    (défaut faux) attache et détache la source. Contrat écrit dans
@@ -729,10 +729,10 @@ Ce que la relecture a trouvé, vérifié ligne par ligne dans l'arbre du 30 déc
 
 | Citation | Ce qu'elle désignait | Réécrite en |
 |---|---|---|
-| `Today.qml:117` (trois documents) | un commentaire sur `visibilityTold`, pas la propriété | `Today.qml:127` (`readonly property bool pageOnScreen`) |
-| `Today.qml:416` | le commentaire au-dessus de l'injection | `Today.qml:428` (`item.viewActive = Qt.binding(...)`) |
-| `Today.qml:271` (sans nom de fichier, dans deux documents) | une ligne d'`Icon` du bandeau de date — donc **fausse déjà dans la base** | `qml/pages/Today.qml:428`, nom de fichier à chaque numéro |
-| `today/Settings.qml:380-408` | le premier chevron seulement, pour une phrase qui parle des deux | `380-439`, les deux `Item` |
+| `Today.qml:118` (trois documents) | un commentaire sur `visibilityTold`, pas la propriété | `Today.qml:128` (`readonly property bool pageOnScreen`) |
+| `Today.qml:456` | le commentaire au-dessus de l'injection | `Today.qml:468` (`item.viewActive = Qt.binding(...)`) |
+| `Today.qml:272` (sans nom de fichier, dans deux documents) | une ligne d'`Icon` du bandeau de date — donc **fausse déjà dans la base** | `qml/pages/Today.qml:468`, nom de fichier à chaque numéro |
+| `today/Settings.qml:391-419` | le premier chevron seulement, pour une phrase qui parle des deux | `380-439`, les deux `Item` |
 
 `doc-line-check.sh` passe (675 références, 26 exemptées). La leçon des numéros
 **sans nom de fichier** se répète pour la troisième fois : eux, aucun outil ne les
@@ -1146,3 +1146,38 @@ Suite proposé au mainteneur (lecture seule de mon côté) : `adb shell
 reproduit, l'ordre de destruction de `qml/widgets/Alarm.qml` (dont le délégué
 lit `parent.width`) est le premier suspect, et c'est un défaut de l'accueil, pas
 de ce chantier (`docs/KNOWN_ISSUES.md` lignes 36 et 38).
+
+## 30 décembre 2026 (nuit) — le « ? » des heures, et l'en-tête qui ne saute plus
+
+Deux retours du mainteneur, reçus après la capture de 09:32 :
+
+- **M4.10 tranché** : « si l'absence de colonne est due à des données du back
+  manquantes alors le comportement actuel est bon », et la page de réglages doit
+  porter un **« ? »** qui l'explique. La règle `sliceDay` ne bouge donc pas (les
+  tests restent ceux du 30 décembre). `today/Settings.qml` gagne
+  `weatherHoursHelp()` et une icône `help` au bout de la phrase « From 0 to 24… » :
+  le dialogue `CardDialog` de la page, titré « Weather day », dit que la fenêtre
+  choisit les heures mais n'invente pas de relevé, et que le service ne répond que
+  pour les heures qu'il couvre (souvent toutes les trois heures à partir de 06:00).
+  Vu au conteneur : le « ? » est dessiné à côté de la phrase, le dialogue s'ouvre,
+  se lit et se ferme (`helpdlg`).
+- **En-tête de journée refait (M4.11)** : « revoir le bouton Today lorsqu'on
+  change de jour pour la météo… le remplacer par une icône, le placer à droite et
+  respecter la hauteur de ligne pour ne pas avoir un décalage vers le bas au
+  changement de jour ». L'ancien en-tête était un `Row` dont l'enfant *Today* était
+  un `Button` textuel qui n'apparaissait qu'en changeant de jour, plus haut que la
+  date : la ligne grandissait et toute la page descendait. Le nouvel en-tête est un
+  `Item` ancré, haut d'une seule ligne (`dayLabel.implicitHeight`) ; la date est
+  élidée sur une ligne (`elide: Text.ElideRight`, `maximumLineCount: 1`) ; le
+  retour à aujourd'hui est l'icône `calendar-today` (présente dans le thème Suru
+  des deux images, vérifié), **au bout droit**, posée en permanence et masquée
+  (`visible: dayOffset !== 0`) plutôt que retirée — la flèche « suivant » reste
+  donc à la même place. Clavier : `activeFocusOnTab`, Entrée et Espace,
+  `Accessible.name`, `FocusFrame` (d'où l'import `../components`, absent de ce
+  fichier jusqu'ici).
+  **Vu au conteneur** : « Today · 30 Dec 2026 » -> « Tomorrow · 31 Dec 2026 » ->
+  « Sunday 27 December · 27 Dec 2026 », la carte météo et la ligne d'en-tête aux
+  mêmes pixels dans les trois états, l'icône présente seulement quand le jour lu
+  n'est pas aujourd'hui, et un clic dessus ramène à « Today » (`back1`, `dayp2`,
+  `daym3`, `backtoday`).
+  **Reste à l'appareil** : le même geste au doigt.

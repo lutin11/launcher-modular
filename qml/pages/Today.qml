@@ -1,6 +1,7 @@
 import QtQuick 2.12
 import Lomiri.Components 1.3
 import Platform 1.0
+import "../components"
 import "today/TodayRules.js" as TodayRules
 
 // « Aujourd'hui »: the day's summary, in four sections the user turns on and
@@ -269,17 +270,26 @@ Item {
             spacing: units.gu(2)
 
             // The day header: the date, and the means to step back or
-            // forward. The title of the page does not move in the shared
-            // bar: the day is named here, because this is where it is
-            // read.
-            Row {
+            // forward. The title of the page does not move in the shared bar:
+            // the day is named here, because this is where it is read.
+            //
+            // An Item with anchors, not a Row, and exactly one line of the date
+            // tall: the « today » action used to be a text Button, one line
+            // taller than the date, which appeared on a day change and pushed
+            // the whole page down (reported on the device on 30 December). It
+            // is now a bare icon at the right end, and the date stays on one
+            // line and elides rather than wrapping — so no gesture on the day
+            // moves the page any more.
+            Item {
                 id: dayHeader
                 width: parent.width
-                spacing: units.gu(0.5)
+                height: dayLabel.implicitHeight
 
                 Icon {
+                    id: dayPrevious
                     width: units.gu(2)
                     height: units.gu(2)
+                    anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     name: "go-previous"
                     color: launchermodular.settings.textColor
@@ -291,6 +301,11 @@ Item {
                 }
 
                 Label {
+                    id: dayLabel
+                    anchors.left: dayPrevious.right
+                    anchors.leftMargin: units.gu(0.5)
+                    anchors.right: dayNext.left
+                    anchors.rightMargin: units.gu(0.5)
                     anchors.verticalCenter: parent.verticalCenter
                     // The full date, not just "today": whoever stepped
                     // back three days must see which day the list is
@@ -300,11 +315,16 @@ Item {
                     color: launchermodular.settings.textColor
                     font.pixelSize: units.gu(1.8)
                     font.bold: true
+                    elide: Text.ElideRight
+                    maximumLineCount: 1
                 }
 
                 Icon {
+                    id: dayNext
                     width: units.gu(2)
                     height: units.gu(2)
+                    anchors.right: dayToday.left
+                    anchors.rightMargin: units.gu(0.5)
                     anchors.verticalCenter: parent.verticalCenter
                     name: "go-next"
                     color: launchermodular.settings.textColor
@@ -315,14 +335,34 @@ Item {
                     }
                 }
 
-                // One tap back to the current day: whoever walked to
-                // Friday must not have to count again.
-                Button {
-                    visible: todayPage.dayOffset !== 0
+                // One tap back to the current day: whoever walked to Friday
+                // must not have to count again. An icon, always in the line
+                // (hidden rather than removed) so the date and the arrows do
+                // not move when the day changes.
+                Icon {
+                    id: dayToday
+                    width: units.gu(2)
+                    height: units.gu(2)
+                    anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    text: i18n.tr("Today")
-                    font.pixelSize: units.gu(1.2)
-                    onClicked: todayPage.dayOffset = 0
+                    name: "calendar-today"
+                    color: launchermodular.settings.textColor
+                    visible: todayPage.dayOffset !== 0
+                    activeFocusOnTab: visible
+                    Accessible.role: Accessible.Button
+                    Accessible.name: i18n.tr("Back to today")
+                    Keys.onReturnPressed: todayPage.dayOffset = 0
+                    Keys.onSpacePressed: todayPage.dayOffset = 0
+
+                    MouseArea {
+                        anchors.fill: parent
+                        anchors.margins: -units.gu(0.6)
+                        onClicked: todayPage.dayOffset = 0
+                    }
+
+                    FocusFrame {
+                        target: dayToday
+                    }
                 }
             }
 

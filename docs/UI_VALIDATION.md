@@ -49,6 +49,14 @@ jamais coché par défaut.
       (`minColumnWidth`, `scrollsHorizontally`) ; le glissement se vérifie du
       doigt sur l'appareil, un `Flickable` immobile à l'écran ne prouve pas
       qu'il glisse.
+- [ ] **Action en ligne qui apparaît** : un contrôle qui n'existe qu'à certains
+      états (retour à « aujourd'hui », effacement…) doit garder sa **place
+      réservée** (masqué, pas retiré) et la ligne une **hauteur fixe** (une
+      seule ligne de texte, élidée plutôt que repliée) ; un `Button` textuel
+      Lomiri est plus haut que le texte qu'il accompagne. Vu le 30 décembre sur
+      l'en-tête de la page « Aujourd'hui » : le changement de jour poussait
+      toute la page vers le bas. Comparer deux captures avant/après changement
+      d'état, à hauteur d'un même repère.
 
 ## 2. Interaction
 

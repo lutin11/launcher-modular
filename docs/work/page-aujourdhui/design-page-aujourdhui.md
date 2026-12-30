@@ -576,8 +576,15 @@ et un cadrage fait avec `anchors.fill` l'aurait réintroduite.
 ### 12.8 L'en-tête de journée et le déplacement du temps
 
 `qml/pages/Today.qml` porte `property int dayOffset` (0 aujourd'hui, −1 hier,
-1 demain) et une ligne « flèche, date complète, flèche, bouton *Today* quand on
-n'est pas aujourd'hui ». La date est calculée avec `setDate`, seul chemin qui
+1 demain) et une ligne « flèche, date complète, flèche, icône `calendar-today`
+au bout droit quand on n'est pas aujourd'hui ». C'est un `Item` avec ancres, pas
+un `Row`, et **haut d'une seule ligne de date** (`dayLabel.implicitHeight`) :
+le retour à *Today* était un `Button` textuel, plus haut que la date, qui
+apparaissait au changement de jour et poussait toute la page vers le bas
+(signalé sur l'appareil le 30 décembre). L'icône est là en permanence (masquée,
+pas retirée) et la date reste sur une ligne, élidée (`elide`, `maximumLineCount: 1`)
+plutôt que repliée : aucun geste sur le jour ne déplace plus la page. La date est
+calculée avec `setDate`, seul chemin qui
 traverse un changement d'heure d'été (un jour de 23 ou 25 heures) ; une addition de
 millisecondes décalerait d'une heure un jour de transition.
 

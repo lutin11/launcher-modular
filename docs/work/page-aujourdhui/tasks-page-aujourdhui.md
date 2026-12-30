@@ -308,7 +308,7 @@ tâche).** Par tâche, avec le niveau de preuve :
   `todaySectionOrder`, `todayCalendarIds`, `todayNextcloudCalendars`.
 - **M3.5 — fait, et c'est là que le desktop a trouvé deux défauts.** Le contrat
   est `viewActive` (voir `docs/ARCHITECTURE.md` §8.3) : la page injecte
-  `pageOnScreen` (`qml/pages/Today.qml:127`, `qml/pages/Today.qml:428`)
+  `pageOnScreen` (`qml/pages/Today.qml:128`, `qml/pages/Today.qml:468`)
   dans les sections qui
   déclarent la propriété ; `WeatherSection.qml:187` attache/détache la source
   météo, `AgendaFeed.qml:226` prend et rend `calendarKey`. Trois défauts mesurés
@@ -462,12 +462,15 @@ Le lot touche `qml/pages/today/WeatherSection.qml` (réécrite),
   min/max, vent et humidité par ligne).
 - [x] W.5 **Navigation entre les jours** : les flèches de l'en-tête de la page
   changent `dayOffset`, l'en-tête porte la date du jour lu (« Today · 30 Dec
-  2026 », « Tomorrow · 31 Dec 2026 ») et un bouton « Today » y ramène. L'injecteur
-  de la page ne pose `dayOffset` que là où la propriété existe
+  2026 », « Tomorrow · 31 Dec 2026 ») et une icône `calendar-today` au bout
+  droit de la ligne y ramène (reprise le 30 décembre au soir : l'ancien bouton
+  textuel « Today » poussait la page vers le bas au changement de jour, M4.11).
+  L'injecteur de la page ne pose `dayOffset` que là où la propriété existe
   (`docs/KNOWN_ISSUES.md` §2.21).
   **Niveaux** : sonde (relire la **même** réponse pour un autre jour, zéro requête
-  de plus ; mutant « sans-jour » refusé : 4 échecs) ; capture du conteneur sur le
-  31 décembre, agenda du 31 rendu.
+  de plus ; mutant « sans-jour » refusé : 4 échecs) ; captures du conteneur sur
+  le 31 décembre et trois jours en arrière, icône vue et cliquée, ligne à la même
+  hauteur.
 - [x] W.6 **Cartes encadrées et ordre** : chaque section est une carte (rayon
   `gu(0.6)`, fond `#14FFFFFF`, liseré `#E95420` à 1 px) dessinée **une fois**
   dans le délégué de `Today.qml`, titres de section à l'intérieur des fichiers à
@@ -679,22 +682,32 @@ l'utilisateur. La liste verticale à 24 colonnes n'a été vue qu'en sombre.
   trois fichiers touchés. **Reste à l'appareil** : glisser la journée du doigt, lire
   les flèches sur l'écran, et juger si la taille est maintenant suffisante — les
   deux points non ambigus sur les quatre signalés.
-- [ ] M4.10 Deux points du même signalement **non résolus faute d'être compris**,
-  mesurés d'abord dans le profil du téléphone (`todayWeatherSlices=8`,
-  `todayWeatherStartHour=3`, `todayWeatherEndHour=21`) :
-  - « je ne peux pas choisir le nombre d'heures d'affichage » et « de … a … ne
-    fonctionne pas correctement » : la fenêtre **est** appliquée (la journée dessinée
-    allait de 06:00 à 18:00, bornes de 03:00 à 21:00), et les colonnes absentes sont
-    les tranches que le service n'a pas renseignées. Ce que le mainteneur attend à la
-    place de ce comportement **reste à dire** : dessiner une colonne vide pour une
-    heure sans relevé, ou autre chose. Le texte d'aide de la fenêtre a été réécrit pour
-    ne plus laisser lire un réglage désobéissant.
-  - Une fois répondu, la règle `sliceDay` (et ses tests) suit la réponse.
-  - **Confirmé sur l'appareil le 30 décembre au soir** (capture en lecture seule
-    à 09:32, build du lot vérifié dans le fichier installé) : cinq colonnes de
-    06:00 à 18:00 à ces réglages, la carte pleine largeur et lisible — ce sont
-    les colonnes qui manquent, pas la fenêtre. La question ci-dessus reste donc
-    la seule à trancher, et elle est au mainteneur.
+- [x] M4.10 Les deux points du signalement du 30 décembre, tranchés par le
+  mainteneur le soir même : « si l'absence de colonne est due à des données du
+  back manquantes alors le comportement actuel est bon », et « dans la page
+  settings ajouter un ? expliquant ce comportement ».
+  - La règle ne change pas : `sliceDay` laisse tomber une tranche que le service
+    ne renseigne pas (`todayWeatherSlices=8`, `todayWeatherStartHour=3`,
+    `todayWeatherEndHour=21` -> cinq colonnes de 06:00 à 18:00, mesuré sur
+    l'appareil le 30 décembre).
+  - La page de réglages gagne un **« ? »** (`Weather day`, à côté de la phrase
+    qui dit déjà l'essentiel) : `todaySettings.weatherHoursHelp()` ouvre le
+    `CardDialog` de la page et explique que la fenêtre choisit les heures mais
+    n'invente pas de relevé, et que le service ne répond que pour les heures
+    qu'il couvre. **Vu au conteneur** (capture `helpdlg` : titre, deux
+    paragraphes, bouton Close).
+- [x] M4.11 **En-tête de journée à hauteur constante** (signalé le 30 décembre au
+  soir : « revoir le bouton Today lorsqu'on change de jour pour la météo »,
+  « le remplacer par une icône, le placer à droite et respecter la hauteur de
+  ligne pour ne pas avoir un décalage vers le bas au changement de jour »).
+  L'en-tête est un `Item` ancré, haut d'une ligne de date ; le retour à
+  aujourd'hui est l'icône `calendar-today` (présente dans les thèmes Suru 24.04
+  et 20.04, vérifié), au bout droit, masquée plutôt que retirée quand le jour lu
+  est déjà aujourd'hui ; la date est élidée sur une ligne. **Vu au conteneur** :
+  aujourd'hui / demain / trois jours en arrière -> même hauteur, flèche du jour
+  à la même place, icône cliquée qui ramène à « Today » (captures `back1`,
+  `dayp2`, `daym3`, `backtoday`). **Reste à l'appareil** : le même geste, doigt
+  sur le téléphone.
 
 ## M5 — validations qui restent à l'appareil
 
