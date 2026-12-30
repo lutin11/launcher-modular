@@ -77,6 +77,42 @@ Item {
             launchermodular.settings.todaySectionOrder,
             todayPage.sectionVisibility, todayPage.sectionAvailability)
 
+    // The card currently showing one of the sections, null when that section is
+    // not composed (turned off, or missing a module of the device).
+    function sectionCard(name) {
+        for (var index = 0; index < sectionRepeater.count; index++) {
+            var card = sectionRepeater.itemAt(index)
+            if (card && card.sectionName === name)
+                return card
+        }
+        return null
+    }
+
+    /*
+     * Elements the guided tour (qml/components/Tutorial.qml) points at. A page
+     * may expose such a map by name; a step whose elements nobody offers is
+     * skipped, so a user who turned the weather off simply never gets the step
+     * about the columns.
+     *
+     * The two reads at the top are the dependencies of this binding, not
+     * decoration. `sections` decides which names have a card at all, and the
+     * Repeater count is what rebuilds the map when a card is built or destroyed:
+     * sectionCard() reaches the Repeater inside a function call, which binds
+     * nothing. Without the count the map would keep the cards of the moment it
+     * was first evaluated, including nulls for a section just turned on.
+     */
+    readonly property var tutorialTargets: {
+        var composed = todayPage.sections
+        var built = sectionRepeater.count
+        if (composed.length === 0 || built === 0)
+            return ({})
+        return ({
+            "day": dayHeader,
+            "agenda": sectionCard("agenda"),
+            "weather": sectionCard("weather")
+        })
+    }
+
     // Whether the pager has told this page anything about its visibility. The
     // pager forces `visible` to false before binding it (Main.qml:1877), so the
     // first signal is the first trustworthy one: before it the page is still
@@ -319,6 +355,7 @@ Item {
             }
 
             Repeater {
+                id: sectionRepeater
                 model: todayPage.sections
 
                 delegate: Rectangle {

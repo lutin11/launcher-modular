@@ -678,8 +678,8 @@ D'où le contrat `viewActive` :
 
 | Porteur | Contrat |
 |---|---|
-| `qml/pages/Today.qml:91` | `pageOnScreen` = la page a reçu un signal de visibilité **et** elle est visible. Le premier signal est le seul fiable : `Main.qml:1903` écrit d'abord un `false` avant de brancher `visible`, donc `visible` vaut le `true` par défaut pendant toute la construction de la page |
-| `qml/pages/Today.qml:389` | la page injecte `viewActive` dans chaque section chargée, **par binding** (une section est construite une fois et prend l'écran plusieurs fois), seulement si la section déclare la propriété |
+| `qml/pages/Today.qml:127` | `pageOnScreen` = la page a reçu un signal de visibilité **et** elle est visible. Le premier signal est le seul fiable : `Main.qml:1903` écrit d'abord un `false` avant de brancher `visible`, donc `visible` vaut le `true` par défaut pendant toute la construction de la page |
+| `qml/pages/Today.qml:428` | la page injecte `viewActive` dans chaque section chargée, **par binding** (une section est construite une fois et prend l'écran plusieurs fois), seulement si la section déclare la propriété |
 | `qml/pages/today/WeatherSection.qml:181` | `attach` / `detach` de la source météo suivant `viewActive` ; le défaut est **faux**, pour que la construction n'attache pas avant que la page ait parlé |
 | `qml/components/AgendaFeed.qml:226` | même contrat pour `calendarKey` : `claimKey()` / `releaseKey()` (le drapeau `keyClaimed` empêche de rendre une clé jamais prise, ce qui imprimerait un « cle rendue » qui n'a pas eu lieu). Défaut **vrai** ici : le widget `Event` de l'accueil, qui ne dit rien, doit continuer à fonctionner comme avant |
 
@@ -824,6 +824,39 @@ propriétés pour les recevoir sans avertissement.
    correspond à rien et son étape est écartée. La dernière étape ouvre
    `qml/PagesSetup.qml` : l'utilisateur y choisit les pages à ajouter et peut
    compléter le compte des pages Nextcloud juste après leur ajout.
+
+   Depuis le 30 décembre 2026, **une étape peut expliquer une autre page que
+   l'accueil**, avec une deuxième clé : `page: "Today.qml"`. Sans elle la clé
+   `tutorialTargets` ne servait à rien sur une autre page que l'accueil : la
+   visite sautait sur Home à son démarrage et n'en bougeait pas, donc une cible
+   d'une autre page ne pouvait être éclairée par personne. `showPage()` est appelé **avant** que
+   l'étape soit jugée (`stepOffersElements` lit les cibles de la page **à
+   l'écran** ; juger avant le saut ferait sauter l'étape pour « ne pointe rien »,
+   ce qui est justement le test) ; le saut passe par `launchermodular.gotoRealPage`,
+   le chemin des icônes de la barre, qui connaît les deux entrées des clones du
+   glissement circulaire et ne fait rien si la vue y est déjà. Une page que
+   l'utilisateur n'a pas ajoutée n'est pas proposée, et l'étape qui la nommait
+   trouve zéro cible : elle est écartée comme les autres.
+
+   Deux règles de dessin en découlent, mesurées sur l'écran du conteneur le
+   30 décembre : le cadre de la visite est la **boîte englobante** des cibles
+   d'une étape (`updateGeometry`), donc **une cible par étape** dès qu'elles sont
+   éloignées — deux noms écartés dessinent un cadre qui contient une section que
+   le texte de l'étape ne mentionne pas ; et la carte du texte se place **sous**
+   ce qu'elle explique, ou au milieu sinon, donc **sa position change d'une étape
+   à l'autre** (un tap recopié de la capture précédente tombe à côté, §9 de
+   `UI_VALIDATION.md`). La page « Aujourd'hui » donne trois étapes d'une cible
+   chacune : `day` (l'en-tête daté et ses flèches), `agenda`, `weather`.
+
+   Éteindre une section de la page écarte son étape, sans la vider : mesuré le
+   30 décembre dans le conteneur avec `todayShowWeather=false`, la visite passe de
+   l'étape 7 à l'étape 9 et le journal de l'application ne dit aucune erreur. Le
+   compteur affiche la **place dans la liste**, pas le nombre d'étapes montrées,
+   donc la numérotation saute un numéro quand une étape est écartée. Enfin, une
+   étape **sans** `page:` est montrée sur l'accueil : après les étapes de «
+   Aujourd'hui », la suivante remet donc l'accueil à l'écran (`showStep` passe
+   `"Home.qml"` par défaut), ce qui est le comportement voulu d'une visite qui
+   explique l'accueil sauf quand une étape dit le contraire.
 
 ### Ajouter un widget
 Créer `widgets/Nom.qml` et `widgets/nom/Settings.qml`, puis l'intégrer à

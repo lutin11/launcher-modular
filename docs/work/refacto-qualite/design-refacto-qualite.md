@@ -586,7 +586,7 @@ aires) : elle en réduit la portée à six propriétés et trois grossissements.
    une base LocalStorage (§8.6), il ne reste que les trois grossissements sans
    purge (tâche 5bis.4 pour la versionnage, et une purge à écrire avec elle).
 5. **Un état utilisateur est écrit par une démonstration** : le tutoriel passe
-   `widgetVisibleWeather` à `true` (`qml/components/Tutorial.qml:112`) et le
+   `widgetVisibleWeather` à `true` (`qml/components/Tutorial.qml:108`) et le
    rétablit à la fin (`:130`) ; une session arrêtée avant `stopDemo` laisse le
    widget météo visible sans que personne l'ait choisi.
 
@@ -659,7 +659,7 @@ elles, déplacer les six propriétés de la classe C reste une hypothèse de gai
 | `widgetCallClick` (`:938`) | string | widgets/lastcall/Settings.qml:111 (1) | un choix dans une liste (réglages) | A | scalaire | configuration |
 | `widgetFavoriteContactClick` (`:939`) | string | widgets/favoritecontact/Settings.qml:71 (1) | un choix dans une liste (réglages) | A | scalaire | configuration |
 | `widgetVisibleClock` (`:941`) | bool | pages/home/Settings.qml:928 (1) | un tap (réglages) | A | scalaire | configuration |
-| `widgetVisibleWeather` (`:942`) | bool | pages/home/Settings.qml:946; components/Tutorial.qml:112 +1 (3) | réglages de l'accueil **et** la démonstration du tutoriel (`startDemo`/`stopDemo`) | D | scalaire | configuration |
+| `widgetVisibleWeather` (`:942`) | bool | pages/home/Settings.qml:946; components/Tutorial.qml:108 +1 (3) | réglages de l'accueil **et** la démonstration du tutoriel (`startDemo`/`stopDemo`) | D | scalaire | configuration |
 | `widgetVisibleAlarm` (`:943`) | bool | pages/home/Settings.qml:964 (1) | un tap (réglages) | A | scalaire | configuration |
 | `widgetVisibleLastcall` (`:944`) | bool | pages/home/Settings.qml:983 (1) | un tap (réglages) | A | scalaire | configuration |
 | `widgetVisibleLastmessage` (`:945`) | bool | pages/home/Settings.qml:1002 (1) | un tap (réglages) | A | scalaire | configuration |

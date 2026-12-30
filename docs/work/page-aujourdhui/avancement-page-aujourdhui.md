@@ -323,7 +323,7 @@ vrai dépendant :
   propres composants ;
 - **aucun composant de section ne lit `widgetVisible*`** : le drapeau n'apparaît
   que dans `qml/Main.qml:942-947`, `qml/pages/Home.qml`, ses réglages et
-  `qml/components/Tutorial.qml:111-130`. `Lastcall.qml`, `Lastmessage.qml` et
+  `qml/components/Tutorial.qml:107-126`. `Lastcall.qml`, `Lastmessage.qml` et
   `FavoriteApp.qml` ne lisent que des réglages de contenu (`numberOfCallWidget`,
   `numberOfMessageWidget`, `favoriteAppsModel`) : une section de la page les
   héberge tels quels ;
@@ -539,7 +539,8 @@ sortaient de rien dans le journal.
    courante (`qml/Main.qml:1841`), donc l'ajout de la page causait `subscription
    weather` **et** `subscription nextcloud-calendar` au démarrage, accueil à
    l'écran. D'où `viewActive`, injecté par la page depuis `pageOnScreen`
-   (`qml/pages/Today.qml:91`, `:271`) ; `AgendaFeed` (défaut vrai, le widget de
+   (`qml/pages/Today.qml:127`, `qml/pages/Today.qml:428`) ;
+   `AgendaFeed` (défaut vrai, le widget de
    l'accueil ne dit rien) rend et reprend `calendarKey`, `WeatherSection`
    (défaut faux) attache et détache la source. Contrat écrit dans
    `docs/ARCHITECTURE.md` §8.3.
@@ -603,7 +604,154 @@ converti (soustraire 44 en y avant de diviser par `DEMO_SCALE`), sinon il tombe
 une ligne plus bas et la conclusion tirée est fausse — deux lectures erronées de
 cette session viennent de là.
 
+## 30 décembre 2026 (suite) — la page entre dans la visite guidée, et elle explique elle-même
+
+Le lot météo livré, trois tâches de M4 restaient ouvertes sur l'écran : la page
+devait être proposée au catalogue (M4.1), exposer ses cibles à la visite guidée
+(M4.2) et porter son mode d'emploi (M4.4). Les trois sont faites ; la deuxième a
+trouvé un **trou de conception** dans la visite, et la troisième a décidé d'un
+choix de documentation à consigner.
+
+### M4.1 — le catalogue était déjà la bonne réponse
+
+`qml/PagesSetup.qml:80-84` portait l'entrée depuis le lot M3 (titre, description,
+`needsSetup: false`). Ce qui restait à prouver n'était pas le fichier mais le
+comportement : la page est bien sur le pager du conteneur (elle s'ouvre par dix-huit
+glissements depuis le lancement) et la visite guidée y est arrivée aujourd'hui par
+le pager. Coché sans changer une ligne.
+
+### M4.2 — exposer des cibles ne suffisait pas : la visite ne changeait jamais de page
+
+Le contrat de la visite (règle 2 d'`AGENTS.md`) dit qu'une page *peut* exposer une
+carte `tutorialTargets`. En lisant `qml/components/Tutorial.qml`, une cible de «
+Aujourd'hui » ne pouvait être éclairée par **personne** : `onVisibleChanged` sautait
+sur Home au démarrage, aucun mécanisme ne changeait de page ensuite, et une étape
+dont les cibles ne se résolvent pas est **sautée**. Exposer la carte aurait donc
+été du code mort — ou pire, une promesse.
+
+Trois choses ont été faites :
+
+1. `qml/pages/Today.qml` expose la carte (`day` = l'en-tête daté, `agenda`,
+   `weather`), les cartes des sections étant retrouvées dans le `Repeater` par leur
+   nom (`sectionCard()`), avec le `count` lu exprès dans la liaison : c'est ce qui
+   la refait quand une section s'allume ou s'éteint.
+2. Une **étape peut nommer la page qu'elle explique** (`page: "Today.qml"`), et
+   `showPage()` saute sur cette page **avant** que la visite décide de montrer
+   l'étape — dans l'autre ordre, l'étape serait jugée « ne pointe rien » sur la page
+   d'à côté et sautée. Le saut passe par `launchermodular.gotoRealPage`, le chemin
+   des icônes de la barre du bas, qui connaît les deux entrées de clone du
+   glissement circulaire ; le saut forcé vers Home du démarrage passe par le même
+   chemin (le code qui recalculait `+ 1` à la main disparaît). Une page que
+   l'utilisateur n'a pas ajoutée n'est pas proposée et l'étape qui la nommait est
+   écartée — la règle habituelle, un cran plus tôt.
+3. **Trois étapes, une cible chacune.** La première version en pointait deux
+   (`["day", "agenda"]`) : le cadre de la visite est la **boîte englobante** des
+   cibles d'une étape (`updateGeometry`), et la capture a montré un cadre unique
+   qui enveloppait l'en-tête, l'agenda **et la météo**, pour une étape qui ne
+   parlait pas de la météo. Un cadre qui montre plus que ce que le texte dit est une
+   étape qui ment. Découpée, la visite fait onze étapes et chacun des trois cadres
+   entoure exactement une carte.
+
+**Niveaux.** `qml-compile-check.sh` (les quatre fichiers touchés, 0 erreur) ;
+**vu dans le conteneur** : onze étapes, les étapes 6, 7 et 8 arrivent sur la page et
+encadrent l'en-tête daté, la carte Agenda, la carte Météo (`tour2-day.png`,
+`tour2-agenda.png`, `tour2-weather.png`) ; sortie du conteneur sans erreur QML
+nouvelle (seules les dépréciations `Connections` déjà connues).
+
+**Une section éteinte, mesurée le soir même.** La première capture ne prouvait
+rien de ce cas (les quatre sections étaient allumées). `todayShowWeather=false`
+dans le profil du conteneur : l'étape « The weather, hour by hour » ne trouve plus
+de carte, et le compteur passe de 7 à 9 — l'étape est écartée, la visite continue
+sur l'accueil, le journal de l'application ne dit aucune erreur (`tour-noweather.png`).
+C'est `showStep` qui décide les deux choses : il saute sur la page nommée par
+l'étape, **sinon sur l'accueil** (`steps[index].page || "Home.qml"`), puis juge si
+l'étape offre une cible. Une conséquence mérite d'être écrite : l'étape qui suit
+celles de « Aujourd'hui » n'a pas de `page:`, donc **elle remet l'accueil à
+l'écran**. Ce n'est pas un défaut de plus mais un choix — la visite explique
+l'accueil sauf quand une étape dit le contraire —, et c'est ce que l'utilisateur
+voit depuis le 30 décembre. Un détail du compteur, relevé par la même capture :
+« Step 9 of 11 » est lu comme la **place dans la liste**, non comme le nombre
+d'étapes montrées, donc la numérotation saute un numéro quand une étape est
+écartée — l'utilisateur voit 7 puis 9, et rien n'est perdu entre les deux.
+
+**Non jugé** : le passage par « Précédent » à travers le saut de page, et le
+ressenti du glissement de 200 ms sous le voile — l'appareil.
+
+### M4.4 — le mode d'emploi est dans l'application, pas dans `docs/`
+
+La tâche demandait « une section dans `docs/README.md` et le mode d'emploi de la
+page ». Le mode d'emploi a été écrit **là où il se lit** : une ligne
+« About this page » sous les sections de `qml/pages/today/Settings.qml`, qui ouvre
+le même dialogue d'aide que les points d'aide par section, et dit trois choses — la
+page **ne fait que lire** (elle ne crée, n'envoie, ne supprime rien) ; une section
+absente de la liste est une section que **la machine ne peut pas fournir**, pas une
+section éteinte ; l'agenda et la météo peuvent être **une copie** d'une réponse plus
+ancienne, qu'un réseau muet laisse à l'écran.
+
+Le choix est assumé et écrit : aucun fichier de `docs/` n'atteint un utilisateur du
+paquet OpenStore, et un mode d'emploi par page (dix-sept pages) aurait doublonné
+`ARCHITECTURE.md` §6.2 sans jamais être lu. `docs/README.md` porte maintenant une
+ligne de plus dans ses sources de vérité — « ce qu'une page dit d'elle-même à
+l'utilisateur », avec pour source les textes de l'application — pour que la
+question ne rouvre pas un second endroit.
+
+**Niveaux.** **vu dans le conteneur** : la ligne dessinée sous les quatre sections
+(`today-settings.png`), le dialogue ouvert avec ses trois paragraphes
+(`today-about-dialog3.png`), refermé par « Close ». Une limite de ce qui a été vu :
+le texte est en anglais tant que Weblate n'a pas repris les nouvelles chaînes
+(règle 9), et le troisième paragraphe, le plus long, n'a été lu que sur un écran de
+720 px de large.
+
+### Une mesure de pilotage reprise (et une formule fausse corrigée)
+
+Trois taps ont raté la ligne « About this page » avant que le dialogue s'ouvre. La
+règle de conversion notée le 29 décembre (`y_scène = (y_capture + 44) / 2`) frappait
+22 px trop bas : la mesure d'aujourd'hui, faite en regardant **où le pointeur est
+dessiné** après un tap, donne `capture = 2 × scène` dans cette configuration. La
+formule n'est pas la leçon — **calibrer l'est** : un `OFF_Y` de capture et une
+fenêtre X décorée peuvent se compenser ou non selon la configuration. `docs/
+UI_VALIDATION.md` §9 réécrit ce point avec la mesure des deux jours au lieu d'une
+seule formule, et les taps « qui marchaient » avec la fausse règle n'étaient que
+des boutons assez hauts pour l'absorber.
+
+### Une passe humaine sur les citations de lignes
+
+`tools/debug/doc-line-drift.py --apply` a été lancé avec le code, comme d'habitude.
+Puis le `tutorialTargets` a été réécrit deux fois (le `count` du `Repeater` repris
+en dépendance explicite), donc les lignes visées ont bougé **une deuxième fois
+dans la journée** — et un second `--apply` a répondu « 0 citation repositionnée »,
+sans bruit. C'est son garde documenté : une citation que la version de base du
+document ne contenait pas déjà est refusée, parce qu'elle a été écrite à la main
+(ou par le propre passage de ce jour) et désigne l'arbre courant. Le garde est
+juste, mais il rend la relecture humaine obligatoire après un second déplacement.
+
+Ce que la relecture a trouvé, vérifié ligne par ligne dans l'arbre du 30 décembre :
+
+| Citation | Ce qu'elle désignait | Réécrite en |
+|---|---|---|
+| `Today.qml:117` (trois documents) | un commentaire sur `visibilityTold`, pas la propriété | `Today.qml:127` (`readonly property bool pageOnScreen`) |
+| `Today.qml:416` | le commentaire au-dessus de l'injection | `Today.qml:428` (`item.viewActive = Qt.binding(...)`) |
+| `Today.qml:271` (sans nom de fichier, dans deux documents) | une ligne d'`Icon` du bandeau de date — donc **fausse déjà dans la base** | `qml/pages/Today.qml:428`, nom de fichier à chaque numéro |
+| `today/Settings.qml:380-408` | le premier chevron seulement, pour une phrase qui parle des deux | `380-439`, les deux `Item` |
+
+`doc-line-check.sh` passe (675 références, 26 exemptées). La leçon des numéros
+**sans nom de fichier** se répète pour la troisième fois : eux, aucun outil ne les
+voit, et deux des quatre corrections venaient de là.
+
+### Ce que ces trois tâches laissent dû
+
+- Appareil : le tact des trois nouvelles étapes et du saut de page sous le voile,
+  et le mode clair du dialogue d'à-propos. Une section éteinte pendant la visite a
+  été vérifiée dans le conteneur le 30 au soir (l'étape disparaît, elle ne se vide
+  pas).
+- Traduction : les nouvelles chaînes de la visite et du mode d'emploi attendent
+  Weblate ; aucun `.po` n'a été touché.
+- Rien de M5 n'avance ici : glissement, hors ligne, cycle de vie et cases des
+  agendas du téléphone restent à l'appareil, et le 20.04 reste sans arbre sur ce
+  poste (les deux sonde et compile-check de ce lot n'ont tourné que sur 24.04).
+
 ## 30 décembre 2026 — lot météo : la journée devient des colonnes
+
 
 Le mainteneur a demandé, le 29 au soir, que la météo de la page se lise **heure
 par heure** avec le vent et l'humidité, que le découpage et la fenêtre horaire se

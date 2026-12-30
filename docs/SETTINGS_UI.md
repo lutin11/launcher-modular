@@ -68,13 +68,14 @@ Two rules learned by screenshot, both from `qml/pages/today/Settings.qml`:
   `Icon` + `MouseArea`, and keep what a `Button` gives for free:
   `Accessible.name` and a keyboard path (`activeFocusOnTab`,
   `Keys.onReturnPressed`, `FocusFrame`), which is what the reorder chevrons of
-  the same file do (`qml/pages/today/Settings.qml:364-392`).
+  the same file do (`qml/pages/today/Settings.qml:380-439`),
+  both chevrons included.
 - **a `Switch` has already flipped by the time `clicked` fires.**
   `onClicked: settings.someFlag = !checked` therefore writes back the value the
   user just left: measured on 2026-12-29, switching the weather section off left
   `todayShowWeather: true` in the profile file and the section stayed on the
   page. Flip the **setting** instead (`qml/pages/home/Settings.qml:393-396`,
-  and `qml/pages/today/Settings.qml:148` for the multi-section form). Binding
+  and `qml/pages/today/Settings.qml:164` for the multi-section form). Binding
   `checked` to the setting is safe; writing the control's own state back is not
   — see also the imperative `checked` write explained in the Appearance card
   above (a user click replaces the binding).

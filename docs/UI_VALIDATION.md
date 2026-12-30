@@ -422,14 +422,20 @@ pager est verrouillé à dessein, `Main.qml:1683-1684`).
   répond plus », vérifier la fenêtre (`driver/xwins` : la fenêtre de
   l'application doit être `viewable`) et refaire un geste de contrôle sur une
   page connue.
-- **Un tap ne se lit pas sur une capture** (mesuré 2026-12-29) : les captures du
-  toolkit sont **recadrées** sous le bandeau de titre (`OFF_Y = 44` dans le
-  pilote), les taps visent la scène entière, puis sont divisés par `DEMO_SCALE`.
-  Un tap recopié depuis une capture tombe une ligne plus bas et **clique autre
-  chose** — deux conclusions fausses de cette session viennent de là (un chevron
-  jugé inerte, un interrupteur jugé non enregistré). Convertir
-  (`y_scène = y_capture + 44` avant de diviser) et conclure sur l'**effet** (le
-  journal ou le fichier de profil), jamais sur la seule capture suivante.
+- **Un tap ne se lit pas sur une capture** (mesuré 2026-12-29, **repris le
+  2026-12-30**) : `shot.sh` passe `OFF_Y = 44` à la capture, et le pilote divise
+  les coordonnées par `DEMO_SCALE` ; selon l'endroit où commence la scène de
+  l'application dans la fenêtre X, ce recadrage **décale ou non** la
+  correspondence entre un pixel de la capture et un point de tap. Ne pas
+  retenir une formule : **calibrer**. Le geste est simple — taper, capturer, et
+  regarder **où le pointeur est dessiné** ; l'écart entre le point visé et le
+  pointeur donne le décalage réel, en pixels de scène. Mesure du 30 décembre
+  dans `lm-demo` à `SCALE=2` : le pointeur tombe à `2 ×` la coordonnée de scène
+  demandée, donc `y_scène = y_capture / 2` ; la forme `+ 44` relevée le 29
+  décembre frappait 22 px plus bas et **ne déclenchait rien** sur une icône de
+  3 `gu` (trois tapes ratées sur la ligne « About this page » avant la mesure).
+  Dans les deux cas, conclure sur l'**effet** (le journal, le fichier de profil,
+  le changement d'écran), jamais sur la seule capture suivante.
 - **Compter « des pixels d'encre » sur un PNG ne marche pas** (mesuré
   2026-12-30) : les captures sont en RGBA, `px[x, y]` rend **quatre** valeurs, et
   `max(px[x, y])` vaut toujours 255 à cause de l'alpha. Un test écrit ainsi

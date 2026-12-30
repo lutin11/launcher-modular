@@ -857,7 +857,7 @@ dynamique aux réglages (`settings[...]`, `Object.keys(settings)`,
   `qml/components/PagesModal.qml:82`) ne retire rien dans `pageConfigsJson` —
   `grep "delete " qml/Main.qml` est vide ;
 - le tutoriel écrit la visibilité du widget météo
-  (`qml/components/Tutorial.qml:112`) et ne la rétablit qu'à `stopDemo` (`:130`) :
+  (`qml/components/Tutorial.qml:108`) et ne la rétablit qu'à `stopDemo` (`:130`) :
   une session arrêtée entre les deux laisse un choix que l'utilisateur n'a pas
   fait.
 

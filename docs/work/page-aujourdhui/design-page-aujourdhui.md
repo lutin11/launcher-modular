@@ -54,7 +54,7 @@ désactivés sur la page Home. » Ce que le code impose, vérifié par lecture l
   son propre composant ;
 - les composants de section ne lisent **aucun** `widgetVisible*` : le drapeau
   n'apparaît que dans `qml/Main.qml:942-947` (déclaration), `qml/pages/Home.qml`,
-  ses réglages et la visite guidée (`qml/components/Tutorial.qml:111-130`).
+  ses réglages et la visite guidée (`qml/components/Tutorial.qml:107-126`).
   `Lastcall.qml` et `Lastmessage.qml` ne lisent que des réglages de contenu
   (`numberOfCallWidget`, `numberOfMessageWidget`), donc une section de la page
   les héberge sans rien changer ;

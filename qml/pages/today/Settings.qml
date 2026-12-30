@@ -127,6 +127,22 @@ SettingsPage {
         helpDialog.open()
     }
 
+    /*
+     * The user guide of the page, where whoever wonders why a section is
+     * missing can ask it. It lives here rather than in a file of `docs/`
+     * because that is where a user of the packaged application reads: the three
+     * things asked of the user documentation (what the page shows, why a section
+     * can be absent, and that it creates nothing) answer from the screen the
+     * user is already on, next to the switches which turn the sections on.
+     */
+    function aboutPage() {
+        helpTitle = i18n.tr("About this page")
+        helpText = i18n.tr("This page only reads: it shows what your calendars, the weather service, the call log and the message log already hold. It never creates, sends or deletes anything.")
+        helpText += "\n\n" + i18n.tr("A section missing from the list below is one this device cannot provide, because the module it needs is not installed. It is not one you turned off.")
+        helpText += "\n\n" + i18n.tr("The agenda and the weather may be a copy of an earlier answer: they are refreshed at the refresh period you chose for the launcher, and an older copy stays on screen when nothing answers.")
+        helpDialog.open()
+    }
+
     function isSectionShown(name) {
         if (name === "agenda")
             return launchermodular.settings.todayShowAgenda
@@ -421,6 +437,44 @@ SettingsPage {
                                 radiusGu: 0.5
                             }
                         }
+                    }
+                }
+
+                // The page explaining itself, under the sections it is about:
+                // what it reads, why one of them can be missing on a device, and
+                // that what is on the screen may be a copy. A bare icon again,
+                // like the help icons of the rows above.
+                RowLayout {
+                    width: parent.width
+                    spacing: units.gu(1)
+
+                    Item {
+                        width: units.gu(3)
+                        height: units.gu(3)
+                        Layout.alignment: Qt.AlignVCenter
+                        Accessible.name: i18n.tr("About this page")
+
+                        Icon {
+                            anchors.centerIn: parent
+                            name: "help"
+                            width: units.gu(1.8)
+                            height: units.gu(1.8)
+                            color: appearanceInkDim
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: todaySettings.aboutPage()
+                        }
+                    }
+
+                    Label {
+                        text: i18n.tr("About this page")
+                        color: appearanceInkDim
+                        font.pixelSize: units.gu(1.4)
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
+                        wrapMode: Text.WordWrap
                     }
                 }
             }

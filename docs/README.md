@@ -39,6 +39,7 @@ dans un second fichier.
 | Sécurité | État : `SECU.md` — À faire : `KNOWN_ISSUES.md` §1 — Règles : `AGENTS.md` §Application security | Ne pas mélanger les trois rôles |
 | UI des réglages | Conventions : `SETTINGS_UI.md` — Validation visuelle : `UI_VALIDATION.md` | Deux fichiers, deux usages |
 | Pages et widgets | `ARCHITECTURE.md` §6.2/6.3 | |
+| Ce qu'une page dit **d'elle-même à l'utilisateur** | Les textes de l'application : la page de réglages de la page (`qml/pages/<nom>/Settings.qml`, avec ses points d'aide et son « About this page ») et la visite guidée (`qml/components/Tutorial.qml`) | Aucun fichier de `docs/` n'atteint un paquet installé : le mode d'emploi se lit là où l'utilisateur est. Ces textes passent par `i18n.tr` et sont traduits par Weblate ; leur rôle (et non leur structure) n'est donc dupliqué dans aucun `.md`. La structure d'une page reste dans `ARCHITECTURE.md` §6.2 |
 | Debug desktop | `DEBUG_README.md` + `tools/debug/` | |
 | Tests automatisés | `AGENTS.md` §Build, tests and review (liste des dispositifs) ; `tests/run.sh` + `tests/xmltvhelper/` + `tests/contacthelper/` + `tests/terminalaccess/` + `tests/platform/` (QtTest) ; `tools/tests/run.mjs` (Node) ; `tools/debug/*-check.sh` (sondes) | Le job `verify` de `.github/workflows/main.yml` les lance sur les deux frameworks mais n'a jamais tourné sur GitHub Actions ; en pratique la CI livrée n'a encore que compilé. QtTest exige un TTY : `script -qec "CLICKABLE_FRAMEWORK=<framework> clickable run tests/run.sh" /dev/null` |
 

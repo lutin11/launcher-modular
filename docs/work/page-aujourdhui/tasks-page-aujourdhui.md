@@ -308,7 +308,8 @@ tâche).** Par tâche, avec le niveau de preuve :
   `todaySectionOrder`, `todayCalendarIds`, `todayNextcloudCalendars`.
 - **M3.5 — fait, et c'est là que le desktop a trouvé deux défauts.** Le contrat
   est `viewActive` (voir `docs/ARCHITECTURE.md` §8.3) : la page injecte
-  `pageOnScreen` (`qml/pages/Today.qml:91`, `:271`) dans les sections qui
+  `pageOnScreen` (`qml/pages/Today.qml:127`, `qml/pages/Today.qml:428`)
+  dans les sections qui
   déclarent la propriété ; `WeatherSection.qml:181` attache/détache la source
   météo, `AgendaFeed.qml:226` prend et rend `calendarKey`. Trois défauts mesurés
   le 29 décembre dans le conteneur, tous corrigés dans le lot :
@@ -528,28 +529,96 @@ l'utilisateur. La liste verticale à 24 colonnes n'a été vue qu'en sombre.
 
 ## M4 — intégration, traduction, documentation
 
-- [ ] M4.1 Entrée au catalogue de `qml/PagesSetup.qml` (titre, description,
+- [x] M4.1 Entrée au catalogue de `qml/PagesSetup.qml` (titre, description,
   `needsSetup: false`) et vérif que la page est proposée puis ajoutée en
-  pratique (desktop).
-- [ ] M4.2 `property var tutorialTargets` pour la visite guidée (en-tête, au
+  pratique (desktop). L'entrée est `file: "Today.qml"`,
+  `title: i18n.tr("Today")`, `description: i18n.tr("Agenda, weather, last calls
+  and messages.")` (`qml/PagesSetup.qml:80-84`).
+  **Niveaux** : la page est sur le pager du conteneur de démonstration depuis le
+  29 décembre (elle s'ouvre par 18 glissements, titre « Today », quatre cartes) ;
+  le 30 décembre, la visite guidée y est arrivée par le pager (`tour2-*.png`).
+- [x] M4.2 `property var tutorialTargets` pour la visite guidée (en-tête, au
   moins la section agenda) ; vérifier que la visite ne casse pas quand une
   section est masquée.
-- [ ] M4.3 Traduction : tous les textes visibles en `i18n.tr` ; **pas** d'édition
+  **Ce que le contrat demandait, et ce qu'il a fallu ajouter.** Exposer la carte
+  des cibles ne suffisait pas : la visite **imposait Home** à son démarrage et ne
+  changeait jamais de page, donc une cible de « Aujourd'hui » ne pouvait être
+  éclairée par personne. `qml/components/Tutorial.qml` accepte donc une deuxième
+  clé d'étape, `page: "Today.qml"` : `showPage()` saute sur cette page (par le
+  même chemin que les icônes de la barre du bas, `launchermodular.gotoRealPage`,
+  qui connaît les deux entrées des clones du glissement circulaire) **avant** que
+  `stepOffersElements` décide de montrer l'étape — l'inverse ferait sauter
+  l'étape pour « ne pointe rien », ce qui est justement le test. Une page que
+  l'utilisateur n'a pas ajoutée n'est pas proposée : l'étape qui la nommait ne
+  trouve aucune cible et est sautée, comme n'importe quelle étape sans cible.
+  **Trois étapes**, une seule cible chacune (le cadre de la visite est la
+  **boîte englobante** de toutes les cibles d'une étape — deux noms écartés
+  dessineraient un cadre autour de la météo que cette étape ne mentionne pas).
+  Le saut de la visite vers Home passe désormais par le même `showPage`.
+  **Niveaux** : `qml-compile-check.sh` (4 fichiers, 0 erreur) ; **vu dans le
+  conteneur** — la visite compte 11 étapes, les étapes 6, 7 et 8 arrivent sur la
+  page et encadrent respectivement l'en-tête de date, la carte Agenda et la carte
+  Météo (`tour2-day.png`, `tour2-agenda.png`, `tour2-weather.png`) ; sortie du
+  conteneur propre (aucune erreur QML nouvelle, seulement les avertissements de
+  dépréciation déjà connus). Ce qui reste **non jugé** : le ressenti du saut de
+  page à l'écran, et le passage par « Précédent » à travers un saut de page —
+  l'appareil.
+  **Une section masquée, vérifié le 30 décembre** : avec `todayShowWeather=false`
+  dans le profil du conteneur, la visite passe de l'étape « One list of events »
+  (7) à « Moving between pages » (9) — l'étape de la météo ne trouve pas de carte
+  et est écartée, le journal de l'application ne dit aucune erreur. La règle qui
+  fait cela est dans `showStep` : une étape **sans** `page:` est ramenée sur
+  l'accueil (`steps[index].page || "Home.qml"`), donc la page d'après l'étape de «
+  Aujourd'hui » remet l'accueil à l'écran.
+- [x] M4.3 Traduction : tous les textes visibles en `i18n.tr` ; **pas** d'édition
   manuelle des `.po` (Weblate) ; pas de HTML ni de couleur dans une chaîne
   traduisible. Après chaque build, rendre `po/` à son état (`git checkout -- po/`).
-- [ ] M4.4 **Documentation utilisateur** : une section dans `docs/README.md`
-  (index) et le mode d'emploi de la page — ce qu'elle montre, comment masquer
-  une section, pourquoi une section peut être absente (capacité machine) ou
-  ancienne, et ce qu'elle ne fait pas (elle ne crée rien).
-- [ ] M4.5 `docs/ARCHITECTURE.md` : la page dans la liste des pages (§6.2), la
+  **Niveaux** : `grep` sur les trois fichiers touchés du lot (aucune `text:` hors
+  `i18n.tr` ; les nouvelles chaînes de la visite et du mode d'emploi y passent
+  toutes) ; `git checkout -- po/` après chaque `clickable build`. Les nouvelles
+  chaînes n'atteindront Weblate qu'au prochain lot de traduction.
+- [x] M4.4 **Documentation utilisateur** : le mode d'emploi de la page est **dans
+  l'application**, là où le lecteur l'est déjà : `qml/pages/today/Settings.qml`
+  porte une ligne « About this page » sous les sections
+  (`aboutPage()`, même mécanisme que les points d'aide par section), qui dit ce
+  que la page lit, qu'elle **ne crée, n'envoie et ne supprime rien**, qu'une
+  section absente de la liste est une section que **la machine ne peut pas
+  fournir** (pas une section que l'utilisateur a éteinte), et que l'agenda et la
+  météo peuvent être **une copie** d'une réponse plus ancienne.
+  **Choix expliqué** : aucun fichier de `docs/` n'atteint un utilisateur du
+  paquet OpenStore, et inventer un genre de document (un mode d'emploi par page,
+  pour dix-sept pages) aurait doublonné `ARCHITECTURE.md` §6.2 sans lecteur.
+  **Niveaux** : **vu dans le conteneur** — la ligne se dessine sous les quatre
+  sections (`today-settings.png`), le dialogue ouvre ses trois paragraphes
+  (`today-about-dialog3.png`) et se ferme par « Close » ; `qml-compile-check.sh`.
+  `docs/README.md` (index) porte désormais une ligne « ce qu'une page dit
+  d'elle-même à l'utilisateur » qui renvoie à ce choix, pour qu'on n'aille pas
+  ouvrir un second endroit.
+- [x] M4.5 `docs/ARCHITECTURE.md` : la page dans la liste des pages (§6.2), la
   source météo partagée et `AgendaFeed` dans les composants partagés (§6.3), et
   le contrat « une source par clé, les autres vues écoutent `synced` » illustré
-  par un second cas réel.
+  par un second cas réel. Fait le 29 décembre pour les trois points (§6.2 la page
+  et sa composition, §6.3 `AgendaFeed` et `WeatherSource`, §8.1 le contrat avec
+  `weatherKey` comme second cas réel et `synced(key)` pour une page agrégatrice,
+  §8.3 la source et ses vues) ; le 30 décembre la ligne §6.2 a été reprise pour
+  le lot météo (colonnes, repli vertical, semaine, déplacement du jour, les
+  quatre réglages et la sonde) et la participation à la visite guidée y est
+  ajoutée.
 - [ ] M4.6 `docs/UI_VALIDATION.md` coché pour les écrans touchés (accueil +
   widget Météo + page nouvelle), avec ce qui ne peut être vérifié que sur
-  l'appareil.
-- [ ] M4.7 Relecture du `git diff` complet du lot (aucun fichier généré ou
-  sensible modifié, aucun secret dans une chaîne ou un log).
+  l'appareil. La checklist est reprise à chaque livrable et son journal
+  aussi (les collisions tactiles des flèches et de la bascule, la rotation avec
+  24 colonnes, la liste verticale en mode clair, les cases des agendas du
+  téléphone restent à l'appareil) ; le 30 décembre y ajoute une mesure de
+  pilotage (§9 : **calibrer** le tap sur l'endroit où le pointeur se dessine,
+  ne pas recopier une formule) et deux pièges déjà écrits (l'encre mesurée sur un
+  PNG RGBA, l'édition de profil sans `-i`). La dernière case de la checklist elle-même
+  attend l'appareil.
+- [x] M4.7 Relecture du `git diff` complet du lot (aucun fichier généré ou
+  sensible modifié, aucun secret dans une chaîne ou un log). Fait à chaque
+  livraison : `git status --porcelain --untracked-files=all` et le diff relus
+  (aucun `po/*.po`, aucun manifeste, aucun workflow, aucun fichier de build ;
+  `grep` des `console.log` ajoutés : aucun).
 
 ## M5 — validations qui restent à l'appareil
 
