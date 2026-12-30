@@ -209,7 +209,17 @@ Page {
                             width: calendarsListView.width
                             text: modelData.name
                             checked: isCalendarSelected(modelData.collectionId)
-                            onCheckedChanged: toggleCalendarSelection(modelData.collectionId, checked)
+                            /*
+                             * Same trap as qml/pages/today/PhoneCalendars.qml,
+                             * measured there on 30 December: the write re-enters
+                             * this binding while `autoUpdate` refreshes the phone's
+                             * collections, and the engine prints a binding loop per
+                             * evaluation. Only a click writes (KNOWN_ISSUES §2.37).
+                             */
+                            onCheckedChanged: {
+                                if (checked !== isCalendarSelected(modelData.collectionId))
+                                    toggleCalendarSelection(modelData.collectionId, checked)
+                            }
                         }
                     }
                 }

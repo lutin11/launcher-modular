@@ -77,8 +77,23 @@ Column {
             width: phoneCalendars.width
             text: modelData.name
             checked: phoneCalendars.isCalendarSelected(modelData.collectionId)
-            onCheckedChanged: phoneCalendars.toggleCalendarSelection(
-                                  modelData.collectionId, checked)
+            /*
+             * The guard is what keeps this list alive. `onCheckedChanged` also
+             * fires when the binding above re-evaluates, and the phone model
+             * re-reads its own collections (`autoUpdate`), which recreates these
+             * delegates: an unguarded write to `todayCalendarIds` invalidates the
+             * very binding that reads it. Measured on the device on 30 December:
+             * "QML CheckBox: Binding loop detected for property checked" about
+             * thirteen times a second while this list was on the screen, the
+             * render thread at 45% CPU and the page unresponsive. Only a change
+             * that disagrees with the setting may write, which is a user click and
+             * nothing else (the same guard as qml/pages/tvguide/Settings.qml,
+             * docs/SETTINGS_UI.md, KNOWN_ISSUES §2.37).
+             */
+            onCheckedChanged: {
+                if (checked !== phoneCalendars.isCalendarSelected(modelData.collectionId))
+                    phoneCalendars.toggleCalendarSelection(modelData.collectionId, checked)
+            }
         }
     }
 }

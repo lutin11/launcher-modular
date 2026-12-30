@@ -729,8 +729,18 @@ SettingsPage {
                             width: parent.width
                             text: modelData.name
                             checked: todaySettings.isNextcloudSelected(modelData.key)
-                            onCheckedChanged: todaySettings.toggleNextcloudSelection(
-                                                  modelData.key, checked)
+                            /*
+                             * Guarded for the same reason as the phone calendars
+                             * beside it (qml/pages/today/PhoneCalendars.qml, the
+                             * measurement of 30 December): `nextcloudEntries` is
+                             * rebuilt from the setting a write changes, so an
+                             * unguarded `onCheckedChanged` re-enters this binding
+                             * (KNOWN_ISSUES §2.37).
+                             */
+                            onCheckedChanged: {
+                                if (checked !== todaySettings.isNextcloudSelected(modelData.key))
+                                    todaySettings.toggleNextcloudSelection(modelData.key, checked)
+                            }
                         }
                     }
                 }
