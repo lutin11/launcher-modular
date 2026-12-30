@@ -214,6 +214,48 @@ n'est **pas** un PNG, il faut le convertir (`PIL.Image.frombytes("RGBA",
   repère lu à l'œil sur cet aperçu tombe à côté, et un tap raté peut lancer une
   application du téléphone.
 
+### Mesurer un gel signalé sur l'appareil (mesuré le 30 décembre 2026)
+
+Un « l'application est figée » rendu par l'utilisateur ne dit pas **quel** thread
+consomme, et la réponse décide de tout le diagnostic. Quatre lectures en lecture seule
+(répondez à l'utilisateur avant d'ouvrir le code) :
+
+```sh
+adb shell "pidof launchermodular"
+adb shell "cat /proc/<pid>/status | grep State"      # S ou T = vivant, pas planté
+adb shell "top -H -b -n1 -p <pid>"                   # quel thread consomme
+adb shell "journalctl --user --no-pager --since '-3 min' | grep -iE 'binding loop|error|typeerror'"
+```
+
+Ce qui a tranché, le 30 décembre, c'est **le journal** : il nomme le fichier et la ligne
+(`QML CheckBox: Binding loop detected for property "checked"`, treize fois par seconde
+ici). Le signalement pointait la vue semaine de la météo ; la cause était la liste des
+agendas du téléphone, dans les réglages de la page (`docs/KNOWN_ISSUES.md` §2.39).
+
+**Le partage par thread n'est pas une preuve, et je l'ai lu à l'envers.** Le thread QML à
+0 % pendant que `QSGRenderThread` affichait 45 % m'a fait écarter le code QML ; or la
+faute était du QML. Deux raisons mesurées le même jour : le pourcentage de
+`top -H -b -n1` est une moyenne sur la **vie entière** du thread (il ne dit rien de
+l'instant), et une page qui boucle reconstruit sa scène à chaque tour, donc le coût du
+rattrapage se retrouve aussi du côté du rendu. La seule répartition qui veuille dire
+quelque chose est une **différence entre deux relevés**, pas une ligne de `top` :
+
+```sh
+cat /proc/<pid>/task/*/stat | awk '{s+=$14+$15} END {print s}'   # 100 jiffies = 1 coeur a 100 %
+```
+
+Mesuré avec deux relevés espacés de 20 s : le lanceur corrigé au repos à **0 jiffy**,
+contre 40 s de CPU par minute quand la page fautive était à l'écran.
+
+Deux choses à faire pendant la mesure, pas après :
+
+- **compter les lignes par fenêtre de 6 s** (`journalctl --user --since '-6 seconds' |
+  grep -c 'Binding loop'`) et relever le CPU sur le même pas : une boucle qui part une
+  fois n'est pas un gel, une boucle à treize par seconde l'est ;
+- **ne rien écrire sur l'appareil** pour provoquer l'état. C'est l'utilisateur qui
+  navigue, l'instrument ne fait que lire. Un `lomiri-app-launch` lancé depuis adb peut
+  s'interrompre (`Lost our connection with the registry`) et laisse l'application fermée.
+
 ## 8. Cycle de vérification obligatoire (avant livrable)
 
 1. `qmllint -I qml <fichiers touchés>` : aucun **nouveau** warning par

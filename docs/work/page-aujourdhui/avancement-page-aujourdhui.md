@@ -915,3 +915,90 @@ elle est couverte par les tests, mais le mot lui-même n'a pas été vu à l'éc
 Une capture en journée le montrera (M5.3). Reste aussi, inchangé de la liste du
 lot M3 : les cases des agendas du téléphone, la rotation, le hors-ligne, et le
 20.04 sur appareil.
+
+## 30 décembre 2026 (fin) — « l'application est figée » : la cause n'était pas la météo
+
+Le mainteneur a signalé, sur son téléphone (24.04) : « j'ai pu basculer la section
+météo de la vue journée à la vue semaine, mais maintenant l'application est figée ».
+La bascule n'y était pour rien. Ce que la mesure a donné, dans l'ordre où elle a été
+faite, parce que chacune a fermé une hypothèse que la lecture du code ne fermait pas.
+
+| Ce qui a été mesuré | Résultat | Ce que ça écarte |
+|---|---|---|
+| `/proc/<pid>/status` | `State: S` puis `T` (suspendue par le cycle de vie), le téléphone répond | un plantage : le processus vivait |
+| thread principal QML (`top -H`) | 0 % affiché — **et cette ligne ne prouvait rien** : le pourcentage de `top -H -b -n1` est une moyenne sur la vie entière du thread. Je l'ai lue comme « donc pas notre JavaScript », ce qui était faux : la faute était du QML | rien du tout (mention gardée parce que c'est l'erreur à ne pas refaire) |
+| `top -H`, même lecture | le temps cumulé le plus haut dans `QSGRenderThread` (2 min 31 s) | une attente ou un processus oisif : quelque chose reconstruit la scène sans s'arrêter |
+| différence de deux relevés de `/proc/<pid>/task/*/stat`, 20 s d'écart | la page fautive à 40 s de CPU par minute, la corrigée à **0 jiffy** | tout le reste : c'est la seule mesure de rythme qui veuille dire quelque chose |
+| vue semaine forcée dans le conteneur (`todayWeatherWeekly=true`, six lignes rendues) | **0 jiffy sur 12 s** | la semaine comme cause, au moins en rendu logiciel |
+| `uptime` avant / après avoir coupé le lanceur | 1,50 → 0,14 sur 15 minutes | un autre processus que le lanceur |
+| journal de l'application | `qml/pages/today/PhoneCalendars.qml:76: QML CheckBox: Binding loop detected for property "checked"`, **treize fois par seconde** | tout le reste : le défaut est nommé, avec son fichier et sa ligne |
+
+**La faute, écrite telle qu'elle était.** La liste des agendas du téléphone, dans les
+réglages de la page, liait `checked` à `todayCalendarIds` **et** écrivait ce même réglage
+dans `onCheckedChanged`. Un signal de changement n'est pas réservé au doigt : il part
+aussi quand la liaison se recalcule, et `OrganizerModel { autoUpdate: true }` rend un
+nouveau `collections` à chaque rafraîchissement du téléphone, donc chaque case recréée
+passe de `false` à `true`, écrit, et annule la liaison qui vient de lire. Qt imprime une
+ligne par boucle et la page reconstruit sa scène sans fin tant qu'elle est à l'écran. Le
+rapport avec la bascule météo est l'heure à laquelle elle a été faite, pas une dépendance.
+
+**Ce qui a été dit avant de le savoir, et qui ne tenait pas.** Une tempête de rendu
+liée aux `ColorOverlay` de la section météo : la piste était cohérente avec le thread
+concerné, elle n'a pas résisté à la ligne du journal. Rien n'est changé de ce côté —
+`cached` reste à son défaut — parce que la boucle explique la mesure sans avoir besoin
+de cette hypothèse. Le défaut des cases était de toute façon réel et indépendant.
+
+**Correction, et son niveau de preuve.** Le garde est celui déjà utilisé pour les chaînes
+de la télévision (`qml/pages/tvguide/Settings.qml:380`) : écrire seulement quand `checked`
+ne correspond pas au réglage, ce qu'un rafraîchissement du modèle ne fait jamais et un
+tap fait toujours.
+
+| Fichier corrigé | Ce qui écrit maintenant le réglage | Niveau où c'est prouvé |
+|---|---|---|
+| `qml/pages/today/PhoneCalendars.qml` (agendas du téléphone) | un tap qui contredit le réglage | `qml-compile-check.sh` **4/4** avec l'image 24.04 (Qt 5.15) puis avec l'image 20.04 (Qt 5.12), arbre reconstruit pour chacune ; **sur l'appareil** : **0 ligne** de boucle de liaison pour le lanceur sur une fenêtre de 5 min 22 de navigation, contre **135** sur 2 min 30 avant le correctif, et **0 jiffy sur 20 s** au repos contre 40 s de CPU par minute |
+| liste Nextcloud de `qml/pages/today/Settings.qml` | idem | idem — et c'est bien un second défaut mesuré : `qml/pages/today/Settings.qml:728` portait **33** des 135 lignes d'avant |
+| `qml/pages/calendar/Settings.qml` | idem | compilation ; la page a été ouverte pendant la mesure, 0 ligne |
+| `qml/widgets/event/Settings.qml` | idem | compilation seulement (réglages du widget non ouverts pendant la fenêtre) |
+
+Le détail des 135 lignes d'avant : 102 à `qml/pages/today/PhoneCalendars.qml:76`, 33 à
+`qml/pages/today/Settings.qml:728`. Les deux seules lignes « Binding loop » de l'après-coup
+sont celles de Lomiri lui-même (`/usr/share/lomiri//OrientedShell.qml:297: QML Shell:
+Binding loop detected for property "atDesktop"`), pas du lanceur. Pendant la navigation
+(réglages ouverts, météo éteinte puis rallumée, réglages de la page Calendrier), le CPU du
+lanceur monte par instants de 0 à 47 % — le travail réel d'un changement de page et d'un
+rafraîchissement — et **revient à 0** dès la page posée. Il n'y a plus d'état où la page
+consomme sans qu'on y touche.
+
+**Leçon pour les lots suivants, écrite dans `docs/UI_VALIDATION.md`.** Un gel signalé sur
+l'appareil se lit avant de se deviner : `top -H -b -n1 -p <pid>` dit **quel** thread
+consomme, et le journal de l'application (`journalctl --user`) nomme le fichier et la
+ligne. Ces deux lectures sont en lecture seule et ne demandent rien au téléphone ; elles
+ont répondu en dix minutes à une question qui, par la lecture du code, en demandait
+plusieurs heures — et la réponse n'était pas là où le signalement pointait.
+Le point aveugle du conteneur est ici structurel : sans QtOrganizer, **la liste en cause
+n'existe pas** à l'écran, donc aucun niveau de vérification disponible ne pouvait la
+voir boucler.
+
+**Ce que la même fenêtre a montré et qui reste ouvert.**
+- `qml/components/AgendaFeed.qml:133: TypeError: Type error (exception occurred during
+  delayed function evaluation)` : **une** occurrence sur l'appareil (07:12), plus **aucune**
+  pendant les six minutes d'après correctif, et jamais dans le conteneur. Non expliqué,
+  non reproduit ; à reprendre si elle revient, en sachant que c'est le `Qt.callLater` de
+  `onModelChanged` qui porte l'exception.
+- `qml/widgets/Alarm.qml:50: TypeError: Cannot read property 'width' of null` : quatre
+  occurrences, défaut ancien du widget Alarme (le `parent` d'un délégué de `ListView`
+  pendant sa destruction), sans rapport avec ce chantier. Écrit au carnet
+  (`docs/KNOWN_ISSUES.md`, ligne 36 du filet priorisé), pas corrigé ici.
+- Les cases des agendas du téléphone restent à voir **en action** : la page a été ouverte
+  sans boucle, mais l'effet d'un décochage sur la liste de la page n'a pas été vérifié.
+
+**Les deux autres écritures non gardées qui restent dans l'application, regardées et
+laissées.** Le balayage des `onCheckedChanged` a trouvé deux endroits qui lisent et
+réécrivent la même valeur : `qml/pages/home/Settings.qml:856` (un seul interrupteur, hors
+`Repeater` : la valeur converge après l'écriture, aucune ligne de boucle dans le journal de
+la journée) et `qml/pages/Todo.qml:204` (la case réécrit le rôle `done` du modèle avec la
+valeur qu'il vient de rendre : pas de recréation de délégué donc pas de boucle, mais une
+écriture en base pour rien à chaque case). Ni l'un ni l'autre n'est une faute mesurée ; ils
+sont notés ici pour que le prochain balayage ne reparte pas de zéro. La règle, elle, est
+écrite : **une case dont `checked` vient d'un réglage ne compare d'abord avec ce réglage
+avant d'écrire** (`docs/KNOWN_ISSUES.md` §2.39).

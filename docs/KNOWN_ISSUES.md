@@ -935,6 +935,41 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      came back empty, so the documented rule keeps its meaning wherever it can
      (`07:00-13:00` on three-hourly data is still 09:00 and 12:00) and a day is
      never drawn empty. Covered by `tools/tests/weatherrules.test.mjs`.
+ 
+ 39. **A check box that writes the setting it is bound to makes its page
+      unresponsive** (measured 2026-12-30 on the maintainer's phone, 24.04: while the
+      « Aujourd'hui » settings were on screen the application consumed 40 s of CPU per
+      minute — the difference of two `/proc/<pid>/task/*/stat` readings, 100 jiffies
+      being one core at 100% — and the log printed
+      `qml/pages/today/PhoneCalendars.qml:76: QML CheckBox: Binding loop detected for
+      property "checked"` thirteen times per second. The user's report was
+      « l'application est figée » after switching the weather section to its week view,
+      which was beside the point: the week view alone measured 0 jiffies in the demo
+      container. A warning about the reading that misled here: `top -H -b -n1` reports a
+      percentage averaged over the **whole life** of a thread, so its
+      « `QSGRenderThread` at 45%, the QML thread at 0% » did not exonerate the QML code
+      — it was the QML code; only two readings a few seconds apart say what is running
+      now (`docs/UI_VALIDATION.md` §7). The shape is a delegate `CheckBox` whose
+      `checked` is bound to a setting and whose `onCheckedChanged` writes that same
+      setting. A change signal is not reserved to taps: it fires whenever the binding
+      re-evaluates, and `OrganizerModel { autoUpdate: true }` hands the `Repeater` a
+      fresh `collections` array on every refresh of the phone's calendars, so each
+      recreated box goes false → true, writes `todayCalendarIds`, and invalidates the
+      binding that reads it. Qt prints one line per loop and the page rebuilds its
+      scene for nothing until it is left. §2.37 is the same class of fault on an
+      `OptionSelector`, and nothing here depends on QtOrganizer: any list whose model
+      refreshes behind the delegates is enough. **Fixed 2026-12-30** at the four places
+      that had it — `qml/pages/today/PhoneCalendars.qml`, the Nextcloud list of
+      `qml/pages/today/Settings.qml` (which carried 33 of the 135 loop lines),
+      `qml/pages/calendar/Settings.qml`, `qml/widgets/event/Settings.qml` — with the
+      guard already used in `qml/pages/tvguide/Settings.qml:380`: write only when
+      `checked` disagrees with the setting, which a model refresh never does and a user
+      tap always does. Measured after the fix on the same phone: **0 loop lines** for the
+      launcher over 5 min 22 of navigation (against 135 over 2 min 30 before), and
+      **0 jiffies over 20 s** at rest. The four files compile on both targets
+      (`qml-compile-check.sh` 4/4 with the 24.04 and the 20.04 images). To reproduce:
+      open the « Aujourd'hui » settings on a phone holding at least one calendar and
+      read the log.
 
 ## 3. Portability and framework compliance
 
@@ -1202,3 +1237,5 @@ still due: a **green** run of the workflow, which needs the branch pushed | Medi
 | 32 | Three `ColorOverlay`s anchored with `fill` inside a `Row`/`Column` made Qt refuse to lay out the delegate of the new weather section; only a warning said so, and the wording contains neither « error » nor « warning » (see §2.36) — **fixed 2026-12-30** (icon and overlay travel in one `Item`), refused by `tools/debug/weather-section-check.sh` | Medium | Very low |
 | 33 | Opening the « Aujourd'hui » settings wrote `todayWeatherSlices` back from the selector's index while its list was still provisional: a stored 24 came back as 1 (see §2.37) — **fixed 2026-12-30**, only `delegateClicked` writes; re-checked on screen | Low | Low |
 | 34 | A day cut into fewer columns than its own 06:00-21:00 window drew a weather card with a title and no column (see §2.38) — **fixed 2026-12-30** in `sliceDay` (a slice crossing the window is kept when nothing else is), covered by `tools/tests/weatherrules.test.mjs` | Low | Very low |
+| 35 | A settings check box bound to a setting and writing that setting from `onCheckedChanged` printed a binding loop thirteen times a second while the phone refreshed its calendars: the render thread ran at 45% of a core and the application looked frozen (see §2.39) — **fixed 2026-12-30** at the four lists that had it, guarded the way `qml/pages/tvguide/Settings.qml:380` already guards | High | Low |
+| 36 | `qml/widgets/Alarm.qml:50` printed `TypeError: Cannot read property 'width' of null` four times while the home page was open on the device (2026-12-30): the delegate reads `parent.width` while its parent is gone. Old defect of that widget, unrelated to the « Aujourd'hui » page, **not investigated and not fixed** | Low | Low |

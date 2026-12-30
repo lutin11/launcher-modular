@@ -79,3 +79,11 @@ qml/Main.qml:1240              # journal d'un repositionnement de citation (1240
 # /usr/lib/x86_64-linux-gnu/qt5/qml/Lomiri/Components/1.3/OptionSelector.qml).
 # Exempter ici vaut trace du lieu de mesure, pas verification permanente.
 /usr/lib/x86_64-linux-gnu/qt5/qml/Lomiri/Components/1.3/OptionSelector.qml:184   # fichier de l'image cible (pas du depot), mesure dans le conteneur le 30 decembre 2026
+
+# Fichier du shell Lomiri de l'appareil, pas du depot : la ligne 297 d'
+# OrientedShell.qml est celle qui imprime sa propre boucle de liaison "atDesktop",
+# et c'est ce que dit le journal du 30 decembre 2026 pour ecarter que ces deux
+# lignes-la viennent du lanceur (relevé par adb shell journalctl --user sur le
+# telephone 24.04). Le controleur ne lit que l'arbre du projet, il ne peut pas
+# ouvrir ce chemin. Exempter ici vaut trace du lieu de mesure.
+/usr/share/lomiri//OrientedShell.qml:297   # fichier de l'appareil (pas du depot), ligne relevée dans le journal le 30 decembre 2026

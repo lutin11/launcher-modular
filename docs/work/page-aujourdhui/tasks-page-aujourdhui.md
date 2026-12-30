@@ -620,6 +620,23 @@ l'utilisateur. La liste verticale à 24 colonnes n'a été vue qu'en sombre.
   (aucun `po/*.po`, aucun manifeste, aucun workflow, aucun fichier de build ;
   `grep` des `console.log` ajoutés : aucun).
 
+- [ ] M4.8 Défaut signalé sur l'appareil le 30 décembre (« l'application est figée »
+  après la bascule de la météo en vue semaine). La cause mesurée n'est pas la météo :
+  la liste des agendas du téléphone écrivait `todayCalendarIds` depuis
+  `onCheckedChanged` alors que `checked` est lié à ce réglage, et le modèle du téléphone
+  recrée les cases à chaque rafraîchissement — boucle de liaison imprimée treize fois
+  par seconde, `QSGRenderThread` à 45 % d'un cœur pendant que le thread QML dort à 0 %
+  (`docs/KNOWN_ISSUES.md` §2.39). Corrigé aux quatre listes qui avaient la forme
+  (`qml/pages/today/PhoneCalendars.qml`, la liste Nextcloud de
+  `qml/pages/today/Settings.qml`, `qml/pages/calendar/Settings.qml`,
+  `qml/widgets/event/Settings.qml`) par le garde déjà utilisé dans
+  `qml/pages/tvguide/Settings.qml:380`. Preuve : `qml-compile-check.sh` **4/4** avec
+  l'image 24.04 (Qt 5.15) et **4/4** avec l'image 20.04 (Qt 5.12), et sur l'appareil
+  **0 ligne** de boucle pour le lanceur sur 5 min 22 de navigation contre **135** sur
+  2 min 30 avant, **0 jiffy sur 20 s** au repos contre 40 s de CPU par minute. **Reste ouvert** : vérifier qu'un décochage change bien la
+  liste de la page (l'écran a été ouvert, pas le geste fait), et le `TypeError` de
+  `qml/components/AgendaFeed.qml:133`, vu une fois sur l'appareil, jamais depuis.
+
 ## M5 — validations qui restent à l'appareil
 
 - [ ] M5.1 Glissement : tournée de pages avec la page nouvelle (aller-retour,
