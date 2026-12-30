@@ -963,6 +963,19 @@ MainView {
         property var todaySectionOrder: []
         property var todayCalendarIds: []
         property var todayNextcloudCalendars: []
+        // The day, cut into slices (qml/pages/today/WeatherSection.qml).
+        // The number proposed follows the precision the service really
+        // answered with (WeatherRules.allowedSliceCounts): columns finer
+        // than the data would draw a reading as if it covered a window it
+        // does not cover. Eight slices of three hours, the step of the
+        // free service, by default; midnight to midnight, the whole day.
+        property int todayWeatherSlices: 8
+        property int todayWeatherStartHour: 0
+        property int todayWeatherEndHour: 24
+        // Day/week toggle of that same section, kept between visits:
+        // somebody who came looking for the week must not have to click
+        // it again.
+        property bool todayWeatherWeekly: false
 
         property bool fullScreen: false
 

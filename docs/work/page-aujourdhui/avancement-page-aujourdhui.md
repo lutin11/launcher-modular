@@ -210,7 +210,7 @@ normalement.
 
 - **le détachement à chaud** (masquer le widget alors que l'application tourne →
   `plus aucun abonne pour weather, cle rendue`) n'a pas pu être déclenché ici :
-  la page Accueil est `keepAlive` (`qml/Main.qml:1805`), donc s'éloigner de
+  la page Accueil est `keepAlive` (`qml/Main.qml:1818`), donc s'éloigner de
   l'accueil ne détruit pas le widget — vérifié, trois changements de page ne
   rendent aucune ligne de rendu de clé. Il reste donc la page de réglages, et je
   n'ai pas placé le tap sur l'interrupteur « Météo » avec certitude (voir plus
@@ -536,7 +536,7 @@ sortaient de rien dans le journal.
    est de relire le réglage, pas le contrôle. Corrigé en `toggleSectionShown`.
 3. **attacher une source à la construction abonne une page qui n'est pas à
    l'écran.** Le pager instancie une page dès qu'elle est voisine de l'entrée
-   courante (`qml/Main.qml:1828`), donc l'ajout de la page causait `subscription
+   courante (`qml/Main.qml:1841`), donc l'ajout de la page causait `subscription
    weather` **et** `subscription nextcloud-calendar` au démarrage, accueil à
    l'écran. D'où `viewActive`, injecté par la page depuis `pageOnScreen`
    (`qml/pages/Today.qml:91`, `:271`) ; `AgendaFeed` (défaut vrai, le widget de
@@ -557,7 +557,7 @@ sortaient de rien dans le journal.
 
 - **`visible` vaut `true` pendant toute la construction d'une page.** `Main.qml`
   écrit le `false` forcé *après* que les enfants existent
-  (`qml/Main.qml:1890`), donc un `attach` conditionné à `visible` part quand même
+  (`qml/Main.qml:1903`), donc un `attach` conditionné à `visible` part quand même
   au démarrage. Le premier signal de visibilité est le seul fiable, d'où
   `visibilityTold` ;
 - **la dernière page du modèle est tenue pour l'entrée courante le temps d'une
@@ -602,6 +602,121 @@ recadre ses captures sous le bandeau de titre (`OFF_Y = 44`) : un tap doit être
 converti (soustraire 44 en y avant de diviser par `DEMO_SCALE`), sinon il tombe
 une ligne plus bas et la conclusion tirée est fausse — deux lectures erronées de
 cette session viennent de là.
+
+## 30 décembre 2026 — lot météo : la journée devient des colonnes
+
+Le mainteneur a demandé, le 29 au soir, que la météo de la page se lise **heure
+par heure** avec le vent et l'humidité, que le découpage et la fenêtre horaire se
+règlent, que le jour affiché se déplace, que la météo passe en tête, que chaque
+section soit encadrée, et que l'ensemble se lise aussi bien sur fond sombre que
+sur fond clair — avec un jeu d'essai imposé : **24 heures de réponse du service,
+affichées de 06:00 à 21:00**. Le code était en place le 30 au matin ; ce journal
+revient sur ce qui a été **mesuré** pour l'affirmer, et sur trois défauts que
+seule la mesure a vus.
+
+### Ce qui est fait, et à quel niveau c'est prouvé
+
+| Ce que la page montre | Niveau où c'est jugé |
+|---|---|
+| Une colonne par tranche : heure d'ouverture en en-tête, dessin du ciel teinté de l'encre du thème, température moyenne, vent **le plus fort de la tranche avec sa propre orientation**, humidité moyenne | sonde `weather-section-check.sh` (33 contrôles) ; captures du conteneur en sombre et en clair |
+| Repli en **liste verticale** quand la colonne mesurée descend sous `gu(3.4)` | sonde (décision jugée sur la largeur mesurée) ; capture à 24 tranches, la liste dépasse le bas de la carte |
+| Vue **semaine** (le jour lu puis six), basculée par l'icône de fin de titre | sonde ; captures en sombre et en clair, ligne du jour en gras et encadrée |
+| **Flèches de jour** + en-tête daté + bouton « Today », sans requête de plus | sonde (mutant « sans-jour » refusé) ; capture du 31 décembre, agenda du 31 rendu |
+| Réglages `todayWeatherSlices` / `StartHour` / `EndHour` / `Weekly` | `Main.qml` (bloc `settings`, règle 1 du projet) ; sonde (un réglage change le dessin à lui seul) ; valeur relue dans le profil du conteneur |
+| Cartes encadrées, météo en tête | `qml-compile-check.sh` ; captures (quatre cartes bordées) |
+
+Les niveaux restent distincts dans tout ce qui suit : **compilé** (`clickable
+build` amd64, `rc=0`), **jugé par une sonde** (`node tools/tests/run.mjs`
+**214 / 214**, `weather-section-check.sh` `checks=33 failures=0` et trois mutants
+refusés, `qml-compile-check.sh` 5 fichiers / 0 erreur), **vu dans le conteneur de
+démonstration** (captures), **vu sur l'appareil** (rien de nouveau ce lot :
+l'appareil du mainteneur n'a pas été redéployé).
+
+### Trois défauts que la lecture du code ne pouvait pas voir
+
+**1. Une journée coupée en moins de colonnes que sa fenêtre se dessinait vide.**
+Réglage 1 tranche et fenêtre 06:00–21:00 : la carte affichait son titre et rien
+d'autre. `sliceDay` gardait les tranches ouvrant *dans* la fenêtre — ce que le
+texte des réglages promet — mais la tranche de 24 heures ouvre à minuit, donc
+avant. Corrigé dans la règle pure : les tranches qui **traversent** la fenêtre
+sont tenues à part et ne servent qu'en dernier recours, si bien que la règle
+documentée garde son sens partout où elle peut (07:00–13:00 sur des données à
+trois heures reste 09:00 et 12:00) et qu'une journée n'est jamais vide. Deux cas
+ajoutés aux tests. `docs/KNOWN_ISSUES.md` §2.38.
+
+**2. Ouvrir les réglages de la page effaçait le choix de l'utilisateur.** Un
+`todayWeatherSlices=24` enregistré revenait à **1** après un passage dans les
+réglages, sans qu'on y touche. La liste du sélecteur n'est pas fixe :
+`allowedSliceCounts` suit la précision que le service a réellement donnée, donc
+elle change quand la réponse météo arrive. L'écriture pendait sur
+`onSelectedIndexChanged`, qui est une **liaison** : pendant que la liste était
+encore provisoire, le 24 n'y figurait pas, `indexOf` rendait `-1`, le
+`Math.max(0, …)` produisait l'index 0, et sa valeur était écrite comme si
+l'utilisateur l'avait choisie. Seul `delegateClicked` écrit désormais. Deux
+choses vérifiées dans le fichier de l'image au passage : l'`OptionSelector` de
+Lomiri n'a **pas** de signal `activated`, et la leçon vaut au-delà de cette page —
+un écran de réglages ne doit jamais écrire un réglage parce que **son propre
+modèle** a changé. `docs/KNOWN_ISSUES.md` §2.37.
+
+**3. Trois `ColorOverlay` empêchaient Qt de poser leurs rangées.** Un `Image` et
+son `ColorOverlay { anchors.fill: ... }` comme enfants directs d'un `Row` : Qt
+imprime « Cannot specify left, right, horizontalCenter, fill or centerIn anchors
+for items inside Row. Row will not function » et ne pose rien. Le fichier
+compile, la page s'affiche, et ce texte ne contient **ni « error » ni « warning
+»** — le filtre de sortie de la sonde laissait donc passer un composant qui ne
+dessinait pas. Chaque dessin voyage maintenant dans un `Item` de sa taille, et la
+sonde refuse toute ligne sur ce motif. `docs/KNOWN_ISSUES.md` §2.36.
+
+### Ce qui s'est révélé faux dans mes propres mesures
+
+Quatre « découvertes » de ces deux jours n'étaient pas des défauts de
+l'application, et chacune tenait à un geste de mesure, pas au code.
+
+- **Les heures de fenêtre « ne s'enregistraient pas »** (06 et 21 écrits, 0 et 24
+  relus quelques secondes plus tard). Cause : mes éditions du profil passaient
+  par `docker exec` **sans `-i`**, donc le script Python ne recevait pas le
+  programme et ne touchait pas au fichier. Avec `docker exec -i`, les valeurs
+  écrites sont relues après lancement et conservées. Une édition qui n'a pas eu
+  lieu ne peut pas conclure à une perte.
+- **Une capture « en tableau alors qu'une liste était attendue »** : c'était la
+  grille EPG de TvGuide, pas la page Aujourd'hui (le conteneur avait passé minuit
+  et la page à l'écran n'était pas celle crue). Le titre de la page, lu sur la
+  capture, tranchait en dix secondes ; il a fallu les perdre.
+- **`0 pixel d'encre foncée` sur une capture en mode clair** : le test comparait
+  `max(px[x,y])`, et le PNG porte un canal alpha à 255 — la mesure était fausse
+  avant toute conclusion. Le texte était bien sombre et lisible. Sur une image
+  RGBA, `px[x, y]` rend un quadruplet : convertir en `RGB` avant de mesurer l'encre.
+- Un `Button` Lomiri dans une sonde **vide son core** sans contexte GL
+  (`UCLomiriShape::updatePaintNode` → `QOpenGLContext::functions()`, mesuré avec
+  `gdb`, y compris `visible: false` ; `xvfb-run` n'y change rien, l'image n'a pas
+  de pilote GL logiciel). La sonde remplace donc le bouton de la section par un
+  `Item` dans ses copies, **le dit dans le script**, et refuse une copie qui en
+  garde un. Ce que la sonde ne juge pas : l'apparence et le tactile du bouton,
+  qui restent à l'appareil.
+
+### Le jeu de données, et un défaut de plus (côté fixture)
+
+`tools/debug/make-demo-forecast.py` régénère le fichier de démonstration avec le
+premier jour local **à l'heure** (24 relevés) et quatre jours à trois heures, pour
+que la page puisse montrer une journée entière en 24 colonnes et une semaine de
+sept jours. La vague d'humidité du générateur montait à **116 %** : la page
+l'affichait telle quelle (elle montre ce qui est répondu, et c'est le bon
+comportement), mais un jeu de démonstration qui ment habitue l'œil à lire
+« 111 % ». Le générateur est ramené à 60–96 % et le faux service du conteneur avec
+lui ; vérifié à la source (valeurs relues de la réponse) et à l'écran.
+
+### Ce qui reste dû à ce lot
+
+- **20.04** : `weather-section-check.sh` et `qml-compile-check.sh` dans l'image
+  20.04 — non faits, faute d'arbre 20.04 (son image n'a pas de `gmake`, et
+  l'image dérivée échoue à l'édition de liens). Ce lot n'est donc validé que sur
+  24.04 amd64, bureau.
+- **Appareil** : collisions tactiles des flèches de jour et de l'icône de
+  bascule, rotation avec 24 colonnes, rendu réel du liseré de carte sur un fond
+  clair choisi par l'utilisateur, et la liste verticale à 24 colonnes en mode
+  clair (vue seulement en sombre).
+- Les validations M5 déjà ouvertes (glissement, hors ligne, cycle de vie, cases
+  des agendas du téléphone) ne sont pas avancées par ce lot.
 
 ## 29 décembre 2026 — premier lancement sur l'appareil : trois correctifs
 

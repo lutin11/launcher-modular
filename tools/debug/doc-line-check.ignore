@@ -70,3 +70,12 @@ Weather.qml:268                # sortie verbatim du moteur du 27 decembre (« Un
 # fois depuis), et chaque fois le satisfaire ferait dire a la phrase qu'elle
 # n'a jamais decrite.
 qml/Main.qml:1240              # journal d'un repositionnement de citation (1240 -> 1222), pas une adresse vers l'etat courant
+
+# Fichier de l'IMAGE cible, pas du depot : la ligne 184 de l'OptionSelector de
+# Lomiri declare le signal `delegateClicked(int index)`, et c'est ce que dit
+# docs/KNOWN_ISSUES.md §2.37. Le controleur ne lit que l'arbre du projet, il ne
+# peut donc pas ouvrir ce chemin ; le numero a ete relevé dans le conteneur
+# clickable/amd64-ut24.04-1.x-amd64 le 30 decembre 2026 (grep dans
+# /usr/lib/x86_64-linux-gnu/qt5/qml/Lomiri/Components/1.3/OptionSelector.qml).
+# Exempter ici vaut trace du lieu de mesure, pas verification permanente.
+/usr/lib/x86_64-linux-gnu/qt5/qml/Lomiri/Components/1.3/OptionSelector.qml:184   # fichier de l'image cible (pas du depot), mesure dans le conteneur le 30 decembre 2026

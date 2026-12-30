@@ -19,7 +19,10 @@ const Rules = loadLibrary("qml/pages/today/TodayRules.js",
                            "visibleSections", "copyState", "bilanParts",
                            "nowSlotIndex"])
 
-const DEFAULT = ["agenda", "weather", "calls", "messages"]
+// La météo est première depuis le 29 décembre (demande du mainteneur sur
+// l'appareil : la journée s'ouvre sur le ciel). Un ordre enregistré par une
+// version précédente garde sa séquence, normaliseOrder ne fait que combler.
+const DEFAULT = ["weather", "agenda", "calls", "messages"]
 
 export default {
     // L'ordre par defaut du design quand le reglage est vide ou absent.
@@ -43,7 +46,8 @@ export default {
 
     // Un nom en double n'apparait qu'une fois, a sa premiere position.
     "doublons retires": () => {
-        assert.deepEqual(Rules.normaliseOrder(["agenda", "agenda", "agenda"]), DEFAULT)
+        assert.deepEqual(Rules.normaliseOrder(["agenda", "agenda", "agenda"]),
+                         ["agenda", "weather", "calls", "messages"])
         assert.deepEqual(
             Rules.normaliseOrder(["calls", "agenda", "calls", "messages", "agenda"]),
             ["calls", "agenda", "messages", "weather"])
@@ -55,18 +59,19 @@ export default {
     // lieu de menager un hote sans fichier a charger.
     "noms inconnus et section retiree ignores": () => {
         assert.deepEqual(Rules.normaliseOrder(["agenda", "meteo", "weather", null, 3, {}]),
-                         DEFAULT)
+                         ["agenda", "weather", "calls", "messages"])
         assert.deepEqual(Rules.normaliseOrder(["???", true]), DEFAULT)
         assert.deepEqual(Rules.normaliseOrder(["favorites", "agenda", "weather",
-                                               "calls", "messages"]), DEFAULT)
+                                               "calls", "messages"]),
+                         ["agenda", "weather", "calls", "messages"])
         assert.deepEqual(Rules.normaliseOrder(["favorites", "messages"]),
-                         ["messages", "agenda", "weather", "calls"])
+                         ["messages", "weather", "agenda", "calls"])
     },
 
     // Les noms absents sont ajoutes a la fin, dans l'ordre par defaut.
     "noms manquants ajoutes dans lordre par defaut": () => {
         assert.deepEqual(Rules.normaliseOrder(["messages"]),
-                         ["messages", "agenda", "weather", "calls"])
+                         ["messages", "weather", "agenda", "calls"])
         assert.deepEqual(Rules.normaliseOrder(["weather"]),
                          ["weather", "agenda", "calls", "messages"])
     },
@@ -113,10 +118,10 @@ export default {
     "section indisponible absente": () => {
         assert.deepEqual(
             Rules.visibleSections(DEFAULT, {}, { calls: false, messages: false }),
-            ["agenda", "weather"])
+            ["weather", "agenda"])
         assert.deepEqual(
             Rules.visibleSections(DEFAULT, { calls: true }, { calls: false }),
-            ["agenda", "weather", "messages"])
+            ["weather", "agenda", "messages"])
     },
 
     // Toutes masquees ou indisponibles : liste vide, la page dira elle-meme

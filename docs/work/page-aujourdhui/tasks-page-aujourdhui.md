@@ -309,16 +309,16 @@ tâche).** Par tâche, avec le niveau de preuve :
 - **M3.5 — fait, et c'est là que le desktop a trouvé deux défauts.** Le contrat
   est `viewActive` (voir `docs/ARCHITECTURE.md` §8.3) : la page injecte
   `pageOnScreen` (`qml/pages/Today.qml:91`, `:271`) dans les sections qui
-  déclarent la propriété ; `WeatherSection.qml:122` attache/détache la source
-  météo, `AgendaFeed.qml:207` prend et rend `calendarKey`. Trois défauts mesurés
+  déclarent la propriété ; `WeatherSection.qml:181` attache/détache la source
+  météo, `AgendaFeed.qml:226` prend et rend `calendarKey`. Trois défauts mesurés
   le 29 décembre dans le conteneur, tous corrigés dans le lot :
   1. **attacher à la construction** abonnait la page-voisin : le pager instancie
-     une page dès `displayDistance <= 1` (`qml/Main.qml:1828`), donc l'ajout de la
+     une page dès `displayDistance <= 1` (`qml/Main.qml:1841`), donc l'ajout de la
      page causait un abonnement météo **et** une inscription `calendarKey` au
      démarrage, accueil à l'écran ;
   2. **`visible` vaut `true` pendant la construction** de la page : `Main.qml`
      écrit le `false` forcé *après* que les enfants sont construits
-     (`qml/Main.qml:1890`), d'où `visibilityTold` — sans quoi le premier cycle
+     (`qml/Main.qml:1903`), d'où `visibilityTold` — sans quoi le premier cycle
      attachait puis détachait, avec les modèles déjà lancés ;
   3. un gestionnaire qui teste un nom **non déclaré** ne lève rien :
      `onViewActiveChanged` testait `active` (le nom d'avant le renommage), se
@@ -406,6 +406,125 @@ locaux rendus) et **ses sections se dessinent les unes sur les autres** — le t
   dessin/heure/température, atténuée parce que passée, sans le mot « Maintenant »
   — le journal de démonstration ne laisse plus de créneau à venir en fin de
   soirée). Reste à voir : le mot « Maintenant » lui-même, en journée.
+
+## Lot météo du 30 décembre 2026 — la journée devient des colonnes
+
+Demande du mainteneur : la météo de la page se lit **heure par heure** (dessin,
+température, force **et** orientation du vent, humidité par colonne, l'heure en
+en-tête, la ville dans le titre de la section), le découpage et la fenêtre
+horaire se **réglent**, le jour affiché se **déplace**, l'ordre met la météo en
+tête, chaque section est **encadrée**, et tout cela se lit aussi bien sur fond
+sombre que sur fond clair. Le jeu d'essai imposé : 24 heures de réponses du
+service affichées de 06:00 à 21:00.
+
+Le lot touche `qml/pages/today/WeatherSection.qml` (réécrite),
+`qml/helpers/WeatherRules.js`, `qml/pages/today/Settings.qml`,
+`qml/pages/Today.qml`, `qml/Main.qml` (bloc `settings`), et il ajoute la sonde
+`tools/debug/weather-section-check.sh` avec sa section (`DEBUG_README.md`
+§6.1quinqui).
+
+- [x] W.1 **Règles pures de découpage** dans `qml/helpers/WeatherRules.js` :
+  `stepMinutes` (la précision réellement mesurée de la réponse),
+  `allowedSliceCounts(step)` (une tranche contient un nombre **entier** de
+  relevés), `sliceDay(slots, count, from, to, now)` (les tranches qui ouvrent
+  dans la fenêtre, deux minuits distincts : `localMs` pour l'étiquette, `utcMs`
+  pour « passé »), `weekDays` et `daySlots`.
+  **Niveau** : `node tools/tests/run.mjs`, **214 / 214** (dont deux cas écrits
+  pour le défaut W.8).
+- [x] W.2 **Tableau du jour** : une colonne par tranche, en-tête = l'heure
+  d'ouverture, dessin du ciel teinté de l'encre du thème (`ColorOverlay`, les
+  SVG du service portent leur `#000000`), température moyenne, vent **le plus
+  fort de la tranche avec sa propre orientation**, humidité moyenne ; colonne
+  traversée encadrée, colonnes passées atténuées.
+  **Niveaux** : sonde `weather-section-check.sh` (cible réelle : 33 contrôles
+  PASS) ; captures du conteneur, fond sombre (8 tranches, `00:00`–`21:00`) et
+  fond clair (`Paris`, `9°C · overcast clouds`, vent `N 6`, `64 %`).
+- [x] W.3 **Repli vertical mesuré** : quand la largeur calculée d'une colonne
+  descend sous `gu(3.4)`, la journée se dessine en lignes dans un `Flickable`
+  borné à `gu(16)`. Ce n'est pas une taille d'écran : c'est la largeur réellement
+  attribuée à la colonne.
+  **Niveaux** : sonde (la décision est jugée sur la largeur mesurée) ; capture du
+  conteneur à 24 tranches, la liste verticale courant au-delà du bas de la carte.
+- [x] W.4 **Vue semaine** : le jour affiché puis les six suivants, basculée par
+  une icône en fin de ligne de titre (`calendar` tant que le jour est affiché,
+  `clock` dans l'autre sens), réglage `todayWeatherWeekly` partagé avec les
+  réglages de la page.
+  **Niveaux** : sonde (`weekDays`, l'absence de requête de plus) ; captures du
+  conteneur en sombre et en clair (ligne du jour encadrée et en gras,
+  min/max, vent et humidité par ligne).
+- [x] W.5 **Navigation entre les jours** : les flèches de l'en-tête de la page
+  changent `dayOffset`, l'en-tête porte la date du jour lu (« Today · 30 Dec
+  2026 », « Tomorrow · 31 Dec 2026 ») et un bouton « Today » y ramène. L'injecteur
+  de la page ne pose `dayOffset` que là où la propriété existe
+  (`docs/KNOWN_ISSUES.md` §2.21).
+  **Niveaux** : sonde (relire la **même** réponse pour un autre jour, zéro requête
+  de plus ; mutant « sans-jour » refusé : 4 échecs) ; capture du conteneur sur le
+  31 décembre, agenda du 31 rendu.
+- [x] W.6 **Cartes encadrées et ordre** : chaque section est une carte (rayon
+  `gu(0.6)`, fond `#14FFFFFF`, liseré `#E95420` à 1 px) dessinée **une fois**
+  dans le délégué de `Today.qml`, titres de section à l'intérieur des fichiers à
+  `gu(2)` gras ; `TodayRules.DEFAULT_ORDER` commence par la météo (un ordre déjà
+  enregistré garde sa séquence).
+  **Niveaux** : `qml-compile-check.sh` ; captures (quatre cartes bordées, météo en
+  tête). La ligne de titre est en `anchors`, pas en `Row` : l'icône de bascule
+  reste à droite et le libellé du milieu s'écornent (`elide`).
+- [x] W.7 **Réglages** : `todayWeatherSlices`, `todayWeatherStartHour`,
+  `todayWeatherEndHour`, `todayWeatherWeekly`, déclarés dans le bloc `settings` de
+  `Main.qml` (règle 1 du projet) et posés dans `qml/pages/today/Settings.qml` —
+  le sélecteur de tranches propose `allowedSliceCounts` de la précision mesurée,
+  deux sélecteurs d'heure, une ligne « jour / semaine ».
+  **Niveaux** : sonde (un réglage change le dessin **à lui seul**, en liaison) ;
+  écriture lue dans le fichier de profil du conteneur après lancement.
+- [x] W.8 **Défaut trouvé par la page, pas par la sonde** : une journée coupée en
+  moins de colonnes que sa propre fenêtre (1 colonne de 24 h demandée de 06:00 à
+  21:00) dessinait une carte **sans colonne**. `sliceDay` gardait les tranches
+  ouvrant dans la fenêtre ; celle de minuit ouvre avant. Corrigé dans la règle :
+  les tranches qui *traversent* la fenêtre sont gardées à part et ne servent
+  qu'en dernier recours (`docs/KNOWN_ISSUES.md` §2.38, §34 du backlog).
+  **Niveaux** : deux cas ajoutés à `tools/tests/weatherrules.test.mjs` ; capture
+  du conteneur sur ce réglage exact (une colonne `00:00`, 9°, `N 6`, 78 %).
+- [x] W.9 **Défaut trouvé en cherchant le précédent** : ouvrir les réglages de la
+  page **réécrivait** `todayWeatherSlices` (un 24 enregistré revenait à 1), parce
+  que l'écriture pendait sur `onSelectedIndexChanged`, une *liaison*, pendant que
+  la liste était encore provisoire. Seuls `delegateClicked` écrit désormais, et
+  il a été vérifié dans le fichier de l'image que l'`OptionSelector` de Lomiri
+  n'a **pas** de signal `activated` (`docs/KNOWN_ISSUES.md` §2.37, §33).
+  **Niveaux** : mesure dans le conteneur (valeur écrite, valeur relue) ; capture
+  avec le réglage retrouvé.
+- [x] W.10 **Défaut d'implantation trouvé par la sonde** : trois paires
+  `Image` + `ColorOverlay` ancraient en `fill` **dans** un `Row`/`Column`, et Qt
+  refusait de poser la rangée entière sans que le mot « error » paraisse
+  (`docs/KNOWN_ISSUES.md` §2.36, §32). Chaque dessin voyage maintenant dans un
+  `Item` de sa taille.
+  **Niveaux** : la sonde refuse toute ligne
+  `Cannot specify|will not function` ; sortie du conteneur propre sur la cible
+  réelle.
+- [x] W.11 **Sonde `tools/debug/weather-section-check.sh`** : quatre cibles
+  (`arbre` + trois mutants), 33 contrôles, fixtures à la forme du service, faux
+  `WeatherSource` qui journalise `attach`/`detach`. Décrite dans `AGENTS.md` et
+  `DEBUG_README.md` §6.1quinqui, limites mesurées comprises (`Button` Lomiri qui
+  vidait son core sans GL, `Component` ramassé avec l'objet créé, sonde qui doit
+  `Qt.quit()`).
+  **Niveau** : `sh tools/debug/weather-section-check.sh` →
+  `checks=33 failures=0` sur la cible réelle, mutants refusés à 7, 4 et 1 échecs,
+  `rc=0`, dans l'image `amd64-ut24.04-1.x-amd64`.
+- [x] W.12 **Jeu de données de démonstration** :
+  `tools/debug/make-demo-forecast.py` régénère
+  `qml/widgets/weather/assets/demo-forecast.xml` avec le premier jour local
+  **répondu à l'heure** (24 relevés) et quatre jours à trois heures ; la copie
+  conteneur du faux service est alignée sur la même forme.
+  **Niveau** : `smoke.sh` du kit (44 / 44) ; les captures ci-dessus.
+  **Défaut trouvé le 30 décembre** : la vague d'humidité du générateur montait à
+  116 %, et la page l'affichait telle quelle (elle montre ce qui est répondu).
+  Le générateur est ramené à 60–96 % et le faux service avec lui ; vérifié à la
+  source (valeurs distinctes de la réponse) et à l'écran.
+
+**Reste à valider pour ce lot.** Le 20.04 (sonde et `qml-compile-check.sh` dans
+l'image 20.04) : non fait, faute d'arbre 20.04 (l'image 20.04 du poste n'a pas de
+`gmake`, et l'image dérivée échoue à l'édition de liens). L'appareil : les
+collisions tactiles des flèches et de l'icône de bascule, la rotation avec 24
+colonnes, et la lecture réelle du liseré de carte sur un fond clair choisi par
+l'utilisateur. La liste verticale à 24 colonnes n'a été vue qu'en sombre.
 
 ## M4 — intégration, traduction, documentation
 

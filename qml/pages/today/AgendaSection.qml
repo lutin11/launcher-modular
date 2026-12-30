@@ -42,9 +42,15 @@ Item {
     // page says otherwise, for the reason given in WeatherSection.qml.
     property bool viewActive: false
 
+    // The day the list opens on, injected by the page: 0 is today, -1 yesterday,
+    // 2 the day after tomorrow (the « Aujourd'hui » page walks in time). The
+    // phone half and the Nextcloud half both start there, through the feed.
+    property int dayOffset: 0
+
     AgendaFeed {
         id: feed
         viewActive: agendaSection.viewActive
+        dayOffset: agendaSection.dayOffset
         calendarIds: launchermodular.settings.todayCalendarIds
         nextcloudFilter: launchermodular.settings.todayNextcloudCalendars
         days: launchermodular.settings.todayAgendaDays
@@ -70,11 +76,16 @@ Item {
             color: launchermodular.settings.textColor
         }
 
+        // The title in bold, at the size of the titles of the calendar
+        // settings page (qml/pages/nextcloudcalendar/Settings.qml:391):
+        // every section is a card now, and the title of a card reads the
+        // same way from one section to the next.
         Label {
             anchors.verticalCenter: parent.verticalCenter
             text: i18n.tr("Agenda")
             color: launchermodular.settings.textColor
-            font.pixelSize: units.gu(1.6)
+            font.pixelSize: units.gu(2)
+            font.bold: true
         }
     }
 

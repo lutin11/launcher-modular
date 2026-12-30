@@ -309,7 +309,40 @@ fournit jamais ses identifiants. Les PUT sont mémorisés puis resservis : crée
 recharger et vérifier le corps de la requête dans le journal se suffit à soi,
 sans se fier à une capture.
 
+### 6.1quinqui Sonder la météo de la page « Aujourd'hui » — `weather-section-check.sh`
+
+`qml/pages/today/WeatherSection.qml` est le seul endroit où une journée devient
+des colonnes : elle lit les deux modèles météo, demande à `WeatherRules` les
+tranches et la semaine, et décide à l'écran du tableau ou de la liste verticale.
+Les règles pures sont couvertes par `tools/tests/run.mjs` ; la section, non, et
+`qml-compile-check.sh` charge un fichier **sans jamais évaluer une liaison**. La
+sonde crée donc de vrais `XmlListModel` sur des fixtures écrites à la forme du
+service (horodatages ISO UTC **sans `Z`**, rôles identiques à
+`qml/helpers/WeatherSource.qml`), un faux objet de réglages et un faux
+`WeatherSource` qui journalise `attach`/`detach` :
+
+```sh
+CLICKABLE_FRAMEWORK=ubuntu-touch-24.04-1.x clickable build --arch amd64
+sh tools/debug/weather-section-check.sh          # 4 cibles, 33 vérifications
+WEATHER_SECTION_IMAGE=clickable/amd64-20.04-amd64 sh tools/debug/weather-section-check.sh
+KEEP=1 sh tools/debug/weather-section-check.sh   # garde le répertoire de travail
+```
+
+Quatre cibles : la section telle que le build la livre (`arbre`), puis trois
+mutants qui doivent être **refusés** — nombre de tranches lu à une constante
+(`sans-reglage`), écoute de `dayOffset` retirée (`sans-jour`), appel à `attach()`
+retiré (`sans-abonnement`). Un mutant qui passe veut dire que la sonde ne mesure
+pas ce qu'elle croit mesurer.
+
+Le jeu de données de démonstration vient de
+`tools/debug/make-demo-forecast.py`, qui régénère
+`qml/widgets/weather/assets/demo-forecast.xml` : le premier jour local est
+répondu **à l'heure** (24 relevés), les quatre jours suivants restent à trois
+heures, la forme habituelle de la réponse gratuite. C'est ce qui permet de tester
+24 colonnes de 06:00 à 21:00 sans un compte payant.
+
 ### 6.2 Préparer un état de départ — `set-pages.py`, `seed-customicon.py`
+
 
 ```sh
 python3 tools/debug/set-pages.py list
@@ -389,6 +422,23 @@ propriétés illisibles viennent de là, pas de l'outil.
   déclenché par clic). Avant de conclure à « rien n'a changé », forcer un repaint
   (`xact.py resize` aller-retour de 1 px) puis re-capturer ; le journal du
   serveur ou celui de l'app tranche.
+
+- **Un `Button` Lomiri fait vider son core à un `qmlscene` de sonde**, même
+  `visible: false`, sous `-platform offscreen` : l'atteinte passe par
+  `UCLomiriShape::updatePaintNode` → `QOpenGLContext::functions()`, et l'image
+  n'a pas de pilote GL logiciel, donc `xvfb-run` n'y change rien (mesuré le
+  30/12/2026 avec `gdb` pendant la mise au point de
+  `tools/debug/weather-section-check.sh`). Une sonde qui monte un composant
+  contenant un `Button` doit donc le remplacer dans sa copie par un `Item` de
+  même taille et **le dire** dans le script ; la sonde refuse d'ailleurs une
+  copie qui en garde un, pour que la neutralisation ne disparaisse pas en
+  silence. Ce que la sonde ne juge pas : l'apparence et le tactile du bouton,
+  qui restent à valider sur l'appareil.
+- **Une liaison d'encre par `ColorOverlay` peut faire refuser toute une rangée
+  à Qt** (`Row`/`Column` : « Cannot specify left, right, horizontalCenter, fill
+  or centerIn anchors… Row will not function »), et ce texte ne contient ni
+  « error » ni « warning » : un filtre de sonde sur ces mots laisse passer un
+  composant qui ne dessine rien. Voir `docs/KNOWN_ISSUES.md` §2.36.
 
 ## 8. Exemple complet (vérification de la barre du bas, correctif `bottomBarSettings`)
 

@@ -26,7 +26,7 @@ La page agrège **ce que le lanceur sait déjà** (décision D3.4). Concrètemen
 
 | Section | Source réelle dans le code | Modules requis | Repli si absent |
 |---|---|---|---|
-| Agenda | `NextcloudCalendarModel.upcoming(days, from)` (`qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:404`), `configured` (`:42`) pour la moitié Nextcloud ; `OrganizerModel` du système monté sous `Loader` par `qml/components/AgendaFeed.qml:59` (`active: Platform.hasCalendarFeature`) et filtré par `CollectionFilter` (`:51`) ; la fusion des deux moitiés est `AgendaMerge.mergeEvents` (`qml/pages/nextcloudcalendar/AgendaMerge.js:148`) | `QtOrganizer` (`Platform.hasOrganizerModule`), `Lomiri.*` non requis | section agenda retirée si `QtOrganizer` manque ; moitié Nextcloud seule si le système n'a pas de fournisseur (`Platform.hasCalendarFeature`) |
+| Agenda | `NextcloudCalendarModel.upcoming(days, from)` (`qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:404`), `configured` (`:42`) pour la moitié Nextcloud ; `OrganizerModel` du système monté sous `Loader` par `qml/components/AgendaFeed.qml:59` (`active: Platform.hasCalendarFeature`) et filtré par `CollectionFilter` (`:51`) ; la fusion des deux moitiés est `AgendaMerge.mergeEvents` (`qml/pages/nextcloudcalendar/AgendaMerge.js:155`) | `QtOrganizer` (`Platform.hasOrganizerModule`), `Lomiri.*` non requis | section agenda retirée si `QtOrganizer` manque ; moitié Nextcloud seule si le système n'a pas de fournisseur (`Platform.hasCalendarFeature`) |
 | Météo (actuel + 8 créneaux de 3 h) | les deux `XmlListModel` depuis le lot M1 : `modelWeather` (`qml/helpers/WeatherSource.qml:194`) et `modelWeatherNext` (`:209`), exposés en alias `current` (`:29`) et `forecast` (`:30`) par la source partagée ; le rôle `timefrom` (`:215`) porte l'heure de chaque créneau | `QtQuick.XmlListModel` (`Platform.hasXmlListModelModule`) | la section disparaît (pas de texte d'erreur sur un module absent : c'est une capacité de la machine, pas un réglage de l'utilisateur) |
 | Derniers appels | `qml/widgets/Lastcall.qml` | `Lomiri.History`, `Lomiri.Contacts` (`Platform.hasHistoryModule`, `hasContactsModule`) | section retirée, comme `qml/pages/Home.qml:596-600` le fait déjà pour le widget |
 | Derniers messages | `qml/widgets/Lastmessage.qml` | idem | idem (`Home.qml:605-607`) |
@@ -148,7 +148,7 @@ réécrite.**
   invisible, comme la source météo) — le `Loader` de l'`OrganizerModel` (`:59`,
   `active: Platform.hasCalendarFeature`), la construction des comptes (`:160`),
   la fusion par `AgendaMerge.mergeEvents`
-  (`qml/pages/nextcloudcalendar/AgendaMerge.js:148`), le `ListModel` résultat
+  (`qml/pages/nextcloudcalendar/AgendaMerge.js:155`), le `ListModel` résultat
   (`:42`), l'abonnement `calendarKey` (`:189`). La copie d'événements passe par
   `qml/helpers/AgendaSnapshot.qml` (`body()` `:23`, `persist()` `:36`), partagé
   avec la page Calendrier Nextcloud qui faisait le même travail en double ; les
@@ -204,7 +204,7 @@ réécrite.**
    deux origines, et **un événement de même heure de début et de même nom
    n'apparaît qu'une fois**, que le doublon vienne des deux moitiés ou de deux
    calendriers d'une même moitié. C'est une option de `AgendaMerge.mergeEvents`
-   (`dedupe`, `qml/pages/nextcloudcalendar/AgendaMerge.js:148`) : le widget
+   (`dedupe`, `qml/pages/nextcloudcalendar/AgendaMerge.js:155`) : le widget
    `Event.qml` la laisse à faux (sa liste ne change pas, il n'a pas été
    demandé de la changer), la page la passe à vrai. L'occurrence système (lue en
    premier) est gardée, et le dédoublonnage précède la limite pour qu'un doublon
@@ -245,6 +245,9 @@ d'`AGENTS.md`) :
 | `todaySectionOrder` | var (liste de noms de sections) | réglages de la page | l'ordre proposé par le design (Q1 tranché : ordre réglable) |
 | `todayCalendarIds` | var (liste d'identifiants d'agendas du téléphone) | réglages de la page | `[]` = tous les agendas configurés (Q5 tranché : sélection propre à la page, `selectedCalendarIds` du widget n'est pas écrite) |
 | `todayNextcloudCalendars` | var (liste de `url\|href`) | réglages de la page | `[]` = tout ce qui est configuré (Q4 : filtre propre à la page, appliqué dans la page) |
+| `todayWeatherSlices` | int | réglages de la page | 8, le pas du service gratuit ; le sélecteur n'offre que `WeatherRules.allowedSliceCounts` (la précision réellement répondue, §12) |
+| `todayWeatherStartHour` / `todayWeatherEndHour` | int | réglages de la page | 0 et 24, la journée entière ; la plage affichée est bornée là, la donnée reste celle du jour |
+| `todayWeatherWeekly` | bool | bascule jour/semaine de la section météo | `false` ; gardée entre deux visites, quelqu'un venu chercher la semaine ne la reclique pas |
 
 **Deux groupes de calendriers, jamais mêlés dans les réglages** (précision du
 mainteneur, 29 décembre) : « Calendriers du téléphone (Ubuntu Touch) » (cases de
@@ -445,3 +448,128 @@ l'Aujourd'hui**, dont chaque élément (Agenda, Météo…) est optionnel.
 - **Appareil** : les sections une à une, le glissement (aucune perte de
   fluidité, aucune page voisine cassée), l'affichage hors ligne (mode avion), et
   la mesure du §7.
+
+
+## 12. Le jour en tableau, la semaine en liste (demande du 29 décembre au soir)
+
+Le mainteneur a demandé, sur l'appareil : une icône, la température, **la force
+du vent et son orientation, l'humidité** ; **l'heure en en-tête** ; **la ville une
+seule fois** dans le titre ; **une petite icône à la fin du titre** pour basculer
+la journée en semaine (le jour courant, puis les six suivants) ; **la colonne de
+l'heure en cours plus marquée** ; et, **si la largeur ne suffit pas pour que ce
+soit lisible, la météo a un scroll vertical**.
+
+### 12.1 Où sont les décisions : toutes dans la bibliothèque pure
+
+| Règle (`qml/helpers/WeatherRules.js`) | Ce qu'elle rend |
+|---|---|
+| `stepMinutes(stamps)` | le plus petit écart entre deux horodatages de la réponse, `0` si elle n'est pas mesurable. La précision **réelle** du service, pas une hypothèse de trois heures |
+| `allowedSliceCounts(step)` | les découpages qui ont un sens : diviseurs de 24 dont la tranche contient un nombre entier de relevés. Des données de trois heures donnent 1, 2, 4, 8 — jamais six colonnes de quatre heures, qui dessineraient une lecture comme si elle couvrait une fenêtre qu'elle ne couvre pas |
+| `sliceDay(slots, count, startHour, endHour, nowMs)` | une colonne par tranche : heure d'ouverture (`hour`/`minute` déjà convertis), température moyenne, **vent le plus fort avec son orientation**, humidité moyenne, icône et mot du relevé le plus près du milieu de la tranche, `count`, `past`. Les tranches sans relevé tombent ; `endHour <= startHour` retombe sur la journée entière ; un `count` invalide retombe sur 8 |
+| `weekDays(entries, nowMs, tz, dayOffset, maxDays)` | une rangée par jour local : `dayUtcMs` (l'instant **réel** de minuit local), `tempMin`/`tempMax`, icône et mot du milieu du jour, vent le plus fort et son orientation, humidité moyenne, `count` |
+
+**Un défaut trouvé par les tests, pas par la page.** `past` comparait un
+`localMs` décalé (ses champs UTC portent l'heure locale) avec un `nowMs` réel :
+hors UTC, une tranche s'atténuait **une heure trop tard**. La règle garde
+maintenant **deux minuits** — `dayStartLocalMs` pour les étiquettes,
+`dayStartUtcMs` pour `past`. Aucune capture en fuseau UTC n'aurait vu cela.
+
+### 12.2 Le tableau du jour
+
+Le titre porte la ville **une seule fois** (c'est elle qui dit de quel ciel
+parlent les colonnes), puis le mot du ciel actuel, puis la bascule jour/semaine à
+l'extrémité droite. Cette ligne est **ancrée**, pas une `Row` : le texte du milieu
+doit se raccourcir (`elide`) plutôt que pousser la bascule hors de l'écran, et un
+en-tête qui déborde est précisément le défaut que cette page a déjà payé le
+29 décembre. L'icône de bascule dit vers quoi on va — `calendar` quand la journée
+est affichée, `clock` quand c'est la semaine (les deux existent dans le thème de
+l'image, vérifié le 29 décembre ; `view-calendar`, `view-daily` et
+`clock-symbolic` **n'y sont pas**).
+
+Chaque colonne est un `Rectangle` de `columnWidth` : l'heure en gras si c'est la
+tranche traversée, le dessin, la température, le vent sous forme `NE 4.1` (le code
+du service, court et universel ; le mot long du widget, « du nord-nord-est », ne
+tient pas dans une colonne), l'humidité. La colonne traversée reçoit le traitement
+de la colonne « maintenant » du guide TV (`qml/pages/TvGuide.qml`) : fond
+`#26E95420`, liseré `#E95420`. Une tranche passée reste **visible** et atténuée
+(`opacity: 0.45`) : « il a plu ce matin » est une information.
+
+`TodayRules.nowSlotIndex` donne la colonne à mettre à part : le premier créneau
+non passé, `-1` quand tout le jour est derrière nous — surligner une colonne finie
+serait mentir, la rangée garde donc ses heures.
+
+### 12.3 Le repli vertical est décidé par la mesure, pas par une taille d'écran
+
+`columnWidth >= minColumnWidth` (`gu(3.4)`, de quoi lire « 14:00 » et « -4° », le
+vent étant la ligne la plus longue). En dessous, la même journée devient une liste
+de rangées dans un `Flickable` vertical de hauteur plafonnée (`listHeight`,
+`gu(16)`) — **hauteur explicite**, sinon la section prendrait la hauteur de son
+contenu et repousserait les sections suivantes hors de l'écran : le défaut du
+29 décembre, version verticale. C'est aussi la seule façon de lire 24 tranches sur
+un téléphone, ce que le jeu d'essai du §12.5 permet de vérifier.
+
+### 12.4 La semaine
+
+Une rangée par jour, **le jour affiché en colonne de gauche** et mis à part comme
+la colonne « maintenant » de la vue journalière ; les mêmes mesures que la
+journée. La réponse gratuite couvre environ cinq jours : une semaine de sept
+rangées est donc normalement **cinq** rangées. `weekDays` rend ce manque par
+omission — jamais une journée inventée — et la page le dit quand le jour demandé
+est hors de la réponse (« The forecast does not cover that day. »), une rangée
+vide se lisant comme une panne.
+
+### 12.5 Le jeu d'essai : 24 h lisibles
+
+`qml/widgets/weather/assets/demo-forecast.xml` a été recoupé (générateur
+`tools/debug/make-demo-forecast.py`, relisible et re-exécutable) : le premier jour
+local de Paris y est répondu **à l'heure**, 24 entrées de `2029-12-31T23:00Z` à
+`2030-01-01T22:00Z`, avec vent, orientation, humidité et ciel variés ; les quatre
+jours suivants restent à trois heures, la forme réelle de la réponse gratuite, là
+où la frise « prochains jours » du widget compte une entrée par jour. C'est le jeu
+qui permet de montrer une journée montée **de 06:00 à 21:00** en 24 colonnes, et
+le pas mesuré par `stepMinutes` y vaut 60 — donc `allowedSliceCounts` y propose
+tous les découpages, alors qu'une réponse de trois heures n'en propose que quatre.
+
+### 12.6 Contraste sur les deux thèmes
+
+Les SVG du service sont à l'encre noire (mesure du 29 décembre : 30 occurrences de
+`#000000` sur 18 fichiers) ; sur un thème sombre ils ne dessinaient rien. Le device
+existe déjà dans le widget (`qml/widgets/Weather.qml:144`) : un `ColorOverlay` de
+`launchermodular.settings.textColor`. Il est posé sur **chaque** dessin de la
+section (titre, chaque colonne, chaque rangée), et tout le texte de la section et
+de ses réglages utilise cette encre ou `launchermodular.backgroundTextColor` —
+aucun noir codé en dur, donc les captures de validation se font sur les **deux**
+thèmes.
+
+### 12.7 Cadrage des sections
+
+Les quatre sections sont des **cartes**, faites **une fois** dans le délégué de
+`qml/pages/Today.qml` (`radius: units.gu(0.6)`, fond `#14FFFFFF`, liseré 1 px
+`#E95420`), d'après `qml/pages/nextcloudcalendar/Settings.qml:388-420`. Le titre
+reste dans chaque fichier de section (les widgets de l'accueil affichent déjà le
+leur) et passe à `gu(2)` en gras, la taille des titres des réglages du calendrier.
+La hauteur de la carte se lit sur la `Loader` (+ deux marges), **jamais
+l'inverse** : la boucle hauteur-du-contenu / ancres est le défaut du 29 décembre,
+et un cadrage fait avec `anchors.fill` l'aurait réintroduite.
+
+### 12.8 L'en-tête de journée et le déplacement du temps
+
+`qml/pages/Today.qml` porte `property int dayOffset` (0 aujourd'hui, −1 hier,
+1 demain) et une ligne « flèche, date complète, flèche, bouton *Today* quand on
+n'est pas aujourd'hui ». La date est calculée avec `setDate`, seul chemin qui
+traverse un changement d'heure d'été (un jour de 23 ou 25 heures) ; une addition de
+millisecondes décalerait d'une heure un jour de transition.
+
+`dayOffset` est **injecté** dans les sections qui déclarent la propriété (l'agenda
+par `AgendaFeed.dayOffset`, la météo par `WeatherSection.dayOffset`), et cette
+existence est vérifiée avant d'écrire : atteindre une propriété absente ne lève
+rien et laisserait la page travailler sur une valeur fausse
+(`docs/KNOWN_ISSUES.md` §2.21). **Les appels et les messages ne suivent pas la
+date** : ce sont les widgets de l'accueil, qui listent l'historique récent sans
+fenêtre de date, et cette page n'est pas propriétaire de leur règle. C'est écrit
+dans le fichier plutôt que laissé à croire que tout suit la date.
+
+Ce qu'une fenêtre passée **peut** montrer est borné par les fournisseurs : le
+téléphone et le cache Nextcloud n'ont été cherchés qu'à partir d'aujourd'hui, donc
+un jour antérieur liste ce que les modèles tiennent déjà — c'est dit ici et dans
+le fichier, pas masqué par un faux jour vide.

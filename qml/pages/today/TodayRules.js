@@ -22,7 +22,10 @@
 // section of a day's summary that launches an application says nothing about the
 // day. Leaving the list is also how a retired section disappears from a user's
 // saved order, since normaliseOrder() below ignores names it does not know.
-var DEFAULT_ORDER = ["agenda", "weather", "calls", "messages"]
+// Weather first: the maintainer asked, on the device (29 December), that the
+// day open on the sky. An order saved by an older build keeps its own sequence
+// — normaliseOrder only fills what is missing.
+var DEFAULT_ORDER = ["weather", "agenda", "calls", "messages"]
 
 // Accepts anything for `order` (undefined, null, a partial or dirty list) and
 // returns a NEW array holding all known section names exactly once: the

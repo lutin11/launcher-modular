@@ -90,11 +90,23 @@ Item {
         }
     }
 
-    // The window: today at 00:01 (the baseline the widget has always used) for
-    // `days` days. Reading `days` in the end keeps the OrganizerModel binding
-    // following the setting, as it did inside the widget.
+    // Which day the window opens on: 0 is today (what the Event widget has
+    // always shown), -1 is yesterday, 2 the day after tomorrow. The
+    // « Aujourd'hui » page moves it so the user can walk back and forth; a view
+    // that does not ask simply keeps today.
+    //
+    // What a moved window can and cannot show: the phone provider and the
+    // Nextcloud cache only hold what they fetched, and a fetch has always
+    // started today. So a window in the past lists what the models already
+    // hold — which is honest, and is said in docs/work/page-aujourdhui rather
+    // than hidden by pretending the day is empty.
+    property int dayOffset: 0
+
+    // The window: the chosen day at 00:01 (the baseline the widget has always
+    // used) for `days` days. Reading `days` in the end keeps the OrganizerModel
+    // binding following the setting, as it did inside the widget.
     function windowStart() {
-        return AgendaMerge.dayBaseline(new Date())
+        return AgendaMerge.dayBaseline(new Date(), feed.dayOffset)
     }
 
     function windowEnd() {
@@ -143,6 +155,13 @@ Item {
     onMaxItemsChanged: rebuild()
     onNextcloudFilterChanged: rebuild()
     onDedupeChanged: rebuild()
+
+    // The day changed (the arrows of the « Aujourd'hui » page): the list
+    // has to be rebuilt, not only the phone's agenda. The Nextcloud
+    // cache, on its side, is filtered when read by `windowStart()` — so
+    // a day already fetched is found again without a request, and a day
+    // never fetched stays missing, which is said above.
+    onDayOffsetChanged: rebuild()
 
     // --- the Nextcloud side, shared by every agenda view --------------------
     //

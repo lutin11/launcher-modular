@@ -476,6 +476,36 @@ bytes of a generated probe across every shell of the machine — the CI red of r
     being refused. The QtOrganizer half is out of reach in the image and is
     said in its report. Shown able to fail on 29 December in both images
     (mutant: `configure-appels` at 0, 20 failures).
+  - `tools/debug/weather-section-check.sh` runs `qml/pages/today/WeatherSection.qml`
+    — the one place where a day becomes columns — on fixtures written in the
+    shape the service answers (stamps `2030-01-01T13:00:00`, UTC with no `Z`),
+    with two real `XmlListModel`s, a fake settings object and a fake
+    `WeatherSource` that journals `attach`/`detach`. It measures what a binding
+    only a device would have taught: that a slice-count or hour change moves the
+    drawing on its own, that `dayOffset` re-reads the same answer for another day
+    without a request, that the vertical fallback is decided by the measured
+    column width, that a column carries the mean temperature, the **strongest**
+    wind with its own direction and the mean humidity, and that the section
+    attaches to the shared source only while its page is on screen (33 checks,
+    three mutants: constant slice count, no `onDayOffsetChanged`, no `attach`).
+    Needs Docker and a build tree of the same framework
+    (`WEATHER_SECTION_BUILD`, `WEATHER_SECTION_IMAGE`), no network; `KEEP=1`
+    leaves the work directory with each target's raw container output. It exits 1
+    on no summary, on a real target below 33 passes, on any line matching
+    `Cannot specify|will not function` (a `Row`/`Column` that refuses to lay out
+    prints neither « error » nor « warning » — see `docs/KNOWN_ISSUES.md` §2.36),
+    and on a mutant not refused. Shown able to fail on 30 December with the three
+    mutants (7, 4 and 1 failures). **Three limits of this harness are measured,
+    not assumed**: a Lomiri `Button` segfaults `UCLomiriShape::updatePaintNode`
+    without a GL context (under `-platform offscreen`, even with
+    `visible: false`, and the image has no software GL driver, so Xvfb does not
+    help) — the script therefore replaces the section's button with an `Item` in
+    every copy and refuses a copy that still carries one; a `Component` held only
+    in a local variable is garbage-collected and takes the object it created with
+    it (dangling reference, rc 139), so the probe's section is created from a
+    root property; and a probe that does not call `Qt.quit()` is only stopped by
+    the timeout (rc 124) and counts as having no summary. The probe needs
+    `import Lomiri.Components` for `units`, like any file of the application.
   - The `verify` job of `.github/workflows/main.yml` is written to run the
     guard, the JavaScript tests, the QML probe and the QtTest suites on both
     frameworks, but **it has never run on GitHub Actions**: until it is green,

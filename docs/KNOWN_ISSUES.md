@@ -650,7 +650,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
        `synced` signal (`qml/pages/Rss.qml:100-111`, `:174-180`, `:408-463`);
      - header actions declared `enabled: false` (Reload while loading or
        without uid) still took keyboard focus and reacted to Enter/Space
-       (`qml/Main.qml:1490-1504`); focus and key handlers now honour
+       (`qml/Main.qml:1503-1517`); focus and key handlers now honour
        `enabled`;
      - Files, Music and Videos never passed `rootAvailable` to
        `FolderSearch`, so a missing folder was reported as an empty one, and
@@ -743,18 +743,18 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      clock (`pages/Clock.qml:102`, the handler is `onDoubleClicked`) or a single
      tap on a photo (`pages/Picture.qml:67`, and `:276` when a thumbnail opens
      the viewer) sets the global `settings.fullScreen`, which makes the pager
-     `interactive: false` (`qml/Main.qml:1670-1671`) and hides the bottom bar
-     (`qml/Main.qml:1931`). Full screen also hides the shared header
-     (`qml/Main.qml:1436`) and sets `pageHeaderHeight` to 0
+     `interactive: false` (`qml/Main.qml:1683-1684`) and hides the bottom bar
+     (`qml/Main.qml:1944`). Full screen also hides the shared header
+     (`qml/Main.qml:1449`) and sets `pageHeaderHeight` to 0
      (`qml/Main.qml:385-386`), so its band belongs to the page: the clock is
      black edge to edge (0.999 of pure-black pixels measured on the toolkit,
      both runtimes, against 0.902 while the header was still drawn) and a
      photo fills the screen. Swipes and keys do nothing there — the page is
      not frozen, the controls are gone; the same double click (or tap on the
-     photo) returns to windowed mode, and `qml/Main.qml:1181` resets the
+     photo) returns to windowed mode, and `qml/Main.qml:1194` resets the
      setting at launch, so a start after a kill cannot stay locked. Screen
      blanking is inhibited **only** in full screen by the single `ScreenSaver`
-     of `qml/Main.qml:1083-1086` (`screenSaverEnabled: !fullScreen`);
+     of `qml/Main.qml:1096-1099` (`screenSaverEnabled: !fullScreen`);
      `qml/pages/Music.qml:33-35` keeps its own instance while a track plays.
      Until 29 December the clock disabled blanking whenever its page was
      visible (`onVisibleChanged`), and a double click does not change
@@ -859,13 +859,13 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 
 35. **The page that is last in the pager's model is handed the screen for one
      instantiation at startup** (measured 2026-12-29 in the demo container, not
-     fixed): the pager opens with `currentIndex: 1` (`qml/Main.qml:1675`, repeated
-     at `qml/Main.qml:1731`) and keeps wrap-around clones at display 0 and
-     `pageCount + 1` (`qml/Main.qml:1750`), and while its content model settles the
+     fixed): the pager opens with `currentIndex: 1` (`qml/Main.qml:1688`, repeated
+     at `qml/Main.qml:1744`) and keeps wrap-around clones at display 0 and
+     `pageCount + 1` (`qml/Main.qml:1763`), and while its content model settles the
      current entry passes through the clone of the **last** page. The page item
      takes over for one instantiation and gives the screen back, with no user
      gesture, because its visibility is bound to the current entry
-     (`qml/Main.qml:1891`). Measured with the « Aujourd'hui » page last in a
+     (`qml/Main.qml:1904`). Measured with the « Aujourd'hui » page last in a
      19-page model: before any navigation, and while the home page was on screen,
      the log printed `DataSync: subscription nextcloud-calendar` and
      `DataSync: subscription weather`, then `plus aucun abonne … cle rendue` for
@@ -876,11 +876,65 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      here: a fix belongs to that `visible` binding, and it changes when **every**
      page's reload hooks fire. The « Aujourd'hui » lot therefore only removed the
      larger half of the problem — a section no longer subscribes while its page is
-     merely a neighbour of the current entry (`qml/Main.qml:1828`), which is what
+     merely a neighbour of the current entry (`qml/Main.qml:1841`), which is what
      `viewActive` and `pageOnScreen` decide
      (`docs/ARCHITECTURE.md` §8.3). To reproduce: add any page that holds a
      `DataSync` key as the last page of a multi-page profile, start the launcher on
      the home page, read the log.
+
+36. **An item anchored with `fill` inside a `Row` or a `Column` makes Qt refuse
+     to lay the whole row out** (measured 2026-12-30 in the 24.04 image while the
+     new weather section was probed; found in three places in
+     `qml/pages/today/WeatherSection.qml`). The idiom is innocent in appearance:
+     an `Image` and a `QtGraphicalEffects.ColorOverlay` that tints it, both
+     children of the row, the overlay written `anchors.fill: rowIcon`. Qt prints
+     one warning per delegate — « QML Row: Cannot specify left, right,
+     horizontalCenter, fill or centerIn anchors for items inside Row. Row will
+     not function » — and then lays nothing out. Nothing else says so: the file
+     compiles, the page renders, and the icons pile at the row's origin.
+     **Fixed 2026-12-30** by carrying each icon and its overlay inside a plain
+     `Item` of the icon's size, which the row may lay out and inside which
+     `anchors.fill` is legal. The trap is general, not weather-specific: any
+     `ColorOverlay`/`OpacityMask` inside a `Row`/`Column` is one. It is caught by
+     `tools/debug/weather-section-check.sh`, which treats *any* line matching
+     `Cannot specify|will not function` as a failure (that wording contains
+     neither « error » nor « warning », so a filter on those words misses it
+     entirely — measured the same day, ten minutes lost on a probe that looked
+     silent). To reproduce: put a `ColorOverlay { anchors.fill: someSibling }`
+     inside a `Row` in any file and read the container's output.
+
+37. **Opening the « Aujourd'hui » settings page rewrote the user's slice
+     count** (measured 2026-12-30 in the demo container: a stored
+     `todayWeatherSlices=24` came back as `1`, and the day view then drew one
+     column). The selector's list is not static: `WeatherRules.allowedSliceCounts`
+     follows the step the service really answered with, so `sliceCounts` changes
+     when the weather answer arrives. The write-back was hung on
+     `onSelectedIndexChanged`, which is a *binding*, and while the list was still
+     the provisional one the stored 24 was not in it, `indexOf` returned `-1`, and
+     the guard `Math.max(0, …)` produced index 0 — whose value was then written
+     back as if the user had chosen it. **Fixed 2026-12-30**: only
+     `onDelegateClicked` writes, i.e. a real tap. Two things the measurement
+     settled, both written in the file: Lomiri's `OptionSelector` has **no**
+     `activated` signal (its own file,
+     `/usr/lib/x86_64-linux-gnu/qt5/qml/Lomiri/Components/1.3/OptionSelector.qml:184`,
+     declares `delegateClicked(int index)`), and a settings page must never write
+     a setting because its own model changed — a model that changes under a
+     `selectedIndex` binding is enough to lose a user's choice on a page he only
+     opened. To reproduce: store `todayWeatherSlices=24`, open the page's
+     settings, close it, read the settings file.
+
+38. **A day cut into fewer columns than its own window drew an empty card**
+     (measured 2026-12-30 in the demo container: one column of 24 h with a
+     06:00-21:00 window left the weather card showing its title and nothing
+     else). `sliceDay` kept the slices *opening inside* `[startHour, endHour)`,
+     which is what the settings' own wording promises, but a slice spanning the
+     whole day opens at 00:00, before the window, so it was dropped and the
+     section had nothing to draw — silently, in a card the user had not asked to
+     hide. **Fixed 2026-12-30** in `qml/helpers/WeatherRules.js`: the slices that
+     merely *cross* the window are kept apart and used only when the strict list
+     came back empty, so the documented rule keeps its meaning wherever it can
+     (`07:00-13:00` on three-hourly data is still 09:00 and 12:00) and a day is
+     never drawn empty. Covered by `tools/tests/weatherrules.test.mjs`.
 
 ## 3. Portability and framework compliance
 
@@ -1145,3 +1199,6 @@ refuse) as the first lot of every run, and `tools/debug/probe-generation-check.s
 (no Docker, ~1 s) comparing the generated bytes across `sh`/`bash`/`dash`/`ash`/`zsh` —
 shown refusing a mutant of the old code (three of five shells cut the regex). What is
 still due: a **green** run of the workflow, which needs the branch pushed | Medium | Very low |
+| 32 | Three `ColorOverlay`s anchored with `fill` inside a `Row`/`Column` made Qt refuse to lay out the delegate of the new weather section; only a warning said so, and the wording contains neither « error » nor « warning » (see §2.36) — **fixed 2026-12-30** (icon and overlay travel in one `Item`), refused by `tools/debug/weather-section-check.sh` | Medium | Very low |
+| 33 | Opening the « Aujourd'hui » settings wrote `todayWeatherSlices` back from the selector's index while its list was still provisional: a stored 24 came back as 1 (see §2.37) — **fixed 2026-12-30**, only `delegateClicked` writes; re-checked on screen | Low | Low |
+| 34 | A day cut into fewer columns than its own 06:00-21:00 window drew a weather card with a title and no column (see §2.38) — **fixed 2026-12-30** in `sliceDay` (a slice crossing the window is kept when nothing else is), covered by `tools/tests/weatherrules.test.mjs` | Low | Very low |

@@ -111,8 +111,15 @@ function accountKey(account) {
 // The start of the window: today at 00:01, the baseline the Event widget has
 // always used for its agenda. Kept as it is so the widget's list stays
 // identical after the extraction.
-function dayBaseline(now) {
+// `dayOffset` moves the day the window opens on: 0 is today, -1 yesterday,
+// 3 three days ahead (the « Aujourd'hui » page lets the user walk in time).
+// The offset is applied with setDate, not by adding milliseconds: a summer
+// day change is 23 or 25 hours long, and adding 86400000 x N can land on the
+// wrong calendar day. An offset that is not a number is read as 0.
+function dayBaseline(now, dayOffset) {
     var from = new Date(now.getTime())
+    if (typeof dayOffset === "number" && dayOffset !== 0)
+        from.setDate(from.getDate() + dayOffset)
     from.setHours(0, 1, 0, 0)
     return from
 }

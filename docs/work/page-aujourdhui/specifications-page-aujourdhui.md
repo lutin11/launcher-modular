@@ -74,7 +74,32 @@ enregistré par une version antérieure perd simplement ce nom.
    « téléphone » ou « Nextcloud » : ni texte, ni badge, ni couleur d'origine
    (l'origine n'est séparée que dans les réglages). Précision du mainteneur,
    29 décembre 2026.
-9. **La page ne dépend pas des widgets de l'accueil.** Tous les widgets de la
+10. **La météo du jour se lit en colonnes, et bascule en liste quand elle ne
+    tient plus.** Chaque colonne porte l'heure qui l'ouvre, le dessin du ciel, la
+    température, la force du vent **avec son orientation**, et l'humidité. La
+    colonne traversée est mise à part à l'écran. Quand les colonnes ne tiennent
+    plus lisiblement — ce que seule la largeur réellement mesurée d'une colonne
+    décide, jamais une taille d'écran inventée —, la même journée se lit en lignes
+    verticales dans une carte de hauteur bornée, avec un défilement. Demande et
+    critère du mainteneur, 30 décembre 2026.
+11. **Le jour affiché se déplace, et l'écran le dit.** Les flèches de l'en-tête
+    de la page changent le jour lu ; l'en-tête porte la date de ce jour et un moyen
+    d'y revenir (« Aujourd'hui »). Se déplacer ne relance **aucune** requête : la
+    réponse déjà téléchargée couvre plusieurs jours, et la page la relit.
+    Précision du mainteneur, 30 décembre 2026.
+12. **La page se lit sur fond sombre et sur fond clair.** L'interrupteur
+    « Light overlay » des réglages de l'accueil (couche claire, texte sombre) ne
+    rend illisible aucun élément de la page : l'encre des sections suit le thème, y
+    compris les dessins du service, dont les fichiers portent leur propre encre
+    noire. Précision du mainteneur, 30 décembre 2026.
+13. **Le passage du jour à la semaine est un geste, et il est retenu.** Une
+    petite icône en **fin de ligne de titre** de la section météo bascule entre la
+    journée et les sept jours à partir du jour affiché ; elle dit où elle mène (un
+    calendrier tant que le jour est affiché, une horloge tant que c'est la
+    semaine), et le choix survit à la fermeture de la page. Demande du mainteneur,
+    30 décembre 2026.
+
+14. **La page ne dépend pas des widgets de l'accueil.** Tous les widgets de la
    page Home **désactivés**, la page Aujourd'hui montre quand même ses
    informations : chaque section ne dépend que des réglages de la page (ci-dessous),
    jamais des interrupteurs des widgets de l'accueil. La réciproque tient : une
@@ -91,7 +116,10 @@ comme les autres pages :
 | **Sections affichées** | chaque section (agenda, météo, appels, messages) est **indépendamment visible ou masquée**, par un interrupteur **propre à la page**. Masquer une section ne supprime aucun réglage d'origine : les agendas cochés et la ville météo restent ce qu'ils sont pour les autres pages et widgets. Ces interrupteurs ne touchent pas aux widgets de l'accueil et ne dépendent pas d'eux : des widgets tous désactivés sur l'accueil ne masquent aucune section ici |
 | **Agendas affichés** | deux listes **propres à la page**, présentées dans **deux groupes distincts et nommés** : « Calendriers du téléphone (Ubuntu Touch) » (réglage de la page, distinct de celui du widget Agenda de l'accueil, qui n'est pas modifié) et « Calendriers Nextcloud » (ceux configurés dans la page Calendrier Nextcloud, filtrés ici sans changer ce que cette page affiche). Une case par agenda, avec le nom de son origine, et l'état propre du groupe quand il n'y a rien (aucun agenda sur ce téléphone ; aucun compte Nextcloud → renvoi aux réglages de la page Calendrier Nextcloud). Les réglages disent que cette sélection est propre à la page. **L'affichage, lui, ne sépare pas les origines** : les événements des calendriers cochés, des deux origines, sont mêlés dans une seule liste triée (et sans doublon, §3.8). Rien ici crée de compte |
 | **Fenêtre de l'agenda** | le nombre de jours couverts, par défaut le jour courant |
-| **Ordre des sections** | **réglable par l'utilisateur** : l'ordre de lecture est une liste qu'il réordonne dans les réglages (geste repris de l'ordre des pages du lanceur) |
+| **Ordre des sections** | **réglable par l'utilisateur** : l'ordre de lecture est une liste qu'il réordonne dans les réglages (geste repris de l'ordre des pages du lanceur). Depuis le 30 décembre 2026, la météo est **la première** de l'ordre par défaut, l'agenda ensuite : ce que le temps fait aujourd'hui se lit avant l'agenda. Un ordre déjà enregistré garde sa séquence, l'application ne le réécrit pas |
+| **Découpage de la journée** | le nombre de colonnes (ou de lignes) du jour : 1, 2, 3, 4, 6, 8, 12 ou 24. Ce ne sont pas des chiffres inventés : une tranche doit contenir un nombre **entier** de relevés du service, donc la liste proposée suit la précision mesurée dans la dernière réponse (8 par défaut avec la réponse gratuite à trois heures, 24 quand le service répond à l'heure). Un réglage hérité d'une installation plus précise reste atteignable par le sélecteur. Réglé par un seul geste sur une ligne de la liste, et **rien d'autre ne l'écrit** : la page ouverte sans y toucher ne change pas le réglage (défaut corrigé le 30 décembre, `docs/KNOWN_ISSUES.md` §2.37) |
+| **Heure de début / heure de fin** | la fenêtre de la journée affichée, par heure entière de 0 à 23 et de 1 à 24, 0 et 24 par défaut (« toute la journée »). Une fenêtre dont la fin n'est pas après le début est refusée et la journée entière est dessinée. Si aucune tranche n'ouvre dans la fenêtre — le cas d'un découpage plus large qu'elle, p. ex. une seule colonne de 24 h demandée de 06:00 à 21:00 —, c'est la tranche qui **la traverse** qui est dessinée : une journée n'est jamais dessinée vide (`docs/KNOWN_ISSUES.md` §2.38) |
+| **Jour ou semaine** | la bascule est dessinée par l'icône en fin de ligne de titre de la section météo (§3.13), et les réglages la montrent à l'identique : changer l'un change l'autre. Une ligne de liste, pas un second interrupteur, pour ne pas avoir deux commandes du même choix |
 
 ## 5. Qui l'utilise, et avec quoi
 
@@ -110,7 +138,10 @@ comme les autres pages :
 - créer ou modifier un rendez-vous ;
 - l'agenda hebdomadaire ou mensuel (la page Calendrier le fait déjà) ;
 - les notifications, le badge d'appels manqués, les alarmes ;
-- la météo sur plusieurs jours (le widget Météo a sa propre échelle de jours) ;
+- créer une **deuxième** échelle de jours : la vue semaine de la section météo
+  (§3.13, demandée le 30 décembre 2026) s'arrête aux sept jours à partir du jour
+  affiché, sans défilement semaine par semaine et sans graphique ; l'agenda
+  hebdomadaire ou mensuel reste hors sujet ;
 - choisir **quelle** application favorite apparaît (géré par l'accueil) ;
 - toute donnée nouvelle : la page n'introduit **aucun** accès qui n'existe déjà
   dans le lanceur.

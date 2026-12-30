@@ -401,7 +401,7 @@ qu'elle est accrochée en bas de la page.
 
 Le clavier (`Left`/`Right`) reste le déplacement le plus fiable entre deux
 mesures — mais il ne passe ni quand un champ a le focus, ni en plein écran (le
-pager est verrouillé à dessein, `Main.qml:1670-1671`).
+pager est verrouillé à dessein, `Main.qml:1683-1684`).
 
 ### Ce qui casse la mesure, pas l'application
 
@@ -430,3 +430,16 @@ pager est verrouillé à dessein, `Main.qml:1670-1671`).
   jugé inerte, un interrupteur jugé non enregistré). Convertir
   (`y_scène = y_capture + 44` avant de diviser) et conclure sur l'**effet** (le
   journal ou le fichier de profil), jamais sur la seule capture suivante.
+- **Compter « des pixels d'encre » sur un PNG ne marche pas** (mesuré
+  2026-12-30) : les captures sont en RGBA, `px[x, y]` rend **quatre** valeurs, et
+  `max(px[x, y])` vaut toujours 255 à cause de l'alpha. Un test écrit ainsi
+  annonce « 0 pixel sombre » sur une page parfaitement lisible. Convertir d'abord
+  (`im.convert('RGB')`), puis mesurer. Le même piège guette toute moyenne de
+  couleur calculée sur le quadruplet.
+- **Éditer le profil avec `docker exec` sans `-i` ne change rien** (mesuré
+  2026-12-30) : le script Python passé en heredoc ne reçoit pas son programme, ne
+  fait donc rien, et le fichier reste à ses valeurs d'avant. Deux réglages
+  météorologiques ont été crus « perdus par l'application » pendant une matinée
+  pour cette seule raison — relus après un vrai lancement, ils tenaient. Une
+  écriture dans le conteneur se **vérifie** (`grep` du fichier relu après
+  l'édition, avant d'accuser qui que ce soit).

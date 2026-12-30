@@ -686,7 +686,7 @@ choix et peuvent avancer seules.
 - [ ] 5.5 Mesurer le coût réel du clonage de pages par le pager (deux
   instances coexistent pendant l'enroulement) : ce qui est dupliqué, ce qui
   pourrait être partagé. **Ne pas toucher `keepAlive` sans preuve** :
-  l'`Audio` de la musique meurt sans lui (`Main.qml:1811`).
+  l'`Audio` de la musique meurt sans lui (`Main.qml:1824`).
 
 ## 5 bis. Persistance (paramètres, données, secrets)
 
@@ -701,7 +701,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   d'écriture, le déclencheur, la classe de fréquence, la taille que la structure
   permet et l'aire. Chiffres mesurés par deux extractions indépendantes :
   **131 écritures**, 73 propriétés écrites, 12 jamais écrites. Le comptage de
-  départ est repris : **83 propriétés** (bloc `qml/Main.qml:853-1006` au 29 décembre, deux méthodes ; 85 au comptage initial, 84 après la suppression du tri des favoris, 83 depuis que `todayShowFavorites` est sorti avec sa section le 29 décembre au soir), et
+  départ est repris : **87 propriétés** (bloc `qml/Main.qml:853-1019` au 30 décembre ; 85 au comptage initial, 84 après la suppression du tri des favoris, 83 depuis que `todayShowFavorites` est sorti avec sa section le 29 décembre au soir, 87 depuis les quatre réglages météo du 30), et
   non « ~94 » — les 134 lignes `property` de `Main.qml` incluent celles hors
   bloc. Top écritures : `home/Settings.qml` 30, `Main.qml` 24,
   `clock/Settings.qml` 16. Deux pièges relevés au passage : un motif
@@ -891,7 +891,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   et TvHeadend, sur le modèle exact de `Rss.qml:23-29`. **Code en place**
   (`TvGuide.qml:39-49`, `TvHeadend.qml:36-47`) et **actions d'en-tête
   désormais inertes au clavier quand elles sont désactivées**
-  (`Main.qml:1490-1504`, corrigé le 28 décembre : focus et Entrée/Espace
+  (`Main.qml:1503-1517`, corrigé le 28 décembre : focus et Entrée/Espace
   étaient encore actifs). Vérifié par lecture et compilation des deux
   cibles ; clic/touche réel et clavier externe restent à confirmer.
 - [ ] 6.4 Harmoniser l'indicateur d'activité sur `ActivityIndicator`
@@ -933,7 +933,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   (`docs/KNOWN_ISSUES.md` §2.11). Le tirage-pour-rafraîchir étendu aux
   pages synchronisées est **suspendu** à cette seconde décision.
 - [ ] 6.9 **Tiroir du bas : geste et accessibilité** (audit UI/UX du
-  28 décembre) : les entrées (`Main.qml:2623`, `:2606`, `:2647`, `:2682`,
+  28 décembre) : les entrées (`Main.qml:2636`, `:2606`, `:2647`, `:2682`,
   `:2717`) déclenchent sur `onPressed`, donc un glissement commencé sur une
   entrée navigue déjà ; les passer sur `onClicked` (relâchement), ajouter
   `Accessible.role/name`, l'accès clavier et `FocusFrame` comme sur les
@@ -975,8 +975,8 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
 - [ ] 6.12 **Un double appui sur l'horloge, ou un appui sur une photo, verrouille
   la navigation sans commande visible** (mesuré le 29 décembre sur le toolkit, les deux images ;
   voir `docs/KNOWN_ISSUES.md` §2.30) : `settings.fullScreen` met le pager
-  `interactive: false` (`qml/Main.qml:1670-1671`) et masque la barre du bas
-  (`qml/Main.qml:1931`) ; il ne reste que le même appui pour sortir, et une
+  `interactive: false` (`qml/Main.qml:1683-1684`) et masque la barre du bas
+  (`qml/Main.qml:1944`) ; il ne reste que le même appui pour sortir, et une
   page qui n'est pas gelée mais sans sortie visible ressemble à « impossible de
   changer de page ».
   **Précisions et correctifs du 29 décembre** : le plein écran est le mode
@@ -985,10 +985,10 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   (`qml/Main.qml:385-386`, `:1390`) — mesuré 0,999 de pixels noirs sur
   l'horloge dans les deux images, au lieu de 0,902 quand l'en-tête restait
   dessiné ; la veille n'est bloquée qu'en plein écran par un `ScreenSaver`
-  unique (`qml/Main.qml:1083-1086`) et rétablie au retour en mode fenêtré,
+  unique (`qml/Main.qml:1096-1099`) et rétablie au retour en mode fenêtré,
   alors que l'ancien code de `Clock.qml` la désactivait dès que la page était
   visible et ne la réactivait jamais au retour du plein écran. La remise à zéro
-  au lancement (`qml/Main.qml:1181`) est en place et vérifiée. Le plein écran
+  au lancement (`qml/Main.qml:1194`) est en place et vérifiée. Le plein écran
   de l'horloge et de l'image a été validé sur appareil par le mainteneur le
   29 décembre ; **reste la validation appareil** de la mise en veille réelle
   avant de cocher.
@@ -1237,7 +1237,7 @@ lancé par la CI.
   change une mécanique (§8.1 moteur, §8 persistance, chargement des pages).
 - [x] 9.9 Appliquer au §8 de `docs/ARCHITECTURE.md` la même relecture qu'au §8
   du design : **fait le 27 décembre**. Le §8 annonce les propriétés du bloc
-  `qml/Main.qml:853-1006` (bornes reprises après le lot « Aujourd'hui », huit clés), nomme les quatre bases LocalStorage avec leur identifiant,
+  `qml/Main.qml:853-1019` (bornes reprises le 30 décembre : huit clés de plus le 29, quatre le 30), nomme les quatre bases LocalStorage avec leur identifiant,
   sort les playlists de « Fichiers », énonce les trois comportements mesurés de
   `QtQuick.LocalStorage` et renvoie à la carte des écritures (§8.5 du design).
   Le « ≈65 réglages » qui restait au §6.1 est corrigé, et suit le même nombre

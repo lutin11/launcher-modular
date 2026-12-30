@@ -5,6 +5,7 @@ import Lomiri.Components 1.3
 import Platform 1.0
 import "../../components"
 import "TodayRules.js" as TodayRules
+import "../../helpers/WeatherRules.js" as WeatherRules
 import "../nextcloudcalendar/AgendaMerge.js" as AgendaMerge
 
 // Settings of the « Aujourd'hui » page. Everything written here is proper to
@@ -26,6 +27,70 @@ SettingsPage {
     // (the user may come back from those settings).
     property bool hasNextcloudCalendarPage: false
     property var nextcloudEntries: []
+
+    // ---------------------------------------------------------------------
+    // The cut of the day (setting asked for by the maintainer on 29
+    // December: "ask how many slices the day is cut into, and from what
+    // hour to what hour it is shown").
+    //
+    // The slices offered are not an invented list: they are the ones the
+    // precision of the service allows
+    // (WeatherRules.allowedSliceCounts, under test). Three-hourly data
+    // therefore never offers six columns of four hours — a column would
+    // draw a reading as if it covered a window it does not cover.
+    // ---------------------------------------------------------------------
+    property int dataStepMinutes: 0
+    readonly property var sliceCounts: WeatherRules.allowedSliceCounts(dataStepMinutes)
+
+    // The real precision of the last answer: the smallest gap between two
+    // stamps. Without an answer (city not configured, page never open),
+    // the rule reads the step of the free service — the list is never
+    // empty.
+    function refreshDataStep() {
+        var source = launchermodular.weatherSource
+        var model = source ? source.forecast : null
+        var stamps = []
+        if (model) {
+            for (var index = 0; index < model.count; index++) {
+                var row = model.get(index)
+                if (row)
+                    stamps.push(row.timefrom)
+            }
+        }
+        todaySettings.dataStepMinutes = WeatherRules.stepMinutes(stamps)
+    }
+
+    // The wording of a slice in the selector: what the setting writes,
+    // and what the column covers. The service does not always answer
+    // three hours at a time, so the duration is stated every time — it
+    // is what the user looks at, not the bare number.
+    function sliceLabel(count) {
+        return i18n.tr("%1 columns").arg(count) + " · " + (24 / count) + " h"
+    }
+
+    function applySlices(textValue) {
+        var value = parseInt(textValue)
+        if (isNaN(value) || value < 1 || value > 24 || 24 % value !== 0)
+            return false
+        launchermodular.settings.todayWeatherSlices = value
+        return true
+    }
+
+    function applyWeatherHourStart(textValue) {
+        var value = parseInt(textValue)
+        if (isNaN(value) || value < 0 || value > 23)
+            return false
+        launchermodular.settings.todayWeatherStartHour = value
+        return true
+    }
+
+    function applyWeatherHourEnd(textValue) {
+        var value = parseInt(textValue)
+        if (isNaN(value) || value < 1 || value > 24)
+            return false
+        launchermodular.settings.todayWeatherEndHour = value
+        return true
+    }
 
     headerTitle: i18n.tr("Today settings")
 
@@ -202,10 +267,23 @@ SettingsPage {
         }
     }
 
-    Component.onCompleted: refreshNextcloudAccounts()
+    Component.onCompleted: {
+        refreshNextcloudAccounts()
+        refreshDataStep()
+    }
     onVisibleChanged: {
-        if (visible)
+        if (visible) {
             refreshNextcloudAccounts()
+            refreshDataStep()
+        }
+    }
+
+    // An answer from the service changes which slices make sense: the selector
+    // has to follow, or the page would offer six columns to a service that only
+    // answers three hours at a time.
+    Connections {
+        target: launchermodular.weatherSource
+        onForecastChanged: todaySettings.refreshDataStep()
     }
 
     overlay: CardDialog {
@@ -390,6 +468,132 @@ SettingsPage {
                     color: appearanceInkDim
                     font.pixelSize: units.gu(1.3)
                     text: i18n.tr("From 1 to 31 days. 1 shows the current day only.")
+                }
+            }
+        }
+    }
+
+    SettingsSection {
+        title: i18n.tr("Weather day")
+        description: i18n.tr("How the day is cut in the weather section, and from what hour to what hour it is shown.")
+
+        SettingsCard {
+            Column {
+                width: parent.width
+                spacing: units.gu(1)
+
+                Label {
+                    text: i18n.tr("Slices of the day")
+                    color: appearanceInk
+                }
+
+                // The selector, not a free field: a slice must hold a
+                // whole number of readings from the service, and that
+                // number is not left to the user (sliceCounts comes from
+                // the measured precision). The current choice is brought
+                // back into the list when it is no longer there — a
+                // setting inherited from a more precise installation must
+                // not stay out of reach of the selector.
+                OptionSelector {
+                    id: slicesSelector
+                    width: parent.width
+                    model: todaySettings.sliceCounts
+                    selectedIndex: Math.max(0, todaySettings.sliceCounts.indexOf(
+                            launchermodular.settings.todayWeatherSlices))
+                    delegate: OptionSelectorDelegate {
+                        text: todaySettings.sliceLabel(modelData)
+                    }
+                    // `delegateClicked`, and nothing else, may write: the
+                    // index is a binding, and the list itself changes when the
+                    // service answers (sliceCounts follows the measured step).
+                    // Writing from `onSelectedIndexChanged` therefore rewrote
+                    // the setting on every visit to this page — measured
+                    // 30 December: a stored 24 came back as 1, the first entry
+                    // of the provisional list, without anyone touching the
+                    // selector. The signal is named on the image's own file
+                    // (/usr/lib/x86_64-linux-gnu/qt5/qml/Lomiri/Components/1.3/
+                    // OptionSelector.qml:184); there is no `activated`.
+                    onDelegateClicked: {
+                        var value = todaySettings.sliceCounts[index]
+                        if (value !== undefined)
+                            launchermodular.settings.todayWeatherSlices = value
+                    }
+                }
+
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    color: appearanceInkDim
+                    font.pixelSize: units.gu(1.3)
+                    // Says why the list is short when it is short:
+                    // without that, a user seeing only 1, 2, 4, 8 thinks
+                    // the page is limited.
+                    text: dataStepMinutes > 0
+                          ? i18n.tr("The weather service answers every %1 minutes, so a column covers at least that much.").arg(dataStepMinutes)
+                          : i18n.tr("No weather answer yet: the usual three-hour precision is proposed.")
+                }
+
+                RowLayout {
+                    width: parent.width
+                    spacing: units.gu(1)
+
+                    Column {
+                        Layout.fillWidth: true
+                        spacing: units.gu(0.5)
+
+                        Label {
+                            text: i18n.tr("From hour")
+                            color: appearanceInk
+                        }
+
+                        LauncherTextField {
+                            width: parent.width
+                            inputMethodHints: Qt.ImhDigitsOnly
+                            text: launchermodular.settings.todayWeatherStartHour
+                            Accessible.name: i18n.tr("From hour")
+                            onEditingFinished: {
+                                todaySettings.applyWeatherHourStart(text)
+                                text = launchermodular.settings.todayWeatherStartHour
+                            }
+                            onAccepted: {
+                                todaySettings.applyWeatherHourStart(text)
+                                text = launchermodular.settings.todayWeatherStartHour
+                            }
+                        }
+                    }
+
+                    Column {
+                        Layout.fillWidth: true
+                        spacing: units.gu(0.5)
+
+                        Label {
+                            text: i18n.tr("To hour")
+                            color: appearanceInk
+                        }
+
+                        LauncherTextField {
+                            width: parent.width
+                            inputMethodHints: Qt.ImhDigitsOnly
+                            text: launchermodular.settings.todayWeatherEndHour
+                            Accessible.name: i18n.tr("To hour")
+                            onEditingFinished: {
+                                todaySettings.applyWeatherHourEnd(text)
+                                text = launchermodular.settings.todayWeatherEndHour
+                            }
+                            onAccepted: {
+                                todaySettings.applyWeatherHourEnd(text)
+                                text = launchermodular.settings.todayWeatherEndHour
+                            }
+                        }
+                    }
+                }
+
+                Label {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    color: appearanceInkDim
+                    font.pixelSize: units.gu(1.3)
+                    text: i18n.tr("From 0 to 24, midnight to midnight by default. A column opening after the last hour is not shown.")
                 }
             }
         }

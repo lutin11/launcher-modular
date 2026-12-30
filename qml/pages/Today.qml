@@ -90,6 +90,45 @@ Item {
     // not the entry on the screen must leave the services alone.
     readonly property bool pageOnScreen: visibilityTold && visible
 
+    // ---------------------------------------------------------------------
+    // The day the page tells.
+    //
+    // The page opens on today (0) and the arrows of its header move it:
+    // -1 yesterday, 1 tomorrow. Two sections follow that move, the
+    // agenda and the weather, both of which can read another day than
+    // the clock's. The calls and the messages stay what they are: the
+    // home page's widgets, which list the recent history with no date
+    // window. Imposing "the shown day" on them would mean changing
+    // those widgets, which this page does not own (docs/work/
+    // page-aujourdhui). That is written here rather than left to look
+    // as if everything followed the date.
+    // ---------------------------------------------------------------------
+    property int dayOffset: 0
+
+    // The shown day, as a real instant: setDate is what survives a
+    // daylight-saving change (a day of 23 or 25 hours), not an addition
+    // of milliseconds. It is also the only object Qt.formatDateTime
+    // accepts.
+    readonly property var shownDay: {
+        var day = new Date()
+        day.setDate(day.getDate() + todayPage.dayOffset)
+        return day
+    }
+
+    readonly property string shownDayLabel: {
+        if (todayPage.dayOffset === 0)
+            return i18n.tr("Today")
+        if (todayPage.dayOffset === -1)
+            return i18n.tr("Yesterday")
+        if (todayPage.dayOffset === 1)
+            return i18n.tr("Tomorrow")
+        return Qt.formatDateTime(todayPage.shownDay, "dddd d MMMM")
+    }
+
+    function moveDay(step) {
+        todayPage.dayOffset += step
+    }
+
     onVisibleChanged: visibilityTold = true
 
     // Loaded by URL, never by type — see the header. The two sections this page
@@ -193,6 +232,64 @@ Item {
             width: parent.width
             spacing: units.gu(2)
 
+            // The day header: the date, and the means to step back or
+            // forward. The title of the page does not move in the shared
+            // bar: the day is named here, because this is where it is
+            // read.
+            Row {
+                id: dayHeader
+                width: parent.width
+                spacing: units.gu(0.5)
+
+                Icon {
+                    width: units.gu(2)
+                    height: units.gu(2)
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "go-previous"
+                    color: launchermodular.settings.textColor
+                    MouseArea {
+                        anchors.fill: parent
+                        anchors.margins: -units.gu(0.6)
+                        onClicked: todayPage.moveDay(-1)
+                    }
+                }
+
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    // The full date, not just "today": whoever stepped
+                    // back three days must see which day the list is
+                    // about.
+                    text: todayPage.shownDayLabel + " · "
+                          + Qt.formatDateTime(todayPage.shownDay, "dd MMM yyyy")
+                    color: launchermodular.settings.textColor
+                    font.pixelSize: units.gu(1.8)
+                    font.bold: true
+                }
+
+                Icon {
+                    width: units.gu(2)
+                    height: units.gu(2)
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "go-next"
+                    color: launchermodular.settings.textColor
+                    MouseArea {
+                        anchors.fill: parent
+                        anchors.margins: -units.gu(0.6)
+                        onClicked: todayPage.moveDay(1)
+                    }
+                }
+
+                // One tap back to the current day: whoever walked to
+                // Friday must not have to count again.
+                Button {
+                    visible: todayPage.dayOffset !== 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: i18n.tr("Today")
+                    font.pixelSize: units.gu(1.2)
+                    onClicked: todayPage.dayOffset = 0
+                }
+            }
+
             // Nothing on the page at all: every section is off. Said once, here,
             // because five absent sections say nothing.
             Label {
@@ -224,25 +321,40 @@ Item {
             Repeater {
                 model: todayPage.sections
 
-                delegate: Item {
+                delegate: Rectangle {
                     id: sectionHost
                     width: sectionColumn.width
-                    // The Loader is left to its own size, which is the size of
-                    // the section it loaded. Anchoring it with `anchors.fill`
-                    // was the defect on the device on 29 December: the host took
-                    // its height from the loaded item (`item.height`) while the
-                    // anchors imposed the host's height back onto that item, so
-                    // the cycle settled on whatever each section happened to hold
-                    // first. Every section then drew its own content from its
-                    // y = 0 while the column stacked them by a height that was
-                    // not theirs, which is what made the agenda, the weather and
-                    // the favourites print over each other.
-                    height: sectionLoader.height
+
+                    // One card per section, like the cards of the
+                    // calendar settings page (qml/pages/
+                    // nextcloudcalendar/Settings.qml:410): light
+                    // background, rounded corners, orange outline. The
+                    // title stays inside the section: every file knows
+                    // its own, and the home widgets already show theirs.
+                    //
+                    // The height is read off the Loader, never the other
+                    // way round. The content-height / anchors cycle made
+                    // the sections print over each other on the device
+                    // on 29 December: the host took its height from the
+                    // loaded item while the anchors imposed the host's
+                    // height onto that item. A Loader that anchors
+                    // nothing reports the height of what it loaded, and
+                    // that is the only measure this card needs.
+                    height: sectionLoader.height + 2 * sectionHost.padding
+
+                    readonly property int padding: units.gu(1)
 
                     property string sectionName: modelData
 
+                    radius: units.gu(0.6)
+                    color: "#14FFFFFF"
+                    border.width: 1
+                    border.color: "#E95420"
+
                     Loader {
                         id: sectionLoader
+                        x: sectionHost.padding
+                        y: sectionHost.padding
                         source: todayPage.sectionSource(sectionHost.sectionName)
 
                         // A section announces how much it shows through a
@@ -261,7 +373,7 @@ Item {
                         // of this page, so a rotation still resizes the section.
                         onLoaded: {
                             item.width = Qt.binding(function() {
-                                return sectionColumn.width
+                                return sectionColumn.width - 2 * sectionHost.padding
                             })
                             // Sections holding a subscription (agenda, weather)
                             // take `pageOnScreen`, not their own `visible`: the
@@ -277,6 +389,18 @@ Item {
                             if (item.viewActive !== undefined)
                                 item.viewActive = Qt.binding(function() {
                                     return todayPage.pageOnScreen
+                                })
+                            // The shown day travels to the sections
+                            // that say they can follow it (agenda,
+                            // weather). The home widgets have no such
+                            // property, and that has to be checked
+                            // before writing: reaching a missing
+                            // property raises nothing, and the page
+                            // would go on with a wrong value
+                            // (docs/KNOWN_ISSUES.md §2.21).
+                            if (item.dayOffset !== undefined)
+                                item.dayOffset = Qt.binding(function() {
+                                    return todayPage.dayOffset
                                 })
                             if (item.count === undefined)
                                 return
