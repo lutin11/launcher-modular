@@ -82,7 +82,7 @@ choix et peuvent avancer seules.
   par un, chacun avec sa note *avant* / *après* / *ce qui reste
   volontairement hors moteur*. État des lieux fait : plus aucune source
   distante ne rafraîchit en continu depuis que Kodi ne sonde plus à
-  l'affichage (`Kodi.qml:116`) ; les minuteurs « maintenant » des pages de
+  l'affichage (`Kodi.qml:128`) ; les minuteurs « maintenant » des pages de
   guide TV ne sont pas des synchronisations (traités en 4.2).
 - [x] 3.2 **Centraliser l'en-tête d'authentification Basic — fait le
   28 décembre.** Les 7 constructions inline relevées la veille (l'inventaire en
@@ -90,7 +90,7 @@ choix et peuvent avancer seules.
   `qml/helpers/HttpAuth.js`, l'utilitaire **existant** (ajouté par `b2ac2f7` :
   `basicAuthHeader()`, `authLine()`), avec l'import relatif ajouté dans chaque
   fichier : `NextcloudCalendarModel.qml:194`, `NextcloudNotes.qml:68` (son
-  `authHeader()` local est supprimé), `Kodi.qml:200`,
+  `authHeader()` local est supprimé), `Kodi.qml:210`,
   `kodi/Settings.qml:240`, `kodi/TvGrid.qml:70`, `TvHeadend.qml:101`,
   `tvheadend/Settings.qml:104`. Les deux entrées déjà centralisées restent
   `NextcloudFolders.qml:563-564` (`basicAuthHeader`, pour le téléchargement
@@ -686,7 +686,7 @@ choix et peuvent avancer seules.
 - [ ] 5.5 Mesurer le coût réel du clonage de pages par le pager (deux
   instances coexistent pendant l'enroulement) : ce qui est dupliqué, ce qui
   pourrait être partagé. **Ne pas toucher `keepAlive` sans preuve** :
-  l'`Audio` de la musique meurt sans lui (`Main.qml:1823`).
+  l'`Audio` de la musique meurt sans lui (`Main.qml:1827`).
 
 ## 5 bis. Persistance (paramètres, données, secrets)
 
@@ -701,7 +701,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   d'écriture, le déclencheur, la classe de fréquence, la taille que la structure
   permet et l'aire. Chiffres mesurés par deux extractions indépendantes :
   **131 écritures**, 73 propriétés écrites, 12 jamais écrites. Le comptage de
-  départ est repris : **86 propriétés** (bloc `qml/Main.qml:853-1018` au 30 décembre au soir ; 85 au comptage initial, 84 après la suppression du tri des favoris, 83 depuis que `todayShowFavorites` est sorti avec sa section le 29 décembre au soir, 87 depuis les quatre réglages météo du 30), et
+  départ est repris : **87 propriétés** (bloc `qml/Main.qml:853-1022` au 30 décembre au soir, après `todayShowAlarms` ; 85 au comptage initial, 84 après la suppression du tri des favoris, 83 depuis que `todayShowFavorites` est sorti avec sa section le 29 décembre au soir, 87 depuis les quatre réglages météo du 30, 86 après `todayAgendaDays`, 87 depuis la section alarmes), et
   non « ~94 » — les 134 lignes `property` de `Main.qml` incluent celles hors
   bloc. Top écritures : `home/Settings.qml` 30, `Main.qml` 24,
   `clock/Settings.qml` 16. Deux pièges relevés au passage : un motif
@@ -864,21 +864,21 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
 ## 6. Navigation et UX
 
 - [x] 6.1 **Un seul chemin vers les réglages d'une page** — **fait le
-  28 décembre**. `Pagemanagement.qml:565` et `PagesSetup.qml:271` appellent
+  28 décembre**. `Pagemanagement.qml:565` et `PagesSetup.qml:280` appellent
   `launchermodular.openPageSettings(index)`, `Rss.qml:460` appelle
   `openCurrentPageSettings()` ; les deux fonctions vérifient désormais
   `pageHasSettings()` (`Main.qml:479-505`, `:532-543`) et injectent
   `pageIndex/pageName/pageUid`. → vérif : relecture des six entrées, aucune
   ne pousse plus `Settings.qml` directement ; `qml-compile-check.sh` vert
   sur les 89 fichiers dans les deux images ; builds amd64 24.04 et 20.04
-  sortie 0. `Kodi.qml:175` et `:181` gardent un push direct justifié par
+  sortie 0. `qml/pages/Kodi.qml:185` et `qml/pages/Kodi.qml:191` gardent un push direct justifié par
   `requestEditId`/`requestAdd` (contexte complet fourni) ; contrôle tactile
   desktop/appareil non fait.
 - [ ] 6.2 Généraliser le motif « message centré **et** bouton d'action » :
   ajouter au composant `EmptyStateMessage` (aujourd'hui un simple `Label`)
   un bouton optionnel, et l'utiliser dans Calendar, NextcloudFolders,
   TvGuide, NextcloudCalendar, Notes et Picture ; aligner le bouton de Kodi
-  (`Kodi.qml:413-426`, couleur codée en dur, hors motif). Plan déjà écrit :
+  (`Kodi.qml:544-561`, couleur codée en dur, hors motif). Plan déjà écrit :
   `docs/UX_ROADMAP.md` §1.D.
   **Audit UI/UX du 28 décembre** : actions proposées et vérifiées — Picture
   « Open settings », Notes « New note », NextcloudCalendar « Open
@@ -891,7 +891,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   et TvHeadend, sur le modèle exact de `Rss.qml:23-29`. **Code en place**
   (`TvGuide.qml:39-49`, `TvHeadend.qml:36-47`) et **actions d'en-tête
   désormais inertes au clavier quand elles sont désactivées**
-  (`Main.qml:1502-1516`, corrigé le 28 décembre : focus et Entrée/Espace
+  (`Main.qml:1506-1520`, corrigé le 28 décembre : focus et Entrée/Espace
   étaient encore actifs). Vérifié par lecture et compilation des deux
   cibles ; clic/touche réel et clavier externe restent à confirmer.
 - [ ] 6.4 Harmoniser l'indicateur d'activité sur `ActivityIndicator`
@@ -933,7 +933,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   (`docs/KNOWN_ISSUES.md` §2.11). Le tirage-pour-rafraîchir étendu aux
   pages synchronisées est **suspendu** à cette seconde décision.
 - [ ] 6.9 **Tiroir du bas : geste et accessibilité** (audit UI/UX du
-  28 décembre) : les entrées (`Main.qml:2635`, `:2606`, `:2647`, `:2682`,
+  28 décembre) : les entrées (`Main.qml:2639`, `:2606`, `:2647`, `:2682`,
   `:2717`) déclenchent sur `onPressed`, donc un glissement commencé sur une
   entrée navigue déjà ; les passer sur `onClicked` (relâchement), ajouter
   `Accessible.role/name`, l'accès clavier et `FocusFrame` comme sur les
@@ -975,8 +975,8 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
 - [ ] 6.12 **Un double appui sur l'horloge, ou un appui sur une photo, verrouille
   la navigation sans commande visible** (mesuré le 29 décembre sur le toolkit, les deux images ;
   voir `docs/KNOWN_ISSUES.md` §2.30) : `settings.fullScreen` met le pager
-  `interactive: false` (`qml/Main.qml:1682-1683`) et masque la barre du bas
-  (`qml/Main.qml:1943`) ; il ne reste que le même appui pour sortir, et une
+  `interactive: false` (`qml/Main.qml:1686-1687`) et masque la barre du bas
+  (`qml/Main.qml:1947`) ; il ne reste que le même appui pour sortir, et une
   page qui n'est pas gelée mais sans sortie visible ressemble à « impossible de
   changer de page ».
   **Précisions et correctifs du 29 décembre** : le plein écran est le mode
@@ -985,10 +985,10 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
   (`qml/Main.qml:385-386`, `:1390`) — mesuré 0,999 de pixels noirs sur
   l'horloge dans les deux images, au lieu de 0,902 quand l'en-tête restait
   dessiné ; la veille n'est bloquée qu'en plein écran par un `ScreenSaver`
-  unique (`qml/Main.qml:1095-1098`) et rétablie au retour en mode fenêtré,
+  unique (`qml/Main.qml:1099-1102`) et rétablie au retour en mode fenêtré,
   alors que l'ancien code de `Clock.qml` la désactivait dès que la page était
   visible et ne la réactivait jamais au retour du plein écran. La remise à zéro
-  au lancement (`qml/Main.qml:1193`) est en place et vérifiée. Le plein écran
+  au lancement (`qml/Main.qml:1197`) est en place et vérifiée. Le plein écran
   de l'horloge et de l'image a été validé sur appareil par le mainteneur le
   29 décembre ; **reste la validation appareil** de la mise en veille réelle
   avant de cocher.
@@ -1237,7 +1237,7 @@ lancé par la CI.
   change une mécanique (§8.1 moteur, §8 persistance, chargement des pages).
 - [x] 9.9 Appliquer au §8 de `docs/ARCHITECTURE.md` la même relecture qu'au §8
   du design : **fait le 27 décembre**. Le §8 annonce les propriétés du bloc
-  `qml/Main.qml:853-1018` (bornes reprises le 30 décembre au soir : huit clés de plus le 29, quatre le 30, une retirée le soir même), nomme les quatre bases LocalStorage avec leur identifiant,
+  `qml/Main.qml:853-1022` (bornes reprises le 30 décembre au soir : huit clés de plus le 29, quatre le 30, une retirée et une ajoutée le soir même), nomme les quatre bases LocalStorage avec leur identifiant,
   sort les playlists de « Fichiers », énonce les trois comportements mesurés de
   `QtQuick.LocalStorage` et renvoie à la carte des écritures (§8.5 du design).
   Le « ≈65 réglages » qui restait au §6.1 est corrigé, et suit le même nombre

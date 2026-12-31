@@ -206,7 +206,7 @@ imports, `openPageSettings()` pour le chemin unique vers les réglages).
 les « aperçus Kodi en flux continu (3 s) » qui figuraient dans
 `docs/ARCHITECTURE.md` (ligne 510 à ce moment-là, aujourd'hui `:539`, où il est
 écrit que la page ne sonde plus rien) n'existent plus
-(`Kodi.qml:116` : « no probe on display », connexion
+(`Kodi.qml:128` : « no probe on display », connexion
 uniquement au tap) ; l'item 15 de `KNOWN_ISSUES.md` (mipmaps de l'horloge)
 **déjà corrigé dans le code** ; trois chiffres faux dans `QT6.md` ; le nombre
 de plugins (10, pas 11).
@@ -1293,7 +1293,7 @@ symbole n'a pas été provoquée volontairement).
 
 Vérifié : `nm -D` sur le module construit (aarch64) ; comptage des usages
 d'`AppHandler` par fichier ; emplacements relus (`DataSync.qml:415`,
-`TvGuide.qml:819`, `TvHeadend.qml:571`, `Main.qml:987/965/971/977`,
+`TvGuide.qml:819`, `TvHeadend.qml:571`, `Main.qml:991/965/971/977`,
 `Home.qml:931`, `apphandler.cpp:39-43/57-68/426-435`) ; après corrections,
 `sh tools/debug/doc-line-check.sh` sortie 0 et `git diff` relu.
 
@@ -1603,7 +1603,7 @@ Les sept constructions inline qui restaient le 28 décembre appellent désormais
 `HttpAuth.authLine(user, password)` de `qml/helpers/HttpAuth.js` :
 `qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:194`,
 `qml/pages/notes/NextcloudNotes.qml:68` (son `authHeader()` local est supprimé),
-`qml/pages/Kodi.qml:200`, `qml/pages/kodi/Settings.qml:240`,
+`qml/pages/Kodi.qml:210`, `qml/pages/kodi/Settings.qml:240`,
 `qml/pages/kodi/TvGrid.qml:70`, `qml/pages/TvHeadend.qml:101` et
 `qml/pages/tvheadend/Settings.qml:104`, chacun avec l'import relatif ajouté.
 Les deux appels déjà centralisés depuis `b2ac2f7` restent
@@ -1862,13 +1862,13 @@ changements ci-dessous (résultats en fin d'entrée).
 ### Code corrigé et vérifié
 
 1. **6.1 — chemins uniques vers les réglages** : `Pagemanagement.qml:565`,
-   `PagesSetup.qml:271` et `Rss.qml:460` passent par
+   `PagesSetup.qml:280` et `Rss.qml:460` passent par
    `launchermodular.openPageSettings()` / `openCurrentPageSettings()` ;
    `Main.qml:540-551` vérifie désormais aussi `pageHasSettings()` (l'autre
-   chemin le faisait déjà). `Kodi.qml:175`/`:181` gardent un push direct
+   chemin le faisait déjà). `qml/pages/Kodi.qml:185` et `qml/pages/Kodi.qml:191` gardent un push direct
    justifié par `requestEditId`/`requestAdd`.
 2. **Actions d'en-tête désactivées inertes au clavier** :
-   `Main.qml:1502-1516` — `activeFocusOnTab` et les gestionnaires
+   `Main.qml:1506-1520` — `activeFocusOnTab` et les gestionnaires
    Entrée/Espace vérifient `actionData.enabled !== false`, comme la
    `MouseArea`. Corrigé dans le même lot que 6.3.
 3. **États de la page Flux** (`Rss.qml:100-111`, `:174-180`, `:408-463`) :
@@ -2223,7 +2223,7 @@ du curseur, plein écran par la part de pixels noirs.
   Après un `kill -9` en plein écran, le redémarrage revient en mode normal
   (0,0, bandeau `(17,17,17)` visible) et le premier glissement change la page
   (211 870 pixels d'écart) : la remise à zéro de `settings.fullScreen` à
-  `qml/Main.qml:1193` tient.
+  `qml/Main.qml:1197` tient.
 - **Enchaînement, les deux images** : largeur du bleu du curseur échantillonnée
   toutes les 2 s, 26 échantillons. `lm-demo` : 88, 167, 246, 324, 429, 509,
   **63**, 140, 218, 322, 402, 480, **40**, 124, 202, 281, 386, 465, **13**, 94,
@@ -2292,8 +2292,8 @@ sans être un pager bloqué :
 - **le plein écran** (`docs/KNOWN_ISSUES.md` §2.30) : un double appui sur
   l'horloge (`qml/pages/Clock.qml:104`, handler `onDoubleClicked`) ou un appui
   sur une photo bascule `settings.fullScreen`, qui met le pager
-  `interactive: false` (`qml/Main.qml:1682-1683`) et masque la barre
-  (`qml/Main.qml:1943`) ; il ne reste qu'un tap pour sortir, et la page
+  `interactive: false` (`qml/Main.qml:1686-1687`) et masque la barre
+  (`qml/Main.qml:1947`) ; il ne reste qu'un tap pour sortir, et la page
   n'est pas gelée, elle n'a plus de commande visible ;
 - **la copie de la piste sur le thread GUI** (`docs/KNOWN_ISSUES.md` §2.31,
   tâche 4.8) : `loadTrack()` copie le fichier entier avant de poser la source
@@ -2358,7 +2358,7 @@ branché, puis a disparu de l'USB avant l'installation (voir plus bas).
   dès que la page était visible (`onVisibleChanged`) et le double appui ne
   change pas la visibilité : la veille n'était donc jamais rétablie en sortant
   du plein écran. Il est remplacé par un `ScreenSaver` unique dans
-  `qml/Main.qml:1095-1098` avec `screenSaverEnabled: !fullScreen` ;
+  `qml/Main.qml:1099-1102` avec `screenSaverEnabled: !fullScreen` ;
   `qml/pages/Music.qml:33-35` garde le sien pendant la lecture. Sur le bureau
   le service d'écran de Lomiri n'existe pas dans le conteneur (pas de bus de
   session) : le comportement de veille reste **à valider sur l'appareil**.
@@ -2770,8 +2770,8 @@ reconstruits à chaque visite, visibles au journal).
 **4.2 (minuteurs « maintenant ») — ce que l'appareil peut et ne peut pas
 prouver.** La lecture du code confirme le montage : les minuteurs sont
 `running: <page>.visible` (`TvGuide.qml:819`, `TvHeadend.qml:571`) et
-`Main.qml:1903` lie `item.visible` de chaque page au fait d'être l'entrée
-courante, donc une page voisine a son minuteur arrêté (`Main.qml:1860` détruit
+`Main.qml:1907` lie `item.visible` de chaque page au fait d'être l'entrée
+courante, donc une page voisine a son minuteur arrêté (`Main.qml:1864` détruit
 au-delà de la distance 1). **Mais le minuteur n'imprime rien** : la « preuve par
 journal » demandée par la tâche n'existe pas, et ne peut exister qu'en
 ajoutant une ligne `DEBUG_MODE` (`onRunningChanged`). **Décision à prendre** :

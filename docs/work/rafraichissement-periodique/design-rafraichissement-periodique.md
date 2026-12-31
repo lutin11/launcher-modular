@@ -240,12 +240,25 @@ Aucune page n'est vidée par un échec : le code appelant garde ce qu'il a.
 
 ## 6. Hors périmètre, assumé
 
-Les aperçus **Kodi** (`Kodi.qml:120-127`) et **TvHeadend** (`TvHeadend.qml:113`)
-sont des captures d'écran rafraîchies toutes les 3 s par delegate visible. Ce
-n'est pas une synchronisation de contenu mais un flux d'images : les mettre sous
-une échéance d'une heure afficherait un écran figé d'une heure et détruirait la
-fonction. Ils gardent leur comportement, leur coût reste à mesurer sur l'appareil
-(`KNOWN_ISSUES.md` à alimenter si la mesure est mauvaise).
+Les pages **Kodi** (`Kodi.qml:128-133`) et **TvHeadend** (`TvHeadend.qml:568-579`)
+ne sont **pas** branchées sur le moteur, et c'est assumé. Kodi est une
+télécommande : la connexion part du toucher d'une instance, l'état est relu à ce
+moment-là et par le bouton de l'en-tête, et rien n'y est stocké qu'une échéance
+pourrait tenir en fraîcheur. TvHeadend affiche du **direct** : ses logos sont servis
+par le cache d'images du serveur et son minuteur d'une minute ne suit que l'heure
+courante, arrêté dès que la page quitte l'écran. Mettre ces deux pages sous une
+échéance d'une heure figerait un écran qui n'a rien à copier et détruirait la
+fonction. Leur coût reste à mesurer sur l'appareil (`KNOWN_ISSUES.md` à alimenter si
+la mesure est mauvaise).
+
+**Correction du 30 décembre.** Ce paragraphe écrivait jusqu'ici que ces aperçus
+étaient « des captures d'écran rafraîchies toutes les 3 s par delegate visible » et
+citait `Kodi.qml:120-127` et `TvHeadend.qml:113`. Les deux citations désignaient
+`openInstance()` et un auxiliaire de requête, et `grabToImage` comme un intervalle
+de 3000 **n'existent dans aucun des deux fichiers**, ni aujourd'hui ni au commit où
+ce design a été écrit (`git log -S grabToImage -- qml/pages/Kodi.qml` : rien ;
+`git show 548a286:qml/pages/TvHeadend.qml` : rien). La conclusion — hors périmètre —
+tenait, la raison énoncée était fausse : réécrite sur le code.
 
 `ContactHelper` (bloquant, local) : hors périmètre, signalé sans changement.
 

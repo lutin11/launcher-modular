@@ -43,6 +43,24 @@ jamais coché par défaut.
       (`docs/KNOWN_ISSUES.md` §2.40) ; aucune sonde ne le voit — un mauvais
       layout n'imprime rien, ce sont des pixels, donc **une capture** reste
       seule juge de la hauteur réservée à une liste montée par `Loader`.
+- [ ] **Des éléments posés par un positionneur sont-ils côte à côte ?** Deux touches
+      côte à côte qui se recouvrent viennent souvent d'une largeur qui vaut 0 : le
+      positionneur les empile alors au même `x`. Chercher dans le delegate toute
+      lecture d'une propriété de l'item contenant (`spacing`, `columns`,
+      `contentWidth`…) **sans qualifiant** : un delegate ne voit ni l'item où le
+      `Repeater` est posé, ni ses propriétés (mesuré 2026-12-30, dans les deux
+      images, `tools/debug/delegate-scope-check.sh` — la liaison imprime un
+      `ReferenceError` une seule fois et rend 0). Le contrôle est visuel, mais la
+      cause est dans le texte du delegate. Voir `docs/KNOWN_ISSUES.md` §2.43.
+- [ ] **Un conteneur décoratif n'est pas dimensionné par ses enfants** : un
+      `Rectangle` (carte, encadré) laissé sans `height` fait 0 px, son contour ne
+      se peint pas et son texte passe **par-dessus les éléments voisins**. Le
+      piège se referme quand sa `Column` de contenu est ancrée par `fill` : la
+      hauteur ne peut plus se déduire de ce contenu sans dépendre d'elle-même. Vu
+      le 30 décembre sur l'encadré « ce qui est lu » de la page Kodi, dont le
+      premier rendu débordait sur le pavé de navigation — ni un log, ni la sonde
+      de compilation ne le disent. Placer le contenu par `x`/`y` et écrire
+      `height: contenu.height + 2 * marge`.
 - [ ] **Contenu plus large que sa colonne** : soit il est réduit jusqu'à une
       largeur **lisible** et borné, soit il déborde et se **glisse** — jamais
       coupé sans geste. Décidé le 30 décembre pour les colonnes météo
@@ -104,24 +122,107 @@ jamais coché par défaut.
       prouver.
 
 - [ ] **Déplacement du jour sur la page « Aujourd'hui » (demande du 30 décembre)** —
-      quatre vérifications d'un même geste, à faire sur l'appareil :
-      - [ ] toucher une flèche de l'en-tête change **les quatre sections** :
-            l'agenda ne montre que ce jour-là, les appels et les messages non plus
-            (une conversation active la veille et aujourd'hui doit être absente de
-            la veille si rien n'y a été enregistré ce jour-là, et présente
-            aujourd'hui) ;
-      - [ ] un jour **sans** activité affiche « Nothing scheduled on this day. »,
-            « No calls on this day », « No messages on this day » — jamais
-            l'activité de la veille remontée pour remplir le vide ;
-      - [ ] la météo de ce jour **n'a aucune colonne encadrée ni en gras**, et sa
+      quatre vérifications d'un même geste. **Faites le 30 décembre dans le container
+      de demo 24.04** (`lm-demo`, pilote `clickable_debut_tool_kit`, journal seedé les
+      18 et 19 décembre, 30 décembre = jour sans activity) ; **à refaire sur
+      l'appareil**, où le geste se fait au doigt et le journal est le vrai :
+      - [x] toucher une flèche de l'en-tête change **les quatre sections** (vu au
+            container le 30 décembre : onze touches vers l'arrière posent
+            « Saturday 19 December · 19 Dec 2026 », l'agenda passe à « Nothing
+            scheduled on this day. » alors que le 30 en affiche deux, les appels et
+            les messages ne listent plus que des lignes du 19 avec leur contact et
+            leur texte ; une touche vers l'avant pose « Tomorrow · 31 Dec 2026 » et
+            l'agenda ne montre plus que l'événement du 31) ;
+      - [x] un jour **sans** activité affiche « Nothing scheduled on this day. »,
+            « No calls on this day », « No messages on this day » — vu les 30 et 31
+            décembre au container, sans que l'activité du 19 remonte pour remplir ;
+      - [x] la météo de ce jour **n'a aucune colonne encadrée ni en gras**, et sa
             vue semaine aucune rangée marquée ; revenu à aujourd'hui, la colonne
-            traversée reprend encadré et gras ;
-      - [ ] l'**accueil est inchangé** : ses widgets Appels et Messages listent
-            toujours l'historique récent, tous jours mêlés.
+            traversée reprend encadré et gras — vu au container en vue semaine : la
+            rangée « Wed 30 » est encadrée et teintée le 30, **aucune** rangée ne
+            l'est le 31, et l'encadré revient au retour ;
+      - [x] l'**accueil est inchangé** : ses widgets Appels et Messages listent
+            toujours l'historique récent, sans jour réclamé — vu au container après
+            y avoir rallumé les deux widgets (`widgetVisibleLastcall`,
+            `widgetVisibleLastmessage`, profil rendu juste après) : trois appels et
+            deux messages, les plus récents du journal seedé. Le contraste avec la
+            page est net et voulu : l'accueil prend **une ligne par conversation**
+            (Anais à 10:54, Demo Support à 08:42), la page du jour prend **une ligne
+            par message** de ce jour ; le texte vide du chemin accueil reste
+            « No recent calls » / « No recent messages » dans le code (les deux
+            widgets ayant des lignes, cet état n'a pas été vu à l'écran).
       Ce qui est vérifié ailleurs que sur l'écran : `tools/debug/history-day-check.sh`
       (les listes comparées à SQL, dans les deux images) et
       `tools/debug/weather-section-check.sh` (la surbrillance, avec ses deux
-      mutants). Ces verts ne remplacent pas l'œil sur le téléphone.
+      mutants). Ces verts ne remplacent pas l'œil sur le téléphone, seul juge du
+      confort des cibles tactiles des flèches.
+
+- [ ] **En-tête élargi, jour nommé, bilan en icônes, alarmes du jour (retours du
+      30 décembre au soir)** — cinq points, vus dans le même container
+      (`lm-demo`, 24.04, journal d'alarmes posé à la main, `DEBUG_README.md`
+      §6.1septi) ; **à refaire sur l'appareil**, où les flèches se visent au pouce
+      et où le téléphone porte son propre nom de jour :
+      - [x] la ligne de date **nomme le jour** au lieu de dire *Today* : « Wednesday
+            · 30 Dec 2026 » dans le container réglé en anglais, donc « Mercredi » là
+            où le téléphone est réglé en français — le nom vient de la locale Qt du
+            système, pas d'une chaîne traduite ;
+      - [x] les deux flèches et l'icône de retour occupent une **zone de `gu(4)`**
+            sur toute la hauteur de la ligne, écart de `gu(2)` entre `›` et le
+            retour, et la ligne ne bouge pas quand le jour change (le contrôle
+            « aucune hauteur qui danse » du lot précédent tient) ;
+      - [x] la carte **Alarms** existe, sous l'agenda, avec l'icône `alarm`, l'heure
+            de sonnerie et le nom ; une alarme **désactivée n'y paraît pas**, et
+            celle posée pour un autre jour non plus — vu le 30 décembre avec cinq
+            alarmes de test (trois retenues ce mercredi-là) ;
+      - [x] les alarmes d'une journée se lisent **du matin vers le soir** (défaut
+            trouvé le 30 décembre à la capture : la carte rendait 18:30, 06:15,
+            09:25, l'ordre où le service les avait écrites) — revu le soir même
+            après le correctif : la carte du mercredi se lit 06:15 Réveil, 09:25
+            Revue de code, 18:30 Course (`today-a8-tri-alarms.png`) ;
+      - [x] la carte du **lendemain** ne porte que les alarmes du lendemain (défaut
+            trouvé le 30 décembre à la capture : le jeudi portait les trois alarmes
+            du mercredi, la section lisant une propriété dérivée de `dayOffset` dans
+            son gestionnaire — `docs/KNOWN_ISSUES.md` §2.41) — revu le soir même :
+            le jeudi 31 ne porte plus que la quotidienne « 06:15 Réveil »
+            (`today-a5-jeudi-alarms.png`), et le vendredi 1er janvier 2027, joint avec deux
+            touches vers l'avant, ne porte que la ponctuelle « 10:40 Ponctuelle
+            janvier » (`today-a8-premier-janvier-alarms.png`) ;
+      - [x] le **bilan** du jour de l'horloge se lit en **icônes et nombres**, et
+            **n'apparaît pas** sur un jour atteint avec les flèches — vu le 30 décembre
+            dans le container (journal d'alarmes vidé, ligne « 0 0 0 » sous
+            « Wednesday · 30 Dec 2026 », `today-a8-vide-header.png` ; absente les
+            31 et 1er janvier) ; l'agenda étant éteint dans ce container, la ligne ne
+            porte que trois icônes — ce qui est aussi ce que demande la règle : une
+            section éteinte n'est pas comptée ;
+      - [x] les réglages de la page présentent une **cinquième ligne « Alarms »**
+            avec son interrupteur et son « ? », entre Agenda et Last calls
+            (`today-a5-reglages.png`) ; le texte « This page only reads » qui nomme
+            l'horloge est derrière le « ? » de la ligne « About this page » ;
+      - [x] l'énoncé du texte vide de la carte, dans ses deux sens : « No alarm is
+            set on this phone. » avec un journal vide (`today-a7-aucune.png`),
+            « No alarm rings on this day. » quand le téléphone en porte deux
+            qu'aucune ne sonne ce jour-là (`today-a8-vide-alarms.png`) ;
+
+      Les deux cases du milieu sont les deux défauts trouvés par cette tournée de
+      captures et corrigés le soir même : ils ne se voyaient ni à la compilation
+      (les fichiers compilent dans les deux images), ni au journal (aucune ligne),
+      ni à la lecture du code. **Ce qui reste à l'appareil** : viser les flèches au
+      pouce (le container prouve la zone, pas le confort), le nom du jour dans la
+      langue du téléphone, et un vrai journal d'alarmes posé par l'horloge.
+
+- [ ] **Touche pilotant un lecteur distant : l'effet ne se juge pas à l'écran du
+      téléphone.** La page envoie la commande, c'est le serveur qui décide de ce que la
+      touche fait (mesuré le 31 décembre sur un Kodi 21.3 réel : `<` et `>` déplacent
+      la ligne du launcher à l'accueil Kodi et **rien** dans une liste verticale ni
+      pendant un film). Avant de conclure à une touche « qui ne marche pas », relire
+      l'état côté serveur (`XBMC.GetInfoLabels`, `Player.GetActivePlayers`,
+      `DEBUG_README.md` §6.1noni).
+- [ ] **Un message de refus reste à l'écran** : une commande refusée écrit sa propre
+      phrase ; si une relecture suit cet échec, elle la remplace (mesuré le 31 décembre
+      : « Kodi refused this jump » effacé en 1,5 s par un « Connected, nothing playing »
+      honnête mais hors sujet). La relecture après une touche ne s'arme donc qu'après
+      une commande **acceptée** ; le contrôle se fait avec deux captures, à ~1 s et ~5 s
+      après l'appui, pas une seule.
 
 ## 3. États
 
@@ -163,6 +264,11 @@ jamais coché par défaut.
       état en cours de chargement et ne laissent pas un trou noir.
 - [ ] **Erreur** : erreur réseau/fichier affichée, pas de plante ni de page
       blanche silencieuse.
+- [ ] **Refus du serveur** (pages Kodi, TvHeadend, Hi-Fi) : une commande refusée est
+      dite dans les mots de l'application, pas avec la phrase brute du serveur
+      (« Failed to execute method. » n'apprend rien à l'utilisateur), et l'encadré de
+      contenu ne prétend pas que quelque chose est lu. Voir `docs/KNOWN_ISSUES.md`
+      §2.45 à §2.47.
 - [ ] **Sélection** : l'élément sélectionné (pastille de couleur, page active)
       est visible **sur fond sombre ET sur fond clair** (ex. anneau de
       sélection détaché de la pastille, jamais une simple nuance de la même
@@ -489,7 +595,7 @@ qu'elle est accrochée en bas de la page.
 
 Le clavier (`Left`/`Right`) reste le déplacement le plus fiable entre deux
 mesures — mais il ne passe ni quand un champ a le focus, ni en plein écran (le
-pager est verrouillé à dessein, `Main.qml:1682-1683`).
+pager est verrouillé à dessein, `Main.qml:1686-1687`).
 
 ### Ce qui casse la mesure, pas l'application
 

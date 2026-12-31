@@ -650,7 +650,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
        `synced` signal (`qml/pages/Rss.qml:100-111`, `:174-180`, `:408-463`);
      - header actions declared `enabled: false` (Reload while loading or
        without uid) still took keyboard focus and reacted to Enter/Space
-       (`qml/Main.qml:1502-1516`); focus and key handlers now honour
+       (`qml/Main.qml:1506-1520`); focus and key handlers now honour
        `enabled`;
      - Files, Music and Videos never passed `rootAvailable` to
        `FolderSearch`, so a missing folder was reported as an empty one, and
@@ -743,18 +743,18 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      clock (`pages/Clock.qml:102`, the handler is `onDoubleClicked`) or a single
      tap on a photo (`pages/Picture.qml:67`, and `:276` when a thumbnail opens
      the viewer) sets the global `settings.fullScreen`, which makes the pager
-     `interactive: false` (`qml/Main.qml:1682-1683`) and hides the bottom bar
-     (`qml/Main.qml:1943`). Full screen also hides the shared header
-     (`qml/Main.qml:1448`) and sets `pageHeaderHeight` to 0
+     `interactive: false` (`qml/Main.qml:1686-1687`) and hides the bottom bar
+     (`qml/Main.qml:1947`). Full screen also hides the shared header
+     (`qml/Main.qml:1452`) and sets `pageHeaderHeight` to 0
      (`qml/Main.qml:385-386`), so its band belongs to the page: the clock is
      black edge to edge (0.999 of pure-black pixels measured on the toolkit,
      both runtimes, against 0.902 while the header was still drawn) and a
      photo fills the screen. Swipes and keys do nothing there — the page is
      not frozen, the controls are gone; the same double click (or tap on the
-     photo) returns to windowed mode, and `qml/Main.qml:1193` resets the
+     photo) returns to windowed mode, and `qml/Main.qml:1197` resets the
      setting at launch, so a start after a kill cannot stay locked. Screen
      blanking is inhibited **only** in full screen by the single `ScreenSaver`
-     of `qml/Main.qml:1095-1098` (`screenSaverEnabled: !fullScreen`);
+     of `qml/Main.qml:1099-1102` (`screenSaverEnabled: !fullScreen`);
      `qml/pages/Music.qml:33-35` keeps its own instance while a track plays.
      Until 29 December the clock disabled blanking whenever its page was
      visible (`onVisibleChanged`), and a double click does not change
@@ -859,13 +859,13 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
 
 35. **The page that is last in the pager's model is handed the screen for one
      instantiation at startup** (measured 2026-12-29 in the demo container, not
-     fixed): the pager opens with `currentIndex: 1` (`qml/Main.qml:1687`, repeated
-     at `qml/Main.qml:1743`) and keeps wrap-around clones at display 0 and
-     `pageCount + 1` (`qml/Main.qml:1762`), and while its content model settles the
+     fixed): the pager opens with `currentIndex: 1` (`qml/Main.qml:1691`, repeated
+     at `qml/Main.qml:1747`) and keeps wrap-around clones at display 0 and
+     `pageCount + 1` (`qml/Main.qml:1766`), and while its content model settles the
      current entry passes through the clone of the **last** page. The page item
      takes over for one instantiation and gives the screen back, with no user
      gesture, because its visibility is bound to the current entry
-     (`qml/Main.qml:1903`). Measured with the « Aujourd'hui » page last in a
+     (`qml/Main.qml:1907`). Measured with the « Aujourd'hui » page last in a
      19-page model: before any navigation, and while the home page was on screen,
      the log printed `DataSync: subscription nextcloud-calendar` and
      `DataSync: subscription weather`, then `plus aucun abonne … cle rendue` for
@@ -876,7 +876,7 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
      here: a fix belongs to that `visible` binding, and it changes when **every**
      page's reload hooks fire. The « Aujourd'hui » lot therefore only removed the
      larger half of the problem — a section no longer subscribes while its page is
-     merely a neighbour of the current entry (`qml/Main.qml:1840`), which is what
+     merely a neighbour of the current entry (`qml/Main.qml:1844`), which is what
      `viewActive` and `pageOnScreen` decide
      (`docs/ARCHITECTURE.md` §8.3). To reproduce: add any page that holds a
      `DataSync` key as the last page of a multi-page profile, start the launcher on
@@ -983,6 +983,121 @@ Maintenance: when an item is fixed, remove it here (or mark it `fixed in
       layout is neither a compile error nor a printed warning, it is pixels — so a
       `Loader` given a height from its item has to be looked at by a human, or shown
       in a capture, whenever the loaded file is a positioner.
+
+ 41. **A signal handler reads the previous value of a property derived from the
+      one it listens to** (measured 2026-12-30 in both maintained images with
+      `tools/debug/derived-property-lag-check.sh`, and seen on the screen the same
+      day). Writing `dayOffset = 1` and reading, **inside `onDayOffsetChanged`**, a
+      `readonly property var shownDay` calculated from `dayOffset`, printed the
+      **old** day: the engine runs the handler first and re-evaluates the dependent
+      binding afterwards. The scalar itself is fresh at that moment (the same probe
+      prints `dayOffset = 1` in the handler), and the derived property is correct
+      one statement later, outside the handler. A second write lags the same way, so
+      it is a rule, not a first-change artefact. `qml/pages/today/AlarmsSection.qml`
+      carried exactly this shape and its card for tomorrow listed today's alarms —
+      the container screenshot of Thursday 31 December showed Wednesday's three
+      rows; the reading of the code saw a correct program. **Fixed 2026-12-30**: the
+      section builds the day at the moment it reads it (`dayToRead()`), which is what
+      the agenda, the calls and the messages already do — those two widgets survive
+      the trap only because they also own `onDayRangeChanged: refresh()`, a second
+      pass after the derived value moves. Nothing in a handler should read a property
+      derived from its own signal's source: recompute, or listen to the derived
+      property itself. `connections-syntax-check.sh` and `qml-compile-check.sh` are
+      blind to this — both files compiled, and the logs stayed clean.
+
+ 42. **The Kodi page keeps the player id it read, so a seek pressed after playback
+      stopped costs one round trip** (`qml/pages/Kodi.qml`, `activePlayerId`, added
+      2026-12-30). `Player.Seek` needs a `playerid`, and the only source of truth is
+      `Player.GetActivePlayers`, which the page reads when it connects and when the
+      reload button is pressed — Kodi's JSON-RPC sends no notification to this page
+      (there is no WebSocket here), so nothing tells the page that playback ended in
+      between. A tap on `<<` or `>>` after the film stopped therefore addresses an id
+      Kodi no longer knows: Kodi refuses, `send()` prints Kodi's own message and marks
+      the page disconnected, and the next reload restores the truth. Accepted for now
+      rather than polling `Player.GetActivePlayers` on every tap (double traffic for a
+      remote whose taps are frequent); the local guard covers the clear case, an id
+      never read (`-1`), where nothing is sent at all. **Measured 2026-12-31 against
+      a real Kodi 21.3 server**: the stale id is refused with HTTP 200 and
+      `{"error":{"code":-32100,"message":"Failed to execute method."}}` — Kodi names
+      neither the item nor the reason, which is why the page no longer prints Kodi's
+      sentence but « Kodi refused this jump », with the server text in the log
+      (`seekRefusal`). The follow-up read that used to replace that line with
+      « Connected, nothing playing » 1.5 s later is now armed only after a command
+      Kodi accepted: on screen in the demo container the refusal was still readable at
+      1 s, 5 s and 10 s after the tap.
+
+ 45. **`Player.CanSeek` answers false while a jump works** (measured 2026-12-31 on a
+      real Kodi 21.3 server, during playback of a library movie that `Player.Seek` had
+      just skipped by ±30 s twice). `XBMC.GetInfoBooleans` answered
+      `{"Player.CanSeek": false, "Player.Playing": true}` for that player. Do not gate
+      the `<<`/`>>` keys, or a « this content cannot be skipped » message, on that
+      boolean: it lies on a server that accepts `value.step` jumps on the same item.
+      The app does not read it anywhere; this note exists so nobody wires it in later.
+      Send the jump and report the refusal, which is what the page does.
+
+ 46. **`Input.Left` and `Input.Right` move nothing in a Kodi list and nothing during a
+      film** (measured 2026-12-31 on the same server, with the page's own `<`/`>` keys).
+      In the movies library window — `XBMC.GetInfoLabels` answering
+      `Container.Content='movies'`, `Container.FolderPath='videodb://movies/titles/'` —
+      the page's `>` four times and `<` once left `Container.Position` at 0 and
+      `ListItem.Label` on `..`, while `^`/`v` moved the selection (position 0 → 11 → 10,
+      with the labels changing). During playback the two keys moved the player clock by
+      exactly the wall time between the two reads (1.02 s and 1.01 s), so no skip. Kodi
+      navigates a vertical list with Up/Down; that is its model, not the page's choice.
+      Where `<`/`>` do move something is a horizontal container: on the home window the
+      page's `>` moved the launcher selection (« Films » → « Titres ») and `<` moved it
+      back. The 215 actions this server publishes through `JSONRPC.Introspect` include
+      `left`/`right` and nothing like "one row sideways", so no other request makes a
+      vertical list move horizontally: the keys are wired to Kodi's own navigation and
+      what they do is Kodi's view of the moment.
+
+ 47. **`Player.Open` answers "OK" for a film that never starts** (measured 2026-12-31:
+      of six films sampled across a 282-movie library, id 280 « Kingdom of Heaven »
+      answered `OK` and left the player clock at 0.0 after 15 s; the five others
+      advanced). Twelve seconds later `Player.GetActivePlayers` already answered `[]`,
+      yet `Player.GetItem` still returned that film's title, year, genres and plot for
+      the stale player id, and `Player.Seek` was refused with -32100. The consequence
+      for the Kodi page is the good one and needs no change: it reads
+      `Player.GetActivePlayers`, sees no player, and says « Connected, nothing playing»
+      with an empty box — it never claims a film is playing because an open was
+      accepted. Recorded because a "convenient" refactor that trusts the `Player.Open`
+      answer would put a false title on the screen.
+
+ 43. **A name read bare inside a delegate does not reach the item the delegate
+      sits in — and the item ends up painted over its neighbour** (measured
+      2026-12-30 in both maintained images with
+      `tools/debug/delegate-scope-check.sh`, and seen by the maintainer's test:
+      « les boutons Home et Retour sont supperposés »). The Home/Back line of the
+      Kodi page computed each key with `width: (systemRow.width - spacing) / 2`.
+      `spacing` belongs to the Row, and a delegate sees its own properties, the
+      outer component's root and its ids — not the properties of the object the
+      `Repeater` is declared in. The binding therefore prints
+      « ReferenceError: spacing is not defined » **once** and evaluates to **0**:
+      both keys got width 0, the Row parked them both at x = 0, and the two
+      buttons drew on the same pixels. The file compiled green, the compile probe
+      said nothing, and the ReferenceError is one line among the dozens of a
+      container start. **Fixed 2026-12-30** by qualifying the read
+      (`systemRow.spacing`). The trap does not announce itself and is not
+      uniform: `width`, `height` and `x` read bare inside a delegate resolve
+      happily — they are the delegate's own — so a line mixing them looks
+      consistent (`row.width - spacing` is fine on the left, lost on the right).
+      Qualify a container property with its id every time, inside a delegate.
+
+ 44. **A history row without a timestamp made the delegate throw** (seen on the
+      maintainer's phone 2026-12-30, in the session that installed the Kodi round:
+      `qml/widgets/Lastcall.qml:312: TypeError: Cannot call method 'toLocaleString'
+      of undefined` — that number is the installed build's, the guard described below
+      shifted it — once, that session otherwise free of any application error).
+      Both history widgets copy `event.timestamp` into their `ListModel` and the
+      delegate calls `timestamp.toLocaleString(...)` on it unguarded, so one row of
+      the phone's own journal, carrying no timestamp, lost its time and printed a
+      TypeError instead. Which of the two lists served it — the home widget's recent
+      calls or the day list of the « Aujourd'hui » page — the journal does not say,
+      they share the delegate. **Fixed 2026-12-30** in both
+      (`qml/widgets/Lastcall.qml`, `qml/widgets/Lastmessage.qml`): the row stays, the
+      caller is still worth showing, only the time is left empty. The demo containers
+      cannot show this: their seeded journal gives every row a timestamp, so
+      `tools/debug/history-day-check.sh` never met a missing one.
 
 ## 3. Portability and framework compliance
 
@@ -1292,3 +1407,9 @@ still due: a **green** run of the workflow, which needs the branch pushed | Medi
 | 36 | `qml/widgets/Alarm.qml:50` printed `TypeError: Cannot read property 'width' of null` **thirty times on 2026-12-30 and fifty-seven times on 2026-12-29** while the home page was open on the device (the widget is loaded by `qml/pages/Home.qml:588`): the delegate reads `parent.width` while its parent is gone. Old defect of that widget, unrelated to the « Aujourd'hui » page, **not investigated and not fixed**. It is the last line the application printed before dying once (see row 38), so it is the first thing to investigate — on the home page, not in this chantier | Medium | Low |
 | 38 | The application died of `SIGSEGV` **once**, 2026-12-30 09:28:02, on the maintainer's phone: the only death by signal in the retained journal (28 December 15:47 → now; the 29 December exits were `status=9/KILL`, deliberate kills during installs). It died **while its session was stopping** — `qtmir.sessions: onSessionStopping` prints before the exit line and `ApplicationManager` then says the app is « not managing » — one second after the launcher resolved the calendar application (`qml: Agenda`, `calendar.ubports_calendar_1.3.1`, its icon: the maintainer had tapped an event), and its last own line is the `Alarm.qml:50` `TypeError` of row 36. **No core, no `/var/crash`, no `coredumpctl` on the image, so there is no stack and no root cause**; nothing in the journal ties it to the « Aujourd'hui » page. To go further: `adb shell "journalctl --user -f"` while repeating « open Today → tap an event → let the calendar app take the foreground → come back », and only then read the teardown order of `qml/widgets/Alarm.qml` | High | Unknown (1 occurrence) |
 | 37 | The phone's calendar list painted itself over the Nextcloud section below it (« les calendriers se superposent ») because the `Loader` reserving its height read `item.height` from a `Column` root, which stays 0 (see §2.40) — **fixed 2026-12-30** with `item.implicitHeight` | Medium | Very low |
+| 39 | The new alarms-of-the-day card read the day through a property derived from `dayOffset` inside `onDayOffsetChanged`, so it always showed the day one arrow press back (Thursday's card held Wednesday's alarms). Both images lag the same way, and both files compiled with clean logs (see §2.41) — **fixed 2026-12-30** by building the day at the moment of the read, measured by `tools/debug/derived-property-lag-check.sh` | High | Very low |
+| 40 | The alarms of the day were listed in the order the alarm service stores them, not the order they ring (one card read 18:30, 06:15, 09:25) — **fixed 2026-12-30** by `TodayRules.sortAlarmRows`, covered by `tools/tests/todayrules.test.mjs` | Low | Very low |
+| 41 | The Event widget on the home page **cuts event titles at the screen edge with no elision** (visible on the maintainer's OnePlusN10 on 2026-12-30: « Journée dans les locaux pour tous les… » and « FACTURATION - mettre vos temps… » lose their end, and the all-day row of 1 January is cut the same way) — reported while validating the Kodi round, **not fixed there**: out of that chantier's scope, no test reaches it. Needs its own chantier (capture `/tmp/opencode/dev-shots/dev-0-evenements-zoom.png`) | Medium | Low |
+| 42 | A history row without a timestamp made the shared delegate of the two history widgets throw (`Cannot call method 'toLocaleString' of undefined`), measured in the phone's journal on 2026-12-30 — **fixed 2026-12-30** in `qml/widgets/Lastcall.qml` and `qml/widgets/Lastmessage.qml`: the row stays, its time is left empty; the phone recheck is still due (see §2.44 and `docs/work/page-aujourdhui/tasks-page-aujourdhui.md` M6.3) | Low | Very low |
+| 43 | **Live TV through Kodi is prepared, not watched.** The maintainer asked for the support to be planned (« il n'y a pas de serveur tvheadend ou iptv sur cette instance mais les autres en ont donc prévoir le support », 2026-12-31). The page now asks `channel` beside the other fields (the name is in the `List.Fields.All` enum the server itself published, read with `JSONRPC.Introspect` on a real Kodi 21.3) and `kodi/KodiItem.js` puts it first in the detail line, where a movie shows its year and genres. What no server here could show: the shape of a live answer (which fields a broadcast really fills, whether `channel` comes back for a playing programme), and a jump refused on a broadcast without timeshift — the page's refusal line covers it, unverified for that case. Closing it needs a Kodi with a TV back end (see the chantier's design §11.4) | Low | Very low |
+| 44 | One film in six of the maintainer's Kodi library answers `Player.Open` with `OK` and never starts (id 280 « Kingdom of Heaven », measured 2026-12-31, see §2.47). The launcher is on the right side of that: it reads the player list, so its screen says nothing is playing instead of announcing a film that is not there. **Nothing to fix app-side**; reported to the maintainer with the film named, since the cause is on his Kodi or its storage | Low | None |
