@@ -307,22 +307,23 @@ tâche).** Par tâche, avec le niveau de preuve :
   `todayShowMessages`, `todayShowFavorites`, `todayAgendaDays`,
   `todaySectionOrder`, `todayCalendarIds`, `todayNextcloudCalendars`. Deux sont
   sorties depuis : `todayShowFavorites` avec sa section le 29 décembre au soir,
-  `todayAgendaDays` avec la fenêtre d'agenda le 30 (M4.12) ; le bloc en rend
-  sept à `qml/Main.qml:958-964`.
+  `todayAgendaDays` avec la fenêtre d'agenda le 30 (M4.12) ; la cinquième section en a
+  rendu une de plus (`todayShowAlarms`, M4.18), soit **huit clés à
+  `qml/Main.qml:958-968`**.
 - **M3.5 — fait, et c'est là que le desktop a trouvé deux défauts.** Le contrat
   est `viewActive` (voir `docs/ARCHITECTURE.md` §8.3) : la page injecte
-  `pageOnScreen` (`qml/pages/Today.qml:128`, `qml/pages/Today.qml:468`)
+  `pageOnScreen` (`qml/pages/Today.qml:135`, `qml/pages/Today.qml:559`)
   dans les sections qui
   déclarent la propriété ; `WeatherSection.qml:194` attache/détache la source
   météo, `AgendaFeed.qml:226` prend et rend `calendarKey`. Trois défauts mesurés
   le 29 décembre dans le conteneur, tous corrigés dans le lot :
   1. **attacher à la construction** abonnait la page-voisin : le pager instancie
-     une page dès `displayDistance <= 1` (`qml/Main.qml:1840`), donc l'ajout de la
+     une page dès `displayDistance <= 1` (`qml/Main.qml:1844`), donc l'ajout de la
      page causait un abonnement météo **et** une inscription `calendarKey` au
      démarrage, accueil à l'écran ;
   2. **`visible` vaut `true` pendant la construction** de la page : `Main.qml`
      écrit le `false` forcé *après* que les enfants sont construits
-     (`qml/Main.qml:1902`), d'où `visibilityTold` — sans quoi le premier cycle
+     (`qml/Main.qml:1906`), d'où `visibilityTold` — sans quoi le premier cycle
      attachait puis détachait, avec les modèles déjà lancés ;
   3. un gestionnaire qui teste un nom **non déclaré** ne lève rien :
      `onViewActiveChanged` testait `active` (le nom d'avant le renommage), se
@@ -722,15 +723,21 @@ l'utilisateur. La liste verticale à 24 colonnes n'a été vue qu'en sombre.
   laisse l'interrupteur éteint, garde son historique récent tel quel. **Vu à la
   sonde** : `tools/debug/history-day-check.sh` compare le modèle à SQL jour par
   jour dans les deux images (15 contrôles chacun, frontière de minuit comprise) ;
-  `tools/tests/todayrules.test.mjs` tient les bornes. **Reste à l'appareil** : le
-  jour choisi au doigt avec un vrai journal.
+  `tools/tests/todayrules.test.mjs` tient les bornes. **Vu aussi à l'écran** dans le
+  container de demo 24.04 le 30 décembre (onze touches vers l'arrière = 19 décembre :
+  une ligne par message de ce jour, avec contact et texte ; jour vide = les trois
+  textes vides) et l'accueil garde son historique. **Reste à l'appareil** : le même
+  geste au doigt avec un vrai journal.
 - [x] M4.13 **Aucune surbrillance quand le jour n'est pas celui de l'horloge**
   (même demande) : `TodayRules.highlightedIndex` rend `-1` hors du jour courant ;
   la vue jour l'utilise pour sa colonne (`nowIndex`) et la vue semaine pour sa
   première rangée (`weekNowIndex`, qui remplace `index === 0` sur le fond, le
   liseré et le gras). **Vu à la sonde** : `tools/debug/weather-section-check.sh`,
   41 contrôles et six mutants, les deux règles refusées chacune par son mutant.
-  **Reste à l'appareil** : l'aspect réel d'une journée sans colonne marquée.
+  **Vu aussi à l'écran** le 30 décembre dans le container de demo : la rangée
+  « Wed 30 » est teintée et encadrée le jour de l'horloge, **aucune** rangée ne l'est
+  le 31, et l'encadré revient au retour. **Reste à l'appareil** : l'aspect réel d'une
+  journée sans colonne marquée en vue jour.
 - [x] M4.14 **Sonde du filtre de jours** (`tools/debug/history-day-check.sh` +
   `tools/debug/historydayprobe/main.qml`) : elle compare ce que le filtre de
   `Lomiri.History` rend à ce que SQL compte, sur le journal réellement seedé du
@@ -751,6 +758,101 @@ l'utilisateur. La liste verticale à 24 colonnes n'a été vue qu'en sombre.
   et nettoient `tel:` du repli — sinon le lien devient `tel:///tel:+…`. Mesures au
   §3.6 de `docs/KNOWN_ISSUES.md`. **Reste à l'appareil** : ouvrir l'appel ou le
   message depuis une ligne d'un jour choisi.
+
+## M4bis — retours du mainteneur du 30 décembre (en-tête, bilan, alarmes)
+
+- [x] **M4.16 — élargir la zone sensible des chevrons et l'écarter de l'icône
+  « aujourd'hui ».** Les deux flèches et l'icône de retour sont maintenant des
+  **zones de `gu(4)`** (`dayPreviousZone`, `dayNextZone`, `dayTodayZone` dans
+  `qml/pages/Today.qml`) avec leur dessin centré dedans, comme les chevrons de
+  réordonnancement des réglages ; la zone faisait avant ce que dessinait l'icône
+  plus `0.6gu` autour, soit `gu(3.2)` sur une ligne de date. L'écart entre la
+  zone `>` et la zone « aujourd'hui » est de **`gu(2)`** (le double de la zone
+  voisine, pour qu'un toucher entre les deux réponde à la flèche). L'en-tête
+  prend `max(hauteur de la date, gu(3))`, constante : rien ne bouge quand le jour
+  change (la règle du 30 décembre sur les hauteurs tenues est gardée). L'icône
+  de retour reste **masquée plutôt que retirée**, donc sa zone reste large dans
+  les deux états.
+- [x] **M4.17 — nommer le jour, pas « Today » ni « Tomorrow ».**
+  `shownDayLabel` rend `Qt.formatDateTime(shownDay, "dddd")` : le nom du jour
+  dans la langue du téléphone (« Mercredi · 30 déc. 2026 »). Les mots
+  *Today / Yesterday / Tomorrow* sortent de la page (ils étaient `i18n.tr`, ils
+  n'y reviennent pas) ; `dddd` vient de la locale Qt du système, ce n'est pas
+  une chaîne traduisible, donc rien à déclarer dans Weblate pour le nom du jour.
+  Le jour de l'horloge reste marqué par l'icône `calendar-today` et, en météo,
+  par la colonne encadrée (`TodayRules.highlightedIndex`).
+- [x] **M4.18 — le bilan chiffré ne se pose que le jour de l'horloge, et il se
+  lit en icônes.** `showBilan` répond `false` dès que `dayOffset !== 0`
+  (un alignement de zéros sur un jour de la semaine dernière se lit comme une
+  erreur) ; la ligne n'est plus une phrase mais **une icône et un nombre par
+  section comptée** (`bilanIcon` : `event`, `alarm`, `call-start`, `message` —
+  les mêmes que les cartes sous la ligne, noms déjà employés dans ce fichier et
+  `widgets/`, donc aucun import de plus). La phrase `i18n.tr` survit dans
+  `bilanPartText`, passée à `Accessible.name` : l'icône ne dit rien à une oreille.
+- [x] **M4.19 — lister les alarmes du jour, sur la page et dans ses réglages.**
+  Section nouvelle `qml/pages/today/AlarmsSection.qml`, montée comme les autres
+  (URL, carte, `dayOffset` injecté) ; cinquième nom de
+  `TodayRules.DEFAULT_ORDER` après `agenda`, cinquième interrupteur de
+  `pages/today/Settings.qml`, cinquième clé `todayShowAlarms` du bloc `settings`
+  (`Main.qml`). Elle lit `AlarmModel` de `Lomiri.Components` — le modèle que lit
+  déjà le widget `Alarm` de l'accueil, et la dépendance est déjà dans les
+  `hooks` (`qml-module-lomiri-components`) : **aucune dépendance nouvelle, aucune
+  écriture** (la page ne crée aucune alarme, la phrase « This page only reads »
+  des réglages dit maintenant l'horloge à son tour). La décision « telle alarme
+  sonne-t-elle tel jour » est **pure** (`TodayRules.alarmRingsOnDay`) et sous
+  test Node.
+- [x] **M4.20 — ce que la couche alarme rend vraiment, mesuré avant d'écrire la
+  règle** (rien de ce point n'est deviné, `docker exec` dans `lm-demo`,
+  30 décembre) : les enums de `Lomiri.Components` sont conformes à
+  `plugins.qmltypes` des **deux images** (`OneTime 0`, `Repeating 1`, lundi `1`
+  à dimanche `64`, `Daily 127`, `AutoDetect 128`) ; une alarme **ponctuelle**
+  ressort avec `type=0` **et un `daysOfWeek` renseigné** (celui du jour de sa
+  date — 16 pour un vendredi) : la règle regarde donc le `type` **avant** les
+  bits, sinon une ponctuelle sonnerait chaque semaine ; le `date` d'une alarme
+  repetée est sa **prochaine occurrence** (une quotidienne de 04:00 posée le 30
+  ressort datée du 31), donc l'heure affichée se lit sur `date` sans
+  réinterprétation ; une alarme **passée** est refusée à l'écriture (deux
+  ponctuelles du matin n'ont jamais atteint le modèle), ce qui ferme la question
+  d'un `date` déjà vécu ; `refresh()` est bien sur le modèle des deux images. Le
+  seul point resté **hypothèse écrite** est le sens de `AutoDetect` seul (une
+  répétée dont le service ne nomme aucun jour) : la règle la tient pour
+  quotidienne, parce qu'un résumé de jour qui cache une sonnerie que le téléphone
+  annoncera est plus grave qu'une alarme listée un jour de trop.
+
+- [x] **M4.21 — la tournée d'écrans du 30 décembre a trouvé deux défauts de la
+  section alarmes, tous deux corrigés le soir même.** Rien de l'un ni de l'autre
+  ne se voyait à la lecture du code, ni à la compilation, ni au journal :
+  1. **la carte du lendemain listait les alarmes de la veille.** `readAlarms()`
+     lisait `shownDay`, propriété **dérivée** de `dayOffset`, dans
+     `onDayOffsetChanged` : le moteur exécute le gestionnaire **avant** de
+     recalculer la liaison dépendante, il lit donc le jour d'avant. Mesuré dans
+     les **deux images** par `tools/debug/derived-property-lag-check.sh` (écrire
+     `dayOffset = 1` imprimait 30 dans le gestionnaire et 31 juste après ; une
+     seconde écriture décale encore d'un cran ; le scalaire, lui, est frais). La
+     capture du jeudi 31 portait les trois alarmes du mercredi. Corrigé par
+     `dayToRead()`, qui construit le jour à la volee — comme l'agenda ; les
+     appels et les messages, eux, ne s'en sortent que parce qu'ils ont aussi
+     `onDayRangeChanged: refresh()`, une seconde passe après le mouvement de la
+     valeur dérivée (`docs/KNOWN_ISSUES.md` §2.41, fila 39 du carnet) ;
+  2. **les alarmes d'une journée s'affichaient dans l'ordre où le service les a
+     écrites** : la carte du mercredi se lisait 18:30, 06:15, 09:25. Une journée
+     se lit du matin vers le soir. Corrigé par
+     `TodayRules.sortAlarmRows` (`at` = minutes locales, pas l'instant : la `date`
+     d'une répétée est sa **prochaine occurrence**, parfois à une semaine, et la
+     ligne promet l'heure de sonnerie du jour affiché) ; quatre cas sous
+     `tools/tests/todayrules.test.mjs`, dont la copie rendue et le départage à la
+     même minute par le nom (fila 40 du carnet).
+
+  Les deux correctifs sont **revus à l'écran le 30 décembre au soir**, dans le même
+  container (`today-a8-tri-alarms.png` : le mercredi se lit 06:15, 09:25, 18:30 ;
+  `today-a5-jeudi-alarms.png` : le jeudi ne porte plus que la quotidienne ;
+  `today-a8-premier-janvier-alarms.png` : le vendredi 1er janvier ne porte que la
+  ponctuelle, avec l'icône de retour au jour de l'horloge et sans ligne de bilan).
+  Le lot a aussi rendu les trois états qui manquaient à `docs/UI_VALIDATION.md` :
+  la ligne de bilan en icônes sur un jour vide (`today-a8-vide-header.png`), et les
+  deux textes vides de la carte — « No alarm is set on this phone. » sur un journal
+  vide, « No alarm rings on this day. » quand le téléphone en porte qui ne sonnent
+  pas ce jour-là.
 
 ## M5 — validations qui restent à l'appareil
 
@@ -781,3 +883,42 @@ l'utilisateur. La liste verticale à 24 colonnes n'a été vue qu'en sombre.
   après), la page Aujourd'hui montre ses informations et le journal ne montre ni
   second abonné météo ni seconde inscription `calendarKey`. C'est la vérification
   de la précision du mainteneur sur la cible réelle.
+- [ ] M5.7 Retours du 30 décembre, à l'appareil : **viser les chevrons au pouce**
+  (les zones de `gu(4)` suffisent-elles, et l'écart de `gu(2)` évite-t-il de
+  toucher « aujourd'hui » en voulant avancer d'un jour), lire le **nom du jour**
+  dans la langue du téléphone (`dddd` vient de la locale Qt, jamais vu sur
+  l'appareil en français), juger la **ligne d'icônes** d'une journée vide
+  (remplace la phrase), et la **section alarmes avec de vraies alarmes** — le
+  conteneur de demo n'a que celles des sondes, et l'appareil du mainteneur en a.
+
+## M6 — l'appareil rebranché (30 décembre au soir)
+
+- [x] M6.1 **Le journal de l'appareil ne doit plus rien à ce lot.** Le build du lot
+  installé (paquet arm64, version 2.5.0), journal relu depuis l'heure de
+  l'installation : **une seule** ligne d'erreur côté application (M6.2), et
+  **plus aucune** `QML CheckBox: Binding loop detected for property "checked"` de
+  `qml/pages/today/PhoneCalendars.qml:76` — cette ligne sortait par salves de 17 à
+  34 dans les sessions du 29 décembre et du matin du 30 décembre, avant le
+  correctif (§2.39). C'est donc **validé sur l'appareil** : la boucle qui gelait la
+  page n'y revient plus. Les autres lignes d'erreur de la même fenêtre viennent du
+  shell Lomiri (`/usr/share/lomiri/…`), pas de l'application.
+- [x] M6.2 **Défaut vu sur l'appareil, corrigé le soir même** : une ligne de
+  l'historique du téléphone sans horodatage faisait tomber le delegate commun des
+  deux widgets d'historique — `qml/widgets/Lastcall.qml:312: TypeError: Cannot call
+  method 'toLocaleString' of undefined`. La ligne reste affichée (le correspondant
+  vaut la peine d'être lu), son heure est laissée vide, dans
+  `qml/widgets/Lastcall.qml` et `qml/widgets/Lastmessage.qml`. Aucun conteneur de
+  demo ne peut le montrer : leur journal seedé horodate toutes les lignes,
+  `tools/debug/history-day-check.sh` n'a jamais rencontré d'horodatage manquant.
+  Mesure et détail : `docs/KNOWN_ISSUES.md` §2.44.
+- [ ] M6.3 **Revérifier sur l'appareil après le correctif de M6.2** : relancer
+  l'application, aller sur l'accueil puis sur la page du jour avec les flèches, et
+  vérifier que le journal ne contient plus cette ligne (`journalctl --user --since
+  '-10 minutes' | grep toLocaleString`), et qu'une ligne d'appel ou de message sans
+  date s'affiche sans heure au lieu de disparaître.
+- [x] M6.4 **Constaté sur le même écran, hors de ce chantier**, consigné sans être
+  corrigé : le widget Événements de l'accueil **coupe les titres au bord de l'écran,
+  sans élision** (« Journée dans les locaux pour tous les… », « FACTURATION - mettre
+  vos temps… », et le « 1 Jour entier » du 1er janvier). Ouvert comme sa propre ligne
+  de backlog (`docs/KNOWN_ISSUES.md` §5, ligne 41) : ce lot n'a rien à voir avec ce
+  widget, et une correction de texte coupé mérite ses propres captures.

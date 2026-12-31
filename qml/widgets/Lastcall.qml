@@ -309,7 +309,14 @@ Item {
                         font.pixelSize: units.gu(1.2);
                     }
                     Text {
-                        text: timestamp.toLocaleString(Qt.locale(), Locale.ShortFormat);
+                        // A real call row can carry no timestamp: measured on the
+                        // maintainer's phone on 2026-12-30 (« Cannot call method
+                        // 'toLocaleString' of undefined », once, that session being
+                        // otherwise clean). A call whose caller is known still
+                        // belongs to the list; it simply has no time to show.
+                        text: timestamp
+                                ? timestamp.toLocaleString(Qt.locale(), Locale.ShortFormat)
+                                : ""
                         color: "#AEA79F";
                         font.pixelSize: units.gu(1);
                     }

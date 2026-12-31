@@ -686,5 +686,135 @@ vécue serait un mensonge — la journée garde simplement ses heures.
 | Sonde QML (`tools/debug/weather-section-check.sh`) | 41 contrôles, six mutants | aucune colonne et aucune rangée surlignée un autre jour, et les deux règles refusées chacune par son mutant |
 | Sonde QML (`tools/debug/history-day-check.sh`, nouveau) | 15 contrôles par image | ce que le filtre de jour rend vraiment, jour par jour, comparé à SQL, sur les deux cibles |
 | Build | `clickable build --arch amd64` sur les deux frameworks, `qml-compile-check.sh` dans les deux images | les fichiers compilent avec les imports résolus |
-| Appareil | à faire | les sections affichent le jour choisi, la météo sans colonne marquée |
+| Container de demo (24.04) | `clickable_debut_tool_kit` + `driver/scenario.py` | les quatre sections suivent le jour choisi, aucune rangée marquée le 31, les trois textes vides un jour sans activité, l'accueil inchangé |
+| Appareil | à faire | le même geste au doigt, un vrai journal, et le jugement de l'œil (cibles tactiles des flèches, colonne unique en vue jour) |
+
+## 14. L'en-tête se vise à pouce, le jour se nomme, et la journée liste ses alarmes (retours du 30 décembre)
+
+Quatre retours du mainteneur, le 30 décembre, après la tournée sur l'écran :
+
+> rendre la zone sensible des chevron < > un peu plus large et augmenter l'écart
+> à droite entre > et l'icône d'aujourd'hui. Indiquer le jour « Mercredi - 30
+> déc. 2026 » à la place de « Today - 30 déc. 2026 », pareille pour
+> « Tomorrow… ». Pour les jours autres que le jour actuel ne pas mettre la ligne
+> nb event, nb calls, nb messages. Pour la date du jour revoir la ligne nb event,
+> nb calls, nb messages en remplaçant le text par les icônes. Sur la page Today
+> et dans les settings, ajouter la possibilité de lister les alarmes du jours.
+
+### 14.1 Une zone, pas un dessin
+
+Ce qui se touche n'était pas ce qui se voit : le MouseArea de chaque flèche
+`remplissait l'icône` plus `0.6gu` tout autour, soit `gu(3.2)` de large sur une
+ligne de date. Le correctif est structurel et non pas un réglage de marge :
+
+```qml
+Item {                       // la zone : gu(4) sur toute la hauteur de l'en-tête
+    Icon { anchors.centerIn: parent }   // le dessin : gu(2), comme avant
+    MouseArea { anchors.fill: parent }
+}
+```
+
+C'est le patron déjà employé pour les chevrons de réordonnancement des réglages
+(`pages/today/Settings.qml`), donc rien de neuf à apprendre ni à l'écran ni dans
+le code. Trois conséquences écrites ici parce qu'elles sont des décisions :
+
+* **la hauteur de l'en-tête devient `max(hauteur de la date, gu(3))`**, et elle
+  reste constante. Le lot du 30 décembre avait enlevé un bouton qui faisait
+  sauter la page ; cette hauteur nouvelle ne dépend d'aucun état, donc le geste
+  ne déplace toujours rien ;
+* **la zone « aujourd'hui » est masquée, jamais retirée** : sa largeur reste
+  prise dans la ligne que le jour soit celui de l'horloge ou non, et l'écart de
+  `gu(2)` d'avec la flèche `>` est le même dans les deux cas ;
+* `gu(2)` d'écart, ce n'est pas un goût : les deux zones voisines font `gu(4)`
+  chacune et se touchent par leurs bords, donc un contact entre les deux est
+  attribué, et le mainteneur demande que ce soit à la flèche.
+
+### 14.2 Le jour se nomme, il ne se compte plus
+
+`shownDayLabel` rend `Qt.formatDateTime(shownDay, "dddd")`. Deux choses suivent :
+
+* *Today / Yesterday / Tomorrow* sortent de la page. La ligne porte déjà la date
+  complète (`dd MMM yyyy`), et le nom du jour dit où l'on est dans la semaine —
+  ce que cherche un coup d'œil sur une journée. Le jour de l'horloge n'est pas
+  pour autant sans marque : l'icône `calendar-today` n'apparaît que les autres
+  jours, et la météo encadre la colonne traversée (`TodayRules.highlightedIndex`
+  rend `-1` ailleurs, §13.3) ;
+* `dddd` est écrit par Qt **dans la locale du système**, ce n'est pas une chaîne
+  `i18n.tr` : « Mercredi » sur un téléphone réglé en français, sans rien
+  déclarer à Weblate. En contrepartie, le nom du jour ne suit plus la langue du
+  launcher quand les deux diffèrent — cas rare, et c'est la locale du téléphone
+  qui gouverne toute l'heure affichée.
+
+### 14.3 Le bilan d'une journée vide : des icônes, et seulement aujourd'hui
+
+Deux décisions distinctes, toutes deux prises à l'écran :
+
+* la ligne ne paraît que sur le **jour de l'horloge** (`showBilan` répond `false`
+  dès que `dayOffset !== 0`). Un bilan, c'est la réponse à « ce jour est-il vide ? » ;
+  posé sur un jour atteint avec les chevrons, il répond d'un jour que les cartes
+  détaillent déjà trois lignes plus bas, et une rangée de zéros sur un jour
+  ancien se lit comme une panne ;
+* chaque partie devient **une icône et un nombre** (`event`, `alarm`,
+  `call-start`, `message`), les mêmes que les titres des cartes sous la ligne :
+  la ligne et les cartes parlent des mêmes quatre choses. Aucun nom d'icône
+  nouveau n'est employé — tous sont déjà utilisés par ce fichier ou par
+  `widgets/`. La phrase `i18n.tr` (`%1 events`, `%1 alarms`, …) survit dans
+  `Accessible.name`, parce qu'une icône ne dit rien à une oreille.
+
+### 14.4 La cinquième section : les alarmes du jour
+
+`qml/pages/today/AlarmsSection.qml`, montée comme ses voisines (URL, carte,
+`dayOffset` injecté, texte d'état vide) ; cinquième nom de
+`TodayRules.DEFAULT_ORDER`, cinquième interrupteur des réglages, cinquième clé
+`todayShowAlarms` du bloc `settings`.
+
+* **ce qu'elle lit** : `AlarmModel` de `Lomiri.Components` — le modèle que lit
+  déjà le widget `Alarm` de l'accueil (`widgets/Alarm.qml`), donc pas de deuxième
+  implémentation et pas de dépendance nouvelle (`qml-module-lomiri-components`
+  est déjà dans la liste des modules du paquet, `CMakeLists.txt:252`). Elle **n'écrit rien** : ni `save()`, ni `cancel()`
+  hors des sondes de mesure ; la phrase « This page only reads » des réglages
+  nomme maintenant l'horloge avec les calendriers et les journaux ;
+* **ce qui décide si une alarme sonne le jour affiché** est pur, dans
+  `TodayRules.alarmRingsOnDay`, et se lit en quatre règles : éteinte → jamais ;
+  répétée dont le service a nommé des jours → le bit de ce jour (`lundi 1` …
+  `dimanche 64`, `Daily 127`, valeurs des enums de l'image, vérifiées dans
+  `plugins.qmltypes` des deux cibles) ; `AutoDetect` seul → tenu pour quotidien
+  (hypothèse **écrite** : le service ne nomme rien, et cacher une sonnerie que le
+  téléphone annoncera est plus grave qu'en lister une de trop) ; sinon —
+  ponctuelle comprise — la date de l'alarme, au jour près ;
+* **le `type` est regardé avant les bits**, et c'est une mesure qui l'a décidé :
+  une alarme **ponctuelle** ressort du service avec `daysOfWeek` renseigné à son
+  propre jour de semaine. Décider sur les bits seuls ferait sonner une ponctuelle
+  toutes les semaines ;
+* **l'heure affichée se lit sur `date`** : pour une répétée, le service y tient
+  sa **prochaine occurrence** (mesure : une quotidienne de 04:00 posée le 30
+  ressort datée du 31), donc l'heure de sonnerie est juste sans aucune
+  réinterprétation ;
+* **la liste d'une journée se lit du matin vers le soir**
+  (`TodayRules.sortAlarmRows`). Le service répond dans l'ordre où les alarmes ont
+  été écrites — mesure à l'écran : une carte lisait 18:30, 06:15, 09:25. Le tri
+  se fait sur les **minutes locales**, non sur l'instant : la `date` d'une
+  répétée est sa prochaine occurrence, parfois à une semaine, et ce que promet
+  une ligne du jour, c'est la minute où le téléphone sonnera ce jour-là. Deux
+  alarmes à la même minute sont départagées par le nom, pour que l'ordre ne
+  dépende pas de la façon dont le service les a stockées ;
+* **le jour lu est construit au moment de la lecture** (`dayToRead()`), jamais
+  retenu dans une propriété dérivée : un gestionnaire `onDayOffsetChanged` qui
+  lit une propriété calculée à partir de `dayOffset` voit le jour **d'avant**
+  (mesuré dans les deux images, `tools/debug/derived-property-lag-check.sh`,
+  `docs/KNOWN_ISSUES.md` §2.41). C'est ce qui faisait porter au jeudi les alarmes
+  du mercredi ;
+* la section **compte** pour le bilan de la page, comme l'agenda et les journaux :
+  une alarme éteinte n'est pas comptée, elle ne sonnera pas.
+
+### 14.5 Ce qui vérifie ce lot
+
+| Niveau | Ce qui tourne | Ce que ça prouve |
+|---|---|---|
+| Nœud (`node tools/tests/run.mjs`) | `todayrules.test.mjs`, cinq cas nouveaux | `alarmRingsOnDay` sur les enums réels : eteinte, ponctuelle au jour près, répétée par bits (lundi / mercredi / dimanche / tous), `AutoDetect`, entrées sales ; et les cinq sections dans l'ordre, l'ordre enregistré qui reçoit les alarmes à sa fin |
+| Mesure de couche (`docker exec` dans `lm-demo`) | quatre sondes ponctuelles | les valeurs des enums, le `daysOfWeek` d'une ponctuelle, `date` = prochaine occurrence, le refus d'une date passée, `refresh()` présent sur les deux images |
+| Build / sonde QML | builds amd64 des deux frameworks, `qml-compile-check.sh` dans les deux images | la section nouvelle compile avec `AlarmModel` résolu, même contrôle sur les fichiers touchés |
+| Mesure de moteur (`tools/debug/derived-property-lag-check.sh`, nouveau) | quatre rapports attendus par image | un gestionnaire lit la valeur **précédente** d'une propriété dérivée de son signal, dans les deux images ; et la sonde refuse une copie où la valeur revient fraîche |
+| Container de demo (24.04) | journal d'alarmes seedé + `driver/scenario.py` | les alarmes du mercredi listées **du matin vers le soir**, celles du jeudi ailleurs, l'éteinte et la ponctuelle d'un autre jour absentes ; le nom du jour, l'en-tête ; la ligne d'icônes sur un jour vide, avec ses trois icônes et leurs zéros (l'agenda étant éteint dans ce container) ; les deux textes vides de la carte, selon que le téléphone porte ou non des alarmes |
+| Appareil | à faire | viser les chevrons au pouce, le nom du jour en français, de vraies alarmes, la ligne d'icônes d'un jour vide |
 

@@ -312,7 +312,11 @@ Item {
                         font.pixelSize: units.gu(1.2)
                     }
                     Text {
-                        text: timestamp.toLocaleString(Qt.locale(), Locale.ShortFormat)
+                        // Same guard as qml/widgets/Lastcall.qml: a stored message
+                        // without a timestamp must not raise on the delegate.
+                        text: timestamp
+                                ? timestamp.toLocaleString(Qt.locale(), Locale.ShortFormat)
+                                : ""
                         color: "#AEA79F"
                         font.pixelSize: units.gu(1)
                     }
