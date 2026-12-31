@@ -3,7 +3,7 @@
 Statut : **partiellement réalisé** — voir l'état d'avancement vérifié ci
 dessous (§ 0bis). Le détail besoin par besoin (§ 1) reste l'analyse d'origine.
 Date : décembre 2026, branche `ergonomie`. Source : retours du mainteneur
-(captures desktop validées par comptage de pixels, voir `DEBUG_README.md`).
+(captures desktop validées par comptage de pixels, voir `toolKit/docs/DEBUG_README.md`).
 
 Ce document analyse les besoins demandés, identifie les points bloquants et
 ordonne le travail. Il ne remplace pas `docs/LIGHT_DARK_WORK.md` (thème
@@ -16,7 +16,7 @@ ligne dit où regarder. « Validé desktop » ne veut pas dire validé sur appar
 
 | Besoin | État | Preuve dans l'arbre |
 |---|---|---|
-| **A** Deux environnements de test | **Non fait** (briques seulement) | `tools/debug/qsettings_variant.py`, `set-pages.py`, `seed-customicon.py` préparent un profil seedé ; aucune image Docker seedée ni vide construite |
+| **A** Deux environnements de test | **Non fait** (briques seulement) | `toolKit/profile/qsettings_variant.py`, `toolKit/profile/set-pages.py`, `toolKit/profile/seed-customicon.py` préparent un profil seedé ; les serveurs factices (faux Nextcloud, fausse radio ; faux Kodi et faux RSS à reposer) vivent dans `toolKit/mocks/` ; aucune image Docker seedée ni vide construite |
 | **B** Page Vidéos « rien ne remonte » | **Non résolu** | réponse du mainteneur reçue (§ 4.1) : la page affiche bien « No video to display » ; `qml/pages/Videos.qml` ne trace toujours que deux lignes en `DEBUG_MODE` (l. 110, 126), le dossier exploré n'est pas affiché |
 | **C** Barre de lecture Musique | **Fait** (05/12) | `qml/pages/music/MusicPlayer.qml` l. 25 : `anchors.bottom: parent.bottom`, la double réservation `bottomMargin` a été retirée (voir § C) |
 | **D** Motif « message + Add … » | **Partiel** | message centré généralisé : `components/EmptyStateMessage.qml` utilisé par 8 pages (Videos, Music, Folders, Todo, Kodi, TvHeadend, Calendar, NextcloudFolders) ; **le bouton d'action n'a pas été ajouté** et `qml/pages/Kodi.qml` l. 449-458 garde `+ Add a configuration` avec la couleur `#E95420` codée en dur |
@@ -394,7 +394,7 @@ page et ses réglages s'affichent, l'interrupteur écrit `rssAutoRefresh` dans l
 profil et grise/active la fréquence, le minuteur part à l'intervalle réglé
 (60 s avec 1 min) et déclenche le rechargement. Restent à valider **sur
 l'appareil** : le fetch réel derrière `Lomiri.Connectivity` (le conteneur
-annonce `Offline`, voir `DEBUG_README.md` §7) et le choix d'une fréquence au
+annonce `Offline`, voir `toolKit/docs/DEBUG_README.md` §7) et le choix d'une fréquence au
 tactile dans le pop-up de liste.
 
 ## 7. Livré en parallèle : encadré « Appearance » — aperçu, reset, mode clair (2026-12-05)

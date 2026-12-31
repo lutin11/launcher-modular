@@ -248,7 +248,7 @@ Règles du chantier, rappelées parce qu'elles décident de l'ordre :
   du dépôt (`rc=0` dans les deux images le 30 décembre, contrôles imprimés : le fichier
   à refuser est refusé, la lecture légitime du `Grid` passe). Récit dans
   `docs/KNOWN_ISSUES.md` §2.43, règle dans `AGENTS.md` et `docs/UI_VALIDATION.md` §1,
-  mode d'emploi dans `DEBUG_README.md` §6.1octi. **Ce que ni l'un ni l'autre n'avait vu
+  mode d'emploi dans `toolKit/docs/DEBUG_README.md` §6.1octi. **Ce que ni l'un ni l'autre n'avait vu
   avant ce test** : les deux fichiers passaient la compilation dans les deux images, et
   message ne se lit que dans les logs du démarrage — c'est l'écran qui a vu la géométrie.
 

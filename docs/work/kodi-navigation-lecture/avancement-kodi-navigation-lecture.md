@@ -204,7 +204,7 @@ ces requêtes (curseur, saut réel), qui reste à valider sur un vrai Kodi.
 résumé du faux serveur est passé à neuf phrases (cas limite demandé en K4.5) :
 l'encadré s'agrandit jusqu'au dernier mot sans écrasure, la page défile, les trois
 rangées restent accessibles au-dessus (`kodi-longtext3/4/5.png`). Et pour retrouver
-l'ordre des pages, `qsettings_variant.py dump page` a échoué sur le profil réel du
+l'ordre des pages, `toolKit/profile/qsettings_variant.py dump page` a échoué sur le profil réel du
 conteneur : « unbalanced @Variant( at offset 6178 ». Cause : Qt écrit les octets
 imprimables **tels quels**, donc la longueur d'une chaîne de 40 octets (`0x28`) est
 un littéral `(` — et le compteur de parenthèses de l'outil fermait les blocs

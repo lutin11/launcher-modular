@@ -177,7 +177,7 @@ la corrige « par cohérence ».
 > 15mn
 
 Interprété comme l'autorisation des écritures sur les deux appareils, exécutée
-immédiatement. La sonde est écrite **dans le dépôt** (`tools/debug/hifi-control-check.sh`,
+immédiatement. La sonde est écrite **dans le dépôt** (`toolKit/hifi/hifi-control-check.sh`,
 tâche T3), avec trois garde-fous (`--allow-sources`, `--allow-power`,
 `--allow-nav`) : sans eux elle ne fait que lire, donc elle reste utilisable sans
 faire de bruit. Vérifié avant de l'écrire : le job `verify` de
@@ -417,7 +417,7 @@ dans la page, pas dans une supposition.
 **Les deux questions restent entières, et aucune ne se décide en codant.** « Un clavier
 de mémoires 1 à 10 » et « une image de ce qui est lu » dépendent de ce que les appareils
 exposent. Sans le code, ils répondent `403 Error` sur `play.info` comme sur `nav` (mesuré
-ce 31 décembre, le code était vide). J'ai donc écrit `tools/debug/hifi-nodes-check.sh`,
+ce 31 décembre, le code était vide). J'ai donc écrit `toolKit/hifi/hifi-nodes-check.sh`,
 **lecture seule** : il énumère les arbres par pages et rend les noms que l'appareil
 connaît, en cherchant ce qui ressemble à une mémoire ou à une image. Ce qui est mesuré
 sur elle, pas sur les radios :
@@ -445,7 +445,7 @@ de ces deux lignes**, et s'il donne une image.
 
 ## 2026-12-31 (matin) — les sondes tournent sur les deux postes : une idée meurt, une réponse arrive
 
-Le mainteneur a lancé `hifi-nodes-check.sh` sur les deux radios. Les journaux sont
+Le mainteneur a lancé `toolKit/hifi/hifi-nodes-check.sh` sur les deux radios. Les journaux sont
 clairs et **le code est accepté** (plus aucun `403`) : en revanche les quatre arbres
 parcourus — `netRemote.play`, `netRemote.nav`, `netRemote.display`,
 `netRemote.sys.caps` — répondent **`FS_NODE_DOES_NOT_EXIST` sur les deux postes**.
@@ -641,7 +641,7 @@ un « 2 libellés » sans ce compte se lirait comme une liste de deux lignes sur
 cases. Mesuré sur la fausse radio refaite à la forme réelle : `libellés : FIP;Radio Paradise
 Global Mix;;` et `emplacements libres dans la page : 2`. C'est la seconde fois du chantier qu'un
 outil de lecture conclut « rien » là où il ne lisait pas le bon nom — la première était ma propre
-`hifi-nodes-check.sh` lisant une valeur là où elle est imbriquée.
+`toolKit/hifi/hifi-nodes-check.sh` lisant une valeur là où elle est imbriquée.
 
 **Ce que le numéro de la touche garantit, écrit noir sur blanc.** C'est la position dans la liste
 de l'appareil (sa clé plus un), pas une numérotation inventée ici ; le code du fabricant affiche la
@@ -970,7 +970,7 @@ est une mesure qui n'existe pas (`specifications-page-hifi.md` §6.1).
 ### Le point 6 (barre de lecture sur CD/USB) bute sur une mesure, et la mesure dit déjà non
 
 Une barre de lecture est six écritures, et sur ce chantier un nom de nœud n'engage que celui qui
-l'a mesuré. Or l'inventaire en lecture seule du 31 décembre (`tools/debug/hifi-nodes-check.sh`,
+l'a mesuré. Or l'inventaire en lecture seule du 31 décembre (`toolKit/hifi/hifi-nodes-check.sh`,
 les **deux** postes) ne rend sous `netRemote.play` **que** `play.info.*` et
 `play.stream.bufferState` : **aucun nœud de transport**. Et `play.status`, lui, se lit (valeur
 `2`) mais sa table de significations n'a jamais été établie. Écrire la barre maintenant
@@ -979,7 +979,7 @@ ce que `AGENTS.md` m'interdit et que rien ici ne permet de rattraper après coup
 
 Ce qui est fait à la place : la sonde lit maintenant huit noms candidats (`--transport`),
 chacun en `GET` — **lire un nœud de commande ne change rien à l'appareil** — et la commande est
-dans `DEBUG_README.md`. Elle doit être lancée **pendant qu'un CD ou une clé USB lit une
+dans `toolKit/docs/DEBUG_README.md`. Elle doit être lancée **pendant qu'un CD ou une clé USB lit une
 playlist**, ce que personne ne peut faire depuis ce poste de travail : il faut appuyer sur
 Lecture du côté du meuble. Les deux mesures revenues, la barre est du dessin, les six icônes
 étant déjà vérifiées dans le thème pour la page Kodi.

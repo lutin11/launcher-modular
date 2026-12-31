@@ -845,7 +845,7 @@ l'application, et chacune tenait à un geste de mesure, pas au code.
 
 ### Le jeu de données, et un défaut de plus (côté fixture)
 
-`tools/debug/make-demo-forecast.py` régénère le fichier de démonstration avec le
+`toolKit/demo/make-demo-forecast.py` régénère le fichier de démonstration avec le
 premier jour local **à l'heure** (24 relevés) et quatre jours à trois heures, pour
 que la page puisse montrer une journée entière en 24 colonnes et une semaine de
 sept jours. La vague d'humidité du générateur montait à **116 %** : la page
@@ -1379,7 +1379,7 @@ Trois tournées dans `lm-demo` (24.04), avec le journal d'alarmes remplacé à l
 pendant que l'application est arrêtée — et le bon fichier : c'est
 `~/.local/share/launchermodular.lut11/alarms.json` que le launcher lit, celui sous
 `QtProject/` ne change rien à l'écran (mesure du soir même, consignée dans
-`DEBUG_README.md` §6.1septi).
+`toolKit/docs/DEBUG_README.md` §6.1septi).
 
 | Attendu | Vu | Ce que ça ferme |
 |---|---|---|

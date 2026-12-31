@@ -542,7 +542,7 @@ vide se lisant comme une panne.
 ### 12.5 Le jeu d'essai : 24 h lisibles
 
 `qml/widgets/weather/assets/demo-forecast.xml` a été recoupé (générateur
-`tools/debug/make-demo-forecast.py`, relisible et re-exécutable) : le premier jour
+`toolKit/demo/make-demo-forecast.py`, relisible et re-exécutable) : le premier jour
 local de Paris y est répondu **à l'heure**, 24 entrées de `2029-12-31T23:00Z` à
 `2030-01-01T22:00Z`, avec vent, orientation, humidité et ciel variés ; les quatre
 jours suivants restent à trois heures, la forme réelle de la réponse gratuite, là

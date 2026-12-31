@@ -89,8 +89,9 @@ DOCKER_RC=$?
 set -e
 
 echo "=== RUNTIME ($IMAGE)"
-# Les lignes `console.log` de qmlscene arrivent prefixes de « qml: » (DEBUG_README
-# §6.1bis) : les attentes sont testees sur le rapport debarrasse du prefixe, ancre
+# Les lignes `console.log` de qmlscene arrivent prefixes de « qml: » (runbook
+# desktop, depot toolKit, docs/DEBUG_README.md §6.1bis) : les attentes sont
+# testees sur le rapport debarrasse du prefixe, ancre
 # compris — « SONDE nu=0 » doit designer le debut de la ligne, sinon un rapport
 # manquant se confondrait avec un rapport deforme.
 sed -n 's/^qml: //p' "$RAW" > "$WORK/report"

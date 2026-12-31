@@ -13,7 +13,7 @@ dans un second fichier.
 | `AGENTS.md` | Règles de travail imposées à tout agent/contributeur : périmètre shell, Git, sécurité, Qt/QML, build, définition de « terminé » | Normatif, vivant | Avant toute intervention |
 | `README.md` | Présentation, installation, build clickable, **recettes des paquets desktop** (`.deb`, AppImage, RPM), création de pages personnalisées | Vivant | Installer, construire, écrire une page |
 | `SECU.md` | Audit de sécurité S1–S10 : constat, correction, preuve, reste à valider sur matériel | Vivant, état daté | Toucher sudo, URL, stockage, pages tierces |
-| `DEBUG_README.md` | Runbook : piloter l'app desktop (lancer, localiser la fenêtre, capturer, cliquer), outils `tools/debug/` | Vivant (outillage) | Déboguer l'UI sur desktop |
+| Dépôt **toolKit** (externe : `github.com/lutin11/clickable_debut_tool_kit`) | Outillage de débogage du mainteneur : pilotage de l'app desktop (`x11/`), profil de test (`profile/`), serveurs factices (`mocks/`), sondes matériel radio (`hifi/`) ; son `docs/DEBUG_README.md` en est le runbook | Externe, **jamais un prérequis** de build ou de test | Déboguer l'UI sur desktop, préparer un profil, imiter un service |
 | `docs/ARCHITECTURE.md` | Référence : stack, structure, modules, données, procédures (ajouter réglage/page/widget/plugin) | Vivant | Avant tout changement de code |
 | `docs/KNOWN_ISSUES.md` | Backlog : défauts connus classés par priorité, avec leur état | Vivant | Chercher si un défaut est déjà connu |
 | `docs/SETTINGS_UI.md` | Conventions d'interface des pages de réglages (composants partagés, champs de chemin, clavier) | Vivant | Créer/modifier une page de réglages |
@@ -41,14 +41,14 @@ dans un second fichier.
 | UI des réglages | Conventions : `SETTINGS_UI.md` — Validation visuelle : `UI_VALIDATION.md` | Deux fichiers, deux usages |
 | Pages et widgets | `ARCHITECTURE.md` §6.2/6.3 | |
 | Ce qu'une page dit **d'elle-même à l'utilisateur** | Les textes de l'application : la page de réglages de la page (`qml/pages/<nom>/Settings.qml`, avec ses points d'aide et son « About this page ») et la visite guidée (`qml/components/Tutorial.qml`) | Aucun fichier de `docs/` n'atteint un paquet installé : le mode d'emploi se lit là où l'utilisateur est. Ces textes passent par `i18n.tr` et sont traduits par Weblate ; leur rôle (et non leur structure) n'est donc dupliqué dans aucun `.md`. La structure d'une page reste dans `ARCHITECTURE.md` §6.2 |
-| Debug desktop | `DEBUG_README.md` + `tools/debug/` | |
+| Debug desktop | Outillage hôte : dépôt **toolKit** (non requis) ; sondes de non-régression : `tools/debug/` de ce dépôt | Le pilotage (captures, clics, profil) vit dans toolKit avec son runbook ; les sondes qui vérifient le code de l'app restent ici, la CI en lance six |
 | Tests automatisés | `AGENTS.md` §Build, tests and review (liste des dispositifs) ; `tests/run.sh` + `tests/xmltvhelper/` + `tests/contacthelper/` + `tests/terminalaccess/` + `tests/platform/` (QtTest) ; `tools/tests/run.mjs` (Node) ; `tools/debug/*-check.sh` (sondes) | Le job `verify` de `.github/workflows/main.yml` les lance sur les deux frameworks mais n'a jamais tourné sur GitHub Actions ; en pratique la CI livrée n'a encore que compilé. QtTest exige un TTY : `script -qec "CLICKABLE_FRAMEWORK=<framework> clickable run tests/run.sh" /dev/null` |
 
 ## 3. Doublons supprimés
 
 | Doublon | Traitement |
 |---|---|
-| Recettes de paquets recopiées dans `DEBUG_README.md` §9 (et sans le RPM) | Remplacées par un renvoi au `README.md` |
+| Recettes de paquets recopiées dans `toolKit/docs/DEBUG_README.md` §9 (et sans le RPM) | Remplacées par un renvoi au `README.md` |
 | Capture « Global settings » dans la galerie du `README.md` | Retirée : la page globale `qml/Settings.qml` a été supprimée |
 | « Global settings » dans l'ordre de migration de `SETTINGS_UI.md` | Retiré, et note ajoutée sur la suppression de la page |
 | `PACKAGING_WORKLOG.md` intitulé « ne pas committer » alors que le fichier est suivi | Retitré « journal archivé », figé au 24/11/2026 |

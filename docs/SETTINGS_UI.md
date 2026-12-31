@@ -128,7 +128,7 @@ keys while migrating.
 
 - Build the AppImage and launch each modified page on X11.
 - Check the QML journal for errors and the visible layout with
-  `tools/debug/xgrab.py` or a KDE/Spectacle capture.
+  `toolKit/x11/xgrab.py` or a KDE/Spectacle capture.
 - Exercise the path field (typing, Browse, default, validation) and the form
   actions; test on desktop only, then report what remains for Ubuntu Touch.
 - The CI only compiles; a green build is not a runtime validation.

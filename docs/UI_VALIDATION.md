@@ -79,7 +79,7 @@ jamais coché par défaut.
 ## 2. Interaction
 
 - [ ] **Une zone, une cible** : chaque pixel cliquable n'appartient qu'à un
-      seul contrôle. Vérifier par un **vrai clic** (XTEST/`xact.py sclick`)
+      seul contrôle. Vérifier par un **vrai clic** (XTEST/`toolKit/x11/xact.py sclick`)
       sur le centre ET les bords de chaque nouvel élément interactif, puis
       vérifier l'effet attendu à l'écran — pas seulement « le code semble bon ».
 - [ ] **Contrôle flottant au-dessus d'un contenu mobile** : fond **opaque**
@@ -159,7 +159,7 @@ jamais coché par défaut.
 
 - [ ] **En-tête élargi, jour nommé, bilan en icônes, alarmes du jour (retours du
       30 décembre au soir)** — cinq points, vus dans le même container
-      (`lm-demo`, 24.04, journal d'alarmes posé à la main, `DEBUG_README.md`
+      (`lm-demo`, 24.04, journal d'alarmes posé à la main, `toolKit/docs/DEBUG_README.md`
       §6.1septi) ; **à refaire sur l'appareil**, où les flèches se visent au pouce
       et où le téléphone porte son propre nom de jour :
       - [x] la ligne de date **nomme le jour** au lieu de dire *Today* : « Wednesday
@@ -216,7 +216,7 @@ jamais coché par défaut.
       la ligne du launcher à l'accueil Kodi et **rien** dans une liste verticale ni
       pendant un film). Avant de conclure à une touche « qui ne marche pas », relire
       l'état côté serveur (`XBMC.GetInfoLabels`, `Player.GetActivePlayers`,
-      `DEBUG_README.md` §6.1noni).
+      `toolKit/docs/DEBUG_README.md` §6.1noni).
 - [ ] **Un message de refus reste à l'écran** : une commande refusée écrit sa propre
       phrase ; si une relecture suit cet échec, elle la remplace (mesuré le 31 décembre
       : « Kodi refused this jump » effacé en 1,5 s par un « Connected, nothing playing »
@@ -528,12 +528,12 @@ Deux choses à faire pendant la mesure, pas après :
 
 - Le gestionnaire de fenêtres **déplace la fenêtre** de l'app entre le
   lancement et la capture : toujours relire l'origine courante
-  (`xact.py size`, via `_NET_FRAME_EXTENTS`) avant tout clic XTEST en
+  (`toolKit/x11/xact.py size`, via `_NET_FRAME_EXTENTS`) avant tout clic XTEST en
   coordonnées absolues ; sinon les clics tombent à côté et font croire à une
   régression.
 - Assurer **une seule instance** de `launchermodular` (tuer les résidus) :
   plusieurs fenêtres faussent la lecture de `_NET_CLIENT_LIST`.
-- `xgrab.py` capture la fenêtre cliente exactement → coordonnées de capture =
+- `toolKit/x11/xgrab.py` capture la fenêtre cliente exactement → coordonnées de capture =
   coordonnées de clic dans la fenêtre.
 - Les captures d'écran se lisent **avant** de conclure ; ne jamais cocher un
   contrôle « capture prise » sans avoir regardé la capture.
@@ -564,10 +564,10 @@ Deux choses à faire pendant la mesure, pas après :
   a réduit la fenêtre de l'application, les entrées XTEST n'atteignent plus
   l'application (le pointeur est ailleurs) et la capture montre une image figée
   — on croit voir un geste qui ne réagit pas. Vérifier l'état de la fenêtre et
-  la remonter avec `tools/debug/xraise.py` (`raise_all()`) avant toute capture
-  ou mesure ; `xgrab.py` imprime `map_state` (1 = visible).
-- Les entrées XTEST (`xraw.py`) peuvent cesser d'être livrées alors que
-  l'application tourne : `xact.py` (`sclick`, `sdrag`, via `XSendEvent`) sert de
+  la remonter avec `toolKit/x11/xraise.py` (`raise_all()`) avant toute capture
+  ou mesure ; `toolKit/x11/xgrab.py` imprime `map_state` (1 = visible).
+- Les entrées XTEST (`toolKit/x11/xraw.py`) peuvent cesser d'être livrées alors que
+  l'application tourne : `toolKit/x11/xact.py` (`sclick`, `sdrag`, via `XSendEvent`) sert de
   repli. Dans les deux cas, la **source de vérité d'un geste est le journal**
   (`console.log` temporaires sur l'état piloté) ; les captures ne servent qu'à
   juger l'apparence.
@@ -622,7 +622,7 @@ Deux choses à faire pendant la mesure, pas après :
   prévenir : toutes les coordonnées de gestes sont alors fausses et les captures
   prennent `1920×1080`. Vérifier la taille de la **capture** avant de conclure
   quoi que ce soit d'un geste (`xact.size()`, ou `im.size`), et réparer avec
-  `tools/debug/xstate.py remove fullscreen`, un redimensionnement, puis
+  `toolKit/x11/xstate.py remove fullscreen`, un redimensionnement, puis
   `xraw.refresh_offset()`. Une passe dont les captures ne font pas la taille
   attendue n'a **aucun** résultat, dans un sens comme dans l'autre.
 - **Le panneau modal est centré verticalement** : ses coordonnées dépendent du

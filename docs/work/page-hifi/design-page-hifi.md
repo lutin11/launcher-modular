@@ -84,7 +84,7 @@ libellé seulement si la clé est bien présente dans la liste lue.
 
 ### 1.2 Écrire : ce qui est prouvé, mesuré le 30 décembre 2026
 
-La sonde `tools/debug/hifi-control-check.sh` a été écrite et exécutée sur les
+La sonde `toolKit/hifi/hifi-control-check.sh` a été écrite et exécutée sur les
 **deux** appareils (autorisée par le mainteneur, dix à quinze minutes). Elle rend
 à chaque fois la valeur lue avant ; le tableau ci-dessous est son résultat brut.
 
@@ -170,7 +170,7 @@ sert réellement à choisir où écoute l'appareil.
 **Reste à trancher, demandé le 31 décembre par le mainteneur (clavier de mémoires
 1 à 10).** Une voie n'a pas été tentée : `netRemote.nav.presetId`, qui sur certains
 firmwares est un simple index que l'on écrit. Son existence est une question de
-lecture, sans risque : `sh tools/debug/hifi-nodes-check.sh <ip> <code>` énumère
+lecture, sans risque : `sh toolKit/hifi/hifi-nodes-check.sh <ip> <code>` énumère
 l'arbre `netRemote.nav` et rend les noms que l'appareil expose. **Si le nœud
 n'existe pas, le clavier n'a aucune voie d'accès et ne sera pas fait** : dix touches
 qui répondent `FS_NODE_BLOCKED` ne sont pas une fonctionnalité. S'il existe, écrire
@@ -205,7 +205,7 @@ que le constructeur emploie.
 * `LIST_GET_NEXT` **ne parcourt pas un conteneur** : `netRemote.play`, `netRemote.nav`,
   `netRemote.display`, `netRemote.sys.caps` répondent `FS_NODE_DOES_NOT_EXIST` sur les
   deux postes, code accepté. Cette API ne se découvre donc pas elle-même ; d'où le mode
-  `--play` de `hifi-nodes-check.sh`, qui teste des noms **candidats** un par un et rend
+  `--play` de `toolKit/hifi/hifi-nodes-check.sh`, qui teste des noms **candidats** un par un et rend
   la réponse de l'appareil, en marquant `connu` (lu dans le JavaScript du fabricant) ou
   `inconnu` (nom de la même famille, hypothèse assumée).
 
@@ -255,7 +255,7 @@ après armement. Ce qui change la décision d'hier :
   ses mémoires réécrites, ce que la page ne fera pas.
 
 **Cette dernière question a été tranchée le 31 décembre par le mainteneur, sur le
-Majority, avec `hifi-control-check.sh --arm-nav` : écrire `nav.state = 1` débloque
+Majority, avec `toolKit/hifi/hifi-control-check.sh --arm-nav` : écrire `nav.state = 1` débloque
 réellement `nav.presets`.** La réponse, telle que l'appareil l'a rendue :
 
 ```
@@ -402,7 +402,7 @@ Le poste est en mode 7 (son `LIST Mode` l'appelle « CD »), l'endpoint
 `http://192.168.1.13:80/fsapi` (mesuré le 31 décembre).
 
 **Ce que l'inventaire du 31 décembre avait manqué, et pourquoi.** La sonde
-`hifi-nodes-check.sh` parcourt les arbres avec `LIST_GET_NEXT`, et `LIST_GET_NEXT`
+`toolKit/hifi/hifi-nodes-check.sh` parcourt les arbres avec `LIST_GET_NEXT`, et `LIST_GET_NEXT`
 ne parcourt **pas** un conteneur de nœuds scalaires (`FS_NODE_DOES_NOT_EXIST` sur
 `netRemote.play`, §1.3bis). Le transport était donc là, invisible à cet outil : il
 faut demander **chaque nom**, un `GET` par nom.
@@ -430,7 +430,7 @@ progression à zéro éternelle. Ce n'est pas une gêne esthétique : ce serait 
 faux témoin.
 
 **La table des valeurs de `netRemote.play.control`, mesurée** (sonde
-`tools/debug/hifi-transport-check.sh`, écriture donc hors CI, sur le seul poste
+`toolKit/hifi/hifi-transport-check.sh`, écriture donc hors CI, sur le seul poste
 autorisé ; une valeur, puis l'état relu après quelques secondes) :
 
 Le disque **jouait** (le mainteneur a dit la piste 6, à l'oreille, sur le poste) pendant
@@ -593,7 +593,7 @@ qml/pages/hifi/FsApi.js             .pragma library — construction d'URL + ana
 qml/pages/hifi/HiFiConfig.js        .pragma library — modèle des instances, fromConfig/toConfig
 qml/pages/hifi/assets/              icônes propres à la page
 tools/tests/hififsapi.test.mjs      harnais Node existant
-tools/debug/hifi-control-check.sh   sonde d'appareil (cf. §7)
+toolKit/hifi/hifi-control-check.sh   sonde d'appareil (cf. §7)
 ```
 
 `FsApi.js` est **le seul endroit** qui connaît la grammaire : il décide du
@@ -749,7 +749,7 @@ Dans l'ordre, du moins coûteux au plus coûteux :
    robustesse de la configuration. Fixtures = les réponses **réellement reçues**
    (§1.1), recopiées dans `tools/tests/fixtures/`.
 2. **`sh tools/debug/connections-syntax-check.sh`** avant chaque relecture.
-3. **`tools/debug/hifi-control-check.sh`** : la sonde du dépôt, dans l'esprit de
+3. **`toolKit/hifi/hifi-control-check.sh`** : la sonde du dépôt, dans l'esprit de
    `tools/debug/*-check.sh`. Elle prend l'IP et le code en paramètre, **écrit
    dans son propre fichier de configuration de test**, et prouve les écritures
    §1.2 en restaurant l'état lu avant : `power` (éteindre puis rallumer, avec

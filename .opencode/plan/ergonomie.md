@@ -358,7 +358,7 @@ Les 4 cores du RPM 2.5.0-25 ont la même signature
 bug est bien dans la branche courante, pas une régression de version.
 
 **Reproduction desktop (avant correctif)** : clé `customIcon` injectée dans le
-conf Qt.labs.Settings (`tools/debug/seed-customicon.py`, icône + action
+conf Qt.labs.Settings (`toolKit/profile/seed-customicon.py`, icône + action
 `terminal:///echo bonjour`) + timer temporaire dans `Home.qml` qui rejoue la
 suppression d'icône puis les appels du cycle de Home. Core obtenu :
 `AppInfo::getProp` ← `AppHandler::reloadFav` ← signal `appinfoChanged` — même
@@ -543,7 +543,7 @@ parti a l'intervalle regle (60 s avec 1 min) et declenchant le rechargement ;
 `tools/debug/qml-compile-check.sh` propre sur `Main.qml`, `pages/Rss.qml`,
 `pages/rss/Settings.qml`. Le fetch reseau n'est **observable en desktop** qu'en
 neutralisant la garde « hors-ligne » de `updateFeed()` : `Lomiri.Connectivity`
-annonce `Offline` dans le conteneur (`DEBUG_README.md` §7). Reste a valider sur
+annonce `Offline` dans le conteneur (`toolKit/docs/DEBUG_README.md` §7). Reste a valider sur
 l'appareil : fetch reel et choix de la frequence au tactile dans le popup de
 liste.
 
@@ -685,7 +685,7 @@ faux, textColor → #FFFFFF (`cap-prev-10.png`). Limites : les pages au texte
 blanc codé en dur (~160 occurrences) ne suivent pas encore le mode clair ;
 tactile, rotation et densité réelle restent à valider sur l'appareil.
 
-Outil de test : la molette (`xact.py wheel`) atteint la `Flickable` et les
+Outil de test : la molette (`toolKit/x11/xact.py wheel`) atteint la `Flickable` et les
 curseurs mais pas les `Button`/`Switch` ; XTEST après téléportation du pointeur
 les atteint (variante personnelle du script, hors dépôt). Un clic « à l'aveugle »
 sans téléportation ne fait rien et ne doit plus être interprété comme une

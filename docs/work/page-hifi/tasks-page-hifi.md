@@ -36,7 +36,7 @@ d'écriture (T0)**, parce que Q2 comme Q4 obligent à écrire sur les appareils.
       jusqu'à `listend` sans doublon ni item perdu, curseur de volume borné par
       `volumeSteps`, refus d'un `200` dont le corps n'est pas `FS_OK` (et d'un
       `200` sans `<status>`).
-- [x] T3. `tools/debug/hifi-control-check.sh` **écrite et exécutée** sur les deux
+- [x] T3. `toolKit/hifi/hifi-control-check.sh` **écrite et exécutée** sur les deux
       appareils (30 décembre 2026). Elle prend `<ip> <pin>` et trois garde-fous
       (`--allow-sources`, `--allow-power`, `--allow-nav`) : sans eux elle ne fait
       que lire, ce qui la rend utilisable sans bruit. Elle masque le PIN dans son
@@ -253,9 +253,9 @@ d'écriture (T0)**, parce que Q2 comme Q4 obligent à écrire sur les appareils.
       instant n'était pas le sien ; il se corrige à la relecture suivante, au plus
       tard après `pollMs`. C'est le prix d'un rendu sans attente, écrit ici plutôt
       que laissé implicite.
-- [x] T29. **Fait** : `tools/debug/hifi-nodes-check.sh`, sonde **en lecture seule**
+- [x] T29. **Fait** : `toolKit/hifi/hifi-nodes-check.sh`, sonde **en lecture seule**
       de l'inventaire des nœuds (mémoires, image), documentée
-      `DEBUG_README.md` §6.1decies. Montrer capable d'échouer, mesuré le 31
+      `toolKit/docs/DEBUG_README.md` §6.1decies. Montrer capable d'échouer, mesuré le 31
       décembre sur la fausse radio fsapi : copie fidèle **exit 0** avec les noms
       extraits, `wrong-pin` **exit 1** (un `403` n'est pas « il n'y a rien »),
       `no-device` **exit 1** ; extraction validée en plus sur les octets réels de
@@ -282,7 +282,7 @@ d'écriture (T0)**, parce que Q2 comme Q4 obligent à écrire sur les appareils.
       mémoires ». **Cela invalide une conclusion d'hier** : `selectPreset` a été
       écrit sans que `nav.state` soit armé, son `FS_NODE_BLOCKED` ne prouve pas que
       la voie est fermée.
-- [x] T31. **Fait sur le Majority le 31 décembre : l'armement débloque la liste.** `hifi-control-check.sh --arm-nav` :
+- [x] T31. **Fait sur le Majority le 31 décembre : l'armement débloque la liste.** `toolKit/hifi/hifi-control-check.sh --arm-nav` :
       relit et rend `nav.state`, `nav.caps` (avec `& 0x2` décodé) et l'état
       d'alimentation ; liste `nav.presets` **avant** ; écrit `nav.state=1` ; reliste
       **après**, en rendant le statut, **les noms de champs vus** et les libellés ;
@@ -291,7 +291,7 @@ d'écriture (T0)**, parce que Q2 comme Q4 obligent à écrire sur les appareils.
       **exit 2** sans écrire ; `nav.state` illisible → **exit 1** sans écrire. Issues
       mesurées sur la fausse radio : copie `armable` **exit 0** avec les noms rendus et
       `nav.state` relu à 0 après, copie `faithful` (bloquée quoi qu'on écrive) **exit 1**,
-      copie `wrong-pin` **exit 1 avant toute écriture** (`DEBUG_README.md` §6.1decies).
+      copie `wrong-pin` **exit 1 avant toute écriture** (`toolKit/docs/DEBUG_README.md` §6.1decies).
       Sur le poste réel, la sortie dit `avant : FS_NODE_BLOCKED` → `SET nav.state=1 : FS_OK,
       relu = 1` → `après : FS_OK`, **champs vus : `name` `type` `url`**, puis `nav.state`
       rendu à 0 et relu à 0. Ce que rendait le « libellés : » vide n'était pas un défaut
@@ -328,7 +328,7 @@ d'écriture (T0)**, parce que Q2 comme Q4 obligent à écrire sur les appareils.
       le peut : que la touche 2 du **panneau** de l'appareil soit la mémoire que la sonde a
       appelée « touche 2 » (la sonde n'a rien pressé sur le poste), et que l'oreille reconnaisse
       EURADIO+ et pas une autre. Le `nav.state` d'avant a été rendu et relu à 0.
-      La commande est `sh tools/debug/hifi-control-check.sh <ip> <code> --select-preset <touche>`, où
+      La commande est `sh toolKit/hifi/hifi-control-check.sh <ip> <code> --select-preset <touche>`, où
       `<touche>` est **le numéro que l'utilisateur voit sur la radio** (la clé écrite est
       déduite, base 0, comme le fait la page du fabricant). Elle ne lance pas le test à
       l'aveugle : elle relit ce que la radio annonce, **relit la table pour nommer ce qu'elle
@@ -341,7 +341,7 @@ d'écriture (T0)**, parce que Q2 comme Q4 obligent à écrire sur les appareils.
       `SET/netRemote.nav.action.selectPreset` dans son journal) ; mauvais code **exit 1 sans
       aucun `SET`**. Ce qu'elle **ne prouve pas** : que le nom annoncé après le `SET` soit celui
       de la mémorisation pressée — elle constate que la radio annonce **autre chose**, l'oreille
-      seule dit si c'est la bonne station (`DEBUG_README.md`). Le 31 décembre la mesure avait déjà fermé ce qui tenait en lecture seule :
+      seule dit si c'est la bonne station (`toolKit/docs/DEBUG_README.md`). Le 31 décembre la mesure avait déjà fermé ce qui tenait en lecture seule :
       les deux postes sont à `nav.state = 0`, `nav.caps & 0x2` est levé des deux côtés (`7`
       et `3`), et `nav.presetId` **n'existe pas** sur aucun des deux — la sélection passe donc
       par `nav.action.selectPreset` en base 0 (`design-page-hifi.md` §1.3bis).
@@ -463,7 +463,7 @@ d'écriture (T0)**, parce que Q2 comme Q4 obligent à écrire sur les appareils.
       - [x] Nœuds du lecteur inventoriés sur les deux postes : `play.control`, `play.status`,
             `play.caps`, `play.position`, `play.info.duration`, `play.info.{name,text,album,
             artist}`, `play.repeat`, `play.shuffle`. La sonde `--transport` de
-            `hifi-nodes-check.sh` porte maintenant **cette** liste : la précédente cherchait
+            `toolKit/hifi/hifi-nodes-check.sh` porte maintenant **cette** liste : la précédente cherchait
             `play.control.play`, `play.control.next`, qui n'existent nulle part.
       - [x] Table des valeurs écrite noir sur blanc sur le Majority (CD, piste 6 en lecture) :
             **1, 2, 3, 4 acceptées ; 0, 5, 6, 7, 8 refusées, y compris pendant la lecture**.
@@ -476,7 +476,7 @@ d'écriture (T0)**, parce que Q2 comme Q4 obligent à écrire sur les appareils.
             287/287 — `specifications` §6.2 et `design` §1.3quater.
       - [ ] **Nommer à l'oreille les valeurs 1, 3 et 4** (2 mène `status` de 2 à 3, les autres
             laissent 2). Le réseau est muet : seul le mainteneur, près du poste, le peut. La
-            sonde lente est dans `DEBUG_README.md`.
+            sonde lente est dans `toolKit/docs/DEBUG_README.md`.
       - [ ] Mesurer la **source CD du TechniSat** (`caps` 2060 contre 13 : ce n'est pas la même
             machine). Demande une autorisation d'écrire sa source, non donnée à ce jour.
       - [x] **Barre réduite écrite** (choix du mainteneur : « 1 barre réduite ») : deux touches

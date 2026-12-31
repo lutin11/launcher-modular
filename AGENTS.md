@@ -341,7 +341,7 @@ a gap there prints the generated probe as written. `sh`
 bytes of a generated probe across every shell of the machine — the CI red of run
 `52612960897` was exactly that: the runner's `/bin/sh` is `dash`, where `echo` turns a
 `\n` into a real line break, so the generated probe itself was not valid QML any more
-(`DEBUG_README.md` §6.1bis has the measurement).
+(`toolKit/docs/DEBUG_README.md` §6.1bis has the measurement).
   - `tools/debug/connections-syntax-check.sh` (`sh tools/debug/...`) refuses a
     `Connections` handler written `function onX()`: that form is Qt 5.15+ and
     **connects to nothing under Qt 5.12 without printing anything** (measured

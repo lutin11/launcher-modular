@@ -425,7 +425,7 @@ service affichées de 06:00 à 21:00.
 Le lot touche `qml/pages/today/WeatherSection.qml` (réécrite),
 `qml/helpers/WeatherRules.js`, `qml/pages/today/Settings.qml`,
 `qml/pages/Today.qml`, `qml/Main.qml` (bloc `settings`), et il ajoute la sonde
-`tools/debug/weather-section-check.sh` avec sa section (`DEBUG_README.md`
+`tools/debug/weather-section-check.sh` avec sa section (`toolKit/docs/DEBUG_README.md`
 §6.1quinqui).
 
 - [x] W.1 **Règles pures de découpage** dans `qml/helpers/WeatherRules.js` :
@@ -517,14 +517,14 @@ Le lot touche `qml/pages/today/WeatherSection.qml` (réécrite),
 - [x] W.11 **Sonde `tools/debug/weather-section-check.sh`** : quatre cibles
   (`arbre` + trois mutants), 33 contrôles, fixtures à la forme du service, faux
   `WeatherSource` qui journalise `attach`/`detach`. Décrite dans `AGENTS.md` et
-  `DEBUG_README.md` §6.1quinqui, limites mesurées comprises (`Button` Lomiri qui
+  `toolKit/docs/DEBUG_README.md` §6.1quinqui, limites mesurées comprises (`Button` Lomiri qui
   vidait son core sans GL, `Component` ramassé avec l'objet créé, sonde qui doit
   `Qt.quit()`).
   **Niveau** : `sh tools/debug/weather-section-check.sh` →
   `checks=33 failures=0` sur la cible réelle, mutants refusés à 7, 4 et 1 échecs,
   `rc=0`, dans l'image `amd64-ut24.04-1.x-amd64`.
 - [x] W.12 **Jeu de données de démonstration** :
-  `tools/debug/make-demo-forecast.py` régénère
+  `toolKit/demo/make-demo-forecast.py` régénère
   `qml/widgets/weather/assets/demo-forecast.xml` avec le premier jour local
   **répondu à l'heure** (24 relevés) et quatre jours à trois heures ; la copie
   conteneur du faux service est alignée sur la même forme.

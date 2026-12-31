@@ -225,13 +225,13 @@ Les sondes du dépôt sont la référence durable ; elles prennent l'adresse et 
 code en arguments, **masquent le code** (`pin=<code>` filtré dans le journal)
 et refusent de conclure sur une réponse muette. Aucune n'est lancée par la CI.
 L'invocation exacte des trois et les exemples `curl` sont dans
-`DEBUG_README.md` §6.1decies et `design-page-hifi.md` §8.
+`toolKit/docs/DEBUG_README.md` §6.1decies et `design-page-hifi.md` §8.
 
 | Script | Nature | Ce qu'il permet de découvrir | Journal |
 |---|---|---|---|
-| `tools/debug/hifi-nodes-check.sh` | **lecture seule** (`GET` et `LIST_GET_NEXT` seulement, aucun `SET`) | inventaire des nœuds : arbres par défaut `netRemote.play`, `netRemote.nav`, `netRemote.display`, `netRemote.sys.caps` (ou arbres passés en arguments) ; mode `--play` pour les nœuds candidats de lecture ; mode `--transport` pour les nœuds du lecteur ; décode les bits `0x2`/`0x4` de `nav.caps` et le sens de `nav.state` | `/tmp/hifi-nodes-<ip>.log` |
-| `tools/debug/hifi-control-check.sh` | **écriture** (change l'état réel) | valeurs de `SET mute`, `SET mode`, `SET power` et `SET nav.state` ; options `--allow-sources`, `--allow-power`, `--allow-nav`, `--arm-nav` (arme puis rend `nav.state`), `--select-preset <n>` (joue une mémoire) ; rend chaque valeur lue avant ; sort en erreur si un état n'est pas rendu ou si rien ne répond | `/tmp/hifi-control-check-<ip>.log` |
-| `tools/debug/hifi-transport-check.sh` | **écriture** (pilote le lecteur) | table expérimentale de `netRemote.play.control` : écrit chaque valeur de `--values` (défaut `0` à `7`), attend `--hold` secondes (défaut `3`), relit `status`, `control`, `position`, `name`, `text`, puis remet `control` à la valeur lue avant ; affiche les bits de `play.caps` sans les interpréter | `/tmp/hifi-transport-<ip>.log` |
+| `toolKit/hifi/hifi-nodes-check.sh` | **lecture seule** (`GET` et `LIST_GET_NEXT` seulement, aucun `SET`) | inventaire des nœuds : arbres par défaut `netRemote.play`, `netRemote.nav`, `netRemote.display`, `netRemote.sys.caps` (ou arbres passés en arguments) ; mode `--play` pour les nœuds candidats de lecture ; mode `--transport` pour les nœuds du lecteur ; décode les bits `0x2`/`0x4` de `nav.caps` et le sens de `nav.state` | `/tmp/hifi-nodes-<ip>.log` |
+| `toolKit/hifi/hifi-control-check.sh` | **écriture** (change l'état réel) | valeurs de `SET mute`, `SET mode`, `SET power` et `SET nav.state` ; options `--allow-sources`, `--allow-power`, `--allow-nav`, `--arm-nav` (arme puis rend `nav.state`), `--select-preset <n>` (joue une mémoire) ; rend chaque valeur lue avant ; sort en erreur si un état n'est pas rendu ou si rien ne répond | `/tmp/hifi-control-check-<ip>.log` |
+| `toolKit/hifi/hifi-transport-check.sh` | **écriture** (pilote le lecteur) | table expérimentale de `netRemote.play.control` : écrit chaque valeur de `--values` (défaut `0` à `7`), attend `--hold` secondes (défaut `3`), relit `status`, `control`, `position`, `name`, `text`, puis remet `control` à la valeur lue avant ; affiche les bits de `play.caps` sans les interpréter | `/tmp/hifi-transport-<ip>.log` |
 | `tools/tests/hififsapi.test.mjs` | test hors radio | vérifie la grammaire, les URL, l'analyse des corps sur les octets réels de `tools/tests/fixtures/hifi/`, la pagination, les bornes de volume, `play.status` et les deux constantes de transport ; lancé par `node tools/tests/run.mjs` | — |
 
 ### Sondes de session (hors dépôt, non livrées)
@@ -258,7 +258,7 @@ source de vérité**.
   fichiers XML qu'il décrit.
 - `qml/pages/hifi/FsApi.js` (seule frontière du protocole : aucune chaîne
   `netRemote.*` n'est écrite ailleurs dans QML).
-- `DEBUG_README.md` §6.1decies (utilisation des sondes et du JavaScript de
+- `toolKit/docs/DEBUG_README.md` §6.1decies (utilisation des sondes et du JavaScript de
   l'appareil).
 
 ### Sur l'appareil lui-même (source la plus à jour du firmware)
@@ -301,7 +301,7 @@ Celle-ci vient des réponses des deux appareils et de leur propre JavaScript.
   accepté (ces appareils ne servent pas `https`).
 - Le code est stocké chiffré par `SecureStore` dans les réglages, jamais en
   clair (`qml/pages/hifi/Settings.qml`).
-- Les sondes d'écriture (`hifi-control-check.sh`, `hifi-transport-check.sh`)
+- Les sondes d'écriture (`toolKit/hifi/hifi-control-check.sh`, `toolKit/hifi/hifi-transport-check.sh`)
   changent l'état réel de la radio (son, source, alimentation, lecture) :
   demander l'autorisation, de préférence devant le poste, et vérifier que
   chaque valeur lue avant est rendue. Elles ne sont pas exécutées par la CI.

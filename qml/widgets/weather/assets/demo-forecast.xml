@@ -27,7 +27,7 @@
     this fixture (WeatherRules.firstDaySlots), whose dates stay fixed far in the
     future so they remain eligible however late the tour is opened.
 
-  Regenerate with tools/debug/make-demo-forecast.py.
+  Regenerate with toolKit/demo/make-demo-forecast.py.
 -->
 <weatherdata>
   <location>

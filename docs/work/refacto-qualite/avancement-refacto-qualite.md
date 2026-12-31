@@ -2934,7 +2934,7 @@ rouge là-bas, et **aucune des vérifications du lot ne pouvait le voir**, puisq
 n'était lancée sous `dash`.
 
 **Il faut le dire nettement : la conclusion écrite le matin même était fausse.** Le
-paragraphe « la cause du rouge de CI est reproduite localement » de `DEBUG_README.md`
+paragraphe « la cause du rouge de CI est reproduite localement » de `toolKit/docs/DEBUG_README.md`
 §6.1bis attribuait le rouge à l'abort `qmlscene` sans GPU (rc 134). C'est une classe
 réelle d'interruption, mesurée pour de bon — mais ce n'était pas ce rouge : les codes
 retour du CI disaient 255 et la sortie nommait une erreur de littéral de regex. Le
@@ -2955,7 +2955,7 @@ dash tools/debug/qml-compile-check.sh pages/Home.qml
 | 2 | un **lot de contrôle** ouvre toute exécution : deux QML écrits par la sonde, un qui doit se charger, un qui doit refuser (le second fait passer la branche d'erreur, c'est-à-dire la ligne que `dash` cassait). Un écart imprime le probe **tel qu'écrit** et sort `2` : un générateur cassé ne peut plus se déguiser en « 0 fichier regardé » | `rc=0` sous `bash` et sous `dash`, avec le lot de contrôle passé |
 | 3 | `tools/debug/probe-generation-check.sh` : compare les octets d'un probe généré entre `sh`, `bash`, `dash`, `ash`, `ksh`, `zsh` selon ce que la machine installe ; `GEN=` autorise à le lancer sur un mutant. Il est ajouté au job `verify`, avant le build (pas de Docker, ~1 s) | montre `tous les shells trouvent la meme generation` (5 shells, 21 lignes) sur le code corrigé ; **rend 1** sur un mutant écrit comme l'ancien code, avec le diff — `dash`, `ash`, `zsh` coupent la regex, `bash` et `sh` non. Un poste à shell unique imprime « consider this check as not run » au lieu d'un OK inutile |
 
-**Leçon pour tout `tools/debug/` qui génère du code** (écrite dans `DEBUG_README.md`
+**Leçon pour tout `tools/debug/` qui génère du code** (écrite dans `toolKit/docs/DEBUG_README.md`
 §6.1bis et dans `AGENTS.md`) : une sonde verte sur un poste ne dit rien des autres
 shells. Le texte généré s'écrit avec `printf '%s\n'`, il est comparé entre shells, et il
 est exécuté une fois sur une entrée dont le résultat est connu d'avance.

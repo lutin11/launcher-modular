@@ -210,7 +210,7 @@ Le téléphone a été branché, le code de la page lu dans son fichier de confi
 
 Ce qui reste à établir, et **par l'oreille** (le réseau ne rend rien de ces valeurs) : le
 nom des trois valeurs acceptées qui ne changent pas l'état relu. La sonde
-`tools/debug/hifi-transport-check.sh` les écrit une à une et relit l'état ; la table
+`toolKit/hifi/hifi-transport-check.sh` les écrit une à une et relit l'état ; la table
 définitive est consignée au §1.3ter dès que la mesure auriculaire est faite.
 
 La page ne fera pas : deviner un nom de nœud, écrire une valeur qu'aucun des deux postes
