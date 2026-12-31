@@ -18,9 +18,12 @@ const FsApi = loadLibrary("qml/pages/hifi/FsApi.js",
                           ["LIST_START_KEY", "NODE", "isHost", "deviceUrl",
                            "endpointFromDevice", "cleanBase", "readUrl",
                            "writeUrl", "listUrl", "parse", "parseList",
-                           "sources", "nextKey", "trimDeviceText",
+                           "sources", "presets", "modeHasPresets",
+                           "PAD_KEYS", "padTable", "nextKey",
+                           "trimDeviceText",
                            "volumeLimit", "clampVolume", "percentFromVolume",
-                           "volumeFromPercent", "isAuthFailure"])
+                           "volumeFromPercent", "isAuthFailure", "isReading",
+                           "TRANSPORT_PLAY", "TRANSPORT_STOP"])
 
 const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)),
                            "fixtures", "hifi")
@@ -295,5 +298,157 @@ export default {
         assert.equal(FsApi.isAuthFailure(401), true)
         assert.equal(FsApi.isAuthFailure(0), false)
         assert.equal(FsApi.isAuthFailure(500), false)
+    },
+
+    "the memories of an armed device read as items of name and type": () => {
+        // Measured on the Majority on 31 December, once nav.state was written
+        // to 1: FS_OK, items keyed from 0, fields « name », « type », « url ».
+        // The names of the fixture are invented, the shape is the device's.
+        const page = FsApi.parseList(fixture("list-presets-arme.xml"))
+        assert.equal(page.ok, true)
+        assert.equal(page.items.length, 4)
+        // No <listend/> and no FS_LIST_END: the device stopped where maxItems
+        // did, which is why the walker must keep asking until a page comes back
+        // short or the status says the end (see the next case).
+        assert.equal(page.end, false)
+        const list = FsApi.presets(page.items)
+        assert.equal(list.length, 4)
+        assert.deepEqual(list[0], { "key": "0", "name": "STATION UNE", "type": "DAB" })
+        // The key is kept as the device wrote it: it is what selectPreset takes.
+        assert.equal(list[3].key, "3")
+        assert.equal(list[3].type, "WEB")
+    },
+
+    "the memories of a blocked device read as none, never as an error": () => {
+        // What nav.presets answers while nav.state is 0, measured on both
+        // devices: a refusal in the body, with HTTP 200.
+        const page = FsApi.parseList(fixture("list-node-blocked.xml"))
+        assert.equal(page.ok, false)
+        assert.deepEqual(FsApi.presets(page.items), [])
+        // A source table is not a memory list: it has no « name » field, so
+        // reading it as one yields nothing instead of nonsense.
+        const modes = FsApi.parseList(fixture("list-validmodes-majority.xml"))
+        assert.deepEqual(FsApi.presets(modes.items), [])
+        assert.deepEqual(FsApi.presets(null), [])
+        // A free slot whose name is padded with spaces, not empty: these devices
+        // pad every text to a fixed width, so « free » can look like a row of
+        // spaces. Measured on the TechniSat, 10 of 12 items had nothing in them.
+        const padded = FsApi.parseList(
+            "<fsapiResponse><status>FS_OK</status>"
+            + "<item key=\"0\"><field name=\"name\"><c8_array>STATION     </c8_array></field>"
+            + "<field name=\"type\"><c8_array>DAB</c8_array></field></item>"
+            + "<item key=\"1\"><field name=\"name\"><c8_array>              </c8_array></field>"
+            + "<field name=\"type\"><c8_array></c8_array></field></item></fsapiResponse>")
+        const kept = FsApi.presets(padded.items)
+        assert.equal(kept.length, 1)
+        assert.equal(kept[0].key, "0")
+    },
+
+    "a source with no memory says so instead of offering ten dead keys": () => {
+        // nav.caps measured: 7 on the TechniSat, 3 on the Majority. Bit 0x2 is
+        // « this mode has presets », bit 0x4 « they may be rewritten » — read
+        // out of the maker's own page, which shows the table only for 0x2.
+        assert.equal(FsApi.modeHasPresets("7"), true)
+        assert.equal(FsApi.modeHasPresets("3"), true)
+        assert.equal(FsApi.modeHasPresets("1"), false)
+        assert.equal(FsApi.modeHasPresets("0"), false)
+        // Unreadable caps hides the control rather than guessing it exists.
+        assert.equal(FsApi.modeHasPresets(""), false)
+        assert.equal(FsApi.modeHasPresets(undefined), false)
+        assert.equal(FsApi.modeHasPresets("u32"), false)
+        // -1 is the page's « never read ». It must close the sheet: in two's
+        // complement -1 carries bit 0x2, so an unguarded test would offer a
+        // Memories key before the device had answered anything at all.
+        assert.equal(FsApi.modeHasPresets(-1), false)
+        assert.equal(FsApi.modeHasPresets("-1"), false)
+    },
+
+    "le pave porte les dix positions de l'appareil": () => {
+        // La touche N porte la cle N-1, quelle que soit l'ordre de la reponse :
+        // un poste qui repond « cle 2 » doit etre rencontre par la touche 3, pas
+        // par la ligne suivante de la liste (design §1.3bis, mesure des deux
+        // postes : le Majorite nomme 9 de ses 40 cases, le TechniSat 2 de 30).
+        var pave = FsApi.padTable([
+            { "key": "2", "name": "FIP", "type": "DAB" },
+            { "key": "0", "name": "FRANCE INTER", "type": "DAB" }
+        ], FsApi.PAD_KEYS)
+        assert.equal(pave.slots.length, 10)
+        assert.equal(pave.slots[0].position, 1)
+        assert.equal(pave.slots[0].key, "0")
+        assert.equal(pave.slots[0].name, "FRANCE INTER")
+        assert.equal(pave.slots[2].position, 3)
+        assert.equal(pave.slots[2].name, "FIP")
+        // Une position que l'appareil n'a pas nommee reste une touche : elle est
+        // la, eteinte, comme la memoire vide d'une radio.
+        assert.equal(pave.slots[1].name, "")
+        assert.equal(pave.beyond.length, 0)
+    },
+
+    "deux memorisations du meme nom restent deux touches": () => {
+        // Mesure du 31 decembre sur le TechniSat : la cle 0 et la cle 1 portent
+        // le meme nom et la meme URL. Ancrees a leur position, elles ne peuvent
+        // pas etre confondues ; ancrees au nom, si.
+        var pave = FsApi.padTable([
+            { "key": "0", "name": "Radio Paradise Global Mix", "type": "AirableRadio" },
+            { "key": "1", "name": "Radio Paradise Global Mix", "type": "AirableRadio" }
+        ], FsApi.PAD_KEYS)
+        assert.equal(pave.slots[0].key, "0")
+        assert.equal(pave.slots[1].key, "1")
+        assert.equal(pave.slots[0].name, pave.slots[1].name)
+        assert.notEqual(pave.slots[0].key, pave.slots[1].key)
+    },
+
+    "ce que dix touches n'atteignent pas est dit, pas renumerote": () => {
+        // Une memoire a la cle 12 n'a pas de touche. La renumeroter en 10
+        // inventerait une position que l'appareil n'a pas ; elle est donc rendue
+        // part, et la page le dit. (Aucun des deux postes n'en est la aujourd'hui.)
+        var pave = FsApi.padTable([
+            { "key": "9", "name": "DIX", "type": "DAB" },
+            { "key": "12", "name": "TREIZE", "type": "DAB" }
+        ], FsApi.PAD_KEYS)
+        assert.equal(pave.slots[9].position, 10)
+        assert.equal(pave.slots[9].name, "DIX")
+        assert.equal(pave.beyond.length, 1)
+        assert.equal(pave.beyond[0].key, "12")
+    },
+
+    "un appareil qui n'a rien rendu ne fait pas une touche allumee": () => {
+        var pave = FsApi.padTable([], FsApi.PAD_KEYS)
+        assert.equal(pave.slots.length, FsApi.PAD_KEYS)
+        for (var i = 0; i < pave.slots.length; i++)
+            assert.equal(pave.slots[i].name, "")
+        assert.equal(pave.beyond.length, 0)
+    },
+
+    "seul le 2 mesure a l'oreille dit qu'un lecteur lit": () => {
+        // 2 is the value read on both devices while sound came out of them
+        // (France Inter on the TechniSat, track 6 of a CD on the Majority,
+        // 31 December). The page shows its caption on this alone.
+        assert.equal(FsApi.isReading("2"), true)
+        assert.equal(FsApi.isReading(2), true)
+        assert.equal(FsApi.isReading(" 2"), true)
+    },
+
+    "rien d'autre ne le dit, pas meme le 3 vu apres l'arret": () => {
+        // 3 appeared after a transport write and was never heard; calling it
+        // « stopped » would be an interpretation, so it simply is not « playing ».
+        // An absent node (null), an empty answer and junk stay unknown, which
+        // keeps the false « Nothing is playing » off the screen.
+        assert.equal(FsApi.isReading("3"), false)
+        assert.equal(FsApi.isReading("0"), false)
+        assert.equal(FsApi.isReading("1"), false)
+        assert.equal(FsApi.isReading(""), false)
+        assert.equal(FsApi.isReading(null), false)
+        assert.equal(FsApi.isReading(undefined), false)
+        assert.equal(FsApi.isReading("France INTER"), false)
+    },
+
+    "le transport n'a que les deux valeurs mesurees sur le Majority": () => {
+        // Measured on 31 December with a CD audibly playing (design §1.3ter):
+        // 2 stopped it and 1 brought it back to play; values 5 to 9 were refused,
+        // so the reduced bar sends these two and no other.
+        assert.equal(FsApi.TRANSPORT_PLAY, 1)
+        assert.equal(FsApi.TRANSPORT_STOP, 2)
+        assert.equal(FsApi.NODE.playControl, "netRemote.play.control")
     }
 }

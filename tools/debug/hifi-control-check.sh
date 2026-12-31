@@ -15,7 +15,8 @@
 # Le PIN n'est jamais affiché : les réponses sont journalisées après filtrage.
 #
 # Usage :
-#   sh tools/debug/hifi-control-check.sh <ip> <pin> [--allow-sources] [--allow-power] [--allow-nav]
+#   sh tools/debug/hifi-control-check.sh <ip> <pin> [--allow-sources] [--allow-power]
+#       [--allow-nav] [--arm-nav] [--select-preset <numéro de touche>]
 # Sortie : une ligne "attendu … : OK|FAIL" par vérification, un bilan, exit 1 si
 # rien n'a répondu, si un état n'est pas rendu, ou si aucune vérification n'a pu
 # être menée.
@@ -27,14 +28,28 @@ PIN="${2:-}"
 ALLOW_SOURCES=0
 ALLOW_POWER=0
 ALLOW_NAV=0
+ARM_NAV=0
+SELECT_PRESET=""
+# --select-preset prend un numero, celui de la touche frontale : la radio range
+# ses memorisations de 0 et son panneau les appelle a partir de 1 (le code du
+# fabricant affiche la ligne et ecrit la cle, design §1.3bis). Le script prend
+# donc le numero vu par l'utilisateur et ecrit la cle correspondante.
+PREV=""
+for arg in "$@"; do
+    case "$PREV" in
+        --select-preset) SELECT_PRESET="$arg" ;;
+    esac
+    PREV="$arg"
+done
 for arg in "$@"; do
     case "$arg" in
         --allow-sources) ALLOW_SOURCES=1 ;;
         --allow-power)   ALLOW_POWER=1 ;;
         --allow-nav)     ALLOW_NAV=1 ;;
+        --arm-nav)       ARM_NAV=1 ;;
     esac
 done
-[ -n "$IP" ] || { echo "usage: $0 <ip> <pin> [--allow-sources] [--allow-power] [--allow-nav]"; exit 2; }
+[ -n "$IP" ] || { echo "usage: $0 <ip> <pin> [--allow-sources] [--allow-power] [--allow-nav] [--arm-nav]"; exit 2; }
 
 LOG="/tmp/hifi-control-check-${IP}.log"
 : > "$LOG"
@@ -95,6 +110,206 @@ echo "état de départ : power=${P_BASE:-?} mode=${MODE_BASE:-?} volume=${VOL_BA
 
 if [ -z "$MODE_BASE" ] && [ -z "$VOL_BASE" ]; then
     say "lecture de l'état de départ" "ÉCHEC — la radio ne répond pas aux GET"
+    exit 1
+fi
+
+# ------------------------------------------------- T31 : armer la navigation ---
+# Un mode à part entière, et le seul morceau de ce script qui écrive nav.state.
+# Il ne touche ni au son, ni à la source, ni à l'alimentation, et il rend
+# nav.state à la valeur lue avant. La question qu'il tranche (tâche T31) tient en
+# une phrase : écrire nav.state=1, comme le fait la page du fabricant avant de
+# lister les mémorisations (common-1.0.3.js, « Ensure that the navigation nodes
+# are enabled »), suffit-il à débloquer nav.presets, et les noms sortent-ils ?
+#   exit 0  la liste est sortie — un clavier de mémorisations a une voie
+#   exit 1  elle est restée bloquée, ou rien n'a été lisible — pas de voie
+#   exit 2  refus sans écriture (radio éteinte) : ce n'est pas à cette sonde de
+#           décider de rallumer un appareil
+# ------------------------------------------- T34 : jouer une memorisation ---
+# Le but du clavier : une touche, et la radio joue cette memorisation. C'est la
+# derniere ecriture du chantier, la seule qui change ce que l'appareil diffuse.
+# Elle est donc ecrite pour un poste reel, avec le code du mainteneur, et pour
+# rien d'autre. Ce qu'elle rend :
+#   exit 0  la cle a ete acceptee et la radio annonce autre chose qu'avant
+#   exit 1  cle refusee, ou liste restee bloquee, ou rien de nouveau annonce
+#   exit 2  refus sans ecrire (radio eteinte, numero invalide, memorisation
+#           introuvable, ou deja en cours d'ecoute — un test qui ne peut rien
+#           montrer n'est pas lance)
+if [ -n "$SELECT_PRESET" ]; then
+    echo "--- T34 : jouer une memorisation ---"
+    case "$SELECT_PRESET" in
+        ''|*[!0-9]*) say "  numero" "invalide ($SELECT_PRESET) — attendu 1, 2, 3…"
+                     echo "journal (PIN masqué) : $LOG"; exit 2 ;;
+    esac
+    if [ "$P_BASE" != "1" ]; then
+        say "  selection" "REFUSÉE — la radio dort (power=${P_BASE:-?})"
+        echo "journal (PIN masqué) : $LOG"
+        exit 2
+    fi
+    KEY=$((SELECT_PRESET - 1))
+    say "  mémoire demandée (touche)" "$SELECT_PRESET, soit la clé $KEY"
+
+    # Ce que la radio joue maintenant, pour que « ca a change » se lise au lieu
+    # de s'apprecier a l'oreille. Le nom vient de l'appareil, jamais de la page.
+    BEFORE=$(read_ok netRemote.play.info.name | sed -e 's:[[:space:]]*$::')
+    say "  la radio annonce" "${BEFORE:-rien}"
+    STATE_BEFORE=$(read_ok netRemote.nav.state)
+
+    if [ "$STATE_BEFORE" != "1" ]; then
+        body=$(setnode netRemote.nav.state 1); log "SET netRemote.nav.state=1 -> $body"
+        say "  navigation armée (nav.state=1)" "$(printf '%s' "$body" | status_of)"
+    fi
+
+    # Le nom de la memorisation visee, relu sur l'appareil : ecrire une cle sans
+    # savoir ce qu'elle nomme est exactement ce que ce chantier refuse.
+    LIST=$(curl -s -m 8 "${BASE}/LIST_GET_NEXT/netRemote.nav.presets/4294967295?pin=${PIN}&maxItems=40" 2>/dev/null)
+    log "LIST_GET_NEXT netRemote.nav.presets -> $LIST"
+    say "  liste des mémoires" "$(printf '%s' "$LIST" | status_of)"
+    WANT=$(printf '%s' "$LIST" | tr -d '\n' \
+           | grep -oE "<item key=\"$KEY\"><field name=\"name\"><c8_array>[^<]*" \
+           | sed -e 's:.*<c8_array>::' -e 's:[[:space:]]*$::')
+    if [ -z "$WANT" ]; then
+        say "  mémoire $SELECT_PRESET" "introuvable dans la liste — rien n'est écrit"
+        if [ "$STATE_BEFORE" != "1" ] && [ -n "$STATE_BEFORE" ]; then
+            body=$(setnode netRemote.nav.state "$STATE_BEFORE"); log "SET rendu -> $body"
+        fi
+        echo "journal (PIN masqué) : $LOG"
+        exit 2
+    fi
+    say "  mémorisation visée" "$WANT"
+    if [ "$(printf '%s' "$WANT" | tr 'a-z' 'A-Z')" = "$(printf '%s' "$BEFORE" | tr 'a-z' 'A-Z')" ]; then
+        say "  sélection" "NON LANCÉE — cette mémoire joue déjà : le test ne pourrait rien montrer"
+        echo "  Choisis une autre touche, une selection qui ne change rien ne prouve rien."
+        if [ "$STATE_BEFORE" != "1" ] && [ -n "$STATE_BEFORE" ]; then
+            body=$(setnode netRemote.nav.state "$STATE_BEFORE"); log "SET rendu -> $body"
+        fi
+        echo "journal (PIN masqué) : $LOG"
+        exit 2
+    fi
+
+    body=$(setnode netRemote.nav.action.selectPreset "$KEY")
+    log "SET netRemote.nav.action.selectPreset=$KEY -> $body"
+    say "  SET selectPreset=$KEY" "$(printf '%s' "$body" | status_of)"
+    case "$body" in
+        *FS_OK*) ;;
+        *)  echo "CONCLUSION : l'appareil a refusé la clé — le clavier n'a pas de voie."
+            if [ "$STATE_BEFORE" != "1" ] && [ -n "$STATE_BEFORE" ]; then
+                body=$(setnode netRemote.nav.state "$STATE_BEFORE"); log "SET rendu -> $body"
+            fi
+            echo "journal (PIN masqué) : $LOG"
+            exit 1 ;;
+    esac
+
+    # S'accorder prend un instant sur le DAB comme sur une webradio : le nom est
+    # relu jusqu'a ce qu'il bouge, pas une seule fois.
+    T=0; AFTER=""
+    while [ "$T" -lt 30 ]; do
+        sleep 2; T=$((T + 2))
+        AFTER=$(read_ok netRemote.play.info.name | sed -e 's:[[:space:]]*$::')
+        [ "$AFTER" != "$BEFORE" ] && break
+    done
+    say "  la radio annonce après ($T s)" "${AFTER:-rien}"
+    say "  attendu" "$WANT"
+
+    if [ "$STATE_BEFORE" != "1" ] && [ -n "$STATE_BEFORE" ]; then
+        body=$(setnode netRemote.nav.state "$STATE_BEFORE")
+        log "SET netRemote.nav.state=$STATE_BEFORE (rendu) -> $body"
+        echo "  nav.state rendu à ${STATE_BEFORE} : relu = $(read_ok netRemote.nav.state)"
+    fi
+    echo "journal (PIN masqué) : $LOG"
+    if [ "$AFTER" != "$BEFORE" ]; then
+        echo "CONCLUSION : la clé est passée et la radio annonce autre chose. Reste a"
+        echo "confirmer a l'oreille qu'il s'agit bien de « $WANT » : le nom affiche par"
+        echo "l'appareil n'est pas toujours celui de sa memorisation."
+        exit 0
+    fi
+    echo "CONCLUSION : la cle a ete acceptee mais la radio annonce toujours « $BEFORE »"
+    echo "apres $T s — soit elle ne joue pas la memorisation, soit elle ne change rien"
+    echo "d'affiche. A confirmer a l'oreille avant de conclure."
+    exit 1
+fi
+
+if [ "$ARM_NAV" = "1" ]; then
+    echo "--- T31 : armement de la navigation (une écriture, rendue ensuite) ---"
+    STATE_BEFORE=$(read_ok netRemote.nav.state)
+    CAPS_NAV=$(read_ok netRemote.nav.caps)
+    say "  netRemote.nav.state (lu)" "${STATE_BEFORE:-illisible}"
+    say "  netRemote.nav.caps (lu)"  "${CAPS_NAV:-illisible}"
+    case "$CAPS_NAV" in
+        ''|*[!0-9]*) say "  caps & 0x2 (des mémorisations)" "caps illisible" ;;
+        *) say "  caps & 0x2 (des mémorisations)" \
+               "$([ $((CAPS_NAV & 2)) -ne 0 ] && echo oui || echo non)" ;;
+    esac
+
+    if [ "$P_BASE" != "1" ]; then
+        say "  armement" "REFUSÉ — la radio dort (power=${P_BASE:-?})"
+        echo "  Cette sonde n'allume pas l'appareil : une radio qu'on réveille n'est"
+        echo "  pas sans conséquence. Allume-la toi-même et relance."
+        echo "journal (PIN masqué) : $LOG"
+        exit 2
+    fi
+
+    # Une réponse de liste rendue en trois champs : le statut, les noms de champs
+    # vus, les libellés. Les noms de champs sont rendus parce que personne ne sait
+    # d'avance comment CES firmwares nomment une mémorisation : si le libellé
+    # s'appelle autrement que « label », le voir vaut mieux qu'un « aucune » qui
+    # serait lu comme une absence de mémorisations.
+    list_nav() {
+        lbody=$(curl -s -m 8 "${BASE}/LIST_GET_NEXT/netRemote.nav.presets/4294967295?pin=${PIN}&maxItems=12" 2>/dev/null)
+        log "LIST_GET_NEXT netRemote.nav.presets -> $lbody"
+        lstatus=$(printf '%s' "$lbody" | status_of)
+        lfields=$(printf '%s' "$lbody" | grep -oE '<field name="[^"]*"' \
+                  | sed 's/<field name="//;s/"$//' | sort -u | tr '\n' ' ')
+        # Le nom du champ de libelle est une mesure, pas une convention : les deux
+        # postes ont repondu « name », et « label » est celui de la table des
+        # sources. Les deux sont lus, et un emplacement libre (les deux postes en
+        # rendent : 10 items sur 12 a nom vide sur la source Internet du TechniSat)
+        # est compte separement, pour qu'un « 2 libelles » ne se lise pas comme une
+        # liste de deux memorisations sur un appareil qui en a douze cases.
+        llabels=$(printf '%s' "$lbody" | tr -d '\n' \
+                  | grep -oE '<field name="(label|name)"><[a-z0-9_]+>[^<]*<' \
+                  | sed -e 's:.*>::' -e 's:<$::' -e 's:[[:space:]]*$::' \
+                  | head -12 | paste -sd ';' -)
+        lfree=$(printf '%s' "$lbody" | tr -d '\n' \
+                | grep -oE '<field name="(label|name)"><[a-z0-9_]+>[[:space:]]*<' \
+                | wc -l)
+        printf '%s|%s|%s|%s' "$lstatus" "$lfields" "$llabels" "$lfree"
+    }
+
+    RES=$(list_nav)
+    echo "  avant  : status=$(printf '%s' "$RES" | cut -d'|' -f1)"
+    echo "         champs vus : $(printf '%s' "$RES" | cut -d'|' -f2)  (le nom du champ est une mesure : ces postes disent « name »)"
+
+    case "$STATE_BEFORE" in
+        1)  echo "  nav.state est déjà à 1 : aucune écriture nécessaire" ;;
+        '') say "  armement" "REFUSÉ — nav.state illisible, la sonde n'écrit pas à l'aveugle"
+            echo "journal (PIN masqué) : $LOG"
+            exit 1 ;;
+        *)  body=$(setnode netRemote.nav.state 1); log "SET netRemote.nav.state=1 -> $body"
+            echo "  SET nav.state=1 : $(printf '%s' "$body" | status_of), relu = $(read_ok netRemote.nav.state)" ;;
+    esac
+    sleep 1
+
+    RES2=$(list_nav)
+    ST2=$(printf '%s' "$RES2" | cut -d'|' -f1)
+    echo "  après  : status=$ST2"
+    echo "         champs vus : $(printf '%s' "$RES2" | cut -d'|' -f2)"
+    echo "         libellés   : $(printf '%s' "$RES2" | cut -d'|' -f3)"
+    echo "         emplacements libres dans la page : $(printf '%s' "$RES2" | cut -d'|' -f4)"
+
+    if [ "$STATE_BEFORE" != "1" ] && [ -n "$STATE_BEFORE" ]; then
+        body=$(setnode netRemote.nav.state "$STATE_BEFORE")
+        log "SET netRemote.nav.state=$STATE_BEFORE (rendu) -> $body"
+        echo "  nav.state rendu à ${STATE_BEFORE} : relu = $(read_ok netRemote.nav.state)"
+    fi
+
+    echo "journal (PIN masqué) : $LOG"
+    if [ "$ST2" = "FS_OK" ]; then
+        echo "CONCLUSION : l'armement débloque la liste. Un clavier de mémorisations a"
+        echo "une voie ; la choisir en est une autre, donc un autre feu vert."
+        exit 0
+    fi
+    echo "CONCLUSION : la liste est restée $ST2 après armement — pas de voie pour un"
+    echo "clavier de mémorisations sur cet appareil."
     exit 1
 fi
 

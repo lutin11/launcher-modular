@@ -25,6 +25,7 @@ documentation. The measurements and the commands that reproduce them are in
 | `list-page-partial.xml` | same request with `maxItems=2`: a page that is not the end, so no `<listend/>` |
 | `list-end.xml` | same request with the key of the last item: `FS_LIST_END` |
 | `list-node-blocked.xml` | `LIST_GET_NEXT/netRemote.nav.presets/…`: the presets, blocked on both models by six different attempts (design §1.3) |
+| `list-presets-arme.xml` | `LIST_GET_NEXT/netRemote.nav.presets` **armé** : la forme mesurée sur le Majority le 31 décembre (clés de base 0, champs `name`/`type`/`url`, aucun `<listend/>` quand la page s'arrête à `maxItems`). Les noms de stations sont **inventés** : la liste de l'utilisateur ne va pas dans un dépôt public |
 | `set-ok.xml` | `SET/netRemote.sys.audio.mute`: a write accepted, FS_OK with no `<value>` |
 
 Two shapes are **not** here, and the tests say so instead of inventing bytes:

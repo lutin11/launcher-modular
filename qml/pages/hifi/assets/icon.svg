@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!--
+  Icon of the « Hi-Fi » page: a network radio seen from the front — the
+  loudspeaker on the left, the tuning dial on the right, the aerial above.
+  Vector, like the icon of the « Aujourd'hui » page, so it stays sharp at every
+  size the launcher draws it (page list, pager bar, page management).
+
+  One flat colour, #808080, on a 512 canvas like the other page icons: page
+  icons are tinted by the app (Icon.color / ColorOverlay), so anything else
+  would be flattened anyway, and a second colour in the file would only show
+  where nothing tints it. No text element, no gradient: QtSvg does not render
+  them and answers a question mark instead (docs/UI_VALIDATION.md §6).
+  GPL-3.0, part of launchermodular.lut11.
+-->
+<svg
+   xmlns="http://www.w3.org/2000/svg"
+   version="1.1"
+   width="512"
+   height="512"
+   viewBox="0 0 512 512">
+  <!-- the aerial, tilted to the right as a real one is -->
+  <path d="M360 150 L432 60" stroke="#808080" stroke-width="20" stroke-linecap="round" fill="none"/>
+  <circle cx="436" cy="54" r="16" fill="#808080"/>
+
+  <!-- the body -->
+  <rect x="48" y="150" width="416" height="290" rx="28" fill="none" stroke="#808080" stroke-width="24"/>
+
+  <!-- the loudspeaker: three slats of the grille -->
+  <g fill="#808080">
+    <rect x="96" y="202" width="130" height="18" rx="9"/>
+    <rect x="96" y="242" width="130" height="18" rx="9"/>
+    <rect x="96" y="282" width="130" height="18" rx="9"/>
+  </g>
+
+  <!-- the dial, and the line that marks the position on it -->
+  <circle cx="352" cy="250" r="52" fill="none" stroke="#808080" stroke-width="20"/>
+  <path d="M352 214 L352 250" stroke="#808080" stroke-width="16" stroke-linecap="round" fill="none"/>
+
+  <!-- the row of presets under the grille -->
+  <g fill="#808080">
+    <rect x="96" y="360" width="46" height="34" rx="8"/>
+    <rect x="158" y="360" width="46" height="34" rx="8"/>
+    <rect x="220" y="360" width="46" height="34" rx="8"/>
+  </g>
+</svg>

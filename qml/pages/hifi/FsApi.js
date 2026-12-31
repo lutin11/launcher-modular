@@ -29,6 +29,23 @@
 // First key of any list, as the device's own web app sends it.
 var LIST_START_KEY = "4294967295"
 
+// How many memories a remote control's keypad carries, and therefore how many
+// the page offers: the sheet of memories is that keypad (1 to 9 over three
+// rows, then Mute, 10 and Power). It is a limit of the interface, not of the
+// devices: measured on 31 December the Majority names 9 of its 40 slots and the
+// TechniSat 2 of 30, so both fit on the pad today. What does not fit is listed
+// as unreachable by padTable rather than renumbered onto it.
+var PAD_KEYS = 10
+
+// The two values of `netRemote.play.control` the page sends, from the table
+// measured on the Majority on 31 December (design §1.3ter): 1 puts the reader
+// back in the state where the CD was heard playing (status 2); 2 is the only
+// value that moved that state (status 2 -> 3). No further name is given: 3 and
+// 4 were accepted without a measurable effect and 5 to 9 were refused, so the
+// skip and seek keys have no value to send.
+var TRANSPORT_PLAY = 1
+var TRANSPORT_STOP = 2
+
 // The nodes this page reads or writes, named once. A node a firmware does not
 // have (measured: play.info.title is absent where play.info.text exists)
 // answers FS_NODE_DOES_NOT_EXIST, which the page reads as « hide that
@@ -40,10 +57,33 @@ var NODE = {
     "mute": "netRemote.sys.audio.mute",
     "station": "netRemote.play.info.name",
     "detail": "netRemote.play.info.text",
+    // Whether the reader is reading. Measured on 31 December: this is the only
+    // node that answers about playback itself. `play.info.name` was empty on
+    // the Majority **while a CD was audibly playing track 6**, and
+    // `play.position` and `play.info.duration` stayed 0 — so a page that reads
+    // the name to decide whether something plays tells the user « nothing is
+    // playing » while music comes out of the box (reported from the phone the
+    // same evening, and the reason this node is read).
+    "playStatus": "netRemote.play.status",
+    // The reader's only command, written with a value (measured 31 December on
+    // the Majority with a CD playing, design §1.3ter): 2 is the one value that
+    // changed the state read back (status 2 -> 3), 1 brought it back to 2 —
+    // where the CD was heard playing. Values 0 and 5 to 9 were refused even
+    // while the CD played, so the skip keys have no command to send.
+    "playControl": "netRemote.play.control",
     "volumeSteps": "netRemote.sys.caps.volumeSteps",
     "modes": "netRemote.sys.caps.validModes",
     "radioId": "netRemote.sys.info.radioId",
-    "version": "netRemote.sys.info.version"
+    "version": "netRemote.sys.info.version",
+    // The memories of the current source. Measured on the Majority on 31
+    // December: nav.presets answers FS_NODE_BLOCKED while nav.state is 0, and
+    // its list once 1 is written (the maker's own web page writes that first,
+    // « Ensure that the navigation nodes are enabled »). nav.caps says whether
+    // the source has any at all. Writing selectPreset is what changes station.
+    "navState": "netRemote.nav.state",
+    "navCaps": "netRemote.nav.caps",
+    "presets": "netRemote.nav.presets",
+    "selectPreset": "netRemote.nav.action.selectPreset"
 }
 
 // ------------------------------------------------------------------ addresses --
@@ -216,6 +256,94 @@ function sources(items) {
     return list
 }
 
+// The memories of the source the device is on, in the order it lists them,
+// under the names it gave them. Measured on the Majority on 31 December, once
+// nav.state is armed: 12 items, keys 0 to 11, fields « name », « type » and
+// « url » (empty for a DAB station). The names are the user's own, padded like
+// every text field, and two of them were identical (« RCA » twice, two DAB
+// ensembles): the page therefore shows the name and keeps the device's key,
+// never a number it made up.
+//
+// The key IS the value to write to selectPreset: the maker's page writes
+// `data[0] - 1` where data[0] is the row number it displays from 1, which is
+// the same 0-based index the device used as the item key.
+function presets(items) {
+    var list = []
+    if (!items)
+        return list
+    for (var i = 0; i < items.length; i++) {
+        var fields = items[i].fields
+        if (!fields)
+            continue
+        // Trimmed first, and empty after that means « free slot ». Measured on
+        // the TechniSat, ten of twelve items carried an empty name and the two
+        // devices pad text to a fixed width, so a free slot can just as well
+        // arrive as a row of spaces: testing the raw field would have kept it
+        // and shown a row that can be neither named nor played.
+        var name = trimDeviceText(fields.name)
+        if (name.length === 0)
+            continue
+        list.push({
+            "key": String(items[i].key),
+            "name": name,
+            "type": trimDeviceText(fields.type)
+        })
+    }
+    return list
+}
+
+// Whether the source the device is on has memories at all, from nav.caps.
+// Bit 0x2 means « this mode has presets », bit 0x4 « they may be rewritten »,
+// both read out of the maker's own page. Measured: 7 on the TechniSat, 3 on the
+// Majority — bit 0x2 set on both, bit 0x4 on the TechniSat only, and the page
+// never rewrites one either way. An unreadable caps answers false: a keyboard
+// that would be refused is worse than no keyboard.
+function modeHasPresets(caps) {
+    var value = parseInt(caps, 10)
+    // Negative is the page's own « never read », not a device answer: a caps of
+    // -1 would test bit 0x2 as set (two's complement) and show a key for a
+    // device that has said nothing. Only a real, readable caps opens the sheet.
+    if (isNaN(value) || value < 0)
+        return false
+    return (value & 2) !== 0
+}
+
+// The memories laid out on a remote control's keypad: `count` fixed keys, where
+// the key printed N carries the device's key N-1. Measured on both devices, and
+// the maker's own page does the same thing: it numbers a row from 1 and writes
+// that row minus one to selectPreset.
+//
+// A position the device left nameless stays a key, and a dead one — like the
+// empty memory of a radio, which takes a press and answers nothing. Measured
+// 2026-12-31: the Majority had named 9 of its 40 slots, the TechniSat 2 of 30.
+//
+// Positions, not rows of the answer: the TechniSat answered key 0 and key 1 with
+// the same name and the same URL, so the only way to keep two keys distinct is
+// to anchor them to the position the device itself used.
+//
+// Anything at or past `count` goes into `beyond`. Renumbering it onto the pad
+// would invent a position the device does not have; the page says it cannot
+// reach it instead. Measured: `beyond` is empty on both devices today.
+function padTable(memories, count) {
+    var list = memories || []
+    var named = {}
+    for (var i = 0; i < list.length; i++)
+        named[String(list[i].key)] = list[i].name
+    var slots = []
+    for (var p = 0; p < count; p++) {
+        var name = named[String(p)]
+        slots.push({ "position": p + 1, "key": String(p),
+                     "name": name === undefined ? "" : name })
+    }
+    var beyond = []
+    for (var j = 0; j < list.length; j++) {
+        var key = parseInt(list[j].key, 10)
+        if (isNaN(key) || key >= count)
+            beyond.push(list[j])
+    }
+    return { "slots": slots, "beyond": beyond }
+}
+
 // The key to ask the next page with, or LIST_START_KEY when nothing came back.
 function nextKey(items) {
     if (!items || items.length === 0)
@@ -224,6 +352,22 @@ function nextKey(items) {
 }
 
 // -------------------------------------------------------------------- values --
+
+// Does the device say it is reading? **True only on the value measured with an
+// ear next to the box**: 2 was read on the TechniSat while France Inter was
+// playing and on the Majority while a CD was playing track 6 (31 December).
+//
+// Everything else is false, and that is deliberate: the other value seen on
+// these firmwares so far is 3, which appeared after a transport write and was
+// never heard. Calling it « stopped » would be an interpretation — a paused
+// disc would get a sentence saying nothing plays — so this function answers one
+// question only, and the page stays silent rather than claiming. Same rule as
+// the pad's grey keys, which wait for a `nav.caps` the device actually named
+// (design §1.3ter).
+function isReading(value) {
+    return parseInt(value, 10) === 2
+}
+
 
 // The device pads its text fields to a fixed width (« FRANCE INTER    »,
 // measured), and pads some of them on the left too. The padding is not content:

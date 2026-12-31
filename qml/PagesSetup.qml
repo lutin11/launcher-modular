@@ -114,6 +114,15 @@ SettingsPage {
             needsSetup: false
         },
         {
+            // A page that needs an address typed by hand (the radios answer to
+            // nobody on the network, design §1.4), but no account: needsSetup
+            // is about the Nextcloud shortcut on the second screen.
+            file: "HiFi.qml",
+            title: i18n.tr("Hi-Fi"),
+            description: i18n.tr("Control the radios of the room."),
+            needsSetup: false
+        },
+        {
             file: "NextcloudFolders.qml",
             title: i18n.tr("Nextcloud files"),
             description: i18n.tr("Browse a Nextcloud account."),
