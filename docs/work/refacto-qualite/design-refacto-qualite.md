@@ -130,7 +130,7 @@ page, flèches clavier. **Rien à signaler.**
 | 2 | Engrenage dans la recherche d'accueil | `Home.qml:518` | oui |
 | 3 | Modale « Gérer les pages » | `PagesModal.qml:454-465` → `openPageSettings()` `Main.qml:496` | oui |
 | 4 | Tiroir du bas → Gérer les pages → carte | `Pagemanagement.qml:565` | **oui depuis le 28 décembre** : appelle `launchermodular.openPageSettings(index)` |
-| 5 | Fin de visite guidée | `PagesSetup.qml:280` | **oui depuis le 28 décembre** : appelle `launchermodular.openPageSettings(pageIndex)` |
+| 5 | Fin de visite guidée | `PagesSetup.qml:289` | **oui depuis le 28 décembre** : appelle `launchermodular.openPageSettings(pageIndex)` |
 | 6 | Bouton « Add a feed » de l'état vide Flux | `Rss.qml:460` | **oui depuis le 28 décembre** : appelle `launchermodular.openCurrentPageSettings()` ; les deux ouvertures vérifient désormais `pageHasSettings()` (`Main.qml:479-505`, `:532-543`) |
 
 Le point d'entrée canonique existe donc déjà (`openPageSettings()`,

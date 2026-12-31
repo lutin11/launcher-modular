@@ -223,6 +223,85 @@ jamais coché par défaut.
       honnête mais hors sujet). La relecture après une touche ne s'arme donc qu'après
       une commande **acceptée** ; le contrôle se fait avec deux captures, à ~1 s et ~5 s
       après l'appui, pas une seule.
+- [ ] **Pavé des mémorisations (page Hi-Fi)** — un clavier de télécommande, 3 colonnes sur
+      4 rangées (`1`–`9`, puis `Muet` `10` `Marche/arrêt`), **posé dans le panneau sous la ligne
+      Sources et toujours affiché** (deux décisions du mainteneur du 31 décembre : pas de modale,
+      parce qu'une feuille qui recouvre le panneau cache ce que joue la radio ; plus de touche
+      « Memories »). Sur le téléphone : les quatre rangées **atteignables** (le pavé étend le
+      contenu faisant défiler de la vue commandes, il ne doit rien écraser ni se faire couper), la
+      ligne du bas (`Muet` `10` `Marche/arrêt`) accessible sans chercher, le **nom dans la touche
+      sous le numéro** (demande du 31 au soir : contour, nom inclus, zone de contact entière),
+      une position que l'appareil n'a pas nommée **visiblement
+      éteinte** plutôt qu'une touche qui ne répond pas — et, sur une source sans mémorisation, les
+      dix touches éteintes **avec la phrase qui le dit**, pas un pavé qui a l'air cassé ; la touche
+      muet qui **change d'apparence** quand le son est coupé, la marche/arrêt **verte quand le
+      poste est éteint et rouge quand il est en marche** (demande du 31 décembre, jetons du thème
+      `positive` / `negative`) ; **les trois libellés du pavé lisibles dans les deux réglages de
+      couleur du texte** (celui du thème est sombre et le fond du lanceur est un réglage : un
+      `Label` sans couleur explicite est invisible sur une partie des configurations — c'est
+      justement ce que la compilation ne peut pas dire) ; et l'armement qui **s'éteint avec la
+      page** : glisser vers une autre page puis revenir — la navigation de la radio n'est pas
+      restée armée (à lire au journal de l'application) et aucune erreur QML n'apparaît au passage.
+      Le contrôle qui ne se fait qu'au bord du poste : presser la touche 2 de la radio, lire la
+      touche marquée 2 du pavé.
+
+- [ ] **Ligne d'état de la page Hi-Fi : deux états, pas un message figé** (demande du
+      31 décembre : « on a toujours l'indication Connecting… »). Trois captures : à l'ouverture
+      sur un poste **allumé**, « Connected » ; le poste éteint **de sa propre télécommande**,
+      attendre quelques secondes, « Disconnected » ; le poste rallumé, « Connected » revient
+      d'elle-même. Ce que ce contrôle attrape vraiment : un état qui ne se remet à jour que sur un
+      appel du pied, ou une phrase de commande (« Switching source… ») qui resterait affichée
+      comme si elle était l'état de la liaison.
+
+- [ ] **Panneau de la page Hi-Fi, après la suppression de la ligne Switch on/off + Mute** : il ne
+      reste que la barre de volume, la ligne Sources, la barre de lecture réduite et le pavé.
+      Vérifier qu'aucun espace vide ne
+      reste à la place de la ligne ôtée, que la marche/arrêt et le muet sont bien atteignables
+      **par le pavé** — un appui sur chacune, effet attendu à l'écran et au journal — et que la
+      marche/arrêt répond encore **poste éteint** (c'est la seule touche qui le peut : une radio en
+      veille répond aux commandes, et c'est la raison pour laquelle elle reste active quand
+      l'appareil ne répond pas).
+
+- [ ] **Barre de volume de la page Hi-Fi, présentation Kodi** : pastille d'icône à gauche, curseur,
+      nombre à droite. Quatre contrôles, dont deux que seul le geste donne : la **glissade rapide**
+      commencée sur la barre ne tourne pas la page (le balayage du lanceur est verrouillé pendant
+      l'appui, BUGS n°17) ; la **pastille du muet** prend le contour et le fond d'alerte quand le
+      son est coupé, et son icône passe de `audio-volume-high` à `audio-volume-muted` ; le nombre à
+      droite suit le doigt sans clignoter quand la radio est réglée **de sa propre télécommande**
+      (une lecture qui arrive ne doit pas arracher le curseur des doigts) ; relâcher sur une valeur
+      et vérifier au journal que la valeur écrite est bien celle du doigt.
+
+- [ ] **Barre de lecture réduite de la page Hi-Fi (31 décembre au soir)** : sous la ligne Sources,
+      deux touches `■` et `▶` de la forme des touches Kodi, jamais de flèches. Sur le téléphone :
+      appui sur `■` avec un CD en lecture (le son s'arrête, le libellé de lecture disparaît),
+      puis `▶` (le son repart, le libellé revient), touches désactivées et estompées quand le
+      poste ne répond pas ; `■` puis `▶` restent côte à côte sans se recouvrir ; clavier et
+      lecteur d'écran annoncent « Stop » et « Play ».
+
+- [ ] **Pavé des mémorisations, contour, nom et zone de contact (31 décembre au soir)** : chaque
+      touche est un rectangle bordé dont **le numéro et le nom mémorisé sont à l'intérieur** ;
+      un appui sur le **nom** déclenche la mémoire comme un appui sur le numéro ; le muet garde
+      son fond orange et la marche/arrêt son icône verte/rouge, avec sous l'icône **« On »**
+      quand le poste est éteint, **« Off »** quand il est en marche, « Power » avant toute
+      lecture ; **changer de source depuis le poste** (CD → FM) puis vérifier que le pavé se
+      remplit tout seul des mémorisations de la nouvelle source (et se vide sur CD), et qu'un
+      appui sur Reload relit les mémoires ajoutées sur le poste.
+
+- [ ] **Volume de la page Hi-Fi avec « - » et « + » (31 décembre au soir)** : deux touches de
+      chaque côté du curseur, un pas par appui, cumul rapide puis relecture de la valeur du
+      poste avant écriture (le nombre affiché ne saute pas pendant qu'un doigt glisse) ;
+      désactivées quand le poste ne répond pas.
+
+- [ ] **Libellé de lecture de la page Hi-Fi : plus de « Nothing is playing » à tort** (retour du
+      31 décembre au soir, CD en cours sur le Majority). Quatre contrôles : CD en lecture, la
+      ligne sous le titre affiche **« Lecture CD en cours »** (`%1 playing` avec le nom que
+      l'appareil donne à la source, ou `Playing` tant que la table des sources n'a pas encore
+      répondu) et **jamais « Nothing is playing »** ; la radio en FM dont l'appareil publie le
+      nom de station affiche **ce nom**, comme avant ; un poste en veille ou injoignable n'affiche
+      **aucune** phrase de lecture (la ligne reste vide ; « Standby » dit déjà l'état) ; le
+      libellé reste lisible dans les deux réglages `textColor`. Ce que seul le téléphone montre :
+      le mot « CD » vient de l'appareil (`LIST Mode`), pas d'une table de la page — changer de
+      source et vérifier que le mot suit.
 
 ## 3. États
 
@@ -412,23 +491,36 @@ Deux choses à faire pendant la mesure, pas après :
 
 1. `qmllint -I qml <fichiers touchés>` : aucun **nouveau** warning par
    rapport à l'état de référence (les warnings d'environnement connus sont
-   exclus).
-2. Lancement desktop (`clickable desktop`) : aucune nouvelle erreur QML dans
+   exclus). **Et cela ne suffit pas** : `qmllint` n'a pas les imports Lomiri
+   sous la main, il valide donc la forme, pas les types.
+2. **`sh tools/debug/qml-compile-check.sh <chem/inde.qml>` sur chaque fichier de
+   page touché** (dans les deux images maintenues). C'est la seule sonde qui charge
+   le fichier **avec les imports de l'application résolus**, donc la seule qui voie
+   une propriété qui n'existe pas sur le composant visé. Mesuré le 31 décembre sur
+   un téléphone : `qml: Failed to load component: pages/HiFi.qml … Cannot assign to
+   non-existent property "onClosed"` — `onClosed` est un signal du `Popup` de
+   QtQuick.Controls 2, le `Dialog` de Lomiri en descend de bien plus loin
+   (`PopupBase`, un `OrientationHelper` à états, sans signal de fermeture), et
+   **`qmllint` est resté silencieux** : une seule de ces lignes empêche **toute la
+   page** de se charger, ce n'est pas un détail de rendu. Le contrôle se fait sur
+   l'arbre de build (`clickable build` ou `clickable desktop` d'abord), sinon la
+   sonde dit qu'elle n'a rien à lire.
+3. Lancement desktop (`clickable desktop`) : aucune nouvelle erreur QML dans
    le journal (rechercher `qml:`, `TypeError`, `ReferenceError`,
-   `failed to compile`).
-3. **Capture de chaque vue affectée** (pas seulement la vue principale) :
+   `failed to compile`, et **`Failed to load component`**).
+4. **Capture de chaque vue affectée** (pas seulement la vue principale) :
    écran d'accueil, réglages de la page concernée, chaque modale/tiroir
    ouvert, chaque état du contrôle modifié.
-4. **Comparaison croisée maquette ↔ capture**, zone par zone, avec zoom sur
+5. **Comparaison croisée maquette ↔ capture**, zone par zone, avec zoom sur
    les zones dures (texte, bords, coins, superpositions) ; mesurer les
    alignements sur les pixels (`magick ... txt:-`) quand l'alignement est
    requis.
-5. **Tests de clic réels** sur chaque élément interactif nouveau ou déplacé
+6. **Tests de clic réels** sur chaque élément interactif nouveau ou déplacé
    (bouton, pastille, lien, geste), avec vérification de l'effet à l'écran.
-6. Les captures sont conservées hors dépôt et les
+7. Les captures sont conservées hors dépôt et les
    fichiers temporaires de debug (console.log, `cursor.shape`, etc.) sont
    retirés du diff final.
-7. Cocher cette checklist **dans le rapport** livré à l'utilisateur, avec
+8. Cocher cette checklist **dans le rapport** livré à l'utilisateur, avec
    pour chaque ligne non cochée la raison (« non testable sur desktop »,
    « à valider sur appareil »).
 

@@ -864,7 +864,7 @@ déménagement de donnée n'est engagé avant la tâche 5bis.2.
 ## 6. Navigation et UX
 
 - [x] 6.1 **Un seul chemin vers les réglages d'une page** — **fait le
-  28 décembre**. `Pagemanagement.qml:565` et `PagesSetup.qml:280` appellent
+  28 décembre**. `Pagemanagement.qml:565` et `PagesSetup.qml:289` appellent
   `launchermodular.openPageSettings(index)`, `Rss.qml:460` appelle
   `openCurrentPageSettings()` ; les deux fonctions vérifient désormais
   `pageHasSettings()` (`Main.qml:479-505`, `:532-543`) et injectent

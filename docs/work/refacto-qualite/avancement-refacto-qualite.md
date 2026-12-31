@@ -1862,7 +1862,7 @@ changements ci-dessous (résultats en fin d'entrée).
 ### Code corrigé et vérifié
 
 1. **6.1 — chemins uniques vers les réglages** : `Pagemanagement.qml:565`,
-   `PagesSetup.qml:280` et `Rss.qml:460` passent par
+   `PagesSetup.qml:289` et `Rss.qml:460` passent par
    `launchermodular.openPageSettings()` / `openCurrentPageSettings()` ;
    `Main.qml:540-551` vérifie désormais aussi `pageHasSettings()` (l'autre
    chemin le faisait déjà). `qml/pages/Kodi.qml:185` et `qml/pages/Kodi.qml:191` gardent un push direct

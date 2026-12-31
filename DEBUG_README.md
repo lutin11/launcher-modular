@@ -569,6 +569,166 @@ volume bas si le serveur est chez quelqu'un, et remettre à la fin — lecture a
 volume trouvé au début, `Input.Home`. Les identifiants ne vont **ni dans le dépôt, ni
 dans un journal, ni dans un document**.
 
+### 6.1decies Sonder une radio du salon — lecture seule, puis écriture
+
+Deux sondes pour le matériel Frontier Silicon (API fsapi : TechniSat DIGITRADIO,
+Majority Quadriga). Elles prennent l'adresse et le code de l'appareil en arguments.
+**Le code n'est écrit nulle part dans les journaux** : chaque sonde filtre `pin=<code>` de son journal
+(`grep -c 'pin=' …` sur le journal doit rendre 0).
+
+```sh
+# Lecture seule : ce que l'appareil expose. Trois modes, aucun SET.
+sh tools/debug/hifi-nodes-check.sh 192.168.1.32 <code>
+sh tools/debug/hifi-nodes-check.sh 192.168.1.32 <code> --play
+
+# Tâche T38 (barre de lecture) : les nœuds du lecteur, chacun en GET — lire ne change
+# rien à l'appareil. La liste est celle que la mesure a rendue le 31 décembre (le
+# transport est un nœud unique, `netRemote.play.control`, pas une famille) :
+sh tools/debug/hifi-nodes-check.sh 192.168.1.13 <code> --transport
+
+# Et la table des valeurs de ce nœud, qui est une écriture : elle tente les valeurs,
+# relit l'état après chacune, et rend l'état lu avant. CELLE-CI PILOTE LE LECTEUR
+# (lecture, arrêt…). Aucune CI ne la lance ; à un seul poste autorisé, idéalement
+# devant lui, parce que seule l'oreille nomme certaines valeurs.
+sh tools/debug/hifi-transport-check.sh 192.168.1.13 <code> --values "1 2 3 4 5" --hold 4
+
+# Ce que le constructeur emploie lui-même, en lecture seule : le JavaScript que
+# l'appareil sert est l'inventaire (55 nœuds netRemote.* chez Frontier Silicon).
+curl -s http://192.168.1.32/web/index.html
+curl -s http://192.168.1.32/web/common-1.0.3.js | grep -oE 'netRemote\.[A-Za-z0-9._]+' | sort -u
+
+# Écriture : ce que valent réellement SET/mute, SET/mode, SET/power et le déblocage
+# des préréglages. CELLE-CI CHANGE L'ÉTAT DE LA RADIO — éteindre, changer de source.
+sh tools/debug/hifi-control-check.sh 192.168.1.32 <code> [--allow-sources] [--allow-power] [--allow-nav]
+
+# Tâche T31 : une seule écriture, celle de nav.state, rendue à sa valeur lue avant.
+# Ni son, ni source, ni alimentation. Elle répond à « l'armement débloque-t-il la
+# liste des mémorisations, et les noms sortent-ils ? »
+sh tools/debug/hifi-control-check.sh 192.168.1.32 <code> --arm-nav
+
+# Tâche T34 : jouer une mémorisation. CELLE-CI CHANGE CE QUE LA RADIO DIFFUSE.
+# Le numéro est celui de la touche frontale ; la clé écrite est déduite (base 0).
+sh tools/debug/hifi-control-check.sh 192.168.1.32 <code> --select-preset 3
+```
+
+**`--arm-nav` est la sonde de la question ouverte du chantier** (mémoires 1 à 10). Le
+fabricant écrit `nav.state = 1` avant de lister (`common-1.0.3.js`), et les deux postes
+sont mesurés à `nav.state = 0` — donc le `FS_NODE_BLOCKED` du 30 décembre n'est pas une
+preuve de voie fermée. Sorties mesurées le 31 décembre sur la fausse radio, dans les trois
+cas où la réponse compte :
+
+| copie visée | ce qu'elle imite | résultat |
+|---|---|---|
+| `armable` | la liste se débloque quand `nav.state` est écrit à 1 | **exit 0**, libellés rendus (`FIP;Radio Paradise Global Mix;;`) et **2 emplacements libres comptés à part**, `nav.state` **relu à 0 après** |
+| `faithful` | la liste reste bloquée quoi qu'on écrive | **exit 1** : « pas de voie pour un clavier de mémorisations », `nav.state` rendu à 0 |
+| `wrong-pin` | `403` sur tout | **exit 1** **avant toute écriture** (`SET/netRemote.nav.state` : 0 occurrence dans son journal) |
+
+**`--arm-nav` a rendu sur les deux postes réels** (31 décembre) : `nav.state` 0 → écrit 1 →
+`nav.presets` `FS_OK` → `nav.state` relu 0. Les deux postes nomment donc bien leurs
+mémorisations, et la page du launcher les affiche (`design §1.3bis`).
+
+**`--select-preset` est la seule commande de ce dépôt qui change ce que la radio joue**
+(T34). Elle n'écrit pas une clé qu'elle ne peut pas nommer : elle relit d'abord la table
+de l'appareil, et refuse si la mémoire visée n'y est pas — ou si **elle joue déjà**, parce
+qu'une sélection qui ne change rien ne prouve rien. **Cinq issues mesurées** sur la fausse
+radio :
+
+| copie visée | ce qu'elle imite | résultat |
+|---|---|---|
+| `armable` | la mémoire se joue une fois la navigation armée | **exit 0**, `la radio annonce après (2 s) : FIP`, `nav.state` rendu à 0 et relu à 0 |
+| `armable`, même touche relancée | la mémoire visée joue déjà | **exit 2 sans écrire** : « une sélection qui ne change rien ne prouve rien » |
+| `armable`, `power=0` | la radio dort | **exit 2 sans écrire** (`SET …selectPreset` : 0, `SET nav.state` : 0 dans son journal) |
+| `faithful` | la liste reste bloquée quoi qu'on écrive | **exit 2 sans écrire** : la mémoire visée n'a pas pu être nommée (0 occurrence de `SET …selectPreset`) |
+| `wrong-pin` | `403` sur tout | **exit 1 sans aucun `SET`** dans son journal |
+
+**Rendue sur le Majority le 31 décembre** (`--select-preset 2`, la radio jouait « FRANCE INTER ») :
+`mémorisation visée : EURADIO+` (clé 1 de sa table) → `SET selectPreset=1 : FS_OK` → `la radio
+annonce après (2 s) : EURADIO+`, puis `nav.state` rendu à 0 et relu à 0. La clé de la liste est
+donc la valeur à écrire, et le nom de la table est celui que la radio annonce ensuite. **Relancée
+le soir dans l'autre sens** (`--select-preset 1`, la radio jouait `EURADIO+`) : `SET selectPreset=0`
+puis la radio annonce `FRANCE INTER`, et la clé 0 de sa table est nommée « FRANCE INTER ».
+
+**Rendue sur le TechniSat le 31 décembre, cette fois sans conclure** (`--select-preset 1`) :
+armement `FS_OK`, liste `FS_OK`, `SET selectPreset=0 : FS_OK`, `nav.state` rendu à 0 — et le nom
+annoncé **ne bouge pas** (« Radio Paradise The Globe » sur les 16 lectures d'avant comme d'après).
+Le journal ne dit pas si la mémoire n'a pas joué ou si le flux annonce son propre nom, et **ce
+poste ne le dira jamais par ce test** : ses deux seules mémorisations nommées portent le même nom
+**et la même URL**, donc aucune touche n'y produit un nom observable ment différent. La sonde a
+fait ce qu'elle devait (elle a refusé d'écrire une clé innommée et a rendu la table) ; c'est le
+comparateur avant/après qui est aveugle ici, et la sonde le dit dans sa conclusion.
+
+**Le nombre d'items reçus n'est pas la taille de la table : c'est `maxItems`.** Relire les
+journaux avec une demande large l'a montré : le TechniSat rend **30 emplacements** (2 nommés) et le
+Majority **40** (9 nommés), et **`<listend/>` apparaît** quand la marche atteint la fin vraie — il
+manquait dans les pages coupées à 12 d'une autre sonde. Une conclusion du type « la table fait
+douze cases » lue dans une réponse de douze lignes est donc une lecture de sa propre requête.
+
+Ce que la sonde ne peut pas prouver, non plus : **que la touche du panneau de la radio soit
+numérotée comme la liste** (elle n'a rien pressé sur l'appareil), ni que l'**oreille** reconnaisse
+la station attendue — elle compare ce que la radio annonce avant et après, donc elle dit « ça a
+bougé » et rien de plus. Ces deux confirmation sont à faire devant l'appareil.
+
+Elle refuse aussi d'armer une radio éteinte (**exit 2**) : rallumer un appareil n'est pas
+sans conséquence et ce n'est pas à une sonde d'en décider. Elle rend enfin les **noms des
+champs** de la réponse, pas seulement les libellés : personne ne sait d'avance comment ces
+firmwares nomment une mémorisation, et un « aucun libellé » qui viendrait d'un champ appelé
+autrement se lirait comme une absence de mémorisations. **Depuis la mesure du TechniSat,
+la ligne « libellés » lit `name` ou `label`** — elle ne cherchait que `label`, qui est le nom
+du champ des *sources*, et aurait donc rendu « aucun libellé » sur les deux postes, le même
+contresens qu'évitait la ligne « champs vus ». Elle compte aussi les **emplacements libres**
+(un nom vide n'est pas une mémorisation) : le TechniSat rend 28 de ses 30 emplacements sans nom
+(une page de 12 d'une autre sonde en comptait 10 sur les 12 qu'elle avait demandés), et un
+« 2 libellés » sans ce compte se lirait comme une liste de deux lignes sur un poste qui a
+trente cases. Mesuré sur la fausse radio refaite à la forme réelle : `emplacements libres
+dans la page : 2`.
+
+**Ce détail a servi le jour même, sur le Majority.** La sonde y a rendu « libellés : »
+vide avec `champs vus : name type url` : ces firmwares nomment le champ **`name`**, pas
+`label`. Une sonde qui ne cherchait que `label` aurait dit « liste vide » sur un poste qui
+venait de rendre douze items (clés 0 à 11 sur cette page, `name` bourré comme tout texte de
+l'appareil, `url` vide sur le DAB). Deux de ces items portaient le même nom : la page du launcher
+montre donc les noms rendus et **ancre chaque touche de son pavé à la clé que l'appareil a
+rendue** — la grille « 1 à 10 » existe, mais ce n'est pas elle qui numérote, c'est l'appareil.
+
+**Première chose mesurée sur le terrain, le 31 décembre : parcourir un arbre ne marche
+pas sur ces firmwares.** `LIST_GET_NEXT` sur un *conteneur* (`netRemote.play`,
+`netRemote.nav`, `netRemote.display`, `netRemote.sys.caps`) répond
+`FS_NODE_DOES_NOT_EXIST` sur les deux postes, code accepté. Le premier mode ne rend donc
+que des statuts — utile pour écarter une hypothèse, pas pour découvrir une liste. Le mode
+`--play` est la voie qui répond : des noms **candidats**, un `GET` chacun, la réponse de
+l'appareil en sortie, et l'origine marquée `connu` (lu dans le JavaScript du fabricant) ou
+`inconnu` (nom de la même famille, hypothèse assumée). Il rend la **valeur** quand il y en
+a une (forme imbriquée `<value><c8_array>…</c8_array></value>`, bourrage retiré, `(vide)`
+quand l'appareil répond vraiment vide) et décode `nav.caps` (`& 0x2` = ce mode a des
+mémorisations) et `nav.state` (`0` = navigation non armée, donc `nav.presets` bloqué).
+
+Le piège de lecture vaut d'être écrit : une valeur **ne se lit que s'il y a un `<value>`**.
+Sans ce garde, la réponse d'un nœud inexistant traversait le `sed` non déclenché et rendait
+le texte du *statut* comme valeur — ce qui faisait annoncer « la navigation est armée » à un
+poste qui n'avait pas répondu. Mesuré à l'écran le 31 décembre, sur la première exécution.
+
+`hifi-nodes-check.sh` parcourt les arbres par pages (`LIST_GET_NEXT` , clé initiale
+`4294967295`, puis la clé du dernier reçu, `<listend/>` ou `FS_LIST_END` en fin), et
+extrait les noms **sans hypothèse de grammaire** : la forme des vraies radios
+(`<field name="label">`) comme celle d'un item nu (`<text>`). Trois issues mesurées le
+31 décembre contre la fausse radio fsapi de la session du 30 :
+
+| copie visée | ce qu'elle imite | résultat |
+|---|---|---|
+| fidèle | l'appareil répond ses listes | noms extraits, **exit 0** |
+| `wrong-pin` | `403 Error` sur tout (le comportement mesuré d'un code absent ou faux) | **exit 1** : « la sonde n'a rien vu parce que le code a été refusé » |
+| `no-device` | `/device` en 404 | **exit 1** : « endpoint fsapi ABSENT » |
+
+Le refus est une sortie à part, et c'est le point important : compter un `403` comme
+une réponse ferait rendre « cet appareil n'a ni image ni mémoire », alors que la sonde
+n'a **rien vu**. L'extraction est en plus validée sur les octets réels de
+`tools/tests/fixtures/hifi/list-validmodes-majority.xml`, qui rendent
+`id label modetype selectable streamable`.
+
+Aucune des deux sondes n'est lancée par la CI, et `hifi-control-check.sh` ne se lance
+**qu'avec l'accord du mainteneur** : elle a servi le 30 décembre à prouver les écritures
+du chantier `page-hifi` (design §1.2 et §1.3) et n'a pas redepuis.
+
 ### 6.2 Préparer un état de départ — `set-pages.py`, `seed-customicon.py`
 
 
