@@ -174,8 +174,16 @@ def split_units(text):
     """Split the text of a key into @Variant(...) payloads, quotes included.
 
     Several blocks are separated by ", ", and a payload containing a double
-    quote is wrapped in quotes with its own quotes escaped. Parentheses are
-    counted, skipping escaped characters and the content of quotes.
+    quote is wrapped in quotes with its own quotes escaped.
+
+    Parentheses are NOT counted: Qt writes printable bytes as they are, so a
+    literal "(" sits in real profiles - the length prefix of a 40-byte string
+    (0x28) is one, and a ")" inside a QString comes out as the pair "\\0)" -
+    and a counter closes blocks at the wrong parenthesis (measured on the
+    demo profile on 2026-12-30: "unbalanced @Variant( at offset 6178" on a
+    page= line holding four Today pages). Each ")" is instead a candidate end
+    verified by decoding: only a candidate whose bytes form exactly one
+    complete value, with no trailing byte, ends the block.
     """
     units = []
     i = 0
@@ -185,26 +193,29 @@ def split_units(text):
             i += 1
             continue
         start = match.end()
-        depth = 1
+        end = None
         j = start
         quoted = False
-        while j < len(text) and depth:
+        while j < len(text):
             char = text[j]
             if char == "\\":
                 j += 2
                 continue
             if char == '"':
                 quoted = not quoted
-            elif not quoted:
-                if char == "(":
-                    depth += 1
-                elif char == ")":
-                    depth -= 1
+            elif not quoted and char == ")":
+                try:
+                    decode_unit(text[start:j])
+                except Exception:
+                    j += 1
+                    continue
+                end = j
+                break
             j += 1
-        if depth:
-            raise Truncated("unbalanced @Variant( at offset %d" % i)
-        units.append(text[start:j - 1])
-        i = j
+        if end is None:
+            raise Truncated("no @Variant payload decodes after offset %d" % i)
+        units.append(text[start:end])
+        i = end + 1
     return units
 
 

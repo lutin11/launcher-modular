@@ -262,6 +262,14 @@ images; nothing else is required on the host).
 - In QML, respect the Lomiri components and conventions already in use. Avoid
   side effects in bindings, duplicated state, and business logic that is hard
   to maintain inside views.
+- Inside a delegate (`Repeater`, `delegate:`), read a property of the item that
+  declares the repeater **through its id** (`row.spacing`, never `spacing`): a bare
+  name does not reach that item, prints one « ReferenceError: … is not defined »,
+  and yields **0**, so a width computed from it collapses and a positionneur stacks
+  the delegates on the same pixel (measured 2026-12-30 in both images,
+  `tools/debug/delegate-scope-check.sh`, `docs/KNOWN_ISSUES.md` §2.43). `width`,
+  `height` and `x` bare inside a delegate are the delegate's own and resolve
+  normally, which is why such a line reads fine.
 - In a signal handler, read only the parameter names the signal declares. A name
   the signal does not declare is not an error: the engine resolves it further up
   the scope chain, onto an inherited property such as `Item.data`, and the page
@@ -313,7 +321,14 @@ images; nothing else is required on the host).
     at its first use, not when a dependent component compiles. For that class,
     `tools/debug/rss-model-guard-check.sh`. It needs a build tree (`clickable
     build` once) and runs per batch. Run it once per maintained target
-    (`QML_PROBE_IMAGE`), with a build tree of the same framework. Since
+    (`QML_PROBE_IMAGE`), with a build tree of the same framework — measured
+    2026-12-30, a 20.04 probe reading a tree built for 24.04 refused `pages/Kodi.qml`
+    on « plugin cannot be loaded for module "NetworkHelper" … uses incompatible Qt
+    library (5.15.0) », which says nothing about the QML (a file importing no plugin
+    was not tested in that configuration). It loads QML only: a `.js`
+    argument is announced as out of scope, because `QQmlComponent` reading a `.js`
+    answers « Expected token `numeric literal' », which reads like a defect in that
+    file (measured twice on 2026-12-30). Since
     2026-12-29 a lot without a summary line prints the container's return code
     and its first 40 lines instead of swallowing them (it is the only way to
     tell a refused image from a killed batch and a core dump), it is not counted

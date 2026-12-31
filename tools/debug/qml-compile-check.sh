@@ -105,14 +105,31 @@ if [ ! -d "$BUILD/qml" ]; then
 fi
 
 LIST="$WORK/list"
+NOT_QML="$WORK/not-qml"
+: > "$LIST"
+: > "$NOT_QML"
 if [ "$#" -gt 0 ]; then
-    for f in "$@"; do printf '%s\n' "$f"; done > "$LIST"
+    # A .js given on the command line is not a QML file: QQmlComponent reads it as
+    # QML and answers « Expected token `numeric literal' », which reads like a defect
+    # in the file (hit twice on 2026-12-30, on KodiConfig.js and TodayRules.js). It is
+    # out of scope, like a singleton: it is checked by `node --check` or the harness
+    # tools/tests/run.mjs, not here.
+    for f in "$@"; do
+        case "$f" in
+            *.qml) printf '%s\n' "$f" >> "$LIST" ;;
+            *) printf '%s\n' "$f" >> "$NOT_QML" ;;
+        esac
+    done
 else
     (cd "$BUILD/qml" && find . -name '*.qml' ! -path './.*' -printf '%P\n' | sort) > "$LIST"
 fi
 
 TOTAL=$(wc -l < "$LIST" | tr -d ' ')
 echo "verification de $TOTAL fichier(s) de QML, par lots de $PER_BATCH"
+if [ -s "$NOT_QML" ]; then
+    echo "ignore(s) - la sonde charge du QML, pas du JavaScript :"
+    sed 's/^/  /' "$NOT_QML"
+fi
 
 # Runs the generated probe: one container per call, so a batch that blocks (a
 # worker, a model, a request started by a Component) hides only its own files
@@ -161,6 +178,11 @@ fi
 
 RESULT="$WORK/result"
 : > "$RESULT"
+# The ignored arguments are counted as out of scope, so the summary says what was
+# not looked at instead of leaving it unmentioned.
+while IFS= read -r name; do
+    printf 'SKIP  %s (hors portee : un .js ne se charge pas par QQmlComponent, voir node --check)\n' "$name"
+done < "$NOT_QML" >> "$RESULT"
 # A lot that printed no summary line is not a compile failure: it says nothing
 # about the QML. Keeping those notices out of $RESULT is what stops the summary
 # from claiming "10 fichiers ne compilent pas" when 0 file was looked at.

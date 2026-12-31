@@ -113,6 +113,12 @@ le fichier, hors de l'application) :
   guillemet de données s'écrit `\"` ; le `QString` null vaut `0xFFFFFFFF`
   (distinct de la chaîne vide) ; les échappements `\x` sont au plus court
   (`\x5`, et le `a` qui suit devient `\x61` pour ne pas l'absorber).
+- les octets imprimables s'écrivent **tels quels** : un vrai profil contient donc
+  des `(` littéraux — la longueur d'une chaîne de 40 octets est `0x28`, le
+  caractère `(` — et un `)` d'un texte sort en paire `\0)`. `split_units` **ne
+  compte donc pas les parenthèses** : chaque `)` est une fin candidate vérifiée en
+  décodant le bloc (mesuré le 30 décembre sur le profil de démo, un `page=` de 19
+  pages devenait illisible : « unbalanced @Variant( at offset 6178 »).
 - le type 67 (`QColor`) est conservé **opaque** (spec 1 octet + 4×`qint16`
   a,r,g,b + 2 octets) : il n'est pas décodé mais réécrit à l'identique.
 
@@ -145,6 +151,23 @@ bout du clic. La sonde compile tout `qml/` (ou une liste de fichiers) avec le
 sh tools/debug/qml-compile-check.sh                    # tout l'arbre
 sh tools/debug/qml-compile-check.sh pages/Rss.qml      # ou des fichiers
 ```
+
+Un fichier **JavaScript** passé en argument est ignoré et **annoncé comme tel** au
+lieu d'être compilé : `QQmlComponent` lit un `.js` comme du QML et répond
+« Expected token `numeric literal' », ce qui ressemble à s'y méprendre à un défaut
+du fichier (mesuré le 30 décembre 2026 sur `kodi/KodiConfig.js` puis
+`today/TodayRules.js`). Un `.js` se vérifie par le harnais `node tools/tests/run.mjs`
+quand il est couvert par des tests ; sinon :
+
+```sh
+sed '/^\.pragma library$/d' qml/pages/kodi/KodiItem.js > /tmp/x.js && node --check /tmp/x.js
+```
+
+Deux mesures qui imposent cette forme : `node --check` sur le fichier **tel quel**
+échoue sur la directive (`SyntaxError: Unexpected token '.'` sur la ligne
+`.pragma library`, qui est du Qt et non du JavaScript), et `node --check /dev/stdin`
+refuse un tube (Node veut un vrai fichier). La commande ci-dessus a été montrée capable
+de échouer : une accolade non fermée ajoutée au fichier y est refusée.
 
 Elle a attrapé, sur des fichiers pourtant « ouverts et fonctionnels » à
 l'œil, deux erreurs que seul le compilateur voit : `Accessible.live` (propriété
@@ -460,6 +483,91 @@ l'écran le même soir : cinq alarmes dont trois sonnent ce jour-là (les trois
 lignes, dans l'ordre des heures), deux alarmes dont aucune ne sonne aujourd'hui
 (« No alarm rings on this day. »), et un journal vide (« No alarm is set on this
 phone. »).
+
+### 6.1octi Sonder la portée d'un nom dans un delegate — `delegate-scope-check.sh`
+
+```sh
+sh tools/debug/delegate-scope-check.sh
+QML_PROBE_IMAGE=clickable/amd64-20.04-amd64 sh tools/debug/delegate-scope-check.sh
+```
+
+Ni arbre de build, ni réseau. La sonde a deux moitiés, et c'est un retour de test
+du mainteneur qui l'a fait écrire : « les boutons Home et Retour sont supperposés ».
+
+- **RUNTIME** : elle écrit elle-même un `Row` avec un `Repeater` dont le delegate
+  calcule sa largeur deux fois, une fois avec `spacing` cru, une fois avec
+  `row.spacing`, et demande au conteneur ce que chaque delegate a obtenu. Réponse
+  des deux images maintenues, mesurée le 30 décembre : `nu=0` et
+  « ReferenceError: spacing is not defined » (une seule fois), `qualifie=95`. Le
+  nom cru ne remonte donc **pas** jusqu'à l'item où le `Repeater` est posé ; la
+  liaison rend 0, le positionneur pose les deux delegates au même `x`, et deux
+  touches se peignent l'une sur l'autre. La moitie echoue si une image future
+  rendait autre chose (la regle n'aurait plus de raison d'etre dans les
+  commentaires du depot) comme si le nom qualifie ne rendait pas 95 (le harnais
+  serait cassé).
+- **STATIQUE** : elle relit tout `qml/` et refuse un mot `spacing` lu **cru** dans
+  une zone de delegate (`Repeater {` ou `delegate:`, suivi jusqu'à l'accolade qui
+  la ferme). Les controles sont écrits par la sonde a chaque execution : un fichier
+  qui doit etre refuse l'est, et la lecture legitime (un `Grid` qui calcule son
+  propre `cellWidth` avec son `spacing`) passe.
+
+Ce que la moitie statique ne voit pas : une propriete de l'item contenant lue sous
+un autre nom (`contentWidth`, `columns`…) — le nom `spacing` est celui qui s'est
+brule, et une liste plus longue ferait des faux positifs sur les `Flickable`
+declares **dans** un delegate, ou la lecture est legitime. La moitie runtime, elle,
+porte la regle generale : si un doute surgit sur un autre nom, meme forme de
+sonde, deux delegates, un qualifie.
+
+### 6.1noni Interroger un vrai Kodi — et voir l'effet d'une touche sans écran
+
+Le faux serveur du lot Kodi (`/tmp/opencode/kodifake/server.py`) journalise ce que la
+page **envoie**. Un vrai Kodi est seul à dire ce qui se passe **après**. Quand un
+serveur de test est fourni (le 31 décembre : Kodi 21.3, HTTP sur le poste,
+authentification Basic obligatoire), trois choses se font en ligne de commande, sans
+toucher au code de l'application :
+
+```sh
+# 1. Est-ce que cette méthode, ce champ, cette valeur existent ? (le serveur répond
+#    son propre schéma : c'est plus sûr que de lire les sources d'une branche)
+curl -s -u 'utilisateur:motdepasse' -H 'Content-Type: application/json' \
+     -d '{"jsonrpc":"2.0","id":1,"method":"JSONRPC.Introspect"}' \
+     http://localhost:8888/jsonrpc > introspect.json
+#    result.methods  : les 174 méthodes, avec leurs paramètres requis
+#    result.types    : List.Fields.All (ce que Player.GetItem accepte), PVR.Fields.Broadcast,
+#                      Player.Type, et l'enum value.step de Player.Seek
+# 2. La page se branche-t-elle dessus ? depuis lm-demo, l'adresse du poste est la
+#    passerelle Docker 172.17.0.1 (host.docker.internal ne répond pas dans cette image).
+docker exec lm-demo curl -s -m 4 -u 'utilisateur:motdepasse' \
+     -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"JSONRPC.Ping"}' \
+     http://172.17.0.1:8888/jsonrpc
+```
+
+**3. Voir l'effet d'une touche sans écran.** L'interface de ce Kodi n'a pas d'écran
+(`VideoFullScreen` répond `false` même pendant un film), donc on ne « regarde » pas le
+curseur : on le **lit**, avant et après l'appui fait sur la page du container :
+
+```sh
+curl -s -u 'utilisateur:motdepasse' -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"XBMC.GetInfoLabels","params":{"labels":["Container.Content","Container.FolderPath","Container.Position","ListItem.Label"]}}' http://localhost:8888/jsonrpc
+curl -s -u 'utilisateur:motdepasse' -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":2,"method":"XBMC.GetInfoBooleans","params":{"booleans":["Player.Playing","Player.ShowInfo","Player.CanSeek"]}}' http://localhost:8888/jsonrpc
+curl -s -u 'utilisateur:motdepasse' -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":3,"method":"Player.GetProperties","params":{"playerid":1,"properties":["time","speed","percentage"]}}' http://localhost:8888/jsonrpc
+```
+
+Ces trois requêtes sont écrites sur une seule ligne chacune : elles sont faites pour
+être collées telles quelles dans un terminal.
+
+C'est comme ça que les mesures du chantier `kodi-navigation-lecture` (design §11) ont
+été prises : `Container.Position` et `ListItem.Label` qui bougent ou non sous `<`/`>`
+(de la place dans la ligne du launcher de l'accueil, aucune dans une liste verticale),
+`time` qui avance de 30 s sous `>>`, `Player.GetActivePlayers` qui passe à `[]` sous
+stop. Deux pièges mesurés ce jour-là, à ne pas prendre pour des faits du média :
+`Player.CanSeek` répond `false` sur un film qui se saute bien, et `Player.Open`
+répond `OK` pour un film qui ne démarre pas (`docs/KNOWN_ISSUES.md` §2.45 à §2.47).
+
+**Ces commandes pilotent un vrai lecteur multimédia.** Elles changent l'état d'une
+machine : demander l'accord avant, ne rien supprimer dans une bibliothèque, rester à
+volume bas si le serveur est chez quelqu'un, et remettre à la fin — lecture arrêtée,
+volume trouvé au début, `Input.Home`. Les identifiants ne vont **ni dans le dépôt, ni
+dans un journal, ni dans un document**.
 
 ### 6.2 Préparer un état de départ — `set-pages.py`, `seed-customicon.py`
 
