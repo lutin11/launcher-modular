@@ -64,8 +64,13 @@
       s'exécute (sans X ici, message de contrôle attendu).
 - [x] grep des workflows et des fichiers de build : inchangés, aucun
       outil migré cité.
-- [ ] (Manuel, à la main du mainteneur) : lancer un outil copié depuis
-      toolKit contre le conteneur `lm-demo` (ex. `wlist.py`).
+- [x] (Manuel) : outil copié depuis toolKit lancé contre l'app en
+      cours — vérifié le 1ᵉʳ janvier : `python3 x11/wlist.py launcher`
+      rendu depuis toolKit donne
+      `0x01400016 viewable 612x821 class=launchermodular/launchermodular.lut11`
+      et la ligne `export WIN_ID=…`. (Le runbook rappelle d'abord
+      `export DISPLAY=:1 XAUTHORITY=/tmp/.docker.xauth`, recréé à
+      chaque lancement du conteneur.)
 
 ## 6. Documentation utilisateur
 
