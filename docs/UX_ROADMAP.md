@@ -241,7 +241,8 @@ desktop prouve le comportement) :
 
 1. **Faux positifs — ne pas toucher au code** :
    - « Duplicate label » dans `LomiriShape { source: Image { source: … } }`
-     (`PagesSetup.qml:369/465`, ancienne ligne 1917 citée plus bas) : deux
+     (`qml/PagesSetup.qml:378` et `qml/PagesSetup.qml:479`, ancienne ligne
+     1917 citée plus bas) : deux
      propriétés `source` dans des objets distincts ; correct en QML (vérifié
      `qmllint`). Dans `Main.qml`, l'`Image` est désormais déclarée à part
      (invisible) et passée à `LomiriShape.source`, comme dans

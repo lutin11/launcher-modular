@@ -68,14 +68,14 @@ Two rules learned by screenshot, both from `qml/pages/today/Settings.qml`:
   `Icon` + `MouseArea`, and keep what a `Button` gives for free:
   `Accessible.name` and a keyboard path (`activeFocusOnTab`,
   `Keys.onReturnPressed`, `FocusFrame`), which is what the reorder chevrons of
-  the same file do (`qml/pages/today/Settings.qml:383-442`),
+  the same file do (`qml/pages/today/Settings.qml:391-450`),
   both chevrons included.
 - **a `Switch` has already flipped by the time `clicked` fires.**
   `onClicked: settings.someFlag = !checked` therefore writes back the value the
   user just left: measured on 2026-12-29, switching the weather section off left
   `todayShowWeather: true` in the profile file and the section stayed on the
   page. Flip the **setting** instead (`qml/pages/home/Settings.qml:393-396`,
-  and `qml/pages/today/Settings.qml:175` for the multi-section form). Binding
+  and `qml/pages/today/Settings.qml:181` for the multi-section form). Binding
   `checked` to the setting is safe; writing the control's own state back is not
   — see also the imperative `checked` write explained in the Appearance card
   above (a user click replaces the binding).
@@ -91,7 +91,12 @@ Two rules learned by screenshot, both from `qml/pages/today/Settings.qml`:
   shared frame from the start on 2026-12-29: its four cards, the help card in
   `overlay`, and two **named** calendar groups — phone and Nextcloud — because
   the two lists answer to different settings and the page must stay usable
-  while either origin is unavailable).
+  while either origin is unavailable), and the **Hi-Fi page** (written with the
+  shared frame from the start on 2026-12-30, on the Kodi pattern: a list of
+  devices, a connection card opened by the pencil of a row or the « Add »
+  button and closed by its back arrow, and a « Test » that says which of the
+  four cases it hit — nothing answers, something answers that is not this API,
+  the code is refused, or the firmware it read).
 - Not migrated yet: **Calendar**, **Clock**, **Notes**, **Nextcloud
   calendar**, **Nextcloud folders**, and the remaining widget settings.
   Nextcloud folders has no local folder picker: its “Starting folder” is a
