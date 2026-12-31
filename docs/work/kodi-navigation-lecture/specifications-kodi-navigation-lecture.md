@@ -95,6 +95,7 @@ affichés** :
 |---|---|
 | un film ou un épisode est lu, avec résumé affiché par Kodi | le titre, puis ce résumé |
 | de la musique est lue | le titre, puis les informations que Kodi connaît (interprète, album, année, genre — celles qui sont là) |
+| un direct (chaîne de télévision ou de radio) est lu | le nom du programme, puis celui de la chaîne, puis le résumé que Kodi connaît |
 | ce qui est lu ne porte aucune information, ou une seule ligne de titre | « Aucune information disponible sur ce contenu. » |
 | rien n'est lu | l'encadré dit que rien n'est lu (même ligne d'état que la page) |
 
@@ -108,6 +109,24 @@ Trois règles :
 - **Un texte long ne casse pas l'écran** : l'encadré prend la largeur disponible,
   s'agrandit sur plusieurs lignes dans le volume qui défile, et ne repousse pas
   les touches hors de l'écran.
+
+### 2.4 Le direct (télévision, IPTV)
+
+Ajout du 31 décembre, demandé par le mainteneur : « il n'y a pas de serveur
+tvheadend ou iptv sur cette instance mais les autres en ont donc prévoir le
+support ». Ce qui est tenu ici :
+
+- l'encadré demande à Kodi le **nom de la chaîne** (`channel`, nom que le serveur
+  publie lui-même dans l'enum `List.Fields.All`) et le pose sur la ligne de détail,
+  là où un film montre son année et ses genres ; le résumé vient du même champ que
+  pour un film (`plot`), et rien d'autre n'est demandé pour le direct ;
+- un saut impossible sur un direct (pas de timeshift) ne fait pas semblant : la ligne
+  d'état dit que Kodi a refusé ce saut ;
+- **ce que cette instance ne permet pas de voir** : aucun serveur TV n'est joignable
+  ici, ni TvHeadend ni extension IPTV. La forme exacte d'une réponse de direct (qui
+  remplit `channel`, qui remplit `plot`) et le refus sur un programme réel restent à
+  observer sur un Kodi avec backend TV (`tasks` K9.10, design §11.4). Le nom du champ
+  est le seul point assuré, et il est assuré par le serveur, pas par une supposition.
 
 ## 3. Ce qui ne change pas
 
@@ -131,10 +150,15 @@ Trois règles :
 
 1. Le pavé montre `^`, `<`, `OK`, `>`, `v`, la ligne du bas montre l'icône
    d'accueil et Back, et la page commande bien gauche / droite / accueil / retour
-   dans Kodi.
+   dans Kodi. **Vu sur le serveur réel le 31 décembre** : les quatre commandes
+   partent et Kodi y répond — accueil qui change de fenêtre, flèches qui déplacent la
+   ligne du launcher à l'accueil. Ce que Kodi fait de `<` et `>` dépend de sa vue :
+   dans une liste verticale, il n'écoute que `^` et `v` (`KNOWN_ISSUES.md` §2.46).
 2. Une longue-pression n'est nécessaire nulle part : chaque touche agit au tap.
 3. `<<` et `>>` déplacent la lecture d'un film ou d'un épisode en cours ; sur un
-   direct, un message l'explique.
+   direct, un message l'explique. **Vu sur le serveur réel** : ±30 s mesurés à la
+   position du lecteur, et le refus (code `-32100`) affiché tel que voulu. Le refus
+   **sur un direct** reste à voir, aucun serveur TV n'étant joignable (§2.4).
 4. L'encadré du bas affiche le résumé quand Kodi le donne, et la phrase
    « Aucune information disponible sur ce contenu. » quand il ne le donne pas.
 5. Un résumé de plusieurs phrases reste lisible et ne masque aucune touche.

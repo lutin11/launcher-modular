@@ -268,3 +268,119 @@ Règles du chantier, rappelées parce qu'elles décident de l'ordre :
   puis 0 refus nouveau) et `sh tools/debug/doc-line-check.sh` (**696 références,
   toutes désignant une ligne existante**, 29 exemptées), mesurés le 30 décembre
   après les dernières écritures des quatre documents du chantier.
+
+
+## K7 — retour de l'appareil réel (30 décembre au soir)
+
+- [x] K7.1 L'appareil est connecté (OnePlusN10, Ubuntu Touch 24.04) et le paquet
+  arm64 du lot y est installé. `su` en adb ne passe pas sans le mot de passe de
+  l'appareil (« Authentication information cannot be recovered ») : c'est le
+  mainteneur qui a lancé `clickable` (commande documentée du dépôt), le mot de
+  passe n'étant ni saisi ni manipulé par les outils. Capture d'écran **sans root** :
+  `GLIBC_TUNABLES=glibc.rtld.optional_static_tls=1048576 mirscreencast -m
+  /run/mir_socket -n 1`, 1080×2400 RGBA, mesuré le 30 décembre.
+- [x] K7.2 **Géométrie conforme sur l'écran réel** : la maison et « Retour » sont
+  **côte à côte** — le défaut signalé par le mainteneur a disparu là où il avait été
+  vu ; croix du pavé, ligne de lecture à six icônes dans l'ordre demandé, curseur de
+  volume à 99 lu sur le Kodi du mainteneur, encadré bordé sous la barre
+  (`/tmp/opencode/dev-shots/devshot-1.png`). Le statut affiché vient d'un
+  `JSONRPC.Ping` qui a répondu sur ce serveur réel.
+- [x] K7.3 **Défaut vu sur l'appareil, dans l'intention de la demande** : le film
+  lancé **depuis la page** laissait l'encadré à « Nothing is playing ». La page ne
+  relit le lecteur qu'à la connexion et au `↻` de l'en-tête, et Kodi ouvre son
+  lecteur **après** avoir répondu à la commande. Corrigé par un **suivi borné après
+  touche** : `send()`, pour tout sauf `Application.SetVolume` et
+  `Application.SetMute`, relit l'état jusqu'à trois fois, 1,5 s d'écart, et
+  s'arrête dès qu'un lecteur répond ou que le serveur refuse le ping. La relecture
+  est silencieuse (pas de « Connecting… » qui ferait clignoter la ligne à chaque
+  appui). Toujours **zéro sondage** : rien ne relit tant que personne n'appuie —
+  mesuré au faux serveur : mode `none`, une touche → exactement trois lectures puis
+  plus rien (journal `/tmp/kodi-fake.log`) ; mode `rich`, une touche → une seule
+  lecture et l'encadré rempli sans reconnexion, statut « Playing: … ».
+- [ ] K7.4 **Reste à revivre sur l'appareil** : le paquet corrigé (arm64, md5
+  `5258e8da…`) est poussé dans `~/.cache` de l'appareil, **pas encore réinstallé**
+  (mot de passe du mainteneur). À valider là-bas : démarrer un film avec le pavé,
+  l'encadré doit se remplir en ~2 s.
+- [x] K7.5 Vérifications du suivi, mesurées le 30 décembre : build 24.04 amd64
+  `rc=0` + sa sonde de compilation (`OK pages/Kodi.qml`, `rc=0`) ; build 20.04
+  amd64 `rc=0` + sa sonde (`rc=0`) ; build arm64 24.04 `rc=0` ;
+  `connections-syntax-check.sh` (0 handler en forme inline) ;
+  `delegate-scope-check.sh` (« les deux moitiés passent ») ;
+  `node tools/tests/run.mjs` (240/240) ; `po/` propre.
+- [x] K7.6 Constaté sur l'appareil, **hors de ce chantier**, consigné sans être
+  corrigé : le widget Événements de l'accueil **coupe les titres au bord de l'écran,
+  sans élision** (« Journée dans les locaux pour tous les… », « FACTURATION - mettre
+  vos temps… », et le « 1 Jour entier » du 1er janvier ; capture `devshot-0.png`,
+  zoom `dev-0-evenements-zoom.png`). À ouvrir comme son propre chantier.
+## K8 — les effets restent non vus (30 décembre)
+
+> **Fermé en partie le 31 décembre** : un vrai serveur Kodi a été fourni, les
+> sauts et la plupart des touches sont mesurés, il reste le cadre suivi des yeux
+> et le direct. Voir §K9 et le design §11. Le texte ci-dessous reste pour la
+> trace de ce qui était su ce soir-là.
+
+- [ ] K8.1 **Le mainteneur n'a pas de Kodi disponible actuellement** (réponse du
+  30 décembre). Les trois effets demandés ne sont donc vus **nulle part** : `<` et
+  `>` qui déplacent le curseur dans l'interface de Kodi, `<<` et `>>` qui sautent
+  quelques secondes, et le résumé qui viendrait d'une vraie bibliothèque. Ce que
+  l'écran du téléphone a validé, c'est ce qui ne dépend pas de la lecture : la
+  géométrie (maison et « Retour » côte à côte, ordre des six touches), la connexion
+  à son serveur (`JSONRPC.Ping` qui répond, volume 99 lu), et le suivi après une
+  touche (§K7.3), lui mesuré contre le faux serveur.
+- [ ] K8.2 Deux routes pour fermer ça plus tard, par ordre de ce qu'elles prouvent :
+  **(a)** un **vrai Kodi** dans un conteneur sur le poste (paquets des archives
+  Ubuntu, `Xvfb`, une vidéo d'exemple), joignable depuis le téléphone par
+  `adb reverse` — c'est la seule qui prouve les effets réels, et le refus de Kodi sur
+  un média sans saut possible ; **(b)** le **faux serveur** du lot lancé sur le poste
+  et `adb reverse`, avec le téléphone — il ne prouve rien de Kodi, il prouve la
+  **chaîne de la page sur un écran réel** : l'encadré qui se remplit après un
+  démarrage lancé au pavé, le message d'erreur de Kodi affiché tel quel, aucune
+  requête en trop au journal.
+- [x] K8.3 Ce qui est acquis sans serveur, et ne sera pas à refaire : les règles de
+  description (`node tools/tests/run.mjs`, 13 cas), `connections-syntax-check.sh`,
+  `delegate-scope-check.sh` dans les deux images, la sonde de compilation dans les
+  deux images, quatre builds.
+
+## K9 — le vrai serveur Kodi (31 décembre)
+
+Le mainteneur a fourni un Kodi de test (Kodi 21.3, HTTP sur le poste, Basic
+obligatoire) et autorisé d'y démarrer/arrêter la lecture et d'y envoyer les
+`Input.*`, sans suppression de films, volume bas seulement. Mesures complètes au
+design §11 ; `docs/KNOWN_ISSUES.md` §2.45 à §2.47.
+
+- [x] K9.1 **La page se branche sur un Kodi réel avec utilisateur et mot de passe** :
+  réglages remplis au clavier dans le container, `Connection successful`, puis
+  « Connected, nothing playing » sur la page. Le mot de passe est relu après un
+  redémarrage du container et la connexion se refait (`reel-12` : la carte porte
+  `172.17.0.1:8888`).
+- [x] K9.2 **L'encadré se remplit des données réelles d'une bibliothèque** : titre,
+  « 2019 · Comédie, Drame », résumé de 447 caractères (`reel-15`, `reel-21`). La liste
+  longue de `Player.GetItem` est acceptée mot pour mot, `channel` compris.
+- [x] K9.3 **Les sauts demandés font ce qui était demandé** : `>>` +30 s, `<<` −30 s
+  mesurés à la position du lecteur (les durées sont celles de Kodi, la page nomme
+  l'étape). `bigforward`/`bigbackward` : ±10 minutes.
+- [x] K9.4 **`<` et `>` : ce qu'ils font vraiment** — rien dans une liste verticale,
+  rien pendant un film, **la ligne du launcher qui se déplace à l'accueil** (« Films »
+  → « Titres », et retour). C'est le modèle de Kodi (§2.46) ; à dire au mainteneur
+  plutôt qu'à « corriger » dans la page.
+- [x] K9.5 **Touche maison et touche stop vues à l'oeuvre** : fenêtre changée (conteneur
+  vidé, `ListItem.Label` « Films »), et `Player.GetActivePlayers` à `[]`.
+- [x] K9.6 **Muet et volume vus** à volume 5 (consigne respectée), rétabli à 100.
+- [x] K9.7 **Le refus de saut est écrit, et il reste** : `-32100` mesuré ; la phrase
+  « Kodi refused this jump » est encore lisible 1 s, 5 s et 10 s après l'appui
+  (`reel-22`, `reel-23`, `reel-24`). Correction faite au passage : le suivi après une
+  touche ne s'arme plus que si Kodi a accepté la commande (avant, il effaçait le refus
+  en 1,5 s, `reel-16`).
+- [x] K9.8 **Un film qui ne démarre pas ne fait pas mentir la page** : sur six films
+  échantillonnés, un (`Kingdom of Heaven`) répond `Player.Open` = `OK` et n'avance
+  jamais ; la page, qui lit la liste des lecteurs, dit « Nothing is playing » (§2.47).
+  Signalé au mainteneur, nom du film à l'appui, sans changement de code.
+- [x] K9.9 **Le direct (TV/IPTV) est préparé** : `channel` demandé (nom publié par le
+  serveur lui-même dans `List.Fields.All`) et posé en tête de la ligne de détail par
+  `KodiItem.describe` ; deux cas de plus sous Node (un direct, un film répondant
+  `channel: ""`). Ce qui reste non vu est écrit au design §11.4 et au point 43 du
+  filet `docs/KNOWN_ISSUES.md`.
+- [ ] K9.10 **Ce que ce serveur ne pouvait pas prouver** : le cadre de sélection suivi
+  des yeux (le Kodi est sans écran, `VideoFullScreen` répond `false` même en lecture),
+  et tout le direct. Un Kodi avec backend TV reste à trouver — chez le mainteneur en
+  priorité.

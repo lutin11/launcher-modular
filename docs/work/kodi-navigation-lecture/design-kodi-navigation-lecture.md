@@ -104,15 +104,23 @@ modèle de la ligne système, pas dans celui du pavé.
 - `function seek(step)` : si `activePlayerId < 0`, **aucune requête** et ligne
   d'état `i18n.tr("Nothing is playing")` ; sinon
   `send("Player.Seek", { playerid: activePlayerId, value: { step: step } })`.
-- Le refus de Kodi (direct, webradio) remonte par le chemin d'erreur déjà écrit
-  dans `send()` : le message de Kodi s'affiche, `statusIsError` est vrai. C'est
-  le comportement voulu (§2.2 des spécifications) : la page ne fait pas semblant.
-- **Le lecteur a pu apparaître après le branchement** : `activePlayerId` daté
-  donne une erreur « playerid inconnu ». Choix assumé : ne pas rattraper
-  automatiquement (la page ne sonde pas, decision existante) ; l'utilisateur a
-  « Recharger » dans la barre du haut. Si le mainteneur trouve ça gênant en
-  usage, un appel `Player.GetActivePlayers` au tap de `<<`/`>>` est la correction
-  (une requête de plus par appui), à décider alors.
+- Le refus de Kodi remonte par le chemin d'erreur de `send()`, `statusIsError` est
+  vrai : la page ne fait pas semblant (§2.2 des spécifications). **Mesuré le
+  31 décembre sur un vrai serveur Kodi 21.3** : un saut impossible répond HTTP 200
+  avec `{"error":{"code":-32100,"message":"Failed to execute method."}}` — Kodi ne
+  nomme **ni le contenu ni la raison**, ce qui n'apprend rien à l'utilisateur (c'est
+  aussi ce que répond un direct sans timeshift). La ligne dit donc ce que l'appui
+  demandait et n'a pas obtenu (`i18n.tr("Kodi refused this jump")`), et la phrase du
+  serveur part au journal (`seekRefusal`, derrière `DEBUG_MODE`). Vu à l'écran dans le
+  conteneur de démo : ligne orange « Kodi refused this jump » encore lisible 1 s, 5 s
+  et 10 s après l'appui (`reel-22`, `reel-23`, `reel-24`).
+- **Le lecteur a pu apparaître — ou disparaître — après la relecture** :
+  `activePlayerId` daté adresse un id que Kodi ne connaît plus. Choix assumé : ne pas
+  rattraper automatiquement (la page ne sonde pas, décision existante) ; l'utilisateur
+  a « Recharger » dans la barre du haut. Mesuré le 31 décembre : le Kodi réel refuse
+  ce saut périmé par le même `-32100`, et la page le dit avec la même phrase. Le cas
+  inverse (lecture démarrée après le branchement) est couvert par le suivi après une
+  touche (§4, fin).
 - Les six touches sont dans la ligne de lecture, à l'ordre écrit par le mainteneur
   (§2.2 des spécifications) : piste précédente, saut arrière, stop, lecture/pause,
   saut avant, piste suivante. Largeur `(parent.width - 5 * spacing) / 6`.
@@ -135,6 +143,23 @@ La liste passe à `["title","artist","album","year","genre","showtitle","season"
 "episode","plot","plotoutline","tagline"]` — tous dans l'enum `List.Fields.All`
 (§1). Une seule requête de plus ? **Non : même requête, plus de propriétés.**
 
+**La liste longue est acceptée telle quelle par un Kodi 21.3 réel (31 décembre)** :
+la requête exacte de la page répond, pour un film de la bibliothèque, `title`,
+`year: 2019`, `genre` en tableau de deux valeurs, un `plot` de 447 caractères, et
+les champs vides du cinéma (`album`, `showtitle`, `plotoutline` à `""`, `season` et
+`episode` à **-1**, le troisième cas traité par `KodiItem.count`). L'encadré rempli
+avec ces données est sur `reel-15`.
+
+Le nom **`channel`** est demandé en plus depuis le 31 décembre, à la demande du
+mainteneur (« il n'y a pas de serveur tvheadend ou iptv sur cette instance mais les
+autres en ont donc prévoir le support ») : c'est le nom de la chaîne d'un contenu
+direct. Il est dans l'enum que le serveur publie lui-même (`JSONRPC.Introspect` →
+`List.Fields.All`, qui contient aussi `channeltype`, `channelnumber`, `starttime`,
+`endtime`), et un Kodi qui ne connaît pas ce nom tombe dans le repli ci-dessous.
+**Mesuré** : sur un film, ce serveur n'envoie pas `channel` du tout (pas d'erreur,
+pas de valeur vide). **Non mesuré** : la forme d'une réponse de direct, aucun
+serveur TV n'étant joignable ici (§11.4).
+
 Risque mesuré côté doc, pas côté serveur : un Kodi **ancien** qui refuserait l'un
 de ces noms répondrait `Invalid params` et la page perdrait le titre affiché.
 Repli prévu, le plus simple qui marche : si la réponse est une erreur **et** que
@@ -152,10 +177,11 @@ describe(item) -> { title: "", detail: [], description: "" }
 ```
 
 - `title` : `item.title` sinon `item.label` (règle déjà dans la page).
-- `detail` : les éléments présents, dans l'ordre — `artist`, `album`,
+- `detail` : les éléments présents, dans l'ordre — `channel`, `artist`, `album`,
   `showtitle` + `S##E##` (season/episode), `year`, `genre` ; une liste vide si
   rien de tout ça n'est là. Un season/episode présent **sans** showtitle est
-  quand même rendu (`S02E05`).
+  quand même rendu (`S02E05`). Le nom de la chaîne ouvre la ligne parce que c'est
+  le seul renseignement qu'un direct apporte et qu'un film n'a pas de `channel`.
 - `description` : `plot`, sinon `plotoutline`, sinon `tagline`, sinon `""`.
 - La page n'a plus qu'une règle d'affichage : si `description` est vide **et**
   `detail` est vide → la phrase de repli ; sinon titre + détail + description.
@@ -185,6 +211,33 @@ barre de volume :
 
 La ligne d'état du haut garde son contenu (« Playing: … ») : elle dit l'état de la
 connexion, l'encadré dit ce qui est lu.
+
+### Suivi après une touche (appareil réel, 30 décembre)
+
+L'écran du mainteneur a montré la limite de « relire à la connexion et au `↻` » :
+démarrer le film **avec le pavé** laissait l'encadré à « Nothing is playing », Kodi
+ouvrant son lecteur après avoir répondu à la commande. Le suivi est borné et
+déclenché par l'appui : `send()` — tout sauf `Application.SetVolume` et
+`Application.SetMute` — programme jusqu'à trois relectures espacées de 1,5 s,
+arrêtées dès qu'un lecteur répond (le `GetItem` suit) ou que le serveur refuse le
+ping. La relecture est **silencieuse** : pas de « Connecting… » qui ferait clignoter
+la ligne à chaque appui. Mesuré au faux serveur : mode `rich`, une touche `>` →
+une seule relecture, encadré rempli sans reconnexion ; mode `none`, une touche `<`
+→ exactement trois relectures, puis plus rien (journal).
+
+**Le suivi ne s'arme qu'après une commande que Kodi a acceptée** (correction du
+31 décembre, mesurée sur le serveur réel) : une commande refusée écrit sa propre
+phrase, et la relecture qui suivait l'effaçait 1,5 s plus tard en « Connected,
+nothing playing » — le refus disparaissait avant que l'œil y passe (capture
+`reel-16`). Contrepartie assumée, écrite là pour ne pas la découvrir plus tard :
+après un refus, l'encadré garde le dernier item lu jusqu'à la prochaine relecture
+(`↻`, ou une touche acceptée). Il ne dit nulle part que c'est « en lecture » ; la
+ligne du haut, elle, porte le refus.
+
+Ce suivi est aussi ce qui rend la page **honnête sur un film qui ne démarre pas** :
+ce Kodi réel répond `OK` à `Player.Open` d'un film de sa bibliothèque qui ne part
+jamais (§11.3), mais la page lit `Player.GetActivePlayers`, qui répond alors `[]`, et
+affiche « Nothing is playing » au lieu d'annoncer un film qui n'est pas là.
 
 ## 5. Traduction
 
@@ -259,7 +312,7 @@ Ce que chaque outil prouve, et ce qu'il ne prouve pas :
 | compilation avec les imports résolus | `sh tools/debug/qml-compile-check.sh` (arbre de build, `QML_PROBE_IMAGE` par cible) | les fichiers du lot compilent sous Qt 5.15 **et** Qt 5.12 |
 | build | `clickable build` 24.04 et 20.04, amd64 et arm64 | le paquet se construit sur les deux cibles |
 | écrans | `clickable_debut_tool_kit` + `driver/scenario.py` dans `lm-demo` | le pavé à quatre touches, l'icône d'accueil, l'encadré avec résumé, l'encadré vide, la ligne de lecture à six touches |
-| appareil | téléphone | rien de ce lot n'y a été vu tant que l'appareil est déconnecté |
+| appareil | téléphone du mainteneur (30 décembre, OnePlusN10, Ubuntu Touch 24.04) | la **géométrie sur l'écran réel** : maison et « Retour » côte à côte, croix du pavé, ligne de lecture à six touches dans l'ordre demandé, encadré bordé sous la barre, et un `JSONRPC.Ping` qui répond sur son vrai Kodi. **Pas** l'effet des flèches ni d'un saut |
 
 Un Kodi **réel** manque pour prouver les effets (`Input.Left` qui déplace le
 curseur, `Player.Seek` qui saute, le résumé qui vient de la bibliothèque). Sans
@@ -268,6 +321,12 @@ affiché** (rien n'est lu, encadré vide) et le rendu de l'encadré avec une ré
 simulée. C'est écrit ici pour que le rapport final ne laisse pas croire à une
 validation de bout en bout. Le mainteneur, qui a Kodi chez lui, est seul à pouvoir
 valider les effets.
+
+**L'appareil est revenu le 30 décembre au soir** et a déjà payé : c'est sur son
+écran que l'encadré est resté à « Nothing is playing » pendant qu'un film tournait
+(§4, « Suivi après une touche »). La géométrie demandée y est conforme. Restent à y
+voir, après réinstallation du paquet corrigé : l'encadré qui se remplit après un
+démarrage lancé au pavé, et l'effet réel de `<`, `>`, `<<`, `>>` sur sa bibliothèque.
 
 ## 9. Relancer la vérification d'API
 
@@ -278,10 +337,22 @@ imprime l'enum de `Player.Seek`, la liste des `Input.*`, l'enum `List.Fields.All
 filtrée sur les noms utilisés ici. À refaire avant de toucher à ces noms, ou pour
 une autre branche Kodi.
 
+**Aucun Kodi réel n'a jamais été joint, ni ici ni chez le mainteneur (réponse du
+30 décembre : « pas de vrai Kodi actuellement disponible »).** Les effets
+(`Input.Left` qui déplace le curseur, `Player.Seek` qui saute, le résumé qui vient
+d'une bibliothèque) restent donc **raisonnés depuis les sources de Kodi**, et c'est le
+seul niveau de preuve qu'ait atteint cette partie. Les deux routes pour la fermer
+plus tard sont écrites dans `tasks-kodi-navigation-lecture.md` (K8.2) : un vrai Kodi
+en conteneur joignable par `adb reverse`, ou à défaut le faux serveur du lot lancé
+sur le poste, qui ne prouve pas Kodi mais prouve la chaîne de la page sur l'écran
+réel.
+
 ## 10. Le faux serveur Kodi du démo, et ce qu'il ne prouve pas
 
-Aucun Kodi réel n'est joignable depuis cette machine (mesuré : aucune réponse sur les
-adresses essayées). Les écrans ont donc été pris contre un serveur écrit pour
+Aucun Kodi réel n'était joignable depuis cette machine le 30 décembre (mesuré :
+aucune réponse sur les adresses essayées). Un serveur réel est fourni le
+31 décembre par le mainteneur : les mesures sont au §11, ce §10 reste valable pour
+ce que le faux serveur prouve — le journal des requêtes de la page. Les écrans ont donc été pris contre un serveur écrit pour
 l'occasion (`/tmp/opencode/kodifake/server.py`, lancé dans `lm-demo` sur
 `127.0.0.1:8090`, une page Kodi du profil pointée dessus) :
 
@@ -300,3 +371,106 @@ réponde un `plot`. Ces trois-là sont l'affaire d'un vrai Kodi, c'est-à-dire d
 mainteneur. Le faux serveur est **threadé** : mono-thread en HTTP/1.1, la page restait
 « Connecting… » parce que Qt garde ses connexions ouvertes et que le serveur ne
 revenait pas à `accept()` — mesure du 30 décembre, journal d'avancement. 
+
+## 11. Le vrai serveur Kodi du 31 décembre : ce qu'il a répondu
+
+Le mainteneur a fourni un Kodi de test (adresse HTTP sur le poste, port 8888,
+identifiant et mot de passe fournis en même temps, **jamais écrits dans le
+dépôt**). Il a
+autorisé à y démarrer et arrêter la lecture, à y envoyer les `Input.*`, **pas** à
+supprimer de films, et à toucher le volume **à petit volume seulement**. Tout ce qui
+suit est mesuré sur ce serveur, dans l'ordre où c'est écrit, avec la page elle-même
+quand c'est écrit « par la page ».
+
+### 11.1 Le serveur, et comment s'y brancher
+
+- `JSONRPC.Ping` répond `pong`. `Application.GetProperties` annonce
+  **Kodi 21.3 (stable)**, nom « Kodi » ; 174 méthodes exposées ;
+  `XBMC.GetInfoBooleans` et `XBMC.GetInfoLabels` répondent.
+- L'authentification est **HTTP Basic obligatoire** : sans identifiants,
+  `401`. La page, réglée dans l'interface avec utilisateur et mot de passe, se
+  connecte du premier coup (`Connection successful` dans les réglages, puis
+  « Connected, nothing playing » sur la page). Le mot de passe a donc parcouru le chemin
+  complet `SecureStore` → configuration → `HttpAuth.authLine`, **écrit puis relu après
+  un redémarrage du container** (la carte de l'instance affiche
+  `172.17.0.1:8888` au redémarrage et la connexion se refait seule).
+- Depuis le container de démo, l'adresse du poste est la passerelle Docker
+  `172.17.0.1` (`host.docker.internal` ne répond pas dans cette image).
+- Vérifier un nom de méthode ou de champ **avant** de l'écrire dans la page, sur le
+  serveur lui-même :
+
+  ```sh
+  curl -s -u 'utilisateur:motdepasse' -H 'Content-Type: application/json' \
+       -d '{"jsonrpc":"2.0","id":1,"method":"JSONRPC.Introspect"}' \
+       http://localhost:8888/jsonrpc > introspect.json
+  ```
+
+  Le résultat porte `methods` (avec les paramètres requis de chacune) et `types`
+  (`List.Fields.All`, `PVR.Fields.Broadcast`, `Player.Type`…). C'est ce fichier qui
+  a confirmé les quinze méthodes de la page présentes, l'enum `value.step` de
+  `Player.Seek` (`smallforward`, `smallbackward`, `bigforward`, `bigbackward`, plus
+  `percentage`, `time` et `seconds` que la page n'utilise pas), et les noms du
+  direct (§11.4). `Application.GetProperties` avec `activeplayerscount` : **refusé**
+  (« does not match any of the defined enum values ») — ce nom n'existe pas, la page
+  ne l'a jamais demandé.
+
+### 11.2 Ce que ce serveur a prouvé
+
+| Ce qui a été fait | Ce qui a été lu |
+| --- | --- |
+| `Player.Open` d'un film de la bibliothèque, puis relecture par le `↻` de la page | encadré rempli avec les données **réelles** : « Blanche comme neige », « 2019 · Comédie, Drame », le `plot` de 447 caractères (`reel-15`, `reel-21`) |
+| `>>` de la page pendant la lecture | position 20,57 s → 54,10 s, soit **+30 s** net (le `smallforward` de Kodi) |
+| `<<` de la page | 54,10 s → 27,66 s, soit **−30 s** net |
+| `smallforward` / `smallbackward` en mesure serrée | ±30 s ; `bigforward` / `bigbackward` : +602 s et −598 s, soit **10 minutes** — c'est Kodi qui choisit ces durées, la page ne fait que nommer l'étape |
+| touche maison de la page | la fenêtre change : le conteneur de la bibliothèque disparaît (`Container.Content` passe de `movies` à vide) et `ListItem.Label` répond « Films » |
+| touche stop de la page | `Player.GetActivePlayers` répond `[]` |
+| touche muet de la page, à volume 5 (consigne du mainteneur) | `muted` passe à `true`, puis à `false` au second appui ; volume inchangé à 5, rétabli à 100 à la fin |
+| barre de volume à la connexion | la page affiche **5** : c'est le volume lu sur le serveur, pas une valeur par défaut |
+| `Player.GetItem` avec la liste longue | accepté mot pour mot, y compris `channel` (absent de la réponse pour un film, sans erreur) |
+
+### 11.3 Ce que ce serveur a cassé
+
+Trois choses qui étaient écrites « raisonées depuis les sources » sont maintenant
+mesurées, et deux se sont révélées fausses ou trompeuses :
+
+1. **le refus de saut ne dit rien** : HTTP 200 + `code: -32100`,
+   « Failed to execute method. » (§2.42 de `docs/KNOWN_ISSUES.md`, et §3 ci-dessus) ;
+2. **`Player.CanSeek` répond `false` sur un film qui se saute bien** (§2.45) — donc
+   jamais l'affichage des touches ne doit dépendre de ce booléen ;
+3. **`<` et `>` ne déplacent rien dans une liste verticale Kodi, et rien pendant un
+   film** (§2.46) : dans la fenêtre des films, `Container.Position` reste à 0 aux
+   quatre appuis de `>` alors que `^` et `v` déplacent la sélection (0 → 11 → 10, avec
+   les titres qui changent) ; pendant la lecture, les deux touches avancent
+   l'horloge de exactement le temps écoulé (1,02 s et 1,01 s), pas d'un saut. En
+   revanche **à l'accueil Kodi, `>` déplace bien la ligne du launcher** (« Films » →
+   « Titres ») et `<` la ramène. Les 215 actions publiées par le serveur comprennent
+   `left` et `right` et rien qui ressemble à « une colonne sur le côté » : il n'y a
+   pas de requête magique à envoyer à la place, c'est Kodi qui décide selon sa vue.
+   C'est ce que le mainteneur verra sur son écran, et ce n'est pas la page qui peut
+   le changer.
+
+Un quatrième, trouvé en échantillonnant la bibliothèque (282 films, fichiers sur un
+partage SMB) : **`Player.Open` répond `OK` pour un film qui ne démarre pas** (id 280,
+« Kingdom of Heaven » ; horloge du lecteur à 0,0 après 15 s, alors que les cinq
+autres films de l'échantillon avancent). `Player.GetActivePlayers` répond déjà `[]`, mais
+`Player.GetItem` répond encore le titre et le résumé de ce film pour l'id périmé
+(§2.47). La page, elle, lit la liste des lecteurs : elle dit « Nothing is playing »,
+ce qui est le vrai énoncé.
+
+### 11.4 Ce que ce serveur ne peut pas prouver, et la route pour le direct
+
+- **Le curseur à l'écran** : ce Kodi tourne sans écran visible (`VideoFullScreen`
+  répond `false` même pendant un film). Les déplacements de sélection sont donc lus
+  dans `XBMC.GetInfoLabels`, pas sur une image. Rien ne remplace l'œil du mainteneur
+  sur son téléviseur pour dire « le cadre suit ».
+- **Le direct (TV, IPTV)** : ce serveur n'a **pas de backend TV** (aucun
+  TvHeadend, aucune extension IPTV), et aucune autre instance n'est joignable ici.
+  Le soutien au direct est donc **préparé depuis le schéma du serveur** : le champ
+  `channel` (avec `channeltype`, `channelnumber`, `starttime`, `endtime`) est dans
+  `List.Fields.All`, et `PVR.Fields.Broadcast` montre que le synopsis d'un programme
+  passe par `plot` — la page demande `channel` et le pose en tête de la ligne de
+  détail, le paragraphe vient donc du même champ que pour un film. Un saut sur un
+  direct sans timeshift tombe dans la phrase de refus. **Aucun de ces trois
+  comportements n'a été vu** : il faut pour ça un Kodi avec un backend TV, soit chez
+  le mainteneur (le plus court), soit un Kodi en conteneur branché sur un
+  TvHeadend lui aussi en conteneur, avec un multiplex de test.
