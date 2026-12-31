@@ -295,3 +295,14 @@ priorité.
 
 État du serveur à la fin des mesures : aucune lecture en cours, volume 100, fenêtre
 d'accueil. Le serveur est laissé tel quel, comme convenu.
+
+**L'échelle de vérifications après ces changements** (dans l'ordre, tous verts) : build
+`ubuntu-touch-24.04-1.x` amd64 ; copie dans le conteneur de démo et relance ; sonde de
+compilation 24.04 sur l'arbre complet (107 fichiers de QML : **104 compilent, 3 hors
+portée — les singletons que `QQmlComponent` refuse — 0 en échec**) ;
+`delegate-scope-check.sh` 24.04 (runtime et statique) ; build `ubuntu-sdk-20.04` amd64 ;
+sonde de compilation 20.04 sur le même arbre (mêmes chiffres) ; `delegate-scope-check.sh`
+20.04 ; build 24.04 **arm64**. Le texte du refus revérifié à l'écran dans le conteneur,
+captures à 1 s, 5 s et 10 s après l'appui, toutes trois sur « Kodi refused this jump ».
+Reste hors de portée d'ici : le 20.04 arm64 (l'image n'a pas de `gmake`, déjà consigné),
+et tout ce qui ne se voit que sur le téléphone.
