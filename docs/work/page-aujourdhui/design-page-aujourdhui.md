@@ -27,7 +27,7 @@ La page agrège **ce que le lanceur sait déjà** (décision D3.4). Concrètemen
 | Section | Source réelle dans le code | Modules requis | Repli si absent |
 |---|---|---|---|
 | Agenda | `NextcloudCalendarModel.upcoming(days, from)` (`qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:404`), `configured` (`:42`) pour la moitié Nextcloud ; `OrganizerModel` du système monté sous `Loader` par `qml/components/AgendaFeed.qml:59` (`active: Platform.hasCalendarFeature`) et filtré par `CollectionFilter` (`:51`) ; la fusion des deux moitiés est `AgendaMerge.mergeEvents` (`qml/pages/nextcloudcalendar/AgendaMerge.js:155`) | `QtOrganizer` (`Platform.hasOrganizerModule`), `Lomiri.*` non requis | section agenda retirée si `QtOrganizer` manque ; moitié Nextcloud seule si le système n'a pas de fournisseur (`Platform.hasCalendarFeature`) |
-| Météo (actuel + 8 créneaux de 3 h) | les deux `XmlListModel` depuis le lot M1 : `modelWeather` (`qml/helpers/WeatherSource.qml:194`) et `modelWeatherNext` (`:209`), exposés en alias `current` (`:29`) et `forecast` (`:30`) par la source partagée ; le rôle `timefrom` (`:215`) porte l'heure de chaque créneau | `QtQuick.XmlListModel` (`Platform.hasXmlListModelModule`) | la section disparaît (pas de texte d'erreur sur un module absent : c'est une capacité de la machine, pas un réglage de l'utilisateur) |
+| Météo (actuel + 8 créneaux de 3 h) | les deux `XmlListModel` depuis le lot M1 : `modelWeather` (`qml/helpers/WeatherSource.qml:202`) et `modelWeatherNext` (`:217`), exposés en alias `current` (`:29`) et `forecast` (`:30`) par la source partagée ; le rôle `timefrom` (`:222`) porte l'heure de chaque créneau | `QtQuick.XmlListModel` (`Platform.hasXmlListModelModule`) | la section disparaît (pas de texte d'erreur sur un module absent : c'est une capacité de la machine, pas un réglage de l'utilisateur) |
 | Derniers appels | `qml/widgets/Lastcall.qml` | `Lomiri.History`, `Lomiri.Contacts` (`Platform.hasHistoryModule`, `hasContactsModule`) | section retirée, comme `qml/pages/Home.qml:596-600` le fait déjà pour le widget |
 | Derniers messages | `qml/widgets/Lastmessage.qml` | idem | idem (`Home.qml:605-607`) |
 
@@ -83,7 +83,7 @@ désactivés sur la page Home. » Ce que le code impose, vérifié par lecture l
 **eux-mêmes** dès que `weatherReady && weatherConfigured` était vrai, et
 s'abonnait à la clé météo. **Le lot M1 est fait** : les deux modèles, la
 souscription et les règles « ville/clé/mode démo » vivent maintenant dans
-`qml/helpers/WeatherSource.qml` (les modèles à `:194` et `:209`, la souscription
+`qml/helpers/WeatherSource.qml` (les modèles à `qml/helpers/WeatherSource.qml:202` et `:217`, la souscription
 à `:95`), et le widget de l'accueil (`qml/widgets/Weather.qml`) n'en est qu'une
 **vue** : il s'`attach` à la source et lit `current`/`forecast`. C'est l'option A
 du tableau ci-dessous, implémentée comme décrite.
