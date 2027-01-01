@@ -40,6 +40,31 @@ Page {
             id: page1
 
             property string emptyDescription:""
+            // 2.6.0
+            property string details82: i18n.tr("Help page: shared layout with the guided tour button, tips and the diagnostic card for bug reports")
+            property string details81: i18n.tr("Desktop builds: .deb, AppImage and RPM packages; the window keeps its size and position")
+            property string details80: i18n.tr("New Today page: agenda, hour-by-hour weather, alarms, calls and messages for the day you choose, with sections to turn on and reorder")
+            property string details79: i18n.tr("New Hi-Fi page: remote control of Frontier Silicon network radios, with volume, sources and stored stations")
+            property string details78: i18n.tr("New Kodi page: remote control with keypad, volume and what is playing, plus the TV guide and channel grid, for several Kodi servers")
+            property string details77: i18n.tr("New TV guide page: programme grid from an XMLTV file and an IPTV playlist, with the channels you follow")
+            property string details76: i18n.tr("New TVHeadend page: programme grid and recordings list, schedule and delete recordings")
+            property string details75: i18n.tr("New Notes page: Markdown notes with preview and Nextcloud synchronisation")
+            property string details74: i18n.tr("New Nextcloud calendar page: day, week, month and year views, create, edit and delete events; its events join the agenda of Home and Today without duplicates")
+            property string details73: i18n.tr("Guided tour of the launcher on first start, available again at any time from the Help page")
+            property string details72: i18n.tr("First start: choose the pages to add and complete the settings of pages that need a Nextcloud account")
+            property string details71: i18n.tr("Home settings: group applications by type, show only applications with an icon, and organise options into Applications, Search, Appearance, Widgets, Advanced and Remote data")
+            property string details70: i18n.tr("Appearance: wallpaper, colour or default background with live preview and reset, plus a light overlay that switches page text to dark")
+            property string details69: i18n.tr("Settings: new shared page layout on most settings pages, 12-hour clock and per-feed article count switches, old global settings page removed")
+            property string details68: i18n.tr("Bottom bar: page icons turn in a circle when they do not all fit, and the current page icon stays centred")
+            property string details67: i18n.tr("Manage pages: pages keep their settings when moved, can be added, removed and reordered, and each page settings opens from its row")
+            property string details66: i18n.tr("Online data: one periodic refresh with cache and snapshots, a refresh period setting in Home settings for calendar, files, news and weather, and a 30-second network timeout")
+            property string details65: i18n.tr("Clock: full screen hides the header and draws a black background")
+            property string details64: i18n.tr("Music: playback continues while you change page, and cached tracks are linked instead of copied")
+            property string details63: i18n.tr("News feeds and tasks: fixed editing, add a feed from its address field, reload after adding or removing a feed, compact delete button and empty state")
+            property string details62: i18n.tr("Pictures, files and videos: loading, empty and unreadable-file states; the picture viewer decodes in the background and works on desktop without Thumbnailer")
+            property string details61: i18n.tr("Light theme: clock, Nextcloud calendar and TV guides stay readable on light backgrounds; dialogs follow the theme and no longer rotate on desktop")
+            property string details60: i18n.tr("Security and privacy: passwords and access codes are encrypted on the device, addresses are checked before use, terminal commands are restricted, and personal data stays out of logs and documentation")
+
             // 2.5.0
             property string details59: i18n.tr("Remove utilities pages from the page selector")
             property string details58: i18n.tr("Add folder page")
@@ -144,6 +169,29 @@ Page {
             }
 
             Component.onCompleted: {
+                changeLogModel.append({ version: "2.6.0", date: "2027-01-01", details: details82, description: emptyDescription});
+                changeLogModel.append({ version: "", date: "", details: details81, description: emptyDescription});
+                changeLogModel.append({ version: "", date: "", details: details80, description: emptyDescription});
+                changeLogModel.append({ version: "", date: "", details: details79, description: emptyDescription});
+                changeLogModel.append({ version: "", date: "", details: details78, description: emptyDescription});
+                changeLogModel.append({ version: "", date: "", details: details77, description: emptyDescription});
+                changeLogModel.append({ version: "", date: "", details: details76, description: emptyDescription});
+                changeLogModel.append({ version: "", date: "", details: details75, description: emptyDescription});
+                changeLogModel.append({ version: "", date: "", details: details74, description: emptyDescription});
+                changeLogModel.append({ version: "", date: "", details: details73, description: emptyDescription});
+                changeLogModel.append({ version: "", date: "", details: details72, description: emptyDescription});
+                changeLogModel.append({ version: "", date: "", details: details71, description: emptyDescription});
+                changeLogModel.append({ version: "", date: "", details: details70, description: emptyDescription});
+                changeLogModel.append({ version: "", date: "", details: details69, description: emptyDescription});
+                changeLogModel.append({ version: "", date: "", details: details68, description: emptyDescription});
+                changeLogModel.append({ version: "", date: "", details: details67, description: emptyDescription});
+                changeLogModel.append({ version: "", date: "", details: details66, description: emptyDescription});
+                changeLogModel.append({ version: "", date: "", details: details65, description: emptyDescription});
+                changeLogModel.append({ version: "", date: "", details: details64, description: emptyDescription});
+                changeLogModel.append({ version: "", date: "", details: details63, description: emptyDescription});
+                changeLogModel.append({ version: "", date: "", details: details62, description: emptyDescription});
+                changeLogModel.append({ version: "", date: "", details: details61, description: emptyDescription});
+                changeLogModel.append({ version: "", date: "", details: details60, description: emptyDescription});
                 changeLogModel.append({ version: "2.5.0", date: "2026-08-24", details: details59, description: emptyDescription});
                 changeLogModel.append({ version: "", date: "", details: details58, description: emptyDescription});
                 changeLogModel.append({ version: "", date: "", details: details57, description: emptyDescription});

@@ -104,7 +104,8 @@ Priorités : P1 = illisible ou quasi en clair ; P2 = incohérences visibles
 | `Kodi.qml` + `kodi/*` | Lignes d'instances (`#26E95420`…), **`InstanceEditor.qml` : labels `#FFFFFF` en dur (l. 181, 193, 214, 237, 244) sur surface `Dialog` du thème** → le seul endroit de Kodi qui passera mal en clair | P2 |
 | `NextcloudFolders.qml` | **Fait le 06/12** : lignes de fichiers et date de modification via `pageInk`/`inkAlpha` ; messages d'erreur `#E95420` (ok) | ✔ |
 | `NextcloudCalendar.qml` | **Fait le 06/12** : grille et libellés via `pageInk`/`inkAlpha` ; `statusLabel` via `statusIsError ? negative : jeton` | ✔ |
-| `ImportPage.qml`, `Pagemanagement.qml`, `Help.qml`, pages de réglages (`*/Settings.qml`) | Labels `#FFFFFF`/`#AEA79F` en dur ; imports ambigus `QtQuick.Controls 2.2` + `Lomiri.Components 1.3` (risque de style clair) | P1 (imports), P2 |
+| `ImportPage.qml`, `Pagemanagement.qml`, pages de réglages (`*/Settings.qml`) | Labels `#FFFFFF`/`#AEA79F` en dur ; imports ambigus `QtQuick.Controls 2.2` + `Lomiri.Components 1.3` (risque de style clair) | P1 (imports), P2 |
+| `Help.qml` | **Fait le 01/01/2027** : cadre partagé `SettingsPage`/`SettingsSection`/`SettingsCard` (fond du lanceur, cartes `#1A1A1A`, plus d'import `QtQuick.Controls` ni de HTML dans les chaînes) | ✔ |
 
 ### 4.3 Widgets (barre Home)
 
@@ -136,7 +137,7 @@ dans les deux thèmes. Priorité P2.
    clair. Ne pas migrer silencieusement les valeurs enregistrées ; au
    minimum, contraste minimal garanti (ombre/contour) ou avertissement.
 7. **Imports ambigus** (`QtQuick.Controls 2.2` non préfixé cohabitant avec
-   `Lomiri.Components 1.3` dans `Main.qml`, `Pagemanagement.qml`, `Help.qml`,
+   `Lomiri.Components 1.3` dans `Main.qml`, `Pagemanagement.qml`,
    `pages/Home.qml`, `pages/home/Settings.qml`) : selon l'ordre, un `TextField`
    ou `Button` peut être résolu par le style Controls **clair** même en thème
    sombre. À préfixer partout avant toute bascule, sinon le comportement

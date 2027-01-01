@@ -67,7 +67,7 @@ MainView {
     width: units.gu(45)
     height: units.gu(75)
 
-    property string appVersion : "2.5.0"
+    property string appVersion : "2.6.0"
     property ListModel customIconModel :  ListModel { id: customIconModel }
     property ListModel pageModel :  ListModel { id: pageModel }
     // Page components already compiled, keyed by QML file. Compiling is

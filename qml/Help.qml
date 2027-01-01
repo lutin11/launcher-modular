@@ -1,114 +1,82 @@
 import QtQuick 2.12
-import QtQuick.Layouts 1.12
-import QtGraphicalEffects 1.12
-import Qt.labs.settings 1.0
-import QtQuick.Controls 2.2
 import Lomiri.Components 1.3
-import Lomiri.Components.ListItems 1.3 as ListItem
-import "components"
-import Lomiri.Components.Themes 1.3
 import Platform 1.0
-import "pages"
+import "components"
 
-Page {
+// Help page reached from the configuration bar ("Help").
+//
+// It uses the same frame as the settings pages (backdrop, scrolling, cards) so
+// the tips, the diagnostic and the tour button stay readable on small screens
+// and in long translations.
+SettingsPage {
     id: pageHelp
 
-    header: PageHeader {
-        id: helpPage
-        title: i18n.tr("Modular Launcher Help");
-        leadingActionBar.actions:
-          Action {
-              iconName: "back"
-              text: i18n.tr("Back")
-              onTriggered: {
-                  pageStack.pop();
-              }
+    headerTitle: i18n.tr("Modular Launcher Help")
+
+    SettingsSection {
+        title: i18n.tr("Guided tour")
+        description: i18n.tr("A short tour of the launcher: its pages, widgets, favourite applications and configuration bar.")
+
+        SettingsCard {
+            Button {
+                id: howToUseButton
+                width: parent.width
+                text: i18n.tr("Start the guided tour")
+                color: "#0E8420"
+                onClicked: {
+                    // The tour belongs to the launcher, so ask for it and go back to it.
+                    launchermodular.tutorialRequested = true
+                    pageStack.pop()
+                }
+            }
         }
     }
 
-    Rectangle {
-        id:rect1
-        color: "#111111"
-        anchors {
-            fill: parent
-            topMargin: units.gu(6)
-        }
+    SettingsSection {
+        title: i18n.tr("Tips")
 
-        Item {
-            width: parent.width
-            height: parent.height
-
+        SettingsCard {
             Column {
-                anchors {
-                    left: parent.left
-                    right: parent.right
-                }
+                width: parent.width
+                spacing: units.gu(1.5)
 
-                Button {
-                    id: howToUseButton
-                    width: parent.width - units.gu(12)
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: i18n.tr("How to use")
-                    onClicked: {
-                        // the tour belongs to the launcher, so ask for it and go back to it
-                        launchermodular.tutorialRequested = true
-                        pageStack.pop()
-                    }
-                }
-
-                Item {
+                Label {
                     width: parent.width
-                    height: widgetSettingHelp.height + units.gu(2)
-                    Label {
-                        id: widgetSettingHelp
-                        text: i18n.tr("<br><b>Click and hold the widget to change its settings.</b>")
-                        anchors.centerIn: parent
-                        wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
-                        horizontalAlignment: Text.AlignHCenter
-                        width: parent.width - units.gu(12)
-                        color: "#ffffff"
-                    }
+                    text: i18n.tr("Click and hold a widget to change its settings.")
+                    color: "#FFFFFF"
+                    font.pixelSize: units.gu(1.4)
+                    wrapMode: Text.WordWrap
                 }
 
-                Item {
+                Label {
                     width: parent.width
-                    height: addNewPageHelp.height + units.gu(2)
-                    Label {
-                        id: addNewPageHelp
-                        text: i18n.tr("<br><b>To add a new page, go to 'Manage page' and click on the '+' on the top right.</b>")
-                        anchors.centerIn: parent
-                        wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
-                        horizontalAlignment: Text.AlignHCenter
-                        width: parent.width - units.gu(12)
-                        color: "#ffffff"
-                    }
+                    text: i18n.tr("To add a new page, go to 'Manage page' and click the '+' at the top right.")
+                    color: "#FFFFFF"
+                    font.pixelSize: units.gu(1.4)
+                    wrapMode: Text.WordWrap
                 }
 
-                Item {
+                Label {
                     width: parent.width
-                    height: pageSettingHelp.height + units.gu(2)
-                    Label {
-                        id: pageSettingHelp
-                        text: i18n.tr("<br><b>To change page settings, go to 'Manage page' and click the page.</b>")
-                        anchors.centerIn: parent
-                        wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
-                        horizontalAlignment: Text.AlignHCenter
-                        width: parent.width - units.gu(12)
-                        color: "#ffffff"
-                    }
+                    text: i18n.tr("To change a page's settings, go to 'Manage page' and click the page.")
+                    color: "#FFFFFF"
+                    font.pixelSize: units.gu(1.4)
+                    wrapMode: Text.WordWrap
                 }
+            }
+        }
+    }
 
-                Item {
-                    width: parent.width
-                    height: diagnosticButton.height + units.gu(2)
+    SettingsSection {
+        title: i18n.tr("Diagnostic")
+        description: i18n.tr("List the components found on this device, to copy into a bug report.")
 
-                    Button {
-                        id: diagnosticButton
-                        anchors.centerIn: parent
-                        text: i18n.tr("Diagnostic")
-                        onClicked: diagnosticDialogItem.open()
-                    }
-                }
+        SettingsCard {
+            Button {
+                id: diagnosticButton
+                width: parent.width
+                text: i18n.tr("Diagnostic")
+                onClicked: diagnosticDialogItem.open()
             }
         }
     }
@@ -116,8 +84,9 @@ Page {
     // List of the dependencies really found on this machine. The content is
     // not translated: it is technical state, meant to be copied into a bug
     // report. In-page card: a Dialog through PopupUtils would be rotated by
-    // 90° on desktop (see CardDialog).
-    CardDialog {
+    // 90° on desktop (see CardDialog). Declared in the SettingsPage overlay so
+    // it does not scroll with the page.
+    overlay: CardDialog {
         id: diagnosticDialogItem
 
         title: i18n.tr("Diagnostic")
@@ -156,6 +125,4 @@ Page {
         if (!visible)
             diagnosticDialogItem.close()
     }
-// HELP PAGE    
 }
-
