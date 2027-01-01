@@ -565,10 +565,10 @@ bytes of a generated probe across every shell of the machine — the CI red of r
     including `HistoryFilter {}` answering 0 rows on an event model and the two
     models not naming a participant the same way (a thread gives `["33612345678"]`,
     an event `tel:+336…`, and an SMS event carries no participants at all).
-  - The `verify` job of `.github/workflows/main.yml` is written to run the
-    guard, the JavaScript tests, the QML probe and the QtTest suites on both
-    frameworks, but **it has never run on GitHub Actions**: until it is green,
-    keep treating CI as not running them.
+  - The `verify` job of `.github/workflows/main.yml` runs the guard, the
+    JavaScript tests, the QML probe and the QtTest suites on both frameworks;
+    **it has been green on GitHub Actions since 2027-01-01** (run `53204714063`,
+    `7991280`), though a green CI still does not prove runtime behaviour.
 - A change to a C++ plugin, and any change to a pure function that has no test
   yet (WebDAV parsing, feed sorting, URL building — version comparison is covered
   since 27 December by `tools/tests/versions.test.mjs`), is

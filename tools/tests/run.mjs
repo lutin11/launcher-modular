@@ -3,8 +3,8 @@
 //   node tools/tests/run.mjs            # all the tests
 //   node tools/tests/run.mjs caldav     # the files whose name holds "caldav"
 //
-// The CI layout has a job for them (`verify`), never run on GitHub Actions;
-// only compilation has run so far (see AGENTS.md). These tests cover the pure
+// The CI job `verify` runs them, green on GitHub Actions since 2027-01-01;
+// these tests cover the pure
 // JavaScript the app loads at runtime (helpers and page libraries); the C++
 // harness lives in tests/run.sh and the QML probes in tools/debug/.
 
