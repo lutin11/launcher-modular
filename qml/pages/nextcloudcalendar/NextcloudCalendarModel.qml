@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick 2.12
 import Lomiri.Components 1.3
 import NetworkHelper 1.0
+import "../../helpers/HttpAuth.js" as HttpAuth
 import "CalDav.js" as CalDav
 
 // Events of the Nextcloud calendars used by the launcher.
@@ -139,7 +140,13 @@ QtObject {
                 account: event.account
             })
         }
-        cacheJson = JSON.stringify({ key: cacheKey(), stamp: Date.now(), events: list })
+        // One timestamp for the copy and for the age the page hands to the
+        // refresh engine: written apart, the two would drift by the time it takes
+        // to build the string, and the page could report a copy as younger than
+        // the snapshot itself says it is.
+        var stamp = Date.now()
+        cachedAt = stamp
+        cacheJson = JSON.stringify({ key: cacheKey(), stamp: stamp, events: list })
     }
 
     function setAccountHref(index, href, name) {
@@ -184,7 +191,7 @@ QtObject {
         requestCounter++
         var tag = method + ":" + requestCounter
         callbacks[tag] = callback
-        var headers = "Authorization: Basic " + Qt.btoa(account.user + ":" + account.password)
+        var headers = HttpAuth.authLine(account.user, account.password)
         if (extraHeaders)
             headers += "\n" + extraHeaders
         var target
@@ -393,7 +400,10 @@ QtObject {
                 function (status) { callback(status === 200 || status === 204, status) })
     }
 
-    // Entries for the Event widget, sorted, from 'from' (a Date) to 'days'.
+    // Entries for the agenda views (Event widget, « Aujourd'hui » page),
+    // sorted, from 'from' (a Date) to 'days'. `account` is the index of the
+    // event's account in `accounts`, so that a view can keep only some
+    // calendars (AgendaMerge.mergeEvents).
     function upcoming(days, from) {
         var result = []
         if (accounts.length === 0 || events.count === 0)
@@ -409,7 +419,8 @@ QtObject {
                 location: event.location,
                 start: event.start,
                 end: event.end,
-                allDay: event.allDay
+                allDay: event.allDay,
+                account: event.account
             })
         }
         return result

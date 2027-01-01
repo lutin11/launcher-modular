@@ -110,8 +110,8 @@ navigation clavier en usage desktop, déplacent les icônes ».
   §9) : une grande partie de cette session a mesuré des régressions qui
   n'existaient pas. Le gestionnaire de fenêtres avait **réduit** la fenêtre de
   l'application (`map_state=2`) : les entrées XTEST n'arrivaient plus à
-  l'application et les captures étaient figées. `tools/debug/xraise.py`
-  (`raise_all()`) remonte la fenêtre ; `xact.py` (`XSendEvent`) sert de repli
+  l'application et les captures étaient figées. `toolKit/x11/xraise.py`
+  (`raise_all()`) remonte la fenêtre ; `toolKit/x11/xact.py` (`XSendEvent`) sert de repli
   quand XTEST n'est plus livré. La preuve des gestes a finalement été faite dans
   le **journal** (traces temporaires sur `carouselX` et `currentReal`), les
   captures ne servant plus qu'à l'apparence.
@@ -137,7 +137,7 @@ navigation clavier en usage desktop, déplacent les icônes ».
 - Checklist `docs/UI_VALIDATION.md` à renseigner avant de considérer la tâche
   livrée.
 - Le profil desktop de test est laissé à 12 pages (pages ajoutées avec
-  `tools/debug/set-pages.py`) : à ramener à 5 pages sur demande.
+  `toolKit/profile/set-pages.py`) : à ramener à 5 pages sur demande.
 
 ## Suites données le 26 décembre 2026 (hors carrousel, même barre)
 

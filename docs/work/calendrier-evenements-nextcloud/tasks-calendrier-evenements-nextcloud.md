@@ -15,7 +15,7 @@ Coché = fait et vérifié par la commande indiquée. Voir
       dialogue reste ouvert à tout échec (validation ou serveur)
 - [x] `parseDateTime` combiné avec le constructeur local `Date` (plus de
       `new Date("yyyy-MM-ddTHH:mm:00")`), heures et minutes invalides refusées
-- [x] `tools/debug/caldav-mock.py` : défi `WWW-Authenticate` sur 401
+- [x] `toolKit/mocks/caldav-mock.py` : défi `WWW-Authenticate` sur 401
       (vérifié : `python3 -m py_compile`, puis `curl` → 401 avec défi sans
       identifiants, 207 avec)
 - [x] Reproduire sur desktop avec le mock et confirmer la cause vécue par le
@@ -31,7 +31,7 @@ Coché = fait et vérifié par la commande indiquée. Voir
 
 - [x] `eventDialog` : `__closeOnDismissAreaPress: false` (Annuler, Enregistrer
       en cas de succès et la suppression restent les seules sorties)
-- [x] Vérifié d'un vrai clic (desktop, `tools/debug/xact.py`) : clic dans le
+- [x] Vérifié d'un vrai clic (desktop, `toolKit/x11/xact.py`) : clic dans le
       voile → dialogue reste ouvert ; Annuler et Escape le ferment
 
 ## 3. Refonte « Durée »
@@ -98,7 +98,7 @@ Coché = fait et vérifié par la commande indiquée. Voir
 - [x] `docs/ARCHITECTURE.md` : page `NextcloudCalendar`, bibliothèques
       JavaScript pures, tests `tools/tests/`, invariant `DTEND` exclusif dans
       §12
-- [x] `DEBUG_README.md` : §6.1ter, comment lancer les tests JS
+- [x] `toolKit/docs/DEBUG_README.md` : §6.1ter, comment lancer les tests JS
 - [x] `docs/README.md` : ligne pour `docs/work/` dans la cartographie
 - [ ] `docs/UI_VALIDATION.md` recochée dans le rapport de livraison (les
       contrôles d'exécution restent à faire sur desktop et sur l'appareil)

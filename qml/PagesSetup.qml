@@ -78,6 +78,12 @@ SettingsPage {
             needsSetup: false
         },
         {
+            file: "Today.qml",
+            title: i18n.tr("Today"),
+            description: i18n.tr("Agenda, weather, last calls and messages."),
+            needsSetup: false
+        },
+        {
             file: "Rss.qml",
             title: i18n.tr("News feeds"),
             description: i18n.tr("Follow your news feeds."),
@@ -105,6 +111,15 @@ SettingsPage {
             file: "TvHeadend.qml",
             title: i18n.tr("TVHeadend"),
             description: i18n.tr("TVHeadend guide and recordings."),
+            needsSetup: false
+        },
+        {
+            // A page that needs an address typed by hand (the radios answer to
+            // nobody on the network, design §1.4), but no account: needsSetup
+            // is about the Nextcloud shortcut on the second screen.
+            file: "HiFi.qml",
+            title: i18n.tr("Hi-Fi"),
+            description: i18n.tr("Control the radios of the room."),
             needsSetup: false
         },
         {
@@ -262,8 +277,7 @@ SettingsPage {
         }
         if (pageIndex === -1)
             return
-        pageStack.push(Qt.resolvedUrl("pages/" + pageBase(page.file) + "/Settings.qml"),
-                       { pageIndex: pageIndex, pageName: page.file, pageUid: page.uid })
+        launchermodular.openPageSettings(pageIndex)
     }
 
     function hasValue(value) {

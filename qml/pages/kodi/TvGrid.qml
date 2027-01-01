@@ -3,6 +3,7 @@ import QtQuick.Layouts 1.12
 import Lomiri.Components 1.3
 import Lomiri.Components.Popups 1.3
 import NetworkHelper 1.0
+import "../../helpers/HttpAuth.js" as HttpAuth
 
 // EPG grid read from Kodi's PVR JSON-RPC API. This is the Kodi-side guide:
 // it is separate from the internet XMLTV guide page and is used to switch
@@ -66,8 +67,7 @@ Item {
         var headers = "Content-Type: application/json"
         if ((config.kodiUser && config.kodiUser.length > 0)
                 || (config.kodiPassword && config.kodiPassword.length > 0))
-            headers += "\nAuthorization: Basic "
-                    + Qt.btoa((config.kodiUser || "") + ":" + (config.kodiPassword || ""))
+            headers += "\n" + HttpAuth.authLine(config.kodiUser, config.kodiPassword)
         NetworkHelper.sendRequest(tag, "POST", url,
             JSON.stringify({ jsonrpc: "2.0", id: requestCounter, method: method,
                              params: params || {} }), headers)

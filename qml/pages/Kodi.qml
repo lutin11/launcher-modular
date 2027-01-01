@@ -5,8 +5,10 @@ import Lomiri.Components.Popups 1.3
 import NetworkHelper 1.0
 import SecureStore 1.0
 import "../components"
+import "../helpers/HttpAuth.js" as HttpAuth
 import "kodi"
 import "kodi/KodiConfig.js" as KodiConfig
+import "kodi/KodiItem.js" as KodiItem
 
 // Remote control for Kodi through its JSON-RPC API, with several Kodi
 // instances per page. The page opens on the list of the configured
@@ -44,10 +46,20 @@ Item {
     property string statusText: ""
     property bool statusIsError: false
     property bool busy: false
-    property bool connected: false
+    // No "connected" flag: nothing reads one, and the status line already says
+    // what happened (the ping, a refused command, the server reached).
     property var callbacks: ({})
     property int requestCounter: 0
     property string nowPlaying: ""
+    // The item Kodi says it is playing, as Kodi answered it (null when nothing
+    // plays). What is worth showing out of it is decided by kodi/KodiItem.js,
+    // a pure file the Node harness covers — not by a binding on the screen.
+    property var nowItem: null
+    readonly property var nowInfo: KodiItem.describe(nowItem)
+    // Player.Seek requires the player's id (xbmc/interfaces/json-rpc/schema/
+    // methods.json): it is the answer of Player.GetActivePlayers, which used to
+    // be read and dropped. -1 means « the page does not know a player ».
+    property int activePlayerId: -1
 
     // Model of the page: see kodi/KodiConfig.js.
     property var instances: []
@@ -196,8 +208,7 @@ Item {
         var headers = "Content-Type: application/json"
         if ((inst.user && inst.user.length > 0)
                 || (inst.password && inst.password.length > 0))
-            headers += "\nAuthorization: Basic "
-                    + Qt.btoa((inst.user || "") + ":" + (inst.password || ""))
+            headers += "\n" + HttpAuth.authLine(inst.user, inst.password)
         NetworkHelper.sendRequest(tag, "POST", url,
             JSON.stringify({ jsonrpc: "2.0", id: requestCounter, method: method,
                              params: params || {} }), headers)
@@ -212,43 +223,165 @@ Item {
             var parsed = null
             try { parsed = JSON.parse(body) } catch (error) { parsed = null }
             if (status !== 200 || !parsed || parsed.error) {
-                statusText = parsed && parsed.error && parsed.error.message
-                        ? parsed.error.message
+                // A refused command arrives as HTTP 200 carrying an "error" object:
+                // the server is reached, the command is not possible. Nothing else
+                // is therefore touched but the sentence.
+                var server = parsed && parsed.error && parsed.error.message
+                        ? parsed.error.message : ""
+                statusText = method === "Player.Seek" && server.length > 0
+                        ? seekRefusal(server)
+                        : server.length > 0 ? server
                         : status === 401 ? i18n.tr("Authentication failed")
                                          : status === 0 ? i18n.tr("Network error")
                                                         : i18n.tr("Kodi did not answer")
                 statusIsError = true
-                connected = false
                 return
             }
-            connected = true
             statusText = i18n.tr("Connected")
             statusIsError = false
+            // Everything a key sends except the volume and the mute can change
+            // what plays; the box under the slider then follows, see nudgeStatus.
+            // Only after a command Kodi accepted: a refusal keeps its own sentence
+            // on the line, and a follow-up read would replace it with « Connected,
+            // nothing playing » 1.5 s later (measured on a real Kodi 21.3 server on
+            // 2026-12-31, where the refusal of a stale player id was visible for
+            // one second and a half).
+            if (method !== "Application.SetVolume" && method !== "Application.SetMute")
+                nudgeStatus()
         })
+    }
+
+    // A jump the server refuses. Measured on a Kodi 21.3 server on 2026-12-31:
+    // a refused Player.Seek answers HTTP 200 with
+    // {"error":{"code":-32100,"message":"Failed to execute method."}} — Kodi names
+    // neither the content nor the reason, which tells the user nothing (it is what
+    // a live broadcast of a TV add-on answers to a jump, per PlayerOperations.cpp
+    // CanSeek()). The line therefore says what the tap tried and did not get; the
+    // server's own sentence goes to the log, where the code is what matters.
+    function seekRefusal(message) {
+        if (DEBUG_MODE)
+            console.log("Kodi: jump refused by the server: " + message)
+        return i18n.tr("Kodi refused this jump")
+    }
+
+    // Why this follow-up exists: the page reads the player on connecting and on
+    // the ↻ of the header, and nothing else — no polling on display, measured on
+    // a real device on 30 December, where a movie started with the pad left the
+    // box at « Nothing is playing » until the user thought to press ↻. Kodi
+    // answers a command right away but opens its player a moment later, so the
+    // state is read again after the key: three reads at the most, 1.5 s apart,
+    // ended early when a player answers or the server refuses. Still nothing
+    // re-reads while nobody presses.
+    property int followUpLeft: 0
+
+    Timer {
+        id: followUpTimer
+        interval: 1500
+        onTriggered: refreshStatus(true)
+    }
+
+    function nudgeStatus() {
+        followUpLeft = 3
+        followUpTimer.restart()
     }
 
     function action(name) {
         send("Input.ExecuteAction", { action: name })
     }
 
-    function refreshStatus() {
+    // Jumps inside what is playing, « << » and « >> ». The step names are
+    // Kodi's own (the "step" enum of Player.Seek in schema/methods.json:
+    // smallforward, smallbackward, bigforward, bigbackward — the same four in
+    // the Leia, Matrix, Nexus and Omega sources of PlayerOperations.cpp): the
+    // page never invents a number of seconds, Kodi chooses the jump like its
+    // own remote does.
+    //
+    // With no known player nothing is sent: an id of -1 would only earn an
+    // error back, and the line above the controls says why the tap did nothing.
+    // What Kodi refuses (a live stream, a webradio: PlayerOperations.cpp
+    // answers FailedToExecute when CanSeek() is false) comes back through the
+    // error path of send(), which prints Kodi's own message.
+    function seek(step) {
+        if (activePlayerId < 0) {
+            statusText = i18n.tr("Nothing is playing")
+            return
+        }
+        send("Player.Seek", { playerid: activePlayerId, value: { step: step } })
+    }
+
+    // The two property lists of Player.GetItem. The rich one carries the
+    // description; every name in it is in the enum "List.Fields.All" of Kodi's
+    // schema (read in the sources on 30 December 2026 — « summary » is
+    // deliberately absent, it is an add-on field). A Kodi old enough not to
+    // know one of them answers an error, and the page would then lose even the
+    // title it displayed before this box existed: so the first rejection
+    // switches to the short list — the one this page asked until then — and the
+    // request is made once more. Never a loop: the retry cannot retry.
+    // "channel" is the name of a live TV or radio channel: a Kodi serving live
+    // content (PVR, or an IPTV add-on) answers it for such an item, where movie
+    // and music fields stay empty. It is in the enum the server itself published
+    // (read on 2026-12-31 with JSONRPC.Introspect on a Kodi 21.3 server, which
+    // lists channel, channeltype, channelnumber, starttime, endtime); only the
+    // name is taken here, since a live item has nothing else worth a line. No
+    // live broadcaster was reachable to watch the answer, so this is the schema
+    // speaking, not a measurement of playback: see
+    // docs/work/kodi-navigation-lecture/design-kodi-navigation-lecture.md.
+    readonly property var richItemProperties: ["title", "artist", "album", "year",
+                                               "genre", "showtitle", "season",
+                                               "episode", "plot", "plotoutline",
+                                               "tagline", "channel"]
+    readonly property var plainItemProperties: ["title", "artist", "showtitle"]
+    property bool plainItemPropertiesOnly: false
+
+    function readItem(playerId) {
+        request("Player.GetItem",
+                { playerid: playerId,
+                  properties: plainItemPropertiesOnly ? plainItemProperties
+                                                      : richItemProperties },
+                function (status, body) {
+            var parsed = null
+            try { parsed = JSON.parse(body) } catch (error) { parsed = null }
+            var item = parsed && parsed.result && parsed.result.item
+                    ? parsed.result.item : null
+            if (!item && !plainItemPropertiesOnly && parsed && parsed.error) {
+                plainItemPropertiesOnly = true
+                readItem(playerId)
+                return
+            }
+            busy = false
+            nowItem = item
+            // The title stays a plain string: the status line above the
+            // controls is built from it, exactly as before the box.
+            nowPlaying = item ? (item.title || item.label || "") : ""
+            statusText = nowPlaying.length > 0
+                    ? i18n.tr("Playing: %1").arg(nowPlaying)
+                    : i18n.tr("Connected")
+            statusIsError = false
+        })
+    }
+
+    function refreshStatus(quiet) {
         if (busy)
             return
         busy = true
-        statusText = i18n.tr("Connecting…")
+        // The ↻ of the header and the connection say « Connecting… ». The
+        // follow-up after a key (followUpTimer) does not: the line already
+        // reads something true, and blinking it on every press makes it
+        // unreadable.
+        if (!quiet)
+            statusText = i18n.tr("Connecting…")
         request("JSONRPC.Ping", {}, function (status, body) {
             var parsed = null
             try { parsed = JSON.parse(body) } catch (error) { parsed = null }
             if (status !== 200 || !parsed || parsed.error) {
                 busy = false
-                connected = false
+                followUpLeft = 0 // a server refusing the ping gets no retry
                 statusText = status === 401 ? i18n.tr("Authentication failed")
                                              : status === 0 ? i18n.tr("Network error")
                                                             : i18n.tr("Could not reach Kodi. Check the address and the web server.")
                 statusIsError = true
                 return
             }
-            connected = true
             statusIsError = false
             readVolume()
             request("Player.GetActivePlayers", {}, function (activeStatus, activeBody) {
@@ -256,24 +389,27 @@ Item {
                 try { active = JSON.parse(activeBody) } catch (error) { active = null }
                 if (activeStatus !== 200 || !active || !active.result || active.result.length === 0) {
                     busy = false
+                    activePlayerId = -1
+                    nowItem = null
                     nowPlaying = ""
                     statusText = i18n.tr("Connected, nothing playing")
+                    // A movie started from the pad opens its player a moment
+                    // after the command answered: look again, bounded (see
+                    // nudgeStatus). Outside a follow-up this stays as it was.
+                    if (followUpLeft > 1) {
+                        followUpLeft--
+                        followUpTimer.restart()
+                    } else {
+                        followUpLeft = 0
+                    }
                     return
                 }
-                var player = active.result[0]
-                request("Player.GetItem", { playerid: player.playerid, properties: ["title", "artist", "showtitle"] },
-                        function (itemStatus, itemBody) {
-                    busy = false
-                    var item = null
-                    try { item = JSON.parse(itemBody) } catch (error) { item = null }
-                    if (itemStatus === 200 && item && item.result && item.result.item)
-                        nowPlaying = item.result.item.title || item.result.item.label || ""
-                    else
-                        nowPlaying = ""
-                    statusText = nowPlaying.length > 0
-                            ? i18n.tr("Playing: %1").arg(nowPlaying)
-                            : i18n.tr("Connected")
-                })
+                // The id is kept, not dropped as it was: Player.Seek needs it,
+                // and it is the only way « << » and « >> » can address the
+                // player that is actually running.
+                activePlayerId = active.result[0].playerid
+                followUpLeft = 0 // the box is about to be filled by readItem
+                readItem(activePlayerId)
             })
         })
     }
@@ -444,101 +580,148 @@ Item {
             width: parent.width
             spacing: units.gu(2)
 
-            // Navigation pad.
+            // Navigation pad: the four directions and OK. The pad had Up, Down,
+            // OK, Back and Home and **no left and no right at all**, so every Kodi
+            // screen that scrolls sideways (menu tabs, horizontal lists, the OSD)
+            // was unreachable (maintainer: « mettre une vrai navigation < gauche >
+            // droit »). Home and Back are no longer on it: the maintainer asked for
+            // them on a line of their own, just below, on 30 December.
             Grid {
-                width: units.gu(24)
+                id: navPad
+                // Three columns must not overflow a narrow phone: the pad takes what
+                // the page offers, never more than its old proportions.
+                width: Math.min(units.gu(24), parent.width)
                 anchors.horizontalCenter: parent.horizontalCenter
                 columns: 3
                 spacing: units.gu(0.5)
+                readonly property real cellWidth: (width - (columns - 1) * spacing) / columns
 
                 Repeater {
+                    // Every entry spells every field: a missing one would reach a
+                    // string property as undefined and print a binding error.
                     model: [
-                        { label: "", method: "", icon: "", empty: true },
-                        { label: "", method: "Input.Up", icon: "go-up", empty: false },
-                        { label: "", method: "", icon: "", empty: true },
-                        { label: i18n.tr("Back"), method: "Input.Back", icon: "", empty: false },
-                        { label: "OK", method: "Input.Select", icon: "", empty: false },
-                        { label: i18n.tr("Home"), method: "Input.Home", icon: "", empty: false },
-                        { label: "", method: "", icon: "", empty: true },
-                        { label: "", method: "Input.Down", icon: "go-down", empty: false },
-                        { label: "", method: "", icon: "", empty: true }
-                    ]
-                    Rectangle {
-                        width: units.gu(7.5)
-                        height: units.gu(6)
-                        radius: units.gu(0.6)
-                        color: modelData.empty ? "transparent" : "#1A1A1A"
-                        border.width: modelData.empty ? 0 : units.dp(1)
-                        border.color: "#33FFFFFF"
+                        { method: "", action: "", seek: "", icon: "",
+                          label: "", keyName: "", empty: true },
+                        { method: "Input.Up", action: "", seek: "", icon: "go-up",
+                          label: "", keyName: i18n.tr("Up"), empty: false },
+                        { method: "", action: "", seek: "", icon: "",
+                          label: "", keyName: "", empty: true },
 
-                        Icon {
-                            anchors.centerIn: parent
-                            visible: modelData.icon.length > 0
-                            width: units.gu(2.5)
-                            height: width
-                            name: modelData.icon
-                            color: launchermodular.settings.textColor
-                        }
-                        Label {
-                            anchors.centerIn: parent
-                            visible: modelData.label.length > 0
-                            text: modelData.label
-                            color: launchermodular.settings.textColor
-                            font.bold: true
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: modelData.method.length > 0
-                            onClicked: kodi.send(modelData.method, {})
-                        }
-                        // Keyboard: Enter sends the same Input.* command.
-                        activeFocusOnTab: !modelData.empty
-                        Accessible.role: Accessible.Button
-                        Accessible.name: modelData.label.length > 0 ? modelData.label
-                                                                    : modelData.method
-                        Keys.onReturnPressed: kodi.send(modelData.method, {})
-                        Keys.onSpacePressed: kodi.send(modelData.method, {})
-                        FocusFrame {
-                            target: parent
-                            visible: !modelData.empty && target.activeFocus
-                        }
+                        { method: "Input.Left", action: "", seek: "", icon: "",
+                          label: "<", keyName: i18n.tr("Left"), empty: false },
+                        { method: "Input.Select", action: "", seek: "", icon: "",
+                          label: "OK", keyName: i18n.tr("OK"), empty: false },
+                        { method: "Input.Right", action: "", seek: "", icon: "",
+                          label: ">", keyName: i18n.tr("Right"), empty: false },
+
+                        { method: "", action: "", seek: "", icon: "",
+                          label: "", keyName: "", empty: true },
+                        { method: "Input.Down", action: "", seek: "", icon: "go-down",
+                          label: "", keyName: i18n.tr("Down"), empty: false },
+                        { method: "", action: "", seek: "", icon: "",
+                          label: "", keyName: "", empty: true }
+                    ]
+                    RemoteKey {
+                        width: navPad.cellWidth
+                        height: units.gu(6)
+                        method: modelData.method
+                        action: modelData.action
+                        seek: modelData.seek
+                        icon: modelData.icon
+                        label: modelData.label
+                        keyName: modelData.keyName
+                        empty: modelData.empty
+                        handler: kodi
+                        textColor: launchermodular.settings.textColor
                     }
                 }
             }
 
-            // Playback.
+            // Home and Back, on their own line (maintainer, 30 December: « créer
+            // une ligne avec le bouton Home (logo) et Back »). Home is the icon
+            // (« remplacer Home par l'icône Home ») — go-home is in suru, the theme
+            // of the session, which inherits Humanity. The two keys share the width
+            // of the pad above them, so the column of keys reads as one block.
+            Row {
+                id: systemRow
+                width: navPad.width
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: units.gu(0.5)
+
+                Repeater {
+                    model: [
+                        { method: "Input.Home", action: "", seek: "", icon: "go-home",
+                          label: "", keyName: i18n.tr("Home"), empty: false },
+                        { method: "Input.Back", action: "", seek: "", icon: "",
+                          label: i18n.tr("Back"), keyName: i18n.tr("Back"),
+                          empty: false }
+                    ]
+                    RemoteKey {
+                        // `systemRow.spacing` and not a bare `spacing`: inside a
+                        // delegate, an unqualified name does not reach the item the
+                        // Repeater sits in. Measured in both maintained images with
+                        // the probe of `tools/debug/delegate-scope-check.sh`: the
+                        // binding prints « ReferenceError: spacing is not defined »
+                        // once and yields **0**, so both keys land at x = 0 and paint
+                        // over each other (the maintainer's test report, 30 December).
+                        width: (systemRow.width - systemRow.spacing) / 2
+                        height: units.gu(6)
+                        method: modelData.method
+                        action: modelData.action
+                        seek: modelData.seek
+                        icon: modelData.icon
+                        label: modelData.label
+                        keyName: modelData.keyName
+                        empty: modelData.empty
+                        handler: kodi
+                        textColor: launchermodular.settings.textColor
+                    }
+                }
+            }
+
+            // Playback, in the order the maintainer wrote on 30 December:
+            // « |< |<< carré (stop) triangle (lecture) >>| >| ». The two jumps are
+            // media-seek-backward and media-seek-forward (the bar and the double
+            // arrow of that order), previous and next keep the single arrow with a
+            // bar; all six names are installed in suru, the theme of the session.
+            // The jumps go through Player.Seek, everything else through
+            // Input.ExecuteAction — see kodi/RemoteKey.qml.
             Row {
                 width: parent.width
                 spacing: units.gu(0.5)
                 Repeater {
                     model: [
-                        { icon: "media-skip-backward", action: "previous" },
-                        { icon: "media-playback-start", action: "playpause" },
-                        { icon: "media-playback-stop", action: "stop" },
-                        { icon: "media-skip-forward", action: "next" }
+                        { method: "", action: "previous", seek: "",
+                          icon: "media-skip-backward", label: "",
+                          keyName: i18n.tr("Previous"), empty: false },
+                        { method: "", action: "", seek: "smallbackward",
+                          icon: "media-seek-backward", label: "",
+                          keyName: i18n.tr("Rewind"), empty: false },
+                        { method: "", action: "stop", seek: "",
+                          icon: "media-playback-stop", label: "",
+                          keyName: i18n.tr("Stop"), empty: false },
+                        { method: "", action: "playpause", seek: "",
+                          icon: "media-playback-start", label: "",
+                          keyName: i18n.tr("Play or pause"), empty: false },
+                        { method: "", action: "", seek: "smallforward",
+                          icon: "media-seek-forward", label: "",
+                          keyName: i18n.tr("Fast forward"), empty: false },
+                        { method: "", action: "next", seek: "",
+                          icon: "media-skip-forward", label: "",
+                          keyName: i18n.tr("Next"), empty: false }
                     ]
-                    Rectangle {
-                        width: (controls.width - units.gu(1.5)) / 4
+                    RemoteKey {
+                        width: (parent.width - units.gu(2.5)) / 6
                         height: units.gu(6)
-                        radius: units.gu(0.6)
-                        color: "#1A1A1A"
-                        border.width: units.dp(1)
-                        border.color: "#33FFFFFF"
-                        Icon {
-                            anchors.centerIn: parent
-                            width: units.gu(2.5)
-                            height: width
-                            name: modelData.icon
-                            color: launchermodular.settings.textColor
-                        }
-                        MouseArea { anchors.fill: parent; onClicked: kodi.action(modelData.action) }
-                        // Keyboard: Enter on this stop triggers the same action.
-                        activeFocusOnTab: true
-                        Accessible.role: Accessible.Button
-                        Accessible.name: modelData.action
-                        Keys.onReturnPressed: kodi.action(modelData.action)
-                        Keys.onSpacePressed: kodi.action(modelData.action)
-                        FocusFrame { target: parent; radiusGu: 0.6 }
+                        method: modelData.method
+                        action: modelData.action
+                        seek: modelData.seek
+                        icon: modelData.icon
+                        label: modelData.label
+                        keyName: modelData.keyName
+                        empty: modelData.empty
+                        handler: kodi
+                        textColor: launchermodular.settings.textColor
                     }
                 }
             }
@@ -681,13 +864,75 @@ Item {
                 }
             }
 
-            Label {
+            // What is playing, and what Kodi says about it — the box under the
+            // volume bar. Always here while the controls are up: a sentence is
+            // an answer, the absence of a box would look like a broken page.
+            // The three rules (title, metadata, paragraph) are decided in
+            // kodi/KodiItem.js, which the Node harness covers; this is drawing.
+            Rectangle {
+                id: nowBox
                 width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                text: kodi.nowPlaying
-                visible: text.length > 0
-                color: launchermodular.settings.textColor
-                elide: Text.ElideRight
+                radius: units.gu(0.6)
+                color: "#1A1A1A"
+                border.width: units.dp(1)
+                border.color: "#33FFFFFF"
+                // A Rectangle is not sized by its children: without this the box
+                // was 0 px tall, its border invisible and its text printed over
+                // the pad (seen on the demo screen, 30 December). The Column is
+                // therefore placed by x/y — anchoring it with `fill` would make
+                // the height depend on itself.
+                height: nowBoxContent.height + 2 * units.gu(1)
+
+                Column {
+                    id: nowBoxContent
+                    x: units.gu(1)
+                    y: units.gu(1)
+                    width: parent.width - 2 * units.gu(1)
+                    spacing: units.gu(0.5)
+
+                    Label {
+                        width: parent.width
+                        visible: kodi.nowInfo.title.length > 0
+                        text: kodi.nowInfo.title
+                        color: launchermodular.settings.textColor
+                        font.bold: true
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+
+                    Label {
+                        width: parent.width
+                        visible: kodi.nowInfo.detail.length > 0
+                        text: kodi.nowInfo.detail.join(" · ")
+                        color: "#AEA79F"
+                        font.pixelSize: units.gu(1.4)
+                        wrapMode: Text.WordWrap
+                    }
+
+                    Label {
+                        width: parent.width
+                        visible: kodi.nowInfo.description.length > 0
+                        text: kodi.nowInfo.description
+                        color: launchermodular.settings.textColor
+                        wrapMode: Text.WordWrap
+                    }
+
+                    Label {
+                        width: parent.width
+                        // Nothing but a title is not a description of a
+                        // content, and no title at all means nothing is read:
+                        // the box says which of the two it is.
+                        visible: kodi.nowInfo.detail.length === 0
+                                 && kodi.nowInfo.description.length === 0
+                        text: kodi.nowInfo.title.length > 0
+                                ? i18n.tr("No information available about this content.")
+                                : i18n.tr("Nothing is playing")
+                        color: "#AEA79F"
+                        font.italic: true
+                        wrapMode: Text.WordWrap
+                    }
+                }
             }
         }
     }

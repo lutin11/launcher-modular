@@ -1,0 +1,57 @@
+<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns">
+ <d:response>
+  <d:href>/remote.php/dav/files/bob/</d:href>
+  <d:propstat>
+   <d:prop>
+    <d:getlastmodified>Mon, 28 Dec 2026 08:00:00 GMT</d:getlastmodified>
+    <d:resourcetype><d:collection/></d:resourcetype>
+    <d:displayname></d:displayname>
+   </d:prop>
+   <d:status>HTTP/1.1 200 OK</d:status>
+  </d:propstat>
+ </d:response>
+ <d:response>
+  <d:href>/remote.php/dav/files/bob/Mon%20Dossier/</d:href>
+  <d:propstat>
+   <d:prop>
+    <d:getlastmodified>Mon, 28 Dec 2026 08:05:00 GMT</d:getlastmodified>
+    <d:resourcetype><d:collection/></d:resourcetype>
+    <d:displayname>Mon Dossier</d:displayname>
+   </d:prop>
+   <d:status>HTTP/1.1 200 OK</d:status>
+  </d:propstat>
+ </d:response>
+ <d:response>
+  <d:href>/remote.php/dav/files/bob/caf%C3%A9.txt</d:href>
+  <d:propstat>
+   <d:prop>
+    <d:getlastmodified>Tue, 29 Dec 2026 09:30:00 GMT</d:getlastmodified>
+    <d:resourcetype/>
+    <d:displayname>café.txt</d:displayname>
+   </d:prop>
+   <d:status>HTTP/1.1 200 OK</d:status>
+  </d:propstat>
+ </d:response>
+ <d:response>
+  <d:href>/remote.php/dav/files/bob/rapport%20final.pdf</d:href>
+  <d:propstat>
+   <d:prop>
+    <d:getlastmodified>Tue, 29 Dec 2026 10:00:00 GMT</d:getlastmodified>
+    <d:resourcetype/>
+    <d:displayname>rapport final.pdf</d:displayname>
+   </d:prop>
+   <d:status>HTTP/1.1 200 OK</d:status>
+  </d:propstat>
+ </d:response>
+ <d:response>
+  <d:href>/remote.php/dav/files/bob/rock%20%26%20roll.mp3</d:href>
+  <d:propstat>
+   <d:prop>
+    <d:resourcetype/>
+    <d:displayname>rock &amp; roll.mp3</d:displayname>
+   </d:prop>
+   <d:status>HTTP/1.1 200 OK</d:status>
+  </d:propstat>
+ </d:response>
+</d:multistatus>

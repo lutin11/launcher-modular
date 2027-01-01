@@ -20,12 +20,12 @@ Réponses aux questions posées :
 
 ## Constat fait avant conception (lu dans le code)
 
-- `qml/pages/NextcloudCalendar.qml:111-116` : `onVisibleChanged` →
+- `qml/pages/NextcloudCalendar.qml:115-120` : `onVisibleChanged` →
   `NextcloudCalendarModel.refresh(60, 180)`, soit 8 mois d'événements par
   compte, **à chaque arrivée sur la page**.
 - `qml/pages/NextcloudFolders.qml:61-67` : re-PROPFIND du dossier courant à
   chaque arrivée.
-- `qml/pages/Rss.qml:139-160` : rechargement à chaque arrivée, déjà tempéré par
+- `qml/pages/Rss.qml:150-171` : rechargement à chaque arrivée, déjà tempéré par
   `CachedHttpRequest` et un réglage `rssRefreshMinutes` (15 min) + minuteur.
 - `qml/widgets/Event.qml` : lit le modèle d'agenda partagé.
 - Le réseau lui-même est **asynchrone** (`NetworkHelper`, minuterie 30 s) : ce
@@ -126,7 +126,7 @@ vide).
 corrigé** :
 
 ```
-qml/Main.qml:999:5: Type Helpers.DataSync unavailable
+qml/Main.qml:994:5: Type Helpers.DataSync unavailable
 qml/helpers/DataSync.qml:267:5: Cannot assign to non-existent default property
         Timer {
 ```
@@ -147,7 +147,8 @@ erreur.
 **Ce que le bureau ne peut pas prouver** : le profil de test n'a pas de compte
 Nextcloud, et surtout `Lomiri.Connectivity` annonce `Offline` sur le bureau —
 `updateFeed()` sort alors sans envoyer de requête (comportement antérieur à
-cette fonctionnalité, documenté dans `qml/helpers/CachedHttpRequest.qml:107-111`).
+cette fonctionnalité ; les émissions d'erreur du cache sont dans
+`qml/helpers/CachedHttpRequest.qml`, garde identique depuis le 27 décembre).
 Un aller-retour répété sur la page Flux, mesuré avec un serveur de flux local
 qui note chaque requête (`/home/david/tmp/opencode/feed_mock.py`), donne donc
 **zéro requête avant comme après** : la mesure ne dit rien du moteur, seulement
@@ -186,7 +187,7 @@ L'utilisateur a installé la version avec le moteur sur le N10 et signalé :
    configuration, le chargement devrait avoir lieu »**. **Défaut de mon
    branchement** : la clé était construite à partir du compte lu dans la page,
    or `pageUid` est injecté par `Main.qml` **après** `Component.onCompleted`
-   (`Main.qml:1773`) — la page s'inscrivait donc sous une clé vide avec
+   (`Main.qml:1780`) — la page s'inscrivait donc sous une clé vide avec
    `configured()` faux, répondait « rien à faire », et le moteur notait une
    tentative : plus rien ne partait, et le bouton visait une clé que plus
    personne ne tenait. Corrigé : clé assise sur l'**uid de page**
@@ -230,7 +231,7 @@ causes est dans `tasks-…md` (T17 à T23). Résumé de ce qui compte pour la su
   en `stamp` à la réinscription. C'est aussi ce qui règle le deuxième défaut
   signalé (« un chargement à chaque changement de page ») pour les dossiers
   Nextcloud, qui n'avaient aucune copie durable.
-* **`pageUid` arrive après `Component.onCompleted`** (`Main.qml:1773`) : trois
+* **`pageUid` arrive après `Component.onCompleted`** (`Main.qml:1780`) : trois
   pages (dossiers, guide TV, TvHeadend) avaient une clé assise sur l'uid et
   s'inscrivaient donc d'abord sous une clé vide. Corrigé par une réinscription
   à l'arrivée de l'uid, et `subscribe()` refuse de s'exécuter avant (sinon la
@@ -259,9 +260,9 @@ appelé par les widgets « Derniers messages » et « Derniers appels » de la p
 d'accueil (`qml/widgets/Lastmessage.qml`, `qml/widgets/Lastcall.qml`), qui
 résolvent l'expéditeur de chaque ligne d'historique. Deux lignes par salve =
 les deux widgets. Elles sont déclenchées par `refreshHomePage()`
-(`qml/pages/Home.qml:340-361`, appelé par le tirevers, après une désinstallation
+(`qml/pages/Home.qml:288-309`, appelé par le tirevers, après une désinstallation
 et après l'édition d'une icône) ou par `onCountChanged` du modèle d'historique
-(`qml/widgets/Lastmessage.qml:173`) — pas par la page Nextcloud, qui ne lit pas
+(`qml/widgets/Lastmessage.qml:236`) — pas par la page Nextcloud, qui ne lit pas
 les contacts. Ce bavardage est antérieur à cette fonctionnalité ; le rendre
 muet (retirer les `qDebug` ou ne les garder que derrière `DEBUG_MODE`) est une
 modification à part, à décider.
@@ -333,11 +334,11 @@ l'appareil avec un serveur qui note les requêtes reste la seule preuve directe 
 sur le bureau c'est impossible (`Lomiri.Connectivity` y annonce `Offline`).
 
 **Sur le point T26, ce qui est un fait et ce qui est une déduction.** Fait lu
-dans le code : `Rectangle { id: background }` (`qml/Main.qml:1224`) n'a pas de
+dans le code : `Rectangle { id: background }` (`qml/Main.qml:1233`) n'a pas de
 `color`, donc blanc par défaut ; `components/SettingsPage.qml:52` pose
 `color: "#000000"` en écrivant « same base as Home » ; `backgroundTextColor`
 calcule la luminance à partir du seul voile, en supposant le fond sombre
-(`Main.qml:569-574`). Déduction : c'est ce qui fait différer le rendu réglages /
+(`Main.qml:577-582`). Déduction : c'est ce qui fait différer le rendu réglages /
 pages quand on baisse l'opacité du fond d'écran. Le correctif n'est **pas encore
 vu sur l'appareil** — il assombrit les pages pour tout le monde, donc le
 contrôle §4 (trois fonds, texte clair et sombre) n'est pas optionnel.

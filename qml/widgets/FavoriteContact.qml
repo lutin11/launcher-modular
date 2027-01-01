@@ -72,7 +72,7 @@ Column {
         id: contactFavoriteView
             
         property var typegrid: "horizontal"
-        property var heightgrid: (contactFavoriteView.count != "0") ? units.gu(13)*launchermodular.settings.iconSize : units.gu(0)
+        property var heightgrid: (contactFavoriteView.count != "0") ? units.gu(13)*launchermodular.iconScale : units.gu(0)
         
         model: contactModel
 
@@ -84,7 +84,7 @@ Column {
         }
             
         cellHeight: iconbasesize+units.gu(5)
-        property real iconbasesize: units.gu(10)*launchermodular.settings.iconSize
+        property real iconbasesize: units.gu(10)*launchermodular.iconScale
         cellWidth: Math.floor(width/Math.floor(width/iconbasesize))
 
         flickableDirection: contactFavoriteView.typegrid == "horizontal" ? Flickable.HorizontalFlick : GridView.FlowLeftToRight;
@@ -113,8 +113,8 @@ Column {
                 Image {
                     id: screenshotContactFavorite
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: units.gu(8)*launchermodular.settings.iconSize
-                    height: units.gu(8)*launchermodular.settings.iconSize
+                    width: units.gu(8)*launchermodular.iconScale
+                    height: units.gu(8)*launchermodular.iconScale
                     visible: launchermodular.settings.iconStyle == "none"
                     fillMode: Image.PreserveAspectCrop
                     source: "image://theme/stock_contact"
@@ -145,8 +145,8 @@ Column {
                     source: screenshotContactFavorite
                     anchors.horizontalCenter: parent.horizontalCenter
                     aspect: LomiriShape.Flat
-                    width: if (launchermodular.settings.iconStyle == "default") { units.gu(8)*launchermodular.settings.iconSize;}else{ units.gu(0);}
-                    height: if (launchermodular.settings.iconStyle == "default") { units.gu(8)*launchermodular.settings.iconSize;}else{ units.gu(0);}
+                    width: if (launchermodular.settings.iconStyle == "default") { units.gu(8)*launchermodular.iconScale;}else{ units.gu(0);}
+                    height: if (launchermodular.settings.iconStyle == "default") { units.gu(8)*launchermodular.iconScale;}else{ units.gu(0);}
                     radius : "medium"
                     backgroundColor: "#FFFFFF"
                     sourceFillMode: LomiriShape.PreserveAspectCrop
@@ -181,8 +181,8 @@ Column {
                 Rectangle{
                     id: screenshotContactFavoriteFlip
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: units.gu(8)*launchermodular.settings.iconSize
-                    height: units.gu(8)*launchermodular.settings.iconSize
+                    width: units.gu(8)*launchermodular.iconScale
+                    height: units.gu(8)*launchermodular.iconScale
                     color: "#FFFFFF"
                     visible: launchermodular.settings.iconStyle == "none"
                     Row {

@@ -45,7 +45,7 @@ inévitable, sont corrigés :
    combinés avec le constructeur local `Date` (`new Date(a, m-1, j, h, min)`),
    et les heures/minutes invalides sont refusées explicitement.
 
-Outil : `tools/debug/caldav-mock.py` répondait 401 **sans** en-tête
+Outil : `toolKit/mocks/caldav-mock.py` répondait 401 **sans** en-tête
 `WWW-Authenticate`. Or `NetworkHelper` ne met jamais les identifiants sur la
 ligne avant d'avoir été interrogé (`kCredentialsAttribute`) : sans défi, aucune
 authentification possible contre le serveur de test, donc aucun aller-retour
@@ -157,8 +157,8 @@ La CI n'est pas modifiée : elle continue de ne faire que compiler.
 | `qml/pages/nextcloudcalendar/Duration.js` | nouveau (logique pure de la Durée) |
 | `qml/pages/nextcloudcalendar/CalDav.js` | `isAllDayValue`, `parseDurationMillis`, `DTEND` exclusif |
 | `tools/tests/run.mjs`, `harnais.mjs`, `caldav.test.mjs`, `duration.test.mjs` | nouveaux |
-| `tools/debug/caldav-mock.py` | défi `WWW-Authenticate` sur 401 |
-| `docs/ARCHITECTURE.md`, `DEBUG_README.md` | Durée + bibliothèques pures + tests + invariant `DTEND` |
+| `toolKit/mocks/caldav-mock.py` | défi `WWW-Authenticate` sur 401 |
+| `docs/ARCHITECTURE.md`, `toolKit/docs/DEBUG_README.md` | Durée + bibliothèques pures + tests + invariant `DTEND` |
 | `docs/UI_VALIDATION.md` | recochée dans le rapport de livraison |
 
 ## 7. Choix assumés

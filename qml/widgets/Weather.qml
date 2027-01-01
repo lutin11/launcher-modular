@@ -4,7 +4,7 @@ import Lomiri.Components.ListItems 1.3 as ListItem
 import "../components"
 import Qt.labs.settings 1.0
 import QtQuick.XmlListModel 2.12
-import QtQuick.Window 2.10
+import QtQuick.Window 2.12
 import QtGraphicalEffects 1.12
 
 Item {
@@ -12,99 +12,23 @@ Item {
     height: units.gu(24)
     id: weatherItem
 
-    property alias modelWeather: modelWeather
-    property alias modelWeatherNext: modelWeatherNext
+    // One view of a single source (qml/helpers/WeatherSource.qml). The two
+    // models, the configure/demo rules and the subscription to the weather key
+    // all live there now, so that a second view of the weather — the
+    // « Aujourd'hui » page — cannot quietly take the refreshes away from this
+    // one (the engine wakes one subscriber per key, see DataSync.qml). What is
+    // read here is the same data, under the same names, so the delegates below
+    // are untouched.
+    readonly property var modelWeather: launchermodular.weatherSource.current
+    readonly property var modelWeatherNext: launchermodular.weatherSource.forecast
+    readonly property bool weatherDemo: launchermodular.weatherSource.weatherDemo
+    readonly property string cityLabel: launchermodular.weatherSource.cityLabel
 
-    // XmlListModel starts its first request as soon as it gets a source.
-    // Building Home with such a source made the first frame wait for the
-    // network timeout when the server was unreachable. Give the models their
-    // URL once the event loop is running: the page is painted first. An
-    // unconfigured widget does not query the service at all.
-    property bool weatherReady: false
-    readonly property bool weatherConfigured:
-        launchermodular.settings.cityName !== ""
-        && launchermodular.settings.apiOpenWeatherMap !== ""
+    Component.onCompleted: launchermodular.weatherSource.attach(weatherItem)
 
-    // The guided tour shows Home before the user has configured anything.
-    // While the tour runs and the widget has no city/key of its own, the two
-    // models read sample files bundled next to the icons (plain
-    // OpenWeatherMap XML), so the step about the widgets shows a live
-    // looking weather instead of the configure prompt. A configured widget
-    // keeps querying its real service, tour or not, and nothing about the
-    // demo is stored: leaving the tour brings the prompt back.
-    readonly property bool weatherDemo: launchermodular.tutorialRequested && !weatherItem.weatherConfigured
-    // The delegates spell the city from the settings, empty during the demo.
-    readonly property string cityLabel:
-        weatherDemo ? i18n.tr("Paris") : launchermodular.settings.cityName.split(",")[0]
-
-    Timer {
-        interval: 0
-        running: true
-        repeat: false
-        onTriggered: weatherItem.weatherReady = true
-    }
-
-    // Scheduling contract (qml/helpers/DataSync.qml). The stamp is "now" rather
-    // than 0 on purpose: the models load themselves a moment after the widget is
-    // built (the timer above), so the engine would only add a second request
-    // behind them. From there, the weather follows the period.
-    readonly property string syncKey: launchermodular.dataSync.weatherKey
-    property var syncFinir: null
-    property int pendingModels: 0
-    property int failedModels: 0
-
-    function fetchWeather(finir) {
-        if (!weatherItem.weatherConfigured) {
-            // No city or no key: nothing to ask, and nothing to retry.
-            finir(true, "")
-            return
-        }
-        weatherItem.syncFinir = finir
-        weatherItem.pendingModels = 2
-        weatherItem.failedModels = 0
-        modelWeather.reload()
-        modelWeatherNext.reload()
-    }
-
-    // One of the two models answered. The signal also fires for the load that
-    // starts when the widget is built: counting only begins when the engine
-    // asks, which is what the "pendingModels" guard is for.
-    function modelAnswered(failed) {
-        if (weatherItem.pendingModels === 0)
-            return
-        if (failed)
-            weatherItem.failedModels += 1
-        weatherItem.pendingModels -= 1
-        if (weatherItem.pendingModels > 0)
-            return
-        var finir = weatherItem.syncFinir
-        weatherItem.syncFinir = null
-        if (finir)
-            finir(weatherItem.failedModels === 0,
-                  weatherItem.failedModels > 0
-                  ? i18n.tr("The weather service did not answer") : "")
-    }
-
-    Component.onCompleted:
-        launchermodular.dataSync.register(weatherItem.syncKey, weatherItem,
-                                          weatherItem.fetchWeather, Date.now())
-
-    Component.onDestruction:
-        launchermodular.dataSync.unregister(weatherItem.syncKey, weatherItem)
-
-    Connections {
-        target: modelWeather
-
-        onStatusChanged:
-            weatherItem.modelAnswered(modelWeather.status === XmlListModel.Error)
-    }
-
-    Connections {
-        target: modelWeatherNext
-
-        onStatusChanged:
-            weatherItem.modelAnswered(modelWeatherNext.status === XmlListModel.Error)
-    }
+    // The engine and the models outlive this widget on purpose: the source
+    // stops asking the service when the last view is gone, not when this one is.
+    Component.onDestruction: launchermodular.weatherSource.detach(weatherItem)
 
     Rectangle {
         id: weather
@@ -131,27 +55,8 @@ Item {
 
         // Was a repeating timer of 20 minutes, running whether the widget was
         // on screen or not. The weather now follows the period of every remote
-        // source (qml/helpers/DataSync.qml, settings.dataRefreshMinutes), and
-        // the first answer still comes from the models loading themselves when
-        // the widget is built.
-        XmlListModel {
-            id: modelWeather
-            source: weatherItem.weatherReady && weatherItem.weatherConfigured
-                    ? "https://api.openweathermap.org/data/2.5/weather?q="+launchermodular.settings.cityName+launchermodular.settings.unitsFormat+"&lang="+Qt.locale().name.split("_")[0]+"&mode=xml&appid="+launchermodular.secretValue(launchermodular.settings.apiOpenWeatherMap)
-                    : (weatherItem.weatherReady && weatherItem.weatherDemo ? "weather/assets/demo-current.xml" : "")
-            query: "/current"
-
-            XmlRole { name: "icon"; query: "weather/string(@icon)" }
-            XmlRole { name: "city"; query: "city/string(@name)" }
-            XmlRole { name: "desc"; query: "weather/string(@value)" }
-            XmlRole { name: "temp"; query: "temperature/string(@value)" }
-            XmlRole { name: "windspeed"; query: "wind/speed/string(@value)" }
-            XmlRole { name: "winddir"; query: "wind/direction/string(@code)" }
-            XmlRole { name: "humidityvalue"; query: "humidity/string(@value)" }
-            XmlRole { name: "humidityunit"; query: "humidity/string(@unit)" }
-
-        }
-
+        // source (qml/helpers/DataSync.qml, settings.dataRefreshMinutes). The
+        // model itself is the shared one: this widget only reads it.
         ListView {
             id: listViewWeather
             width: units.gu(16)
@@ -391,29 +296,9 @@ Item {
         }
     }
 
-    XmlListModel {
-        id: modelWeatherNext
-        source: weatherItem.weatherReady && weatherItem.weatherConfigured
-                ? "https://api.openweathermap.org/data/2.5/forecast?q="+launchermodular.settings.cityName+launchermodular.settings.unitsFormat+"&lang="+Qt.locale().name.split("_")[0]+"&mode=xml&appid="+launchermodular.secretValue(launchermodular.settings.apiOpenWeatherMap)
-                : (weatherItem.weatherReady && weatherItem.weatherDemo ? "weather/assets/demo-forecast.xml" : "")
-        query: "/weatherdata/forecast/time"
-
-        XmlRole { name: "iconnext"; query: "symbol/string(@var)" }
-        XmlRole { name: "timefrom"; query: "string(@from)" }
-
-        XmlRole { name: "icon"; query: "symbol/string(@var)" }
-        XmlRole { name: "desc"; query: "symbol/string(@name)" }
-        XmlRole { name: "temp"; query: "temperature/string(@value)" }
-        XmlRole { name: "windspeed"; query: "windSpeed/string(@mps)" }
-        XmlRole { name: "winddir"; query: "windDirection/string(@code)" }
-        XmlRole { name: "humidityvalue"; query: "humidity/string(@value)" }
-        XmlRole { name: "humidityunit"; query: "humidity/string(@unit)" }
-
-    }
-
     ListView {
         id: nextWeather
-        model: modelWeatherNext
+        model: weatherItem.modelWeatherNext
         visible: false
         anchors.bottom: parent.bottom
         anchors.bottomMargin: units.gu(2)

@@ -1,5 +1,7 @@
 import QtQuick 2.12
 import NetworkHelper 1.0
+import "../../helpers/HttpAuth.js" as HttpAuth
+import "../../helpers/WebDav.js" as WebDav
 import "."
 
 // Sending notes to a Nextcloud folder.
@@ -63,7 +65,8 @@ QtObject {
         var tag = "notes-" + instanceTag + ":" + method + ":" + requestCounter
         callbacks[tag] = callback
         NetworkHelper.sendRequest(tag, method, url, body ? body : "",
-                                  "Authorization: " + authHeader(account) + headers)
+                                  HttpAuth.authLine(account.user, account.password)
+                                  + headers)
     }
 
     function configuredAccount(account) {
@@ -179,15 +182,7 @@ QtObject {
     }
 
     function davUrl(account, path) {
-        var base = String(account.url || "").replace(/\/+$/, "")
-        var clean = String(path || "/").split("/").map(encodeURIComponent).join("/")
-        if (clean.charAt(0) !== "/")
-            clean = "/" + clean
-        return base + "/remote.php/dav/files/" + encodeURIComponent(account.user) + clean
-    }
-
-    function authHeader(account) {
-        return "Basic " + Qt.btoa(account.user + ":" + account.password)
+        return WebDav.davUrl(account.url, account.user, path)
     }
 
     function ensureFolder(account, folder, callback, attempt) {
@@ -278,25 +273,13 @@ QtObject {
                 return
             }
             var files = []
-            var blocks = String(text).split(/<[^:>]*:?response[ >]/i).slice(1)
-            for (var index = 0; index < blocks.length; index++) {
-                var block = blocks[index]
+            var entries = WebDav.parsePropfind(text, account.user, "/" + folder)
+            for (var index = 0; index < entries.length; index++) {
+                var entry = entries[index]
                 // Directories (the folder itself and its sub-folders).
-                if (/<[^:>]*:?collection\s*\/?>/i.test(block))
+                if (entry.isFolder || !/\.md$/i.test(entry.name))
                     continue
-                var hrefMatch = block.match(/<[^:>]*:?href[^>]*>([^<]*)<\/[^:>]*:?href>/i)
-                if (!hrefMatch)
-                    continue
-                var href = hrefMatch[1]
-                try { href = decodeURIComponent(href) } catch (error) { }
-                var name = href.split("/").pop()
-                if (!/\.md$/i.test(name))
-                    continue
-                var dateMatch = block.match(/<[^:>]*:?getlastmodified[^>]*>([^<]*)<\/[^:>]*:?getlastmodified>/i)
-                var mtime = dateMatch ? new Date(dateMatch[1]).getTime() : 0
-                if (isNaN(mtime))
-                    mtime = 0
-                files.push({ name: name, mtime: mtime })
+                files.push({ name: entry.name, mtime: entry.mtime })
             }
             callback(files, status)
         })

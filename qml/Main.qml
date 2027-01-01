@@ -17,9 +17,11 @@ import Platform 1.0
 import SecureStore 1.0
 import Terminalaccess 1.0
 import Lomiri.Connectivity 1.0
+import QtSystemInfo 5.0 // for screen saver
 import "components"
 import "helpers/PageRequirements.js" as PageRequirements
 import "helpers/UrlGuard.js" as UrlGuard
+import "helpers/Versions.js" as Versions
 import "helpers" as Helpers
 
 MainView {
@@ -236,7 +238,7 @@ MainView {
         // fallback): leave the stored values untouched rather than replacing
         // them by nothing.
         if (!SecureStore.keyReady()) {
-            console.log("Credential migration skipped: encryption key unavailable")
+            console.warn("Credential migration skipped: encryption key unavailable")
             return
         }
         var password = launchermodular.settings.nextcloudPassword
@@ -378,8 +380,10 @@ MainView {
 
     // Height reserved at the top of every page but Home for the shared header
     // (see pageHeader below). Single source of truth: pages use this property
-    // instead of repeating the value.
-    readonly property real pageHeaderHeight: units.gu(7)
+    // instead of repeating the value. Full screen removes the header and gives
+    // its band back to the page, so the clock and a photo fill the whole screen.
+    readonly property real pageHeaderHeight: launchermodular.settings.fullScreen
+                                            ? 0 : units.gu(7)
 
     // Look of the inline entry bars (the search fields and the "new …" fields).
     // One spec for all of them: a translucent wash of the page background
@@ -394,6 +398,11 @@ MainView {
     readonly property real entryBarFontSize: units.gu(1.5)
     readonly property color entryBarPlaceholderColor: "#aaaaaa"
     readonly property real entryBarWashOpacity: 0.3
+    // Formerly frozen settings (never written by any UI): kept as single
+    // constants so the pages do not read a profile value that cannot change.
+    readonly property color surfaceColor: "#000000"
+    readonly property real iconScale: 0.866525720666956
+    readonly property string clockFontFamily: "DSEG7Classic"
     // Height of the bottom bar of the launcher (bottomBarLayout below). The
     // page area is anchored above the bar, so pages never dock through it;
     // the Tutorial and the settings bar use this to stay clear of it.
@@ -531,15 +540,15 @@ MainView {
     function openCurrentPageSettings() {
         var page = currentPage()
         var url = currentPageSettingsUrl()
-        if (!page || url === "")
+        var index = displayToReal(view.currentIndex)
+        if (!page || url === "" || !pageHasSettings(index))
             return
         var now = Date.now()
         if (now - launchermodular.lastPageSettingsPushMs < 600)
             return
         launchermodular.lastPageSettingsPushMs = now
         pageStack.push(Qt.resolvedUrl(url),
-                       { pageIndex: displayToReal(view.currentIndex),
-                         pageName: page.name, pageUid: page.uid })
+                       { pageIndex: index, pageName: page.name, pageUid: page.uid })
     }
 
     // Background mode: "system" (desktop/AccountsService wallpaper),
@@ -560,7 +569,7 @@ MainView {
     readonly property color backgroundOverlayColor:
         effectiveBackgroundMode === "color"
         ? settings.backgroundCustomColor
-        : (settings.backgroundOverlayLight ? "#FFFFFF" : settings.backgroundColor)
+        : (settings.backgroundOverlayLight ? "#FFFFFF" : surfaceColor)
 
     // Text colour readable above that layer: dark when the layer, seen at its
     // own opacity, lifts the background enough, white otherwise. The layer is
@@ -832,20 +841,12 @@ MainView {
         });
     }
 
+    // Kept as a method of the launchermodular id: custom pages under
+    // ~/.launchermodular/pages/ may call it. The rules live in
+    // qml/helpers/Versions.js, where tools/tests/versions.test.mjs can reach
+    // them (CI only compiles QML).
     function compareVersions(v1, v2) {
-        const a = v1.split('.').map(Number);
-        const b = v2.split('.').map(Number);
-
-        const maxLength = Math.max(a.length, b.length);
-
-        for (let i = 0; i < maxLength; i++) {
-            const num1 = a[i] || 0;
-            const num2 = b[i] || 0;
-
-            if (num1 < num2) return -1;
-            if (num1 > num2) return 1;
-        }
-        return 0;
+        return Versions.compare(v1, v2);
     }
 
     // persistent app settings:
@@ -867,10 +868,8 @@ MainView {
         property string backgroundAnalogHours: ''
 
         property string iconStyle: 'rounded'
-        property string iconSize: '0.866525720666956'
 
         property color textColor: '#FFFFFF'
-        property color backgroundColor: '#000000'
         // Empty means the setting predates the explicit mode; Main.qml then
         // derives it from backgroundImage.
         property string backgroundMode: ''
@@ -910,20 +909,16 @@ MainView {
         property real musicFontSize: 2.0
         property real folderFontSize: 2.0
 
-        property var playlistNames: []
         property color musicFontColor: "#E95420"
         property color videoFontColor: "#E95420"
         property color folderFontColor: "#E95420"
 
         property string clockFontColor: "#E95420"
-        property string clockFontFamily: "DSEG7Classic"
         property bool clockFontItalic: false
         property int clockFontWeight: Font.Normal
         property bool clockHHMMSS: true
 
         property string clockFontSize: "48"
-        property string clockFontWordSpacing: "1.0"
-        property string clockTimeFormat: "hh:mm:ss"
         property string formatHours: '24h'
 
         property string searchEngine: "https://duckduckgo.com/?q="
@@ -936,7 +931,6 @@ MainView {
         property var customIcon: []
         property var favoriteApps: []
 
-        property bool newsBackgroundOpacity: false
         property string widgetMessageClick: 'message'
         property bool widgetMessageSummary: true
         property bool widgetMessageFilterOnReceivedMessages: true
@@ -955,7 +949,36 @@ MainView {
         property var selectedCalendarIds: []
         property var selectedCalendarPageIds: []
 
-        property int mainFeedSortAsc: 1
+        // « Aujourd'hui » page (qml/pages/Today.qml, docs/work/page-aujourdhui):
+        // its own settings, never the home widgets' (widgetVisible* stays the
+        // home page's, selectedCalendarIds the Event widget's). Sections are
+        // independent; the order is a list of section names; the two calendar
+        // selections are page-owned (phone calendars ids, Nextcloud "url|href"
+        // keys, empty = all configured) and the window defaults to the day.
+        property bool todayShowAgenda: true
+        property bool todayShowWeather: true
+        // The alarms of the phone clock that ring on the shown day
+        // (qml/pages/today/AlarmsSection.qml, maintainer 30 December). It reads
+        // Lomiri.Components' AlarmModel and writes nothing.
+        property bool todayShowAlarms: true
+        property bool todayShowCalls: true
+        property bool todayShowMessages: true
+        property var todaySectionOrder: []
+        property var todayCalendarIds: []
+        property var todayNextcloudCalendars: []
+        // The day, cut into slices (qml/pages/today/WeatherSection.qml).
+        // The number proposed follows the precision the service really
+        // answered with (WeatherRules.allowedSliceCounts): columns finer
+        // than the data would draw a reading as if it covered a window it
+        // does not cover. Eight slices of three hours, the step of the
+        // free service, by default; midnight to midnight, the whole day.
+        property int todayWeatherSlices: 8
+        property int todayWeatherStartHour: 0
+        property int todayWeatherEndHour: 24
+        // Day/week toggle of that same section, kept between visits:
+        // somebody who came looking for the week must not have to click
+        // it again.
+        property bool todayWeatherWeekly: false
 
         property bool fullScreen: false
 
@@ -963,20 +986,19 @@ MainView {
         property string nextcloudPassword: ''
         property string nextcloudUrl: ''
         property string nextcloudBasePath: '/'
-        // Calendar chosen on the Nextcloud calendar page: path of the
-        // collection on the server, and its display name for the UI.
-        property string nextcloudCalendarHref: ''
         // Accounts of the Nextcloud calendar page(s), as JSON: nested lists in
         // the page data are not serialised by the settings backend.
         property string nextcloudAccountsJson: ''
-        // Last events fetched from Nextcloud, so a calendar page can display
-        // its previous content while the network refresh runs.
+        // Last events fetched from Nextcloud. The copy is kept outside this file
+        // since 29 December (qml/helpers/SnapshotStore.qml); the property is what
+        // a profile of an older release still carries, read once and taken back
+        // out by qml/pages/NextcloudCalendar.qml. Keep it declared: an
+        // undeclared settings property fails at runtime (AGENTS.md rule 1).
         property string nextcloudCalendarCacheJson: ''
-        // Snapshot of the last Nextcloud folder that was listed, same idea as
-        // the calendar snapshot above: a files page rebuilt after a swipe, or
-        // after a restart, shows its folder at once and tells the refresh
-        // engine how old the copy is instead of sending a PROPFIND on every
-        // arrival. Written by qml/pages/NextcloudFolders.qml.
+        // Snapshot of the last Nextcloud folder that was listed, same idea as the
+        // calendar snapshot above: kept by qml/pages/NextcloudFolders.qml in the
+        // snapshot store, and read here only to be taken out of a profile that
+        // still holds one.
         property string nextcloudFoldersCacheJson: ''
         // Written by the feed settings when a feed is added or removed, read
         // by the news feeds page, which reloads once and clears it.
@@ -984,7 +1006,6 @@ MainView {
         // Per-page configurations, indexed by the stable page uid and stored as
         // JSON because the settings backend does not serialise nested maps.
         property string pageConfigsJson: '{}'
-        property string nextcloudCalendarName: ''
         // Set once the Markdown help of the Notes page has been closed: the
         // lightbox then only opens from the "?" button.
         property bool launcher_markdown_help: false
@@ -1009,6 +1030,35 @@ MainView {
         settings: launchermodular.settings
     }
 
+    // The copies of a server answer that a page shows before the network has
+    // answered (agenda, folder listing). They used to live in the settings file
+    // above, where QSettings rewrote all of them for any preference saved; they
+    // are one row each now (qml/helpers/SnapshotStore.qml).
+    readonly property var snapshotStore: snapshotStoreRef
+    Helpers.SnapshotStore {
+        id: snapshotStoreRef
+    }
+
+    // The weather, read once for the whole launcher, in
+    // qml/helpers/WeatherSource.qml. It sits here rather than inside the widget
+    // because the home page is not the only view of it any more, and the refresh
+    // engine wakes a single subscriber per key: two views subscribing would mean
+    // one of them silently stopping. Idle until a view attaches, so nothing here
+    // touches the network on an installation that shows no weather.
+    readonly property var weatherSource: weatherSourceRef
+    Helpers.WeatherSource {
+        id: weatherSourceRef
+    }
+
+    // Launches the actions of application shortcuts and favourite apps with
+    // the same rules and messages from the home page and the « Aujourd'hui »
+    // page (qml/components/ActionLauncher.qml). It sits in the window root so
+    // the PopupUtils dialogs it opens have a window to attach to.
+    readonly property var actionLauncher: actionLauncherRef
+    ActionLauncher {
+        id: actionLauncherRef
+    }
+
     // One cached-HTTP helper for the whole launcher, reached by the news page
     // through launchermodular.feedCache: each instance carries a self-cleaning
     // timer over one store, so an enrolling swipe - which keeps two news pages
@@ -1023,9 +1073,10 @@ MainView {
     // read back at all - every visit went to the network.
     //
     // The configuration lives here because the news page is the only consumer
-    // of the store; the window of freshness follows the refresh period, and a
-    // refresh the user asks for puts it to 0 around its own loop
-    // (qml/pages/Rss.qml, updateFeed).
+    // of the store; the window of freshness follows the refresh period. A
+    // refresh the user asks for does not touch this window: it passes
+    // bypassCache to send() for its own requests (qml/pages/Rss.qml,
+    // updateFeed), so that it cannot leave the other pages without a cache.
     readonly property var feedCache: feedCacheInstance
     Helpers.CachedHttpRequest {
         id: feedCacheInstance
@@ -1040,6 +1091,14 @@ MainView {
         cachingTimeMiliSec: dataRefresher.periodMs
         recachingFactor: 0.25
         cachedResponseIsEnough: true
+    }
+
+    // Screen blanking is inhibited only in full screen (clock or photo): back
+    // in windowed mode the system must be able to turn the screen off again.
+    // Music.qml keeps its own instance while a track is playing.
+    ScreenSaver {
+        id: fullScreenScreenSaver
+        screenSaverEnabled: !launchermodular.settings.fullScreen
     }
 
     Timer {
@@ -1163,7 +1222,7 @@ MainView {
                     launchermodular.settings.firstRunNew = false
                 }
 
-                if(compareVersions(launchermodular.settings.version, appVersion) < 0) {
+                if(Versions.isOlder(launchermodular.settings.version, appVersion)) {
                     pageStack.push(Qt.resolvedUrl("ChangeLogs.qml"))
                     launchermodular.settings.version = appVersion;
                 }
@@ -1390,6 +1449,7 @@ MainView {
                         // gu(2) top margin + gu(5) gear = gu(7): the content of
                         // the pages starts exactly below this bar.
                         height: launchermodular.pageHeaderHeight
+                        visible: !launchermodular.settings.fullScreen
                         z: 3
 
                         Label {
@@ -1443,17 +1503,20 @@ MainView {
                                     width: units.gu(5)
                                     height: pageHeaderActions.height
                                     color: "transparent"
-                                    activeFocusOnTab: true
+                                    activeFocusOnTab: actionData !== undefined
+                                                      && actionData.enabled !== false
                                     Accessible.role: Accessible.Button
                                     Accessible.name: actionData && actionData.name ? actionData.name : ""
                                     Accessible.description: actionData && actionData.description
                                                           ? actionData.description : ""
                                     Keys.onReturnPressed: {
-                                        if (actionData.action)
+                                        if (actionData && actionData.enabled !== false
+                                                && actionData.action)
                                             actionData.action()
                                     }
                                     Keys.onSpacePressed: {
-                                        if (actionData.action)
+                                        if (actionData && actionData.enabled !== false
+                                                && actionData.action)
                                             actionData.action()
                                     }
 
@@ -2215,20 +2278,31 @@ MainView {
                     property real gestureBaseX: 0
                     property real gestureBaseProgress: 0
 
-                    // A Connections handler written as `function onX()` is a
-                    // plain function scoped to the component root, not to the
-                    // object it is written in: everything of this window has
-                    // to be named through its id, or the reference fails.
+                    // NOT written `function onDragStarted()`. Measured on 27
+                    // December in the two images of the toolchain, with a probe
+                    // that emits one signal and watches which handler runs:
+                    //   Qt 5.15.13 -> inline fires, classic fires, and the
+                    //                  classic form prints a deprecation warning
+                    //   Qt 5.12.8  -> inline fires NEVER, classic fires, and
+                    //                  nothing is reported anywhere
+                    // So the inline form is a silent no-op on ubuntu-sdk-20.04:
+                    // the row would simply stop following a finger dragged
+                    // across the pager, on the target alone, with no clue in the
+                    // logs. The classic form connects on both versions; the
+                    // warning it earns on 24.04 is the price decision D8 agreed
+                    // to (docs/work/refacto-qualite/design-refacto-qualite.md
+                    // §13). Qt 6 removes that form, which is recorded as a
+                    // blocker in docs/QT6.md.
                     Connections {
                         target: view
-                        function onDragStarted() {
+                        onDragStarted: {
                             if (!iconsViewport.pagerSettled || !iconsViewport.overflowing)
                                 return
                             iconsViewport.followingPager = true
                             iconsViewport.gestureBaseX = iconsViewport.carouselX
                             iconsViewport.gestureBaseProgress = iconsViewport.pageProgress
                         }
-                        function onMovementEnded() {
+                        onMovementEnded: {
                             if (!iconsViewport.followingPager)
                                 return
                             iconsViewport.followingPager = false
@@ -2810,7 +2884,7 @@ MainView {
                                         if (Platform.hasContentModule) {
                                             pageStack.push(Qt.resolvedUrl("ImportPage.qml"));
                                         } else {
-                                            console.log("Icon picker unavailable: Lomiri.Content module missing")
+                                            console.warn("Icon picker unavailable: Lomiri.Content module missing")
                                         }
                                     }
                                 }

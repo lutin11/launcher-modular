@@ -2,7 +2,6 @@ import QtQuick 2.12
 import QtQuick.Layouts 1.12
 import QtGraphicalEffects 1.12
 import Lomiri.Components 1.3
-import Qt.labs.folderlistmodel 2.12
 import Lomiri.Thumbnailer 0.1
 import MySettings 1.0
 import QtSystemInfo 5.0 // for screen saver
@@ -24,11 +23,6 @@ Item {
                              ? launchermodular.settings.folderMusic
                              : MySettings.getMusicLocation()
     property var musicNameFilters: ["*.mp3", "*.aac", "*.ogg", "*.wav", "*.flac", "*.m4a", "*.alac"]
-    property string searchTerm: ""
-    property var folders: []
-    property bool initialParsingDone: false
-    property string parentFolder: MySettings.getMusicLocation()
-    property string pendingSearch: ""
     readonly property bool selectionMode: musicPlayer.playlist.length > 0
     property bool showingPlaylists: false
     // true quand une playlist a été chargée explicitement depuis PlaylistsView : dans ce
@@ -139,6 +133,16 @@ Item {
         id: searchResults
     }
 
+    FolderSearch {
+        id: folderSearch
+        rootFolder: rootMusic
+        rootAvailable: MySettings.isDirectory(rootMusic)
+        nameFilters: musicNameFilters
+        debugMode: DEBUG_MODE
+        resultsModel: searchResults
+        indexModel: searchModel
+    }
+
     ListModel {
         id: playlistTracksModel
     }
@@ -153,100 +157,6 @@ Item {
 
     function activeModel() {
         return playlistViewActive ? playlistTracksModel : searchResults
-    }
-
-    Timer {
-        id: searchDebounce
-        interval: 200
-        repeat: false
-        onTriggered: searchMusic(pendingSearch)
-    }
-
-    FolderListModel {
-        id: musicFileModel
-        folder: rootMusic
-        showDotAndDotDot: false
-        showDirsFirst: true
-        showDirs: true
-        showFiles: true
-        nameFilters: musicNameFilters
-        rootFolder: rootMusic
-
-        onFolderChanged: {
-            if (!String(folder).startsWith("file://" + rootMusic)) {
-                musicFileModel.folder = rootMusic; // Revenir à la racine
-            } else {
-                musicFileModel.folder = folder
-            }
-        }
-        onStatusChanged: if (musicFileModel.status == FolderListModel.Ready) {
-            if (!initialParsingDone) {
-                parseForder()
-            } else {
-                initSearchModel()
-            }
-        }
-    }
-
-    function initSearchModel() {
-        searchResults.clear()
-        for (var i = 0; i < musicFileModel.count; i++) {
-            let filePath = musicFileModel.get(i, "filePath")
-            let fileName = musicFileModel.get(i, "fileName")
-            let fileIsDir = musicFileModel.get(i, "fileIsDir")
-            parentFolder = musicFileModel.parentFolder
-            searchResults.append({filePath : filePath, fileName : fileName, fileIsDir: fileIsDir});
-        }
-    }
-
-    function parseForder() {
-        for (var i = 0; i < musicFileModel.count; i++) {
-            let filePath = musicFileModel.get(i, "filePath")
-            let fileName = musicFileModel.get(i, "fileName")
-            let fileIsDir = musicFileModel.get(i, "fileIsDir")
-
-            if (!fileIsDir) {
-                searchModel.append({filePath : filePath, fileName : fileName, fileIsDir: fileIsDir});
-            } else {
-                folders.push(filePath)
-            }
-        }
-        parseNextFolder()
-    }
-
-    function parseNextFolder() {
-        if(folders.length > 0) {
-            let aFolder = folders.pop();
-            musicFileModel.folder = aFolder;
-        } else {
-            initialParsingDone = true;
-            // When the root is already the current folder, setting it again
-            // does not emit a status change: fill the visible model here.
-            // Otherwise the Ready handler does it once the root is reloaded.
-            var rootUrl = "file://" + rootMusic.replace(/\/+$/, "")
-            var currentUrl = String(musicFileModel.folder).replace(/\/+$/, "")
-            musicFileModel.folder = rootMusic;
-            if (currentUrl === rootUrl)
-                initSearchModel();
-            if (DEBUG_MODE) console.log("searching model complet")
-        }
-    }
-
-    function searchMusic(term) {
-        if (DEBUG_MODE) console.log("searchMusic with term:" + term)
-        searchTerm = term
-        var results = []
-        var termLower = term.toLowerCase()
-        for (var i = 0; i < searchModel.count; i++) {
-            var item = searchModel.get(i);
-            if (item.fileName.toLowerCase().indexOf(termLower) !== -1) {
-                results.push({filePath: item.filePath, fileName: item.fileName, fileIsDir: item.fileIsDir});
-            }
-        }
-        searchResults.clear()
-        for (var j = 0; j < results.length; j++) {
-            searchResults.append(results[j]);
-        }
     }
 
     // Search bar
@@ -267,7 +177,7 @@ Item {
 
         Rectangle {
             id: searchMusicBackground
-            color: launchermodular.settings.backgroundColor
+            color: launchermodular.surfaceColor
             radius: launchermodular.entryBarRadius
             opacity: launchermodular.entryBarWashOpacity
             anchors.fill: parent
@@ -275,7 +185,7 @@ Item {
 
         Icon {
             id: iconBack
-            visible: musicFileModel.folder != "file://" + rootMusic && searchField.text.length === 0
+            visible: folderSearch.folder != "file://" + rootMusic && searchField.text.length === 0
             anchors {
                 left: searchBar.left
                 // Fixed margin, like the other entry bars: the font-size
@@ -291,7 +201,7 @@ Item {
             MouseArea {
                 anchors.fill: parent
                 onClicked:{
-                    musicFileModel.folder = musicFileModel.parentFolder
+                    folderSearch.folder = folderSearch.parentFolder
                 }
             }
         }
@@ -318,17 +228,15 @@ Item {
 
                 onTextChanged: {
                     if(text.length > 0) {
-                        pendingSearch = text
-                        searchDebounce.restart()
+                        folderSearch.scheduleSearch(text)
                     } else {
-                        searchDebounce.stop()
-                        searchTerm = ""
+                        folderSearch.cancelSearch()
                         // Back to the initial state: reassigning the same
                         // folder emits nothing (Qt deduplicates the value),
                         // so waiting for a status change here would leave the
                         // list empty (see parseNextFolder below). Refill the
                         // visible model directly.
-                        initSearchModel()
+                        folderSearch.initSearchModel()
                     }
                 }
             }
@@ -374,10 +282,10 @@ Item {
                     if(searchField.text.length > 0){
                         searchField.text = ""
                         searchInput.focus = false
-                    } else if(musicFileModel.folder == "file://" + rootMusic) {
-                        musicFileModel.folder = ""; // force refresh
+                    } else if(folderSearch.folder == "file://" + rootMusic) {
+                        folderSearch.folder = ""; // force refresh
                     }
-                    musicFileModel.folder = rootMusic
+                    folderSearch.folder = rootMusic
                 }
             }
         }
@@ -508,8 +416,8 @@ Item {
                     anchors.fill: parent
                     onClicked: {
                             if (fileIsDir) {
-                                searchTerm = ""
-                                musicFileModel.folder = model.filePath
+                                folderSearch.searchTerm = ""
+                                folderSearch.folder = model.filePath
                         } else if (playlistViewActive) {
                             musicPlayer.loadTrack(index, true)
                             } else {
@@ -543,12 +451,23 @@ Item {
         onPlaylistLoaded: playlistViewActive = true
     }
 
+    ActivityIndicator {
+        anchors.centerIn: parent
+        running: !playlistViewActive && (folderSearch.loading || folderSearch.indexing)
+                 && searchResults.count === 0
+        visible: running
+    }
+
     // Same format as the centred messages of the other pages: no music in
-    // the folder (or a search without result). Hidden while the playlist
-    // view is shown.
+    // the folder (missing root, or a search without result). Hidden while the
+    // playlist view is shown.
     EmptyStateMessage {
         visible: !playlistViewActive && searchResults.count === 0
-        text: searchTerm.length > 0 ? i18n.tr("No music matching the search.")
-                                    : i18n.tr("No music to display.")
+                 && !folderSearch.loading && !folderSearch.indexing
+        text: !folderSearch.rootAvailable
+              ? i18n.tr("Folder not found: %1").arg(folderSearch.currentFolderPath)
+              : (folderSearch.searchTerm.length > 0
+                 ? i18n.tr("No music matching the search.")
+                 : i18n.tr("No music to display."))
     }
 }

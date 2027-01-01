@@ -50,14 +50,14 @@ Column {
         ListView {
             id: contactSearchView
             model: contactModel
-            height: if(searchField.text.length > 0 && contentWidth > 0){ units.gu(13)*launchermodular.settings.iconSize}else{units.gu(0)}
+            height: if(searchField.text.length > 0 && contentWidth > 0){ units.gu(13)*launchermodular.iconScale}else{units.gu(0)}
             width: parent.width
             clip: true
             orientation: ListView.Horizontal
             delegate: Flipable {
                 id: flipable
                 width: contact.name.lastName.toLowerCase().includes(widgetSearchContacts.searchContact.toLowerCase()) | contact.name.firstName.toLowerCase().includes(widgetSearchContacts.searchContact.toLowerCase()) ? gview.cellWidth : 0
-                height: contact.name.lastName.toLowerCase().includes(widgetSearchContacts.searchContact.toLowerCase()) | contact.name.firstName.toLowerCase().includes(widgetSearchContacts.searchContact.toLowerCase()) ? units.gu(13)*launchermodular.settings.iconSize : 0
+                height: contact.name.lastName.toLowerCase().includes(widgetSearchContacts.searchContact.toLowerCase()) | contact.name.firstName.toLowerCase().includes(widgetSearchContacts.searchContact.toLowerCase()) ? units.gu(13)*launchermodular.iconScale : 0
                 visible: contact.name.lastName.toLowerCase().includes(widgetSearchContacts.searchContact.toLowerCase()) | contact.name.firstName.toLowerCase().includes(widgetSearchContacts.searchContact.toLowerCase()) ? true : false
 
                 property bool flipped: false
@@ -69,14 +69,14 @@ Column {
                 }
 
                 front: Item{
-                    width: gview.cellWidth*launchermodular.settings.iconSize
-                    height:units.gu(13)*launchermodular.settings.iconSize
+                    width: gview.cellWidth*launchermodular.iconScale
+                    height:units.gu(13)*launchermodular.iconScale
 
                     Image {
                         id: screenshotContactSearch
                         anchors.right: parent.right
-                        width: units.gu(8)*launchermodular.settings.iconSize
-                        height: units.gu(8)*launchermodular.settings.iconSize
+                        width: units.gu(8)*launchermodular.iconScale
+                        height: units.gu(8)*launchermodular.iconScale
                         visible: launchermodular.settings.iconStyle == "none"
                         fillMode: Image.PreserveAspectCrop
                         source: "image://theme/stock_contact"
@@ -107,8 +107,8 @@ Column {
                         source: screenshotContactSearch
                         anchors.right: parent.right
                         aspect: LomiriShape.Flat
-                        width: if (launchermodular.settings.iconStyle == "default") { units.gu(8)*launchermodular.settings.iconSize;}else{ units.gu(0);}
-                        height: if (launchermodular.settings.iconStyle == "default") { units.gu(8)*launchermodular.settings.iconSize;}else{ units.gu(0);}
+                        width: if (launchermodular.settings.iconStyle == "default") { units.gu(8)*launchermodular.iconScale;}else{ units.gu(0);}
+                        height: if (launchermodular.settings.iconStyle == "default") { units.gu(8)*launchermodular.iconScale;}else{ units.gu(0);}
                         radius : "medium"
                         backgroundColor: "#FFFFFF"
                     }
@@ -136,14 +136,14 @@ Column {
                 }
 
                 back: Item{
-                    width: gview.cellWidth*launchermodular.settings.iconSize
-                    height:units.gu(13)*launchermodular.settings.iconSize
+                    width: gview.cellWidth*launchermodular.iconScale
+                    height:units.gu(13)*launchermodular.iconScale
 
                     Rectangle{
                         id: screenshotContactSearchFlip
                         anchors.right: parent.right
-                        width: units.gu(8)*launchermodular.settings.iconSize
-                        height: units.gu(8)*launchermodular.settings.iconSize
+                        width: units.gu(8)*launchermodular.iconScale
+                        height: units.gu(8)*launchermodular.iconScale
                         color: "#FFFFFF"
                         visible: launchermodular.settings.iconStyle == "none"
                         Row {
@@ -221,7 +221,7 @@ Column {
                     }
 
                     Item{
-                        height: units.gu(8)*launchermodular.settings.iconSize
+                        height: units.gu(8)*launchermodular.iconScale
                         width: (screenshotContactSearchFlip.width/2)-0.5
                         anchors.left: screenshotContactSearchFlip.left
                         MouseArea {
@@ -233,7 +233,7 @@ Column {
                         }
                     }
                     Item{
-                        height: units.gu(8)*launchermodular.settings.iconSize
+                        height: units.gu(8)*launchermodular.iconScale
                         width: (screenshotContactSearchFlip.width/2)-0.5
                         anchors.right: screenshotContactSearchFlip.right
                         MouseArea {

@@ -1,9 +1,8 @@
 import QtQuick 2.12
-import QtQuick.Controls 2.12
+import QtQuick.Controls 2.2
 import Lomiri.Components 1.3
-import QtQuick.Window 2.10
+import QtQuick.Window 2.12
 import QtSensors 5.12
-import QtSystemInfo 5.0 // for screen saver
 
 
 Item {
@@ -29,11 +28,6 @@ Item {
         return Math.max(10, Math.min(wanted, byWidth, byHeight))
     }
 
-    ScreenSaver {
-        id: screenSaver
-        screenSaverEnabled: true
-    }
-
     function updateTime() {
         const date = new Date();
         let hours = date.getHours();
@@ -46,14 +40,8 @@ Item {
     }
 
     onVisibleChanged: {
-          if (visible) {
-              pageClockTimer.running = true
-              updateTime()
-              screenSaver.screenSaverEnabled = false
-          } else {
-              pageClockTimer.running = false
-              screenSaver.screenSaverEnabled = true
-          }
+        if (visible)
+            updateTime()
     }
 
     function randomTimeHHMM() {
@@ -65,19 +53,24 @@ Item {
     Timer {
         id: pageClockTimer
         interval: Math.max(0, launchermodular.settings.clockHHMMSS ? 1000 : 60000)
-        running: true
+        running: clock.visible
         repeat: true
+        // Nothing else prints here, so this is the only way to see on a device
+        // that the timer really stops when the page is not the current entry
+        // (task 4.2 of docs/work/refacto-qualite). DEBUG_MODE only.
+        onRunningChanged: if (DEBUG_MODE)
+            console.log("Clock: minuteur de l'heure " + (running ? "demarre" : "arrete"))
         onTriggered: {
             updateTime()
         }
     }
 
-    // No opaque background: like every page, the launcher background chosen for
-    // Home (wallpaper, colour, veil, blur) shows behind the clock. It used to
-    // be solid black, which left a black panel under the shared header.
+    // In normal mode the launcher background chosen for Home shows behind the
+    // clock; in full screen the clock keeps a black background like master,
+    // which saves battery on OLED screens.
     Rectangle {
         anchors.fill: parent
-        color: "transparent"
+        color: launchermodular.settings.fullScreen ? "#000000" : "transparent"
 
         Text {
             id: digitalClock
@@ -85,7 +78,7 @@ Item {
             anchors.leftMargin: units.gu(1)
             anchors.rightMargin: units.gu(1)
             width:parent.width
-            font.family: launchermodular.settings.clockFontFamily
+            font.family: launchermodular.clockFontFamily
             font.pixelSize: clock.fittedFontSize
             font.italic: launchermodular.settings.clockFontItalic
             font.weight: launchermodular.settings.clockFontWeight

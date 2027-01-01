@@ -7,4 +7,4 @@ launcher-modular.creator.user
 /.clickable/
 /out
 /.ci-tools
-/tools/debug/__pycache__/
+__pycache__/

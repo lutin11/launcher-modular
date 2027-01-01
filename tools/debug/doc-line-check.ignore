@@ -1,0 +1,108 @@
+# Citations de lignes que tools/debug/doc-line-check.sh ne verifie plus.
+#
+# Ce fichier n'est pas un silence : chaque ligne dit POURQUOI la verification ne
+# s'applique pas. Une exemption sans raison est une faute de documentation, pas
+# une configuration. Un controle (grep) doit pouvoir repondre a la question :
+# « qu'avons-nous decide de ne pas verifier, et au nom de quoi ».
+#
+# Format : une citation exacte telle qu'imprimee par la recherche, puis « # » et
+# la raison. Les lignes commenceant par « # » sont des commentaires.
+
+# Chantier « rafraichissement periodique » : clos le 26 decembre 2026. Ses
+# documents sont le journal de ce qui a ete decide et verifie CE JOUR-LA ; ils
+# ont ete ecrits contre l'etat du code de ce jour, et corriger leurs numeros de
+# lignes ferait croire qu'ils decrivent l'etat courant. Les citations ci-dessous
+# designent donc un instant passe, pas une contrevérite presente. Elles sont
+# exemptees ici pour les deux outils : doc-line-check.sh ne verifie plus leur
+# ligne, et doc-line-drift.py refuse de les repositionner.
+contacthelper.cpp:66       # ContactHelper::getContacts, methode renomme depuis (getContactById, plugins/ContactHelper/contacthelper.cpp:12)
+NotesModel.qml:281         # creation de la table notes, aujourd'hui qml/pages/notes/NotesModel.qml:15
+NotesModel.qml:416-447     # balayage des lignes cote GUI, aujourd'hui qml/pages/notes/NotesModel.qml:31-51
+RssModel.qml:543           # le parsing des articles est dans qml/Jslibs/Processing/FeedItemsParser.js depuis (appele par qml/pages/Rss.qml:196)
+qml/pages/rss/Settings.qml:309-345   # le choix de periode est devenu global : qml/pages/home/Settings.qml:55-60 et :1140 (dataRefreshMinutes)
+# Six citations des memes documents, ajoutees le 28 decembre : relance apres un
+# lot qui avait deplace du code, doc-line-drift.py demandait de les repositionner
+# (par exemple TvHeadend.qml:155-160 -> 161-166). Un numero de journal n'est pas
+# une derive : chaque ligne dit ce que la citation designait ce jour-la et ou le
+# lire aujourd'hui.
+qml/pages/NextcloudFolders.qml:61-67   # proprietes d'etat du dossier courant (re-PROPFIND a chaque arrivee), aujourd'hui qml/pages/NextcloudFolders.qml:64-70
+NextcloudFolders.qml:61-67             # meme citation dans le tableau de conception du meme chantier, aujourd'hui qml/pages/NextcloudFolders.qml:64-70
+qml/helpers/DataSync.qml:267           # ligne ou le compilateur refusait un Timer dans activity() le 26 decembre ; commentaire correspondant aujourd'hui qml/helpers/DataSync.qml:306
+TvHeadend.qml:155-160                  # codes reponse HTTP du fetch des chaines, aujourd'hui qml/pages/TvHeadend.qml:161-166
+TvGuide.qml:213                        # commentaire gzip/zip des fichiers XMLTV (cache XMLTV, 20 min), aujourd'hui qml/pages/TvGuide.qml:218
+TvHeadend.qml:113                      # apercu TvHeadend (pageConfig puis fetch), aujourd'hui qml/pages/TvHeadend.qml:119
+# Citation historique du tableau des affirmations corrigees (design
+# refacto-qualite, §12) : la ligne 512 d'ARCHITECTURE.md citait alors les
+# apercus Kodi/TvHeadend en flux continu (3 s), affirmation retiree du document.
+# Le numero ne designe pas le paragraphe LocalStorage qui occupe aujourd'hui la
+# ligne 512 (deplacee a 517 par le lot du 28 decembre) : le repositionner ferait
+# dire a la ligne du tableau une autre phrase.
+docs/ARCHITECTURE.md:512               # citation historique d'une affirmation retiree d'ARCHITECTURE.md (tableau §12 du design refacto-qualite)
+Folders.qml:61                         # exemple historique du defaut de l'outil de derive (journal 3.3) : le Timer de debounce de Folders.qml, supprime par la factorisation 3.4 ; la ligne 61 est aujourd'hui un autre bloc
+
+# Six citations des deux documents du chantier « rafraichissement periodique »
+# (clos le 26 decembre), exemptees le 29 decembre : le lot 5bis.3 a ajoute onze
+# lignes dans qml/Main.qml et trente et une dans pages/NextcloudCalendar.qml, et
+# doc-line-drift.py demandait de les repositionner. Un numero de journal n'est
+# pas une derive : chaque citation designe l'etat du code du jour ou elle a ete
+# ecrite, et chaque ligne ci-dessous dit ou le meme passage se lit aujourd'hui.
+qml/Main.qml:994                 # sortie verbatim du compilateur du 26 decembre (« Type Helpers.DataSync unavailable ») : le texte est une preuve, pas une adresse ; le meme appel est aujourd'hui qml/Main.qml:996
+Main.qml:1780                    # injection de pageUid par Main.qml apres Component.onCompleted ; aujourd'hui qml/Main.qml:1791
+qml/Main.qml:1233                # « Rectangle { id: background } » sans color ; aujourd'hui qml/Main.qml:1244
+NextcloudCalendar.qml:237-239    # la page faisait miroiter cacheJson dans Settings ; ce n'est plus le cas depuis 5bis.3 (29 decembre) : elle ecrit dans launchermodular.snapshotStore, qml/pages/NextcloudCalendar.qml:285
+Main.qml:990-1000                # precedent « clockUpdater » cite le 26 decembre ; le Timer est aujourd'hui qml/Main.qml:1053-1062 (le numero etait deja deplace le jour meme, l'instance DataSync ayant ete inseree au-dessus)
+Main.qml:989-999                 # meme precedent « clockUpdater » dans la phrase de fin de section ; aujourd'hui qml/Main.qml:1053-1062
+
+# Trois citations des documents du chantier clos « rafraichissement periodique »,
+# exemptees le 29 decembre : le lot M1 de « Aujourd'hui » a deplace la meteo du
+# widget vers qml/helpers/WeatherSource.qml (les modeles sont a 194 et 209, la
+# souscription a 95), et doc-line-drift.py refusait deja de les repositionner
+# faute de retrouver le bloc. Un numero de journal n'est pas une derive : ces
+# lignes decrivent l'etat du 26 decembre, pas l'etat courant.
+Weather.qml:70-75              # le minuteur meteo de 20 min « running: true sans condition de visibilite », tel que mesure le 26 decembre ; le chargement est aujourd'hui declenche par la source partagee qml/helpers/WeatherSource.qml (fetchWeather : 145)
+Weather.qml:71                 # meme minuteur, cite a la ligne : le « running: true » sans condition ; aujourd'hui l'attachement d'une vue seul declenche la source
+Weather.qml:268                # sortie verbatim du moteur du 27 decembre (« Unable to assign [undefined] to QString ») : le texte est une preuve, pas une adresse ; le role en cause est aujourd'hui qml/helpers/WeatherSource.qml:204
+
+# Phrase de journal (avancement du chantier refacto-qualite, 28 decembre) qui
+# enregistre un repositionnement passe : « la citation qml/Main.qml:1240 a ete
+# reecrite en 1222 ». Les deux nombres sont l'evenement, pas une adresse : doc-line-drift.py
+# demande chaque fois de passer 1240 a 1251 (le code cite a bouge une deuxieme
+# fois depuis), et chaque fois le satisfaire ferait dire a la phrase qu'elle
+# n'a jamais decrite.
+qml/Main.qml:1240              # journal d'un repositionnement de citation (1240 -> 1222), pas une adresse vers l'etat courant
+
+# Fichier de l'IMAGE cible, pas du depot : la ligne 184 de l'OptionSelector de
+# Lomiri declare le signal `delegateClicked(int index)`, et c'est ce que dit
+# docs/KNOWN_ISSUES.md §2.37. Le controleur ne lit que l'arbre du projet, il ne
+# peut donc pas ouvrir ce chemin ; le numero a ete relevé dans le conteneur
+# clickable/amd64-ut24.04-1.x-amd64 le 30 decembre 2026 (grep dans
+# /usr/lib/x86_64-linux-gnu/qt5/qml/Lomiri/Components/1.3/OptionSelector.qml).
+# Exempter ici vaut trace du lieu de mesure, pas verification permanente.
+/usr/lib/x86_64-linux-gnu/qt5/qml/Lomiri/Components/1.3/OptionSelector.qml:184   # fichier de l'image cible (pas du depot), mesure dans le conteneur le 30 decembre 2026
+
+# Fichier du shell Lomiri de l'appareil, pas du depot : la ligne 297 d'
+# OrientedShell.qml est celle qui imprime sa propre boucle de liaison "atDesktop",
+# et c'est ce que dit le journal du 30 decembre 2026 pour ecarter que ces deux
+# lignes-la viennent du lanceur (relevé par adb shell journalctl --user sur le
+# telephone 24.04). Le controleur ne lit que l'arbre du projet, il ne peut pas
+# ouvrir ce chemin. Exempter ici vaut trace du lieu de mesure.
+/usr/share/lomiri//OrientedShell.qml:297   # fichier de l'appareil (pas du depot), ligne relevée dans le journal le 30 decembre 2026
+
+# Deux fois la meme citation du journal du 30 decembre 2026 (avancement de la page
+# « Aujourd'hui », lot « l'application est figee ») : le numero est la sortie
+# VERBATIM du journal de l'appareil (`qml/pages/today/Settings.qml:728: QML CheckBox:
+# Binding loop detected for property "checked"`), releve par `adb shell journalctl
+# --user` sur le build D'AVANT le correctif. Ce n'est pas une adresse dans l'arbre
+# courant : le repositionner ferait croire que le telephone imprimait une ligne du
+# fichier d'aujourd'hui. doc-line-drift.py le redemande a chaque lot touchant ce
+# fichier (il proposait 728 -> 741 le 30 decembre, apres les lignes ajoutees sur la
+# liste des agendas).
+qml/pages/today/Settings.qml:728   # sortie verbatim du journal de l'appareil (build d'avant le correctif du 30 decembre), pas une adresse dans l'arbre courant
+
+# Citation du journal du 29 decembre 2026 (avancement de la page « Aujourd'hui »,
+# lot M3) : « huit clés dans qml/Main.qml:958-965 » designe les huit proprietes
+# `today*` DECLAREES CE JOUR-LA, ligne pour ligne, dans le bloc `settings`. Le lot
+# « jour choisi » du 30 decembre au soir en a retire une (`todayAgendaDays`, avec
+# le reglage « Calendar window ») : le bloc en rend sept a 958-964. Repositionner
+# la citation ferait croire que le journal decrivait sept clés ce jour-la.
+qml/Main.qml:958-965   # journal du 29 decembre (huit clés today* declarees ce jour-la) ; todayAgendaDays retiree le 30 au soir, sept restantes a 958-964

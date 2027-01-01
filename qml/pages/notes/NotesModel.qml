@@ -15,7 +15,7 @@ QtObject {
                 tx.executeSql('CREATE TABLE IF NOT EXISTS notes (note_id INTEGER PRIMARY KEY, title TEXT, body TEXT, created_date INTEGER, updated_date INTEGER, remote_name TEXT);')
             })
         } catch (err) {
-            console.log("Notes: cannot create the table: " + err)
+            console.warn("Notes: cannot create the table: " + err)
         }
         // Databases created before the Nextcloud synchronisation have no
         // remote_name column.
@@ -44,7 +44,7 @@ QtObject {
                 }
             })
         } catch (err) {
-            console.log("Notes: cannot read the table: " + err)
+            console.warn("Notes: cannot read the table: " + err)
         }
     }
 
@@ -65,7 +65,7 @@ QtObject {
                 }
             })
         } catch (err) {
-            console.log("Notes: cannot save the note: " + err)
+            console.warn("Notes: cannot save the note: " + err)
         }
         buildModel()
         return id
@@ -79,7 +79,7 @@ QtObject {
                               [remoteName, noteId])
             })
         } catch (err) {
-            console.log("Notes: cannot store the remote name: " + err)
+            console.warn("Notes: cannot store the remote name: " + err)
         }
     }
 
@@ -99,7 +99,7 @@ QtObject {
                 }
             })
         } catch (err) {
-            console.log("Notes: cannot apply the remote note: " + err)
+            console.warn("Notes: cannot apply the remote note: " + err)
         }
         buildModel()
     }
@@ -116,7 +116,7 @@ QtObject {
                 }
             })
         } catch (err) {
-            console.log("Notes: cannot load the note: " + err)
+            console.warn("Notes: cannot load the note: " + err)
         }
         return note
     }
@@ -135,7 +135,7 @@ QtObject {
                 }
             })
         } catch (err) {
-            console.log("Notes: cannot read all the notes: " + err)
+            console.warn("Notes: cannot read all the notes: " + err)
         }
         return notes
     }
@@ -146,7 +146,7 @@ QtObject {
                 tx.executeSql('DELETE FROM notes WHERE note_id=?', [noteId])
             })
         } catch (err) {
-            console.log("Notes: cannot delete the note: " + err)
+            console.warn("Notes: cannot delete the note: " + err)
         }
         buildModel()
     }
@@ -157,7 +157,7 @@ QtObject {
                 tx.executeSql('DELETE FROM notes')
             })
         } catch (err) {
-            console.log("Notes: cannot clear the notes: " + err)
+            console.warn("Notes: cannot clear the notes: " + err)
         }
         buildModel()
     }

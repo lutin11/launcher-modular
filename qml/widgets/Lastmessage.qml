@@ -1,12 +1,13 @@
 import QtQuick 2.12
 import QtGraphicalEffects 1.12
 import Lomiri.Components 1.3
-import Lomiri.Components.Popups 1.0
+import Lomiri.Components.Popups 1.3
 import "../components"
 import Qt.labs.settings 1.0
 import Lomiri.History 0.1
 import Lomiri.Contacts 0.1
 import ContactHelper 1.0
+import "../pages/today/TodayRules.js" as TodayRules
 
 Item {
     id: widgetLastMessage
@@ -14,6 +15,24 @@ Item {
     height: message.height + (listMessage.count > 0 ? listMessage.contentHeight : emptyLabel.height) + units.gu(1)
         
     property ListModel messageList:  ListModel {}
+
+    // How many messages the widget shows, read the same way as the calls
+    // (qml/pages/Today.qml, the bilan of the day).
+    readonly property int count: messageList.count
+
+    // Injected by the « Aujourd'hui » page like in Lastcall.qml: when
+    // dayScoped is true the list holds only the messages of the chosen local
+    // day. The home widget keeps its recent history untouched.
+    property bool dayScoped: false
+    property int dayOffset: 0
+    property var clockTick: Date.now()
+    onVisibleChanged: if (visible) clockTick = Date.now()
+    onDayOffsetChanged: refresh()
+    onDayScopedChanged: refresh()
+    onClockTickChanged: refresh()
+
+    readonly property var dayRange: TodayRules.historyDayRange(clockTick, dayOffset)
+    onDayRangeChanged: refresh()
 
     ContactHelper {
         id: contactHelper
@@ -53,30 +72,64 @@ Item {
         var rows = [];
         var visibleItemCount = 0; // Keep track of added items
 
-        for (let i = 0; i < historyMessageModel.count && visibleItemCount < numberOfVisibleItems; i++) {
-            var event = historyMessageModel.get(i);
-
-            // Skip events where senderId is "self"
-            if (launchermodular.settings.widgetMessageFilterOnReceivedMessages && event.eventSenderId === "self") {
-                continue;
+        if (widgetLastMessage.dayScoped) {
+            // A text event names its thread but carries no participant
+            // details; the thread model (already read by the home page) gives
+            // the contact name and the participant list the widget shows.
+            for (let i = 0; i < dayMessageEvents.count
+                    && visibleItemCount < numberOfVisibleItems; i++) {
+                var dayEvent = dayMessageEvents.get(i);
+                if (launchermodular.settings.widgetMessageFilterOnReceivedMessages
+                        && dayEvent.senderId === "self")
+                    continue;
+                var dayProps = dayEvent.properties || {};
+                // Measured 30 December 2026 in both demo containers: an SMS
+                // event carries its text, its sender and its threadId, but no
+                // participants — the contact id only comes from the thread.
+                var thread = findMessageThread(dayEvent.threadId
+                                               || dayProps.threadId || "");
+                var dayParticipants = thread && thread.participants
+                        ? thread.participants
+                        : (dayEvent.senderId && dayEvent.senderId !== "self"
+                           ? [String(dayEvent.senderId).replace(/^tel:/, "")] : []);
+                var dayContactId = "";
+                if (thread && thread.properties && thread.properties.participants
+                        && thread.properties.participants[0])
+                    dayContactId = thread.properties.participants[0].contactId || "";
+                rows.push({
+                    participants: dayParticipants.toString(),
+                    contactFullName: fetchContactById(dayContactId),
+                    timestamp: dayEvent.timestamp,
+                    eventTextMessage: dayEvent.textMessage
+                });
+                visibleItemCount++;
             }
+        } else {
+            for (let i = 0; i < historyMessageModel.count && visibleItemCount < numberOfVisibleItems; i++) {
+                var event = historyMessageModel.get(i);
 
-            var participants = event.participants;
+                // Skip events where senderId is "self"
+                if (launchermodular.settings.widgetMessageFilterOnReceivedMessages && event.eventSenderId === "self") {
+                    continue;
+                }
 
-            // Fetch contactId and full name
-            let contactId = event.properties.participants[0] ? event.properties.participants[0].contactId : ""; // Use optional chaining to avoid errors
-            var contactFullName = fetchContactById(contactId);
-            var participantsString = participants.toString();
+                var participants = event.participants;
 
-            // Collect the filtered event
-            rows.push({
-                participants: participantsString,
-                contactFullName: contactFullName,
-                timestamp: event.timestamp,
-                eventTextMessage: event.eventTextMessage
-            });
+                // Fetch contactId and full name
+                let contactId = event.properties.participants[0] ? event.properties.participants[0].contactId : ""; // Use optional chaining to avoid errors
+                var contactFullName = fetchContactById(contactId);
+                var participantsString = participants.toString();
 
-            visibleItemCount++;
+                // Collect the filtered event
+                rows.push({
+                    participants: participantsString,
+                    contactFullName: contactFullName,
+                    timestamp: event.timestamp,
+                    eventTextMessage: event.eventTextMessage
+                });
+
+                visibleItemCount++;
+            }
         }
 
         messageList.clear();
@@ -92,6 +145,20 @@ Item {
 
     function updateListViewHeight() {
       // force view to refresh
+    }
+
+    // The thread that owns a message event, for its participant/contact data.
+    // Null until the thread model has answered; the next countChanged
+    // refreshes the rows with the names.
+    function findMessageThread(threadId) {
+        if (!threadId)
+            return null;
+        for (var index = 0; index < historyMessageModel.count; index++) {
+            var thread = historyMessageModel.get(index);
+            if (thread && thread.threadId === threadId)
+                return thread;
+        }
+        return null;
     }
 
     /* Same reason as in Lastcall.qml: the fill blocks on the address book, so it
@@ -173,6 +240,39 @@ Item {
             onCountChanged: widgetLastMessage.refresh()
         }
 
+        // Day-scoped messages of the « Aujourd'hui » page: the events of the
+        // chosen local day, not the last event of each thread (a conversation
+        // active on another day must neither replace nor hide that day).
+        HistoryEventModel {
+            id: dayMessageEvents
+            type: HistoryEventModel.EventTypeText
+            filter: HistoryIntersectionFilter {
+                filters: [
+                    // Empty while the widget is not day scoped (see
+                    // Lastcall.qml: "timestamp" < "" matches no row).
+                    HistoryFilter {
+                        filterProperty: "timestamp"
+                        filterValue: widgetLastMessage.dayScoped
+                                     ? widgetLastMessage.dayRange.start : ""
+                        matchFlags: HistoryFilter.MatchGreaterOrEquals
+                    },
+                    HistoryFilter {
+                        filterProperty: "timestamp"
+                        filterValue: widgetLastMessage.dayScoped
+                                     ? widgetLastMessage.dayRange.end : ""
+                        matchFlags: HistoryFilter.MatchLess
+                    }
+                ]
+            }
+            sort: HistorySort {
+                sortField: "timestamp"
+                sortOrder: HistorySort.DescendingOrder
+            }
+            // Only the day-scoped list reads these rows (see Lastcall.qml).
+            onCountChanged: if (widgetLastMessage.dayScoped)
+                                widgetLastMessage.refresh()
+        }
+
         ListView {
             id: listMessage
             anchors.top: rectLastMessageTitle.bottom
@@ -212,7 +312,11 @@ Item {
                         font.pixelSize: units.gu(1.2)
                     }
                     Text {
-                        text: timestamp.toLocaleString(Qt.locale(), Locale.ShortFormat)
+                        // Same guard as qml/widgets/Lastcall.qml: a stored message
+                        // without a timestamp must not raise on the delegate.
+                        text: timestamp
+                                ? timestamp.toLocaleString(Qt.locale(), Locale.ShortFormat)
+                                : ""
                         color: "#AEA79F"
                         font.pixelSize: units.gu(1)
                     }
@@ -244,7 +348,9 @@ Item {
             anchors.top: rectLastMessageTitle.bottom
             visible: listMessage.count == 0
             height: units.gu(3)
-            text: i18n.tr("No recent messages")
+            text: widgetLastMessage.dayScoped
+                  ? i18n.tr("No messages on this day")
+                  : i18n.tr("No recent messages")
             color: launchermodular.settings.textColor
         }
     }

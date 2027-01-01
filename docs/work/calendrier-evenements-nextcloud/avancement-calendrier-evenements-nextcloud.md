@@ -25,7 +25,7 @@ Faits vérifiés pendant le travail (code lu, commandes lancées) :
   l'écriture, mais ce message était la **dernière ligne d'une `Flickable`** :
   sous le bord quand les champs dépassent la hauteur visible, et sans
   défilement automatique vers lui.
-- `tools/debug/caldav-mock.py` accepte n'importe quel en-tête `Basic` (il ne
+- `toolKit/mocks/caldav-mock.py` accepte n'importe quel en-tête `Basic` (il ne
   vérifie ni l'utilisateur ni le mot de passe — comportement d'outil de
   développement) et répondait 401 **sans** `WWW-Authenticate`. Comme
   `NetworkHelper` ne met les identifiants sur la ligne qu'après un défi
@@ -44,7 +44,7 @@ Faits vérifiés pendant le travail (code lu, commandes lancées) :
 ## 2026-12-11 — cause racine du « rien ne se passe » (trouvée sur desktop)
 
 Reproduit d'abord avec le code **d'origine** (`clickable desktop` +
-`tools/debug/xact.py`) : le clic sur le `+` de l'en-tête ne déclenche rien,
+`toolKit/x11/xact.py`) : le clic sur le `+` de l'en-tête ne déclenche rien,
 alors que le reload du même en-tête, lui, déclenche bien un REPORT. Le câblage
 du dialogue n'était donc jamais en cause : le problème est dans le shell.
 

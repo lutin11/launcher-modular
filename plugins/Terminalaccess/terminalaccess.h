@@ -22,6 +22,7 @@ public:
     Q_INVOKABLE bool input(QString input, bool print = true);
     Q_INVOKABLE bool inputLine(QString input, bool print = true);
     Q_INVOKABLE bool copyFile(const QString &source, const QString &destination);
+    Q_INVOKABLE bool linkFile(const QString &source, const QString &destination);
     Q_INVOKABLE bool removeFile(const QString &path);
     Q_INVOKABLE bool makePath(const QString &path);
     Q_INVOKABLE int removeFilesWithExtensions(const QString &dirPath, const QStringList &extensions);

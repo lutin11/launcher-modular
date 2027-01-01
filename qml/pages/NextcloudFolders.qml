@@ -5,7 +5,10 @@ import Lomiri.Content 1.3
 import MySettings 1.0
 import Lomiri.DownloadManager 1.2
 import Terminalaccess 1.0
+import NetworkHelper 1.0
 import "../components"
+import "../helpers/HttpAuth.js" as HttpAuth
+import "../helpers/WebDav.js" as WebDav
 
 Item {
     id: nextcloudFolders
@@ -36,6 +39,13 @@ Item {
     readonly property string headerTitle: i18n.tr("Nextcloud files")
     readonly property var headerActions: [
         { icon: "reload", name: i18n.tr("Reload"),
+          // The same condition as every ask, shown rather than printed: no key
+          // yet, no press (see TvHeadend.qml).
+          enabled: !nextcloudFolders.loading
+                   && nextcloudFolders.syncKey.length > 0,
+          activeColor: (nextcloudFolders.loading
+                        || nextcloudFolders.syncKey.length === 0)
+                       ? "#80AEA79F" : "#E95420",
           action: function() {
               // Not now(syncKey) directly: the button has the same condition as
               // every other ask, which is that this page holds its key.
@@ -49,7 +59,14 @@ Item {
     // page exists), so a key built from it would be registered as empty and the
     // reload button would then look for a key nobody holds (measured on the
     // device: the files page never loaded).
-    readonly property string syncKey: launchermodular.dataSync.foldersKey(pageUid)
+    // Inside onPageUidChanged the syncKey binding has not been re-evaluated
+    // yet (measured with qmlscene: the handler still reads ""): subscribe()
+    // and requestListing() rebuild the key from pageUid instead of reading
+    // syncKey.
+    function currentSyncKey() {
+        return launchermodular.dataSync.foldersKey(nextcloudFolders.pageUid)
+    }
+    readonly property string syncKey: currentSyncKey()
     // The key the page is actually subscribed under, so that it can leave the
     // previous one when its uid shows up.
     property string subscribedKey: ""
@@ -69,11 +86,13 @@ Item {
 
     readonly property string downloadCacheDir: MySettings.getHomeLocation() + "/.cache/launchermodular.lut11/nextcloud-downloads/"
 
-    // A listing kept on disk (settings.nextcloudFoldersCacheJson), exactly like
-    // the calendar keeps its snapshot: a page rebuilt after a swipe, or after a
-    // restart, shows its folder at once and hands the age of that copy to the
-    // refresh engine. Without it every arrival sent a PROPFIND, which is what
-    // page-to-page navigation was supposed to stop (measured on the device).
+    // A listing kept on disk (launchermodular.snapshotStore, under the name
+    // below), exactly like the calendar keeps its snapshot: a page rebuilt after
+    // a swipe, or after a restart, shows its folder at once and hands the age of
+    // that copy to the refresh engine. Without it every arrival sent a PROPFIND,
+    // which is what page-to-page navigation was supposed to stop (measured on the
+    // device).
+    readonly property string snapshotName: "nextcloud-folders"
     property real cachedAt: 0
     // One ask per page instance: an empty folder, or a folder that answered an
     // error, stays as it is until the engine's next pass or the reload button,
@@ -127,15 +146,19 @@ Item {
     // register() keeps one entry per owner, so claiming again costs nothing.
     function requestListing() {
         nextcloudFolders.subscribe()
-        if (nextcloudFolders.subscribedKey !== nextcloudFolders.syncKey) {
+        var key = nextcloudFolders.currentSyncKey()
+        if (key.length === 0) {
             // No uid yet: Main.qml injects it after the page exists, and until
-            // then there is no key to ask for. Saying so is what the log is for.
+            // then there is no key to ask for (foldersKey returns ""). Saying so
+            // is what the log is for. Reading the key rather than comparing it
+            // to subscribedKey is deliberate: both are empty without an uid, so
+            // the comparison would no longer catch this case.
             if (DEBUG_MODE)
                 console.log("NextcloudFolders: demande impossible, pas de cle")
             return
         }
         nextcloudFolders.listingRequested = true
-        launchermodular.dataSync.now(nextcloudFolders.syncKey)
+        launchermodular.dataSync.now(key)
     }
 
     // The key carries the uid, so the subscription moves when the uid shows up.
@@ -147,15 +170,18 @@ Item {
         // instead of this page's own.
         if (nextcloudFolders.pageUid.length === 0)
             return
+        var key = nextcloudFolders.currentSyncKey()
+        if (key.length === 0)
+            return
         if (nextcloudFolders.subscribedKey.length > 0
-                && nextcloudFolders.subscribedKey !== nextcloudFolders.syncKey)
+                && nextcloudFolders.subscribedKey !== key)
             launchermodular.dataSync.unregister(nextcloudFolders.subscribedKey,
                                                 nextcloudFolders)
-        launchermodular.dataSync.register(nextcloudFolders.syncKey,
+        launchermodular.dataSync.register(key,
                                           nextcloudFolders,
                                           nextcloudFolders.fetchListing,
                                           nextcloudFolders.cachedAt)
-        nextcloudFolders.subscribedKey = nextcloudFolders.syncKey
+        nextcloudFolders.subscribedKey = key
     }
 
     Component.onCompleted: {
@@ -269,11 +295,19 @@ Item {
 
     // Fills the page from the snapshot, when it is a copy of this account.
     function restoreCache() {
-        var raw = launchermodular.settings.nextcloudFoldersCacheJson
-        if (!raw || raw.length === 0)
+        // The copy lives in launchermodular.snapshotStore, outside the settings
+        // file (qml/helpers/SnapshotStore.qml); an older release kept it in
+        // nextcloudFoldersCacheJson, so that copy is offered to the store once
+        // and then taken out of the profile.
+        var settings = launchermodular.settings
+        var raw = launchermodular.snapshotStore.read(nextcloudFolders.snapshotName,
+                                                     settings.nextcloudFoldersCacheJson)
+        if (settings.nextcloudFoldersCacheJson !== "")
+            settings.nextcloudFoldersCacheJson = ""
+        if (!raw.body || raw.body.length === 0)
             return
         try {
-            var cache = JSON.parse(raw)
+            var cache = JSON.parse(raw.body)
             if (!cache || cache.key !== fingerprint() || !cache.entries)
                 return
             // The page opens on the folder the account was configured with, not
@@ -295,21 +329,28 @@ Item {
     // The folder on screen, kept for the next time this page exists. One
     // snapshot for the launcher: the last folder listed wins, and a page with
     // another account simply does not recognise it and fetches. A very large
-    // folder is not copied into the settings file at all - the page will fetch
-    // again, which costs less than a megabyte of configuration.
+    // folder is not stored at all - the page will fetch again, which costs less
+    // than a megabyte of listing.
     function persistCache(path, entries) {
         if (entries.length > 400) {
+            launchermodular.snapshotStore.remove(nextcloudFolders.snapshotName)
             launchermodular.settings.nextcloudFoldersCacheJson = ""
             nextcloudFolders.cachedAt = 0
             return
         }
         nextcloudFolders.cachedAt = Date.now()
-        launchermodular.settings.nextcloudFoldersCacheJson = JSON.stringify({
+        var stored = launchermodular.snapshotStore.write(nextcloudFolders.snapshotName,
+                                                         JSON.stringify({
             key: fingerprint(),
             path: path,
             stamp: nextcloudFolders.cachedAt,
             entries: entries
-        })
+        }), nextcloudFolders.cachedAt)
+        launchermodular.settings.nextcloudFoldersCacheJson = ""
+        // A copy the store refused (over its ceiling) is not a copy the page may
+        // claim to hold: the next pass asks the server instead.
+        if (!stored)
+            nextcloudFolders.cachedAt = 0
     }
 
     function configured() {
@@ -321,73 +362,53 @@ Item {
      * /remote.php/dav/files/<username>/<chemin>
      */
     function davUrl(path) {
-        var base = accountUrl.replace(/\/+$/, "")
-        var cleanPath = path.split("/").map(encodeURIComponent).join("/")
-        return base + "/remote.php/dav/files/" + encodeURIComponent(accountUser) + cleanPath
+        return WebDav.davUrl(accountUrl, accountUser, path)
     }
 
-    function decodeXmlEntities(s) {
-        return s.replace(/&amp;/g, "&")
-                .replace(/&lt;/g, "<")
-                .replace(/&gt;/g, ">")
-                .replace(/&quot;/g, "\"")
-                .replace(/&#39;/g, "'")
-    }
+    // Callbacks of the NetworkHelper requests, by tag: the pattern of the
+    // two other Nextcloud callers of the plugin (qml/pages/notes/
+    // NextcloudNotes.qml, qml/pages/nextcloudcalendar/
+    // NextcloudCalendarModel.qml). The tag is prefixed per instance:
+    // NetworkHelper is shared with the RSS, Kodi and CalDAV code, and two
+    // "Nextcloud folders" pages must not collide either.
+    property var callbacks: ({})
+    property int requestCounter: 0
+    property string instanceTag: Math.random().toString(36).substring(2, 8)
 
-    function expectedSelfPath(path) {
-        var cleanPath = path.split("/").map(encodeURIComponent).join("/")
-        return "/remote.php/dav/files/" + encodeURIComponent(accountUser) + cleanPath
-    }
-
-    /**
-     * Remove th WebDAV prefix (/remote.php/dav/files/<user>)
-     **/
-    function stripDavPrefix(href) {
-        var decoded = decodeURIComponent(href)
-        var prefix = "/remote.php/dav/files/" + accountUser
-        var idx = decoded.indexOf(prefix)
-        if (idx !== -1) {
-            return decoded.substring(idx + prefix.length) || "/"
+    // Written in the "onSignal:" style, not "function onSignal()": the
+    // inline syntax exists only from Qt 5.15 and connects silently with no
+    // effect under Qt 5.12 (ubuntu-sdk-20.04). The connection dies with the
+    // page, so a reply landing after the pager destroyed it finds no
+    // callback and stops there — the guard the XMLHttpRequest callback
+    // needed ("Value is null and could not be converted to an object",
+    // Qt 5.12) is not needed anymore.
+    property var network: Connections {
+        target: NetworkHelper
+        onRequestFinished: {
+            var callback = nextcloudFolders.callbacks[tag]
+            if (callback) {
+                delete nextcloudFolders.callbacks[tag]
+                callback(status, body)
+            }
         }
-        return decoded
     }
 
-    /**
-     * Extract folder
-     **/
-    function parseWebDavEntries(xml, requestedPath) {
-        var entries = []
-        var blocks = xml.split(/<[^:>]*:?response[ >]/i).slice(1)
-        var selfPath = expectedSelfPath(requestedPath).replace(/\/+$/, "")
-
-        for (var i = 1; i < blocks.length; i++) {
-            var block = blocks[i]
-            var isCollection = /<[^:>]*:?collection\s*\/?>/i.test(block)
-            //if (!isCollection) continue
-
-            var hrefMatch = block.match(/<[^:>]*:?href[^>]*>([^<]*)<\/[^:>]*:?href>/i)
-            if (!hrefMatch) continue
-
-            var href = hrefMatch[1]
-            var normalizedHref = decodeURIComponent(href).replace(/\/+$/, "")
-
-            // Entrée correspondant au dossier demandé lui-même : pas un enfant, on l'ignore.
-            if (normalizedHref === selfPath) continue
-            var name = decodeXmlEntities(normalizedHref.split("/").pop())
-            if (name.length === 0) continue
-            var hrefPath = stripDavPrefix(href)
-            // Last modification date, shown on the row (epoch 0 when the
-            // server omits the property).
-            var dateMatch = block.match(/<[^:>]*:?getlastmodified[^>]*>([^<]*)<\/[^:>]*:?getlastmodified>/i)
-            var mtime = dateMatch ? new Date(dateMatch[1]).getTime() : 0
-            entries.push({ name: name, path: hrefPath, isFolder: isCollection, mtime: mtime })
-        }
-        // Folder first, then ordered files
-        entries.sort(function(a, b) {
-            if (a.isFolder !== b.isFolder) return a.isFolder ? -1 : 1
-            return a.name.localeCompare(b.name)
-        })
-        return entries
+    // One WebDAV request through NetworkHelper instead of XMLHttpRequest:
+    // the verb is sent as is (sendCustomRequest), the answer is bounded by
+    // the plugin's 30 s deadline and its 8 MB body cap, and a network
+    // failure or a timeout comes back as status 0. The Basic header is kept
+    // off the wire by the plugin and used to answer the server's challenge
+    // (plugins/NetworkHelper/networkhelper.cpp).
+    function request(method, url, body, extraHeaders, callback) {
+        nextcloudFolders.requestCounter++
+        var tag = "nextcloud-folders-" + nextcloudFolders.instanceTag
+                + ":" + method + ":" + nextcloudFolders.requestCounter
+        nextcloudFolders.callbacks[tag] = callback
+        var headers = HttpAuth.authLine(nextcloudFolders.accountUser,
+                                         nextcloudFolders.accountPassword)
+        if (extraHeaders)
+            headers += "\n" + extraHeaders
+        NetworkHelper.sendRequest(tag, method, url, body ? body : "", headers)
     }
 
     // "finir" is the optional answer the refresh engine waits for; a plain call
@@ -399,27 +420,21 @@ Item {
         // kept showing "Network error" over a folder that loaded fine later.
         nextcloudFolders.errorMessage = ""
 
-        var xhr = new XMLHttpRequest()
-        xhr.open("PROPFIND", davUrl(path))
-        xhr.setRequestHeader("Depth", "1")
-        xhr.setRequestHeader("Content-Type", "application/xml; charset=utf-8")
-        xhr.setRequestHeader("Authorization", "Basic " + Qt.btoa(accountUser + ":" + accountPassword))
-
-        xhr.onreadystatechange = function() {
-            if (xhr.readyState !== XMLHttpRequest.DONE) return
-            // Root properties are addressed through the id inside this
-            // callback: an unqualified write can land on the read-only QML
-            // global object ("Invalid write to global property", seen in
-            // the field at this line).
-            // The id itself is null once the page has been destroyed, which
-            // the pager does to pages that are no longer neighbours: a reply
-            // landing after that belongs to nobody (Qt 5.12 report: "Value
-            // is null and could not be converted to an object").
-            if (!nextcloudFolders) return
+        var body = '<?xml version="1.0" encoding="utf-8" ?>' +
+                   '<d:propfind xmlns:d="DAV:">' +
+                   '<d:prop><d:resourcetype/><d:displayname/><d:getlastmodified/></d:prop>' +
+                   '</d:propfind>'
+        nextcloudFolders.request("PROPFIND", nextcloudFolders.davUrl(path), body,
+                                 "Depth: 1\nContent-Type: application/xml; charset=utf-8",
+                                 function(status, text) {
             nextcloudFolders.loading = false
-
-            if (xhr.status === 207) {
-                var entries = parseWebDavEntries(xhr.responseText, path)
+            if (status === 207 && WebDav.isMultistatus(text)) {
+                var entries = WebDav.parsePropfind(text, nextcloudFolders.accountUser, path)
+                // Folder first, then ordered files
+                entries.sort(function(a, b) {
+                    if (a.isFolder !== b.isFolder) return a.isFolder ? -1 : 1
+                    return a.name.localeCompare(b.name)
+                })
                 folderModel.clear()
                 for (var i = 0; i < entries.length; i++) {
                     folderModel.append(entries[i])
@@ -428,26 +443,29 @@ Item {
                 nextcloudFolders.persistCache(path, entries)
                 if (finir)
                     finir(true, "")
-            } else if (xhr.status === 401) {
+            } else if (status === 207) {
+                // A 207 with no body, or one that is not a WebDAV
+                // multistatus: not an empty folder — an incoherent server.
+                // Saying so beats showing "this folder is empty" forever.
+                nextcloudFolders.errorMessage = i18n.tr("The server sent an unreadable answer.")
+                if (finir)
+                    finir(false, nextcloudFolders.errorMessage)
+            } else if (status === 401) {
                 nextcloudFolders.errorMessage = i18n.tr("Authentication failed. Check username/app password.")
                 if (finir)
                     finir(false, nextcloudFolders.errorMessage)
-            } else if (xhr.status === 0) {
+            } else if (status === 0) {
+                // Unreachable server, bad URL, or the plugin's 30 s deadline:
+                // one visible failure for the user, whatever the cause.
                 nextcloudFolders.errorMessage = i18n.tr("Network error. Check server URL and connectivity.")
                 if (finir)
                     finir(false, nextcloudFolders.errorMessage)
             } else {
-                nextcloudFolders.errorMessage = i18n.tr("Error %1 while loading folder.").arg(xhr.status)
+                nextcloudFolders.errorMessage = i18n.tr("Error %1 while loading folder.").arg(status)
                 if (finir)
                     finir(false, nextcloudFolders.errorMessage)
             }
-        }
-
-        var body = '<?xml version="1.0" encoding="utf-8" ?>' +
-                   '<d:propfind xmlns:d="DAV:">' +
-                   '<d:prop><d:resourcetype/><d:displayname/><d:getlastmodified/></d:prop>' +
-                   '</d:propfind>'
-        xhr.send(body)
+        })
     }
 
     function openFolder(path) {
@@ -529,10 +547,21 @@ Item {
         }
         loading = true
         var file = queue[index]
+        // This one stays on XMLHttpRequest on purpose, unlike the listing:
+        // NetworkHelper.sendRequest hands the body back as a UTF-8 QString
+        // (plugins/NetworkHelper/networkhelper.cpp:113), which rewrites
+        // every byte a binary file holds that is not valid UTF-8, and its
+        // 8 MB body cap would refuse the larger files this page downloads.
+        // A binary download needs the "arraybuffer" response the QML xhr
+        // provides. What the two ways now share is the auth header (HttpAuth).
+        // Known limit of this remaining xhr: no bounded deadline, unlike
+        // NetworkHelper — to fold it too, the plugin would need a binary
+        // mode (out of this task's scope, reported).
         var xhr = new XMLHttpRequest()
         xhr.open("GET", davUrl(file.path))
         xhr.responseType = "arraybuffer"
-        xhr.setRequestHeader("Authorization", "Basic " + Qt.btoa(accountUser + ":" + accountPassword))
+        xhr.setRequestHeader("Authorization",
+                             HttpAuth.basicAuthHeader(accountUser, accountPassword))
 
         xhr.onreadystatechange = function() {
             if (xhr.readyState !== XMLHttpRequest.DONE) return

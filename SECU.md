@@ -99,6 +99,30 @@ Nouveau facteur commun `qml/helpers/UrlGuard.js` :
   (`UrlGuard.BUNDLED_PAGES`) et aux fichiers présents dans
   `~/.launchermodular/pages/` ; plus aucun chemin QML arbitraire (anti
   `../`).
+- `isLocalHostUrl()` ne pilote **que** l'avertissement « ce serveur est atteint
+  en http non chiffré » des trois pages de serveur (agenda Nextcloud, fichiers
+  Nextcloud, TvHeadend) : les champs enregistrent de toute façon ce que
+  l'utilisateur a tapé. Il jugeait les plages privées sur des préfixes de nom, ce
+  qui taisait l'avertissement pour un nom public façon `10.evil.example`, et
+  cassait `[::1]` en deux ; il juge désormais les octets et lit un littéral IPv6
+  entre ses crochets (`docs/KNOWN_ISSUES.md` §4.14, corrigé le 27 décembre). La
+  règle est tenue par `tools/tests/urlguard.test.mjs`, **montrée en échec sur le
+  code d'avant**.
+- `hostOf()` coupait l'autorité au premier `/` seulement : un « @ » placé dans
+  le fragment ou la requete (`http://evil.com#@127.0.0.1`) etait lu comme un
+  usager et laissait `127.0.0.1` comme hote — l'avertissement « http non
+  chiffre » se taisait pour un hote public. Il coupe desormais a `/`, `?` ou
+  `#` (RFC 3986), et `isPrivateIpAddress()` refuse les octets a zero initial
+  que les resolveurs lisent en octal (`010` = 8, public). Test
+  `hostOf: la requete et le fragment ne sont pas l'autorite`, rouge avant
+  correction (revue PR #37, 1er janvier 2027).
+- `hostOf()` / `hasHttpHost()` (ajoutés le 27 décembre) ne sont **pas** une
+  frontière de sécurité : ils disent si une adresse nomme un hôte, pour que la
+  boucle d'envoi des flux (`qml/pages/Rss.qml`) n'envoie pas une requête qui ne
+  répondra jamais et que `RssModel.save()` n'enregistre pas une ligne vide. La
+  frontière reste `isHttpUrl()` / `isStreamUrl()` devant `Qt.openUrlExternally`.
+  `hostOf` est partagé avec `isLocalHostUrl()` pour que les deux règles coupent
+  l'autorité au même endroit.
 - Résiduel faible assumé : appels `Qt.openUrlExternally` sur des données
   purement locales (notes, images, widgets contacts/historique), déjà
   créées par l'utilisateur lui-même.
@@ -145,6 +169,38 @@ Nouveau facteur commun `qml/helpers/UrlGuard.js` :
 - `clickable.yaml` : `skip_review: true` est un choix de l'auteur pour ses
   builds personnels ; **le réactiver avant toute publication** reste à la
   charge du mainteneur (non modifié ici).
+
+### S11. Faible — les contacts écrits dans le journal système — CORRIGÉ
+- `ContactHelper::getContactById()` écrivait en `qDebug()` l'identifiant du
+  contact demandé, puis la carte « prénom + nom » trouvée, à **chaque appel**.
+  Une publication déposait donc les noms des correspondants de l'utilisateur
+  dans les journaux système — et dans tout rapport de bug envoyé avec. Les
+  traces sont maintenant conditionnées à un build debug (`QT_DEBUG`) ou à
+  `LAUNCHERMODULAR_DEBUG=1`, avec le même garde et la même variable que
+  `Terminalaccess` (§S8) : `verboseLogs()` dans
+  `plugins/ContactHelper/contacthelper.cpp`.
+- Test : `tests/contacthelper/`, ajouté aux suites de `tests/run.sh` et vert
+  sur les deux frameworks. Le même binaire est lancé deux fois par ctest —
+  sans variable le journal doit rester muet, avec la variable la trace doit
+  exister — parce que le garde lit la variable **une seule fois** (une
+  `static`) : un processus ne peut démontrer qu'un des deux états. Le test a
+  été **prouvé capable d'échouer** : garde retiré, `contacthelper-silence`
+  échoue et la suite sort en erreur.
+- Ce que le test ne couvre pas : le contenu réel d'un contact (aucun
+  gestionnaire « galera » dans l'image Clickable) et l'affichage des widgets
+  qui utilisent ce plugin — cela reste à valider sur téléphone.
+
+### S12. Faible — traces QML visibles en release — CORRIGÉ
+- Les `console.log` de déroulé (recherche de dossiers, actionneur, accueil,
+  météo, cached-HTTP, pages) s'écrivaient au journal quel que soit le build,
+  y compris des noms de fichiers et de dossiers parcourus. Ils sont
+  maintenant gardés par `if (DEBUG_MODE)` — la propriété de contexte déjà en
+  place (`debugflags.cpp`, bascule « Réglages »), même intention que §S8 et
+  §S11 côté C++. Les vraies erreurs sont passées en `console.warn` et restent
+  visibles. Les `.js` de `WorkerScript` ne peuvent pas lire cette propriété
+  (mesuré, `worker-capabilities-check.sh`) ; leurs journaux sont des erreurs
+  et restent tels quels. Détail du lot :
+  `docs/work/refacto-qualite/avancement-refacto-qualite.md` (1er janvier).
 
 ## Données personnelles
 

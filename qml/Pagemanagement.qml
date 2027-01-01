@@ -562,13 +562,7 @@ Page {
                     }
                     onPressAndHold: pageSettings.selectedIndex = index
 
-                    onClicked: {
-                        // The settings page of a page can read and write its own
-                        // configuration in the page model (per-page settings).
-                        pageStack.push(Qt.resolvedUrl(directory+name.split(".")[0].toLowerCase()+"/Settings.qml"),
-                                       { pageIndex: index, pageName: name,
-                                         pageUid: launchermodular.pageModel.get(index).uid });
-                    }
+                    onClicked: launchermodular.openPageSettings(index)
 
 
                 } // Item

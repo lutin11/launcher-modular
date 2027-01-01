@@ -21,6 +21,12 @@ import AppHandler 1.0
  * nothing; an element which is offered but empty, as a page without any
  * favorite app yet, keeps its step and shows it without highlight.
  *
+ * A step may also name the page it explains, with `page: "Today.qml"`. The tour
+ * puts that page on the screen before looking its elements up (see showPage),
+ * because a frame cannot be drawn around a page nobody is looking at. A page the
+ * user never added cannot be shown, and the step which names it finds nothing
+ * and is skipped — the same rule, arriving one step earlier.
+ *
  * Main.qml owns `visible`: this component only asks for the tour to end, with
  * `finished()`, or, from the last step, for the page chooser to open, with
  * `setupRequested()`.
@@ -68,21 +74,11 @@ Item {
     onVisibleChanged: {
         if (visible) {
             startDemo()
-            // The tour explains Home, wherever it sits in the page list. With
-            // the circular paging the SwipeView holds a clone of the last page
-            // before the real pages, so a real page is displayed one index
-            // further (index 0 is that clone, and Main.qml would jump to the
-            // last page).
-            if (pageView) {
-                var homeIndex = 0
-                for (var page = 0; page < launchermodular.pageModel.count; page++) {
-                    if (launchermodular.pageModel.get(page).name === "Home.qml") {
-                        homeIndex = page
-                        break
-                    }
-                }
-                pageView.currentIndex = launchermodular.pageCount > 1 ? homeIndex + 1 : homeIndex
-            }
+            // The tour explains Home wherever it sits in the page list, and a
+            // step may name another page (see showPage). The jump itself goes
+            // through the same path as the icons of the bottom bar, which knows
+            // the two extra entries of the circular paging.
+            showPage("Home.qml")
             steps = buildSteps()
             showStep(0, false)
         } else {
@@ -147,7 +143,7 @@ Item {
         return [
             {
                 title: i18n.tr("Welcome to Modular Launcher"),
-                text: i18n.tr("Every screen of this launcher is a page you add and configure yourself. This tour shows the parts of the Home page. You can leave it at any time and find it again in the help.")
+                text: i18n.tr("Every screen of this launcher is a page you add and configure yourself. This tour shows the parts of the Home page, then the day's summary. You can leave it at any time and find it again in the help.")
             },
             {
                 elements: "search",
@@ -168,6 +164,33 @@ Item {
                 elements: "apps",
                 title: i18n.tr("The applications"),
                 text: i18n.tr("All the applications installed on the device, and the custom icons you create. Touch one to launch it, press and hold it to uninstall it or to take a custom icon off, and pull down to refresh the list.")
+            },
+            /*
+             * One element per step here on purpose. The tour lights up ONE frame:
+             * the bounding box of the elements of a step (updateGeometry). Two
+             * names, as the step about the widgets of Home uses, would draw one
+             * box around the date row and the agenda card — and the box would
+             * then also contain the weather, which that step says nothing about.
+             * A frame which contains more than the step explains is a step which
+             * lies.
+             */
+            {
+                page: "Today.qml",
+                elements: "day",
+                title: i18n.tr("The day you are reading"),
+                text: i18n.tr("This page reads the day together: the events of the calendars you checked, the weather, the last calls and the last messages. The arrows beside the date move it one day back or forward, and that date says which day is shown. The agenda and the weather follow the move; the calls and the messages stay the recent history they are.")
+            },
+            {
+                page: "Today.qml",
+                elements: "agenda",
+                title: i18n.tr("One list of events"),
+                text: i18n.tr("The events of the phone calendars and of the Nextcloud calendars you checked, in one list sorted by time, without the same event twice. Choose the calendars and how many days the list covers in the settings of this page, behind the gear of the header.")
+            },
+            {
+                page: "Today.qml",
+                elements: "weather",
+                title: i18n.tr("The weather, hour by hour"),
+                text: i18n.tr("One column per slice of the day: the sky, the temperature, the strongest wind of the slice and the direction it comes from, and the humidity. The number of columns, the hours shown and the week view are chosen in the same settings.")
             },
             {
                 key: "navigation",
@@ -191,10 +214,19 @@ Item {
 
     /* ************************************ THE STEP TO SHOW ************************************ */
 
-    /// Shows the step at `index`, or the closest one which has elements to show
+    /*
+     * Shows the step at `index`, or the closest one which has elements to show.
+     * The page a step explains is put on the screen before its elements are
+     * looked up: a step about another page would otherwise be skipped for
+     * pointing at nothing, which is the very test that decides whether to show
+     * it (stepOffersElements reads the elements of the page currently shown).
+     */
     function showStep(index, backwards) {
-        while (index >= 0 && index < steps.length && !stepOffersElements(steps[index])) {
-            index += backwards ? -1 : 1;
+        while (index >= 0 && index < steps.length) {
+            showPage(steps[index].page || "Home.qml")
+            if (stepOffersElements(steps[index]))
+                break
+            index += backwards ? -1 : 1
         }
         if (index < 0 || index >= steps.length) {
             tutorial.finished();
@@ -256,6 +288,26 @@ Item {
             }
         }
         return false;
+    }
+
+    /*
+     * Puts a page on the screen. The tour explains Home by default; a step about
+     * another page names it, because the elements it points at only exist where
+     * they are drawn. A page the user has not added is not offered, and nothing
+     * moves: the step which named it finds no elements and is skipped.
+     */
+    function showPage(file) {
+        if (!pageView)
+            return
+        for (var page = 0; page < launchermodular.pageModel.count; page++) {
+            if (launchermodular.pageModel.get(page).name === file) {
+                // The bar's own path: it knows the two extra entries the
+                // circular paging holds for the clones of the first and last
+                // page, and it does nothing when the view is already there.
+                launchermodular.gotoRealPage(page)
+                return
+            }
+        }
     }
 
     /// The page shown by the pager, that is the content of its current entry

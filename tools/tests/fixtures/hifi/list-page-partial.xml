@@ -1,0 +1,19 @@
+<fsapiResponse>
+<status>FS_OK</status>
+<item key="0">
+<field name="id"><c8_array>AIRABLE_RADIO</c8_array></field>
+<field name="selectable"><u8>1</u8></field>
+<field name="label"><c8_array>Radio</c8_array></field>
+<field name="streamable"><u8>0</u8></field>
+<field name="modetype"><u8>0</u8></field>
+
+</item>
+<item key="1">
+<field name="id"><c8_array>AIRABLE_PODCASTS</c8_array></field>
+<field name="selectable"><u8>1</u8></field>
+<field name="label"><c8_array>Podcasts</c8_array></field>
+<field name="streamable"><u8>0</u8></field>
+<field name="modetype"><u8>0</u8></field>
+
+</item>
+</fsapiResponse>

@@ -72,6 +72,7 @@ class Platform : public QObject
     Q_PROPERTY(bool hasSystemInfoModule READ hasSystemInfoModule CONSTANT)
     Q_PROPERTY(bool hasLocalStorageModule READ hasLocalStorageModule CONSTANT)
     Q_PROPERTY(bool hasU1dbModule READ hasU1dbModule CONSTANT)
+    Q_PROPERTY(bool hasXmlListModelModule READ hasXmlListModelModule CONSTANT)
 
     // Services
     Q_PROPERTY(bool hasAccountsService READ hasAccountsService NOTIFY capabilitiesChanged)
@@ -114,6 +115,7 @@ public:
     bool hasSystemInfoModule() const { return m_hasSystemInfoModule; }
     bool hasLocalStorageModule() const { return m_hasLocalStorageModule; }
     bool hasU1dbModule() const { return m_hasU1dbModule; }
+    bool hasXmlListModelModule() const { return m_hasXmlListModelModule; }
 
     bool hasAccountsService();
 
@@ -164,6 +166,7 @@ private:
     bool m_hasSystemInfoModule = false;
     bool m_hasLocalStorageModule = false;
     bool m_hasU1dbModule = false;
+    bool m_hasXmlListModelModule = false;
     bool m_accountsChecked = false;
     bool m_hasAccountsService = false;
 };

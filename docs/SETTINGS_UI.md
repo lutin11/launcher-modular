@@ -4,9 +4,10 @@ Reference for the page and widget settings. The visual reference is
 `qml/pages/nextcloudcalendar/Settings.qml`: dark background, section titles,
 explanations, dark cards and explicit action buttons.
 
-Targets: Ubuntu Touch / Lomiri (Qt 5.15, Lomiri.Components 1.3) and Linux
-desktop packages (`.deb`, `.rpm`, `.AppImage`). Do not introduce a QML module
-without checking its availability on both.
+Targets: Ubuntu Touch / Lomiri, Qt 5.12 (`ubuntu-sdk-20.04`) and Qt 5.15
+(`ubuntu-touch-24.04-1.x`), Lomiri.Components 1.3, and Linux desktop packages
+(`.deb`, `.rpm`, `.AppImage`). Do not introduce a QML module without checking
+its availability on both frameworks.
 
 ## Shared components
 
@@ -15,8 +16,8 @@ All components are in `qml/components/`; settings pages import
 
 | Component | Role |
 |---|---|
-| `SettingsPage.qml` | `Page` frame: header, back action, `#111111` background, scrollable content, `units.gu(2)` spacing. Set `headerTitle`; a page that must save before leaving sets `backHandler`. |
-| `SettingsSection.qml` | Title (`units.gu(2.2)`, bold, white), optional description (`#AEA79F`, `units.gu(1.4)`) and content column. |
+| `SettingsPage.qml` | `Page` frame: header, back action, launcher backdrop (wallpaper, blur and colour veil over black), scrollable content, `units.gu(2)` spacing, `overlay` slot for modal cards. Set `headerTitle`; a page that must save before leaving sets `backHandler`. |
+| `SettingsSection.qml` | Title (`units.gu(2.2)`, bold, `launchermodular.backgroundTextColor`), optional description (same ink at 65 %, `units.gu(1.4)`) and content column. |
 | `SettingsCard.qml` | `#1A1A1A` card, radius `units.gu(0.6)`, border `#33FFFFFF`, `units.gu(1.5)` inner margins. |
 | `SettingsPathField.qml` | Editable path + **Browse** + **Use default** + validation (`Folder not found`). |
 | `LauncherTextField.qml` | Dark text field used by all forms. |
@@ -57,23 +58,56 @@ The picker contract is either `settingName` (global settings) or
   part of the first phase.
 - A shortcut must remain harmless on Ubuntu Touch (external keyboard included).
 
+## Small controls (measured 2026-12-29)
+
+Two rules learned by screenshot, both from `qml/pages/today/Settings.qml`:
+
+- **an inline help mark is an icon, not a `Button`.** A Lomiri `Button` around
+  a help icon paints a grey slab twice the height of its own row; five of them
+  in one card doubled the card (demo capture of 29 December). Use `Item` +
+  `Icon` + `MouseArea`, and keep what a `Button` gives for free:
+  `Accessible.name` and a keyboard path (`activeFocusOnTab`,
+  `Keys.onReturnPressed`, `FocusFrame`), which is what the reorder chevrons of
+  the same file do (`qml/pages/today/Settings.qml:391-450`),
+  both chevrons included.
+- **a `Switch` has already flipped by the time `clicked` fires.**
+  `onClicked: settings.someFlag = !checked` therefore writes back the value the
+  user just left: measured on 2026-12-29, switching the weather section off left
+  `todayShowWeather: true` in the profile file and the section stayed on the
+  page. Flip the **setting** instead (`qml/pages/home/Settings.qml:393-396`,
+  and `qml/pages/today/Settings.qml:181` for the multi-section form). Binding
+  `checked` to the setting is safe; writing the control's own state back is not
+  — see also the imperative `checked` write explained in the Appearance card
+  above (a user click replaces the binding).
+
 ## Migration status
 
-- Migrated: **Picture**, **Music**, **Videos** (shared page/section/card/path
-  components; same folder picker and back action), **Folders**, **Todo**, the
-  **Clock widget** (shared page/section/card and back action), **News feeds**
-  (Feeds and Refresh cards, the feed list being a card of its own) and
-  **Home settings**, now grouped into Applications, Search, Appearance and
-  Widgets cards.
-- Nextcloud folders has no local folder picker: its “Starting folder” is a
+- Migrated (shared `SettingsPage`/`SettingsSection`/`SettingsCard`):
+  **Picture**, **Music**, **Videos** (shared folder picker and back action),
+  **Folders**, **Todo**, **Kodi**, **TV guide**, **TvHeadend**, **News
+  feeds** (Feeds and Refresh cards, the feed list being a card of its own),
+  **Home settings** (Applications, Search, Appearance and Widgets cards),
+  the **Clock widget** and the **« Aujourd'hui » page** (written with the
+  shared frame from the start on 2026-12-29: its four cards, the help card in
+  `overlay`, and two **named** calendar groups — phone and Nextcloud — because
+  the two lists answer to different settings and the page must stay usable
+  while either origin is unavailable), and the **Hi-Fi page** (written with the
+  shared frame from the start on 2026-12-30, on the Kodi pattern: a list of
+  devices, a connection card opened by the pencil of a row or the « Add »
+  button and closed by its back arrow, and a « Test » that says which of the
+  four cases it hit — nothing answers, something answers that is not this API,
+  the code is refused, or the firmware it read).
+- Not migrated yet: **Calendar**, **Clock**, **Notes**, **Nextcloud
+  calendar**, **Nextcloud folders**, and the remaining widget settings.
+  Nextcloud folders has no local folder picker: its “Starting folder” is a
   WebDAV path, not a filesystem folder. Notes also uses a remote Nextcloud
   folder. They should still adopt the shared page/card layout later.
 
 ## Migration order
 
-1. Path-heavy pages: Picture, Music, Videos, Nextcloud folders.
-2. Remaining page settings: Calendar, Clock, Folders, RSS, Todo, Notes.
-3. Widget settings.
+1. Remaining page settings: Calendar, Clock, Notes, Nextcloud calendar,
+   Nextcloud folders (task 6.5 of `docs/work/refacto-qualite/`).
+2. Remaining widget settings.
 
 (The former global `qml/Settings.qml` page no longer exists: developer mode
 moved to the Home settings "Advanced" section and the "Dark background" switch
@@ -94,7 +128,7 @@ keys while migrating.
 
 - Build the AppImage and launch each modified page on X11.
 - Check the QML journal for errors and the visible layout with
-  `tools/debug/xgrab.py` or a KDE/Spectacle capture.
+  `toolKit/x11/xgrab.py` or a KDE/Spectacle capture.
 - Exercise the path field (typing, Browse, default, validation) and the form
   actions; test on desktop only, then report what remains for Ubuntu Touch.
 - The CI only compiles; a green build is not a runtime validation.
@@ -130,10 +164,10 @@ layer, see below), the card answers the user on the spot:
   light mode, `backgroundColor` otherwise): use it for any new surface above
   the wallpaper, never `backgroundColor` directly. The switch also sets
   `settings.textColor` (`#111111`/`#FFFFFF`) so that the widget text follows
-  the layer. **Limitation**: pages which hard-code white labels (about 160
-  occurrences of `"#FFFFFF"`, mostly page headers and cards over the
-  background) do not follow the light mode yet, which is what makes those
-  pages hard to read on a light layer; migrating them to
+  the layer. **Limitation**: pages which hard-code white labels (207
+  occurrences of `#ffffff`/`#FFFFFF` in `qml/`, counted on 2026-12-28) do not
+  follow the light mode yet, which is what makes those pages hard to read on
+  a light layer; migrating them to
   `launchermodular.backgroundTextColor` is the remaining work of this feature.
 - **Two opacity notions, one visible slider at a time**: « Wallpaper opacity »
   is the transparency of the picture itself (`settings.backgroundImageOpacity`);

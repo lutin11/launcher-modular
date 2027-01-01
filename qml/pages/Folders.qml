@@ -2,7 +2,6 @@ import QtQuick 2.12
 import QtQuick.Layouts 1.12
 import QtGraphicalEffects 1.12
 import Lomiri.Components 1.3
-import Qt.labs.folderlistmodel 2.12
 import Lomiri.Thumbnailer 0.1
 import MySettings 1.0
 
@@ -22,21 +21,6 @@ Item {
     property string lomiriRootFolder: MySettings.getHomeLocation()
     property var folderNameFilters: ["*"]
 
-    property string searchTerm: ""
-
-    property var folders: []
-    property var scannedFolders: []
-
-    property bool initialParsingDone: false
-    property bool searchIndexing: false
-    // Whether the walk behind the search has ever run. It used to start with
-    // the page itself, on every creation by the pager, for a user who might
-    // never search (docs/KNOWN_ISSUES.md §17: 1928 files and 173 folders walked
-    // during a start, down to the launcher's own assets from the root "/").
-    property bool searchIndexStarted: false
-
-    property string parentFolder: MySettings.getHomeLocation()
-    property string pendingSearch: ""
     property string selectedFilePath: ""
 
     // ============================================================
@@ -51,43 +35,15 @@ Item {
         id: searchResults
     }
 
-    // ============================================================
-    // Search debounce
-    // ============================================================
-
-    Timer {
-        id: searchDebounce
-
-        interval: 200
-        repeat: false
-
-        onTriggered: {
-            searchFile(pendingSearch)
-        }
-    }
-
-    // ============================================================
-    // Timer used when FolderListModel becomes Null
-    //
-    // A Null status can occur while FolderListModel is changing
-    // folder or when a folder cannot be loaded.
-    //
-    // We wait one Qt event-loop cycle before continuing.
-    // ============================================================
-
-    Timer {
-        id: nextFolderTimer
-
-        interval: 0
-        repeat: false
-
-        onTriggered: {
-
-            if (DEBUG_MODE)
-                console.log("### CONTINUE AFTER NULL")
-
-            parseNextFolder()
-        }
+    FolderSearch {
+        id: folderSearch
+        rootFolder: lomiriRootFolder
+        rootAvailable: MySettings.isDirectory(lomiriRootFolder)
+        nameFilters: folderNameFilters
+        lazy: true
+        debugMode: DEBUG_MODE
+        resultsModel: searchResults
+        indexModel: searchModel
     }
 
     Component {
@@ -137,426 +93,6 @@ Item {
         }
     }
 
-    FolderListModel {
-        id: lomiriFileModel
-
-        folder: lomiriRootFolder
-
-        showDotAndDotDot: false
-        showDirsFirst: true
-        showDirs: true
-        showFiles: true
-
-        // nameFilters: folderNameFilters
-
-        rootFolder: lomiriRootFolder
-
-        onFolderChanged: {
-
-            if (!String(folder).startsWith(
-                "file://" + lomiriRootFolder)) {
-
-                lomiriFileModel.folder =
-                    lomiriRootFolder
-            }
-        }
-
-        onStatusChanged: {
-
-            if (lomiriFileModel.status ===
-                FolderListModel.Ready) {
-
-                initSearchModel()
-            }
-        }
-    }
-
-    FolderListModel {
-        id: searchIndexModel
-
-        showDotAndDotDot: false
-        showDirs: true
-        showFiles: true
-
-        onStatusChanged: {
-
-            if (DEBUG_MODE) {
-                console.log(
-                    "### STATUS CHANGED:",
-                    status,
-                    "folder:",
-                    folder,
-                    "count:",
-                    count
-                )
-            }
-
-            if (status === FolderListModel.Ready) {
-
-                nextFolderTimer.stop()
-                resumeNudgeTimer.stop()
-
-                parseForder()
-
-            } else if (status === FolderListModel.Null) {
-
-                if (DEBUG_MODE) {
-                    console.log(
-                        "### NULL FOLDER, WILL SKIP:",
-                        folder
-                    )
-                }
-
-                nextFolderTimer.restart()
-            }
-        }
-    }
-
-    Timer {
-        id: resumeNudgeTimer
-        interval: 2000
-        repeat: false
-        onTriggered: {
-            if (searchIndexing) {
-                if (DEBUG_MODE) {
-                    console.log("### INDEX STILL STUCK AFTER RESUME, NUDGING TO NEXT FOLDER")
-                }
-                parseNextFolder()
-            }
-        }
-    }
-
-    Connections {
-        target: Qt.application
-        onStateChanged: {
-            if (Qt.application.state === Qt.ApplicationActive && searchIndexing) {
-                if (DEBUG_MODE) {
-                    console.log("### APP RESUMED WHILE INDEXING, WAITING TO SEE IF IT RECOVERS ON ITS OWN")
-                }
-                resumeNudgeTimer.restart()
-            }
-        }
-    }
-
-    function initSearchModel() {
-
-        searchResults.clear()
-
-        for (var i = 0;
-             i < lomiriFileModel.count;
-             i++) {
-
-            var filePath =
-                lomiriFileModel.get(i, "filePath")
-
-            var fileName =
-                lomiriFileModel.get(i, "fileName")
-
-            var fileIsDir =
-                lomiriFileModel.get(i, "fileIsDir")
-
-            parentFolder =
-                lomiriFileModel.parentFolder
-
-            searchResults.append({
-                filePath: filePath,
-                fileName: fileName,
-                fileIsDir: fileIsDir
-            })
-        }
-    }
-
-    function startSearchIndex() {
-
-        if (searchIndexing) {
-
-            if (DEBUG_MODE)
-                console.log(
-                    "### INDEX ALREADY RUNNING"
-                )
-
-            return
-        }
-
-        if (DEBUG_MODE)
-            console.log(
-                "### START SEARCH INDEX"
-            )
-
-        searchModel.clear()
-
-        folders = []
-        scannedFolders = []
-
-        initialParsingDone = false
-        searchIndexing = true
-        searchIndexStarted = true
-
-        /*
-         * Start at the root.
-         *
-         * FolderListModel loads it asynchronously.
-         */
-        searchIndexModel.folder =
-            lomiriRootFolder
-    }
-
-    function parseForder() {
-
-        if (searchIndexModel.status !==
-            FolderListModel.Ready) {
-
-            if (DEBUG_MODE) {
-                console.log(
-                    "### parseForder ignored, status:",
-                    searchIndexModel.status
-                )
-            }
-
-            return
-        }
-
-        var currentFolder =
-            String(searchIndexModel.folder)
-
-        if (DEBUG_MODE) {
-            console.log(
-                "### PARSE FOLDER:",
-                currentFolder,
-                "COUNT:",
-                searchIndexModel.count
-            )
-        }
-
-        // Avoid parsing the same folder twice
-        if (scannedFolders.indexOf(currentFolder) !== -1) {
-
-            if (DEBUG_MODE) {
-                console.log(
-                    "### FOLDER ALREADY SCANNED:",
-                    currentFolder
-                )
-            }
-
-            parseNextFolder()
-            return
-        }
-
-        scannedFolders.push(currentFolder)
-
-        for (var i = 0;
-             i < searchIndexModel.count;
-             i++) {
-
-            var filePath =
-                searchIndexModel.get(i, "filePath")
-
-            var fileName =
-                searchIndexModel.get(i, "fileName")
-
-            var fileIsDir =
-                searchIndexModel.get(i, "fileIsDir")
-
-            if (fileName &&
-                fileName.toLowerCase().indexOf("74c") !== -1) {
-
-                console.log(
-                    "### *** FOUND 74C DURING INDEX ***",
-                    fileName,
-                    filePath
-                )
-            }
-
-            if (fileIsDir) {
-
-                if (folders.indexOf(filePath) === -1 &&
-                    scannedFolders.indexOf(filePath) === -1) {
-
-                    folders.push(filePath)
-
-                    if (DEBUG_MODE) {
-                        console.log(
-                            "### QUEUE FOLDER:",
-                            filePath,
-                            "remaining:",
-                            folders.length
-                        )
-                    }
-                }
-
-            } else {
-
-                searchModel.append({
-                    filePath: filePath,
-                    fileName: fileName,
-                    fileIsDir: false
-                })
-            }
-        }
-
-        parseNextFolder()
-    }
-
-    function parseNextFolder() {
-
-        // --------------------------------------------------------
-        // No more folders
-        // --------------------------------------------------------
-
-        if (folders.length === 0) {
-
-            searchIndexing = false
-            initialParsingDone = true
-
-            if (DEBUG_MODE) {
-                console.log(
-                    "### SEARCH INDEX COMPLETE",
-                    "files:",
-                    searchModel.count,
-                    "folders:",
-                    scannedFolders.length
-                )
-            }
-
-            if (pendingSearch.length > 0) {
-
-                var searchToExecute =
-                    pendingSearch
-
-                pendingSearch = ""
-
-                if (DEBUG_MODE) {
-                    console.log(
-                        "### EXECUTE PENDING SEARCH:",
-                        searchToExecute
-                    )
-                }
-
-                searchFile(searchToExecute)
-            }
-
-            return
-        }
-        var nextFolder =
-            folders.pop()
-
-        if (DEBUG_MODE) {
-            console.log(
-                "### SCAN NEXT FOLDER:",
-                nextFolder,
-                "remaining:",
-                folders.length
-            )
-        }
-
-        searchIndexModel.folder =
-            nextFolder
-    }
-
-    function searchFile(term) {
-
-        console.log(
-            "### NEW SEARCH FUNCTION ###",
-            term
-        )
-
-        searchTerm = term
-
-        if (!term || term.length === 0) {
-
-            searchResults.clear()
-            return
-        }
-
-        // The index only feeds this function, so the first search is what starts
-        // the walk (it no longer runs when the page is created). Everything below
-        // already handles a term that arrives before the walk is over: it is kept
-        // as pendingSearch and replayed by parseNextFolder() when the index is
-        // complete, so a search typed on an empty index answers twice - partial,
-        // then complete - instead of returning nothing.
-        if (!searchIndexStarted)
-            startSearchIndex()
-
-        if (!initialParsingDone) {
-
-            pendingSearch = term
-
-            if (DEBUG_MODE) {
-                console.log(
-                    "### SEARCH ON PARTIAL INDEX:",
-                    term,
-                    "indexed files so far:",
-                    searchModel.count
-                )
-            }
-        }
-
-        var results = []
-
-        var termLower =
-            term.toLowerCase()
-
-        if (DEBUG_MODE) {
-            console.log(
-                "### SEARCH START:",
-                term,
-                "indexed files:",
-                searchModel.count
-            )
-        }
-
-        for (var i = 0;
-             i < searchModel.count;
-             i++) {
-
-            var item =
-                searchModel.get(i)
-
-            if (!item.fileName)
-                continue
-
-            var fileNameLower =
-                item.fileName.toLowerCase()
-
-            if (fileNameLower.indexOf(termLower) !== -1) {
-
-                if (DEBUG_MODE) {
-                    console.log(
-                        "### SEARCH MATCH:",
-                        item.fileName,
-                        item.filePath
-                    )
-                }
-
-                results.push({
-                    filePath: item.filePath,
-                    fileName: item.fileName,
-                    fileIsDir: item.fileIsDir
-                })
-            }
-        }
-
-        searchResults.clear()
-
-        for (var j = 0;
-             j < results.length;
-             j++) {
-
-            searchResults.append(
-                results[j]
-            )
-        }
-
-        if (DEBUG_MODE) {
-            console.log(
-                "### SEARCH COMPLETE:",
-                term,
-                "results:",
-                results.length
-            )
-        }
-    }
-
     Rectangle {
         id: searchBar
 
@@ -577,7 +113,7 @@ Item {
             id: searchFileBackground
 
             color:
-                launchermodular.settings.backgroundColor
+                launchermodular.surfaceColor
 
             radius: launchermodular.entryBarRadius
 
@@ -590,7 +126,7 @@ Item {
             id: iconBack
 
             visible:
-                lomiriFileModel.folder !=
+                folderSearch.folder !=
                 "file://" + lomiriRootFolder &&
                 searchField.text.length === 0
 
@@ -619,8 +155,8 @@ Item {
                 anchors.fill: parent
 
                 onClicked: {
-                    lomiriFileModel.folder =
-                        lomiriFileModel.parentFolder
+                    folderSearch.folder =
+                        folderSearch.parentFolder
                 }
             }
         }
@@ -688,17 +224,11 @@ Item {
 
                 if (text.length > 0) {
 
-                    pendingSearch = text
-
-                    searchDebounce.restart()
+                    folderSearch.scheduleSearch(text)
 
                 } else {
 
-                    pendingSearch = ""
-
-                    searchDebounce.stop()
-
-                    searchTerm = ""
+                    folderSearch.cancelSearch()
 
                     // Back to the initial state: the view is fed only by
                     // searchResults, and reassigning the same folder to the
@@ -706,7 +236,7 @@ Item {
                     // for a status change here would leave the page empty.
                     // Refill the visible model from the folder currently
                     // loaded, exactly like the search icon below.
-                    initSearchModel()
+                    folderSearch.initSearchModel()
                 }
             }
         }
@@ -750,16 +280,16 @@ Item {
 
                     if (searchField.text.length > 0) {
                         searchField.text = ""
-                        initSearchModel()
+                        folderSearch.initSearchModel()
                     } else if (
-                        lomiriFileModel.folder ===
+                        folderSearch.folder ===
                         "file://" + lomiriRootFolder
                     ) {
 
-                        lomiriFileModel.folder = ""
+                        folderSearch.folder = ""
                     }
 
-                    lomiriFileModel.folder =
+                    folderSearch.folder =
                         lomiriRootFolder
                 }
             }
@@ -874,9 +404,9 @@ Item {
 
                                 } else {
 
-                                    searchTerm = ""
+                                    folderSearch.searchTerm = ""
 
-                                    lomiriFileModel.folder =
+                                    folderSearch.folder =
                                         model.filePath
                                 }
                             }
@@ -887,11 +417,22 @@ Item {
         }
     }
 
+    ActivityIndicator {
+        anchors.centerIn: parent
+        running: (folderSearch.loading || folderSearch.indexing)
+                 && searchResults.count === 0
+        visible: running
+    }
+
     // Same format as the centred messages of the other pages: the file list
-    // is empty (empty folder, or a search without result).
+    // is empty (empty folder, missing root, or a search without result).
     EmptyStateMessage {
         visible: searchResults.count === 0
-        text: searchTerm.length > 0 ? i18n.tr("No file matching the search.")
-                                    : i18n.tr("No file to display.")
+                 && !folderSearch.loading && !folderSearch.indexing
+        text: !folderSearch.rootAvailable
+              ? i18n.tr("Folder not found: %1").arg(folderSearch.currentFolderPath)
+              : (folderSearch.searchTerm.length > 0
+                 ? i18n.tr("No file matching the search.")
+                 : i18n.tr("No file to display."))
     }
 }

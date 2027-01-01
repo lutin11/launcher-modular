@@ -2,6 +2,7 @@ import QtQuick 2.12
 import QtQuick.Controls 2.2 as QControls
 import Lomiri.Components 1.3
 import "."
+import "AgendaMerge.js" as AgendaMerge
 import "../../components"
 import SecureStore 1.0
 import "../../helpers/UrlGuard.js" as UrlGuard
@@ -65,7 +66,7 @@ Page {
                 url: config.nextcloudUrl || launchermodular.settings.nextcloudUrl || "",
                 user: config.nextcloudUser || launchermodular.settings.nextcloudUser || "",
                 password: config.nextcloudPassword || launchermodular.getNextcloudPassword() || "",
-                href: config.nextcloudCalendarHref || launchermodular.settings.nextcloudCalendarHref || "",
+                href: config.nextcloudCalendarHref || "",
                 name: ""
             }]
         }
@@ -117,34 +118,6 @@ Page {
             copy.calendars.push({ href: copy.href, name: copy.name })
         }
         return copy
-    }
-
-    // The model expects one entry per calendar: an account can subscribe to
-    // several calendars, and each of them is queried separately.
-    function expandedAccounts() {
-        var result = []
-        for (var index = 0; index < accounts.length; index++) {
-            var account = accounts[index]
-            var calendars = account.calendars || []
-            var expanded = false
-            for (var calendarIndex = 0; calendarIndex < calendars.length; calendarIndex++) {
-                if (!calendars[calendarIndex] || !calendars[calendarIndex].href)
-                    continue
-                result.push({ url: account.url, user: account.user,
-                              password: account.password,
-                              href: calendars[calendarIndex].href,
-                              name: calendars[calendarIndex].name || "" })
-                expanded = true
-            }
-            if (!expanded)
-                // Same rule as the page's expandAccounts: an account without
-                // a chosen calendar is configured as-is, empty href included,
-                // so the model can list its calendars and pick the first one.
-                result.push({ url: account.url, user: account.user,
-                              password: account.password,
-                              href: account.href || "", name: account.name || "" })
-        }
-        return result
     }
 
     function loadFields() {
@@ -252,7 +225,7 @@ Page {
     // (qml/helpers/DataSync.qml), so without this the user would edit an
     // account and keep seeing the events of the previous one.
     function applyAccounts() {
-        NextcloudCalendarModel.configureAccounts(expandedAccounts())
+        NextcloudCalendarModel.configureAccounts(AgendaMerge.expandAccounts(accounts))
         launchermodular.dataSync.now(launchermodular.dataSync.calendarKey)
     }
 

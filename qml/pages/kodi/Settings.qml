@@ -4,6 +4,7 @@ import Lomiri.Components.Popups 1.3
 import NetworkHelper 1.0
 import SecureStore 1.0
 import "../../components"
+import "../../helpers/HttpAuth.js" as HttpAuth
 import "."
 import "KodiConfig.js" as KodiConfig
 
@@ -236,7 +237,7 @@ SettingsPage {
         }
         var headers = "Content-Type: application/json"
         if (payload.user.length > 0 || payload.password.length > 0)
-            headers += "\nAuthorization: Basic " + Qt.btoa(payload.user + ":" + payload.password)
+            headers += "\n" + HttpAuth.authLine(payload.user, payload.password)
         NetworkHelper.sendRequest(tag, "POST", endpoint(),
             JSON.stringify({ jsonrpc: "2.0", id: 1, method: "JSONRPC.Ping", params: {} }),
             headers)

@@ -27,7 +27,7 @@ Rectangle {
     // musicPlayer itself would also dim its labels and buttons.
     Rectangle {
         anchors.fill: parent
-        color: launchermodular.settings.backgroundColor
+        color: launchermodular.surfaceColor
         opacity: launchermodular.entryBarWashOpacity
         radius: launchermodular.entryBarRadius
     }
@@ -42,6 +42,12 @@ Rectangle {
     property string tempCacheDir: MySettings.getHomeLocation() + "/.cache/launchermodular.lut11/"
     property string currentCacheFile: ""
     property int copyIndex: 0
+    // Mirror Audio.position/duration in plain properties: reading the Audio
+    // getters directly from bindings triggered QML binding loops on the
+    // device (Slider enabled, progress bar width) and those warnings fired
+    // while a track was loading.
+    property real currentPosition: 0
+    property real currentDuration: 0
     property bool showingPlaylists: false
     property var playHistory: []
     property int historyPosition: -1
@@ -82,29 +88,39 @@ Rectangle {
         }
 
         onPositionChanged: {
+            currentPosition = position > 0 ? position : 0
             if (!progressSlider.pressed && !progressSlider.seeking) {
-                progressSlider.value = position
+                progressSlider.value = currentPosition
             }
         }
 
         onDurationChanged: {
             if (DEBUG_MODE) console.log("onDurationChanged:" + duration)
             if (duration > 0) {
-                progressSlider.maximumValue = duration
+                currentDuration = duration
             }
         }
 
         onStatusChanged: {
             if (status === Audio.EndOfMedia) {
+                // Changing source and calling play() inside the EndOfMedia
+                // notification leaves the backend on a stopped track at 0:00
+                // (measured on the toolkit: the next title appeared but did
+                // not play). Deferring one loop turn lets the player settle
+                // before loading the next source.
                 if (repeatMode === MusicPlayer.Single) {
-                    audioPlayer.seek(0)
-                    audioPlayer.play()
+                    Qt.callLater(function() {
+                        audioPlayer.seek(0)
+                        audioPlayer.play()
+                    })
                 } else {
-                    advanceTrack()
+                    Qt.callLater(function() {
+                        advanceTrack()
+                    })
                 }
             } else if (status === Audio.Loaded || status === Audio.Buffered) {
                 if (duration > 0) {
-                    progressSlider.maximumValue = duration
+                    currentDuration = duration
                 }
             }
         }
@@ -128,7 +144,7 @@ Rectangle {
         property int attempts: 0
         onTriggered: {
             if (audioPlayer.duration > 0) {
-                progressSlider.maximumValue = audioPlayer.duration
+                currentDuration = audioPlayer.duration
             } else if (attempts < 5) {
                 attempts++
                 interval = interval * 2 // 48, 96, 192, 384, 768 ms
@@ -313,15 +329,24 @@ Rectangle {
         recordHistory(index)
 
         var path = playlist[index].path
+        // Ubuntu Touch's MediaHub refuses a file:// URI outside the app's own
+        // cache (measured on the device 2026-12-29:
+        // mpris.Player.Error.InsufficientAppArmorPermissions), so the copy is
+        // required even though it runs on the GUI thread (KNOWN_ISSUES.md
+        // §2.31). A direct path only works on the desktop backend.
         deleteFromCache(currentCacheFile)
         var cachedPath = copyToCache(path, copyIndex)
         copyIndex++
         currentCacheFile = cachedPath
 
         if (cachedPath.length === 0) {
-            console.log("MusicPlayer: could not cache", path)
+            console.warn("MusicPlayer: could not cache", path)
             return
         }
+        currentPosition = 0
+        currentDuration = 0
+        progressSlider.value = 0
+        progressSlider.seeking = false
         // QMediaPlayer expects a URL; a bare absolute path is not always
         // resolved on a desktop GStreamer backend.
         audioPlayer.source = "file://" + cachedPath
@@ -334,7 +359,10 @@ Rectangle {
 
     function resetPlayback() {
         audioPlayer.stop()
-        audioPlayer.source = ""
+        // Do not clear audioPlayer.source here: setting an empty URL asks
+        // AalMediaPlayer/MediaHub to open "" and logs « Failed to open uri »
+        // plus a QML Audio error on every stop. The next loadTrack replaces
+        // the source, and after stop the UI cannot call play() on this one.
         deleteFromCache(currentCacheFile)
         isPlaying = false
         currentIndex = -1
@@ -346,8 +374,11 @@ Rectangle {
         historyPosition = -1
         shuffleRemaining = []
         durationRefreshTimer.stop()
+        seekGuardTimer.stop()
+        currentPosition = 0
+        currentDuration = 0
+        progressSlider.seeking = false
         progressSlider.value = 0
-        progressSlider.maximumValue = 0
     }
 
     function playList(songs) {
@@ -442,6 +473,11 @@ Rectangle {
         var filename = sourcePath.split("/").pop()
         var cachedName = index + "_" + sanitizeName(filename)
         var destPath = tempCacheDir + cachedName
+        // Hard link first: no byte is copied on the GUI thread, and MediaHub
+        // only checks the cache path. Fall back to a copy when the music
+        // folder and the cache are on different filesystems.
+        if (Terminalaccess.linkFile(sourcePath, destPath))
+            return destPath
         if (!Terminalaccess.copyFile(sourcePath, destPath))
             return ""
         return destPath
@@ -638,7 +674,7 @@ Rectangle {
             spacing: units.gu(1)
 
             Label {
-                text: formatTime(audioPlayer.position)
+                text: formatTime(musicPlayer.currentPosition)
                 color: "#FFFFFF"
                 fontSize: "small"
             }
@@ -646,10 +682,9 @@ Rectangle {
             Slider {
                 id: progressSlider
                 Layout.fillWidth: true
-                enabled: audioPlayer.duration > 0
+                enabled: musicPlayer.currentDuration > 0
                 minimumValue: 0
-                maximumValue: audioPlayer.duration
-                value: audioPlayer.position
+                maximumValue: musicPlayer.currentDuration
                 // Empêche onPositionChanged d'écraser la valeur qu'on vient de cliquer
                 // avec un signal transitoire encore basé sur l'ancienne position.
                 property bool seeking: false
@@ -670,7 +705,7 @@ Rectangle {
             }
 
             Label {
-                text: formatTime(audioPlayer.duration)
+                text: formatTime(musicPlayer.currentDuration)
                 color: "#FFFFFF"
                 fontSize: "small"
             }
@@ -691,7 +726,9 @@ Rectangle {
             anchors.left: parent.left
             anchors.bottom: parent.bottom
             height: parent.height
-            width: audioPlayer.duration > 0 ? (audioPlayer.position / audioPlayer.duration) * parent.width : 0
+            width: musicPlayer.currentDuration > 0
+                   ? Math.min(1, Math.max(0, musicPlayer.currentPosition / musicPlayer.currentDuration)) * progressBar.width
+                   : 0
             color: "#E95420"
         }
     }

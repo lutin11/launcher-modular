@@ -4,6 +4,7 @@ import Lomiri.Components 1.3
 import Lomiri.Components.Popups 1.3
 import NetworkHelper 1.0
 import "../components"
+import "../helpers/HttpAuth.js" as HttpAuth
 
 // TVHeadend 4.3 guide and recordings, accessed through its HTTP API.
 Item {
@@ -25,10 +26,23 @@ Item {
         return Qt.rgba(pageInk.r, pageInk.g, pageInk.b, a)
     }
 
-    // Shared header contract (see Main.qml).
+    // Shared header contract (see Main.qml). "loading" is what says a request
+    // is in flight: like Rss.qml, the button is inert and greyed until the
+    // answer arrives, so two presses cannot overlap. loadGuide() and
+    // loadRecordings() set loading back to false on every exit (success,
+    // HTTP/network error, page left mid-request — NetworkHelper still answers
+    // here), so the button never stays locked.
     readonly property string headerTitle: i18n.tr("TVHeadend")
     readonly property var headerActions: [
-        { icon: "reload", name: i18n.tr("Reload"), activeColor: "#E95420",
+        { icon: "reload", name: i18n.tr("Reload"),
+          // And not before the page holds its key: Main.qml injects pageUid
+          // after the page exists, so an ask pressed in that window has no name
+          // and the engine would drop it. A greyed button says that; a press
+          // that does nothing reads as a dead button (see the news page, 27
+          // December).
+          enabled: !tvheadend.loading && tvheadend.syncKey.length > 0,
+          activeColor: (tvheadend.loading || tvheadend.syncKey.length === 0)
+                       ? "#80AEA79F" : "#E95420",
           action: function() { launchermodular.dataSync.now(tvheadend.syncKey) } }
     ]
 
@@ -84,8 +98,7 @@ Item {
         var config = pageConfig()
         if ((config.tvheadendUser && config.tvheadendUser.length > 0)
                 || (config.tvheadendPassword && config.tvheadendPassword.length > 0))
-            return "\nAuthorization: Basic "
-                    + Qt.btoa((config.tvheadendUser || "") + ":" + (config.tvheadendPassword || ""))
+            return "\n" + HttpAuth.authLine(config.tvheadendUser, config.tvheadendPassword)
         return ""
     }
 
@@ -447,7 +460,13 @@ Item {
     // there all day. "loading" ends when the answer arrived, which is where the
     // engine is told about it. The key carries the uid, which only shows up
     // after the page is created.
-    readonly property string syncKey: launchermodular.dataSync.tvHeadendKey(pageUid)
+    // Inside onPageUidChanged the syncKey binding has not been re-evaluated
+    // yet (measured with qmlscene: the handler still reads ""): subscribe()
+    // rebuilds the key from pageUid instead of reading syncKey.
+    function currentSyncKey() {
+        return launchermodular.dataSync.tvHeadendKey(tvheadend.pageUid)
+    }
+    readonly property string syncKey: currentSyncKey()
     property string subscribedKey: ""
     property var syncFinir: null
 
@@ -471,16 +490,33 @@ Item {
         // that belongs to a key the final page does not hold.
         if (tvheadend.pageUid.length === 0)
             return
+        var key = tvheadend.currentSyncKey()
+        if (key.length === 0)
+            return
         if (tvheadend.subscribedKey.length > 0
-                && tvheadend.subscribedKey !== tvheadend.syncKey)
+                && tvheadend.subscribedKey !== key)
             launchermodular.dataSync.unregister(tvheadend.subscribedKey, tvheadend)
-        launchermodular.dataSync.register(tvheadend.syncKey, tvheadend,
+        launchermodular.dataSync.register(key, tvheadend,
                                           function (finir) {
                                               tvheadend.syncFinir = finir
+                                              // See TvGuide.qml: a run has to be
+                                              // closed by an actual load, not before
+                                              // it. "Reload" used to report a success
+                                              // without asking the server anything.
+                                              if (tvheadend.loading) {
+                                                  // Adopt the pass in flight: it
+                                                  // closes this run when it lands.
+                                                  return
+                                              }
+                                              tvheadend.load()
+                                              // Server not configured: load() did not
+                                              // start a request, so no "loading"
+                                              // transition will close the run and the
+                                              // error state is the answer.
                                               if (!tvheadend.loading)
                                                   tvheadend.finishSync()
                                           }, 0)
-        tvheadend.subscribedKey = tvheadend.syncKey
+        tvheadend.subscribedKey = key
     }
 
     Component.onCompleted: {
@@ -523,12 +559,23 @@ Item {
         return /^https?:\/\//i.test(text) ? text : ""
     }
 
+    // Pure local clock: it moves the "now" line and highlights the running
+    // programmes, it fetches nothing. The pager keeps neighbouring pages
+    // alive (Main.qml), so a timer running "always" wakes for a screen nobody
+    // looks at: bound to visible, it stops with the page and triggeredOnStart
+    // fires again the moment the page reappears, giving back a correct time
+    // on arrival (same hook as Clock.qml's onVisibleChanged).
     Timer {
         id: nowTimer
         interval: 60000
-        running: true
+        running: tvheadend.visible
         repeat: true
         triggeredOnStart: true
+        // Nothing else prints here, so this is the only way to see on a device
+        // that the timer really stops when the page is not the current entry
+        // (task 4.2 of docs/work/refacto-qualite). DEBUG_MODE only.
+        onRunningChanged: if (DEBUG_MODE)
+            console.log("TvHeadend: minuteur maintenant " + (running ? "demarre" : "arrete"))
         onTriggered: tvheadend.nowTime = Date.now()
     }
 

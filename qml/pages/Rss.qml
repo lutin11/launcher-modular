@@ -1,6 +1,5 @@
 import QtQuick 2.12
 import Lomiri.Components 1.3
-import QtQuick.Controls 2.2 as QControls
 import QtQuick.XmlListModel 2.12
 import QtQml.Models 2.2
 import Lomiri.Connectivity 1.0
@@ -23,15 +22,18 @@ Item {
     readonly property string headerTitle: i18n.tr("News feeds")
     readonly property var headerActions: [
         { icon: "reload", name: i18n.tr("Reload"),
-          enabled: !_mainFeed.refreshing,
-          activeColor: _mainFeed.refreshing ? "#80AEA79F" : "#E95420",
+          enabled: launchermodular.dataSync.activity(_mainFeed.syncKey) !== "forced",
+          activeColor: launchermodular.dataSync.activity(_mainFeed.syncKey) === "forced"
+                       ? "#80AEA79F" : "#E95420",
           action: function() { launchermodular.dataSync.now(_mainFeed.syncKey) } }
     ]
 
     property var model: RssModel.itemModel
     // One helper for the whole launcher (Main.qml), see the comment there: with
     // an instance per page, two news pages alive at once - which an enrolling
-    // swipe does - delete each other's stored answers.
+    // swipe does - delete each other's stored answers. Its window is shared the
+    // same way, so this page never writes it: what it needs per request goes
+    // through the options of send(), see updateFeed.
     readonly property var feedCache: launchermodular.feedCache
     property var refreshing: _mainFeed.feedCache.waitingForResults
     // A refresh the user asked for (the pull or the header button) and whose
@@ -95,7 +97,18 @@ Item {
     // of the first pass had already been appended), and the asynchronous
     // db.transaction of buildModel() missed the feeds on first display.
     readonly property bool isFeeds: model ? model.count > 0 : false
+    readonly property bool hasArticles: feedList.model ? feedList.model.count > 0 : false
+    // A pass has not answered yet, is running, or was just asked for while
+    // queued: with no article on screen there is nothing to show but progress.
+    readonly property bool loadingArticles:
+        !hasArticles
+        && (refreshing || pendingFeeds > 0 || !syncFinished
+            || launchermodular.dataSync.activity(syncKey) === "forced")
     property bool completed: false
+    // Last failure reported by the engine, duplicated here because the engine
+    // state is a var map whose changes do not notify bindings (DataSync.qml).
+    property string syncError: ""
+    property bool syncFinished: false
 
     // Refresh policy: qml/helpers/DataSync.qml decides when the feeds are
     // fetched (settings.dataRefreshMinutes, one hour by default); the reload
@@ -159,8 +172,13 @@ Item {
         // Style “onSignal:” and not “function onSignal()”: the project targets
         // Qt 5.12, where the function form is not available (see the same
         // choice in the Connections above).
-        onSynced: if (key === _mainFeed.syncKey)
+        onSynced: {
+            if (key !== _mainFeed.syncKey)
+                return
             _mainFeed.userRefresh = false
+            _mainFeed.syncFinished = true
+            _mainFeed.syncError = success ? "" : message
+        }
     }
 
     // Showing the page reads the stored feeds; it does not fetch them. The
@@ -201,22 +219,8 @@ Item {
                     feedList.model.append(item)
                 }
             } catch (e) {
-                console.log("Feed item append failed:", e)
+                console.warn("Feed item append failed:", e)
             }
-        }
-    }
-
-    // Timer  used to allow  for multiple updates that  result in a single sorting
-    Timer {
-        id: listSortingTimer
-
-        interval: 1000
-        repeat: false
-        running: false
-
-        onTriggered: {
-            if (DEBUG_MODE) console.log("Timer Sorting..")
-            feedList.model.sort()
         }
     }
 
@@ -229,8 +233,7 @@ Item {
     function updateFeed(ignoreCache) {
         if (!RssModel.itemModel ||
             feedCount() === 0 ||
-            _mainFeed.refreshing ||
-            listSortingTimer.running) {
+            _mainFeed.refreshing) {
             // Nothing to fetch: the empty state follows the feed count
             // through the isFeeds binding, never an assignment here.
             return false
@@ -247,36 +250,73 @@ Item {
 
         if (DEBUG_MODE) console.log("updating the feeds..")
 
-        feedList.model.clear()
-        channelsList = []
-        // The engine wants one answer for the batch, and a dozen parallel GETs
-        // have no other notion of an end than counting them.
-        _mainFeed.pendingFeeds = RssModel.itemModel.count
-        _mainFeed.failedFeeds = 0
-
-        var window = _mainFeed.feedCache.cachingTimeMiliSec
-        if (ignoreCache === true)
-            _mainFeed.feedCache.cachingTimeMiliSec = 0
-
+        // Every row is judged before anything is touched, and a row whose
+        // address names no host is left out of the batch instead of joining
+        // it. Two reasons, and the counter is the dearest: pendingFeeds below
+        // is the only notion this batch has of an end, so a row that can never
+        // be answered must not be counted in it — otherwise the batch waits
+        // for a request that was never made. The other reason is the screen:
+        // clearing the article list for a request that cannot go out loses
+        // articles for nothing.
+        //
+        // An empty row is possible: the table does not constrain rss_uri
+        // (qml/pages/rss/RssModel.qml:18), and the settings wrote what the
+        // field held before the guard of 3.9 existed.
+        var targets = []
+        var unusable = 0
         for (let i = 0;
              i < RssModel.itemModel.count;
              ++i) {
 
-            const url = RssModel.itemModel.get(i)
+            const uri = RssModel.itemModel.get(i).rss_uri
 
-            _mainFeed.feedCache.send(
-                url.rss_uri,
-                {
-                    "url": url.rss_uri
+            if (UrlGuard.hasHttpHost(uri)) {
+                targets.push(uri)
+            } else {
+                unusable += 1
+                if (DEBUG_MODE) {
+                    console.log("Feed row without a usable address, skipped:",
+                                JSON.stringify(uri))
                 }
-            )
+            }
         }
 
-        // send() reads the window as it is called, and the answers arrive later:
-        // restoring it right after the loop is enough, and keeps the scheduled
-        // passes cheap.
-        if (ignoreCache === true)
-            _mainFeed.feedCache.cachingTimeMiliSec = window
+        if (targets.length === 0) {
+            // Nothing to ask. The articles on screen stay, and the batch is
+            // answered as a failure — the unusable rows are reported through
+            // the same message as a feed the server refused, which is what
+            // they are from the user's side.
+            _mainFeed.failedFeeds = unusable
+            return false
+        }
+
+        feedList.model.clear()
+        channelsList = []
+        // The engine wants one answer for the batch, and a dozen parallel GETs
+        // have no other notion of an end than counting them. Only the requests
+        // that went out are counted; the skipped rows are already counted as
+        // failures of this batch.
+        _mainFeed.pendingFeeds = targets.length
+        _mainFeed.failedFeeds = unusable
+
+        // The helper belongs to the launcher (Main.qml), so its window is
+        // global: a forced reload says so per request with bypassCache rather
+        // than writing the property, which used to turn the cache off for every
+        // other page alive while the loop ran.
+        for (let i = 0;
+             i < targets.length;
+             ++i) {
+
+            _mainFeed.feedCache.send(
+                targets[i],
+                {
+                    "url": targets[i]
+                },
+                null,
+                null,
+                { bypassCache: ignoreCache === true }
+            )
+        }
         return true
     }
 
@@ -295,7 +335,7 @@ Item {
         }
         _mainFeed.syncFinir = finir
         if (!_mainFeed.updateFeed(forced === true)
-                && !_mainFeed.refreshing && !listSortingTimer.running
+                && !_mainFeed.refreshing
                 && _mainFeed.pendingFeeds === 0)
             _mainFeed.finishSync(Connectivity.status === NetworkingStatus.Offline)
     }
@@ -366,26 +406,28 @@ Item {
             z: 1
             opacity: 0.6
 
-            visible: _mainFeed.isFeeds === false
+            // Only the empty states cover the page; articles on screen stay
+            // visible during a scheduled pass.
+            visible: !_mainFeed.isFeeds || !_mainFeed.hasArticles
 
             color: "transparent"
 
-            ProgressBar {
-                anchors {
-                    horizontalCenter: parent.horizontalCenter
-                    margins: units.gu(2)
-                }
-
-                indeterminate: true
-                visible: _mainFeed.isFeeds
+            ActivityIndicator {
+                anchors.centerIn: parent
+                running: _mainFeed.loadingArticles
+                visible: running
             }
 
             Label {
                 id: noFeeds
 
-                text: _mainFeed.isFeeds
-                    ? i18n.tr("Loading feeds…")
-                    : i18n.tr("No feed configured yet. Add the address of an RSS feed to see its articles here.")
+                visible: !_mainFeed.loadingArticles
+
+                text: !_mainFeed.isFeeds
+                    ? i18n.tr("No feed configured yet. Add the address of an RSS feed to see its articles here.")
+                    : (_mainFeed.syncError.length > 0
+                       ? _mainFeed.syncError
+                       : i18n.tr("No article to display."))
 
                 color: launchermodular.settings.textColor
 
@@ -409,9 +451,16 @@ Item {
                     topMargin: units.gu(2)
                     horizontalCenter: parent.horizontalCenter
                 }
-                visible: !_mainFeed.isFeeds
-                text: i18n.tr("Add a feed")
-                onClicked: pageStack.push(Qt.resolvedUrl("rss/Settings.qml"))
+                visible: !_mainFeed.loadingArticles
+                         && (!_mainFeed.isFeeds || _mainFeed.syncError.length > 0)
+                text: !_mainFeed.isFeeds ? i18n.tr("Add a feed")
+                                         : i18n.tr("Reload")
+                onClicked: {
+                    if (!_mainFeed.isFeeds)
+                        launchermodular.openCurrentPageSettings()
+                    else
+                        launchermodular.dataSync.now(_mainFeed.syncKey)
+                }
             }
         }
 
@@ -482,15 +531,24 @@ Item {
                     if (DEBUG_MODE) {
                         console.log(
                         "Empty response for:",
-                        data ? data.url : "unknown URL")
+                        id ? id.url : "unknown URL")
                     }
                     return
                 }
 
-                const feedUrl =
-                        data && data.url
-                    ? data.url
-                    : "unknown URL"
+                // The helper echoes back what send() was handed as its second
+                // argument, and the signal declares that argument as "id"
+                // (qml/helpers/CachedHttpRequest.qml:10). Reading "data" here
+                // was the defect: no signal parameter and no property of this
+                // file carries that name, so the engine resolved it on the
+                // inherited Item.data list — silently, with no ReferenceError
+                // and no "url" key. Every feed therefore reported "unknown URL",
+                // valid or not, and the item parser turned that into the domain
+                // "unknown" for every article
+                // (qml/Jslibs/Processing/FeedItemsParser.js:6-12). Measured in
+                // both maintained images by
+                // tools/debug/signal-param-probe-check.sh.
+                const feedUrl = id && id.url ? id.url : "unknown URL"
 
                 const feedType =
                     _mainFeed.detectFeedType(response)
@@ -655,7 +713,7 @@ Item {
                 channel.xml = response
 
             } catch (e) {
-                console.log(
+                console.warn(
                     "Failed to load channel:",
                     e
                 )
@@ -760,7 +818,7 @@ Item {
                         }
 
                     } catch (e) {
-                        console.log(
+                        console.warn(
                             "Couldn't parse item:",
                             i,
                             "for:",
@@ -769,8 +827,6 @@ Item {
                         )
                     }
                 }
-
-                listSortingTimer.restart()
 
                 channelItems.statusChanged.disconnect(
                     parseChannelItems

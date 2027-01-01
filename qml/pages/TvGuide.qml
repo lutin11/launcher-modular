@@ -29,10 +29,22 @@ Item {
         return Qt.rgba(pageInk.r, pageInk.g, pageInk.b, a)
     }
 
-    // Shared header contract (see Main.qml).
+    // Shared header contract (see Main.qml). "loading" is what says a fetch is
+    // in flight (see the sync contract below): like Rss.qml, the button is
+    // inert and greyed while a request lasts, so two presses cannot put two
+    // answers on top of each other. Every exit of the flow sets loading back
+    // to false — success, download error, model error, page left mid-request
+    // (NetworkHelper still answers here) — so the button never stays locked.
     readonly property string headerTitle: i18n.tr("TV guide")
     readonly property var headerActions: [
-        { icon: "reload", name: i18n.tr("Reload"), activeColor: "#E95420",
+        { icon: "reload", name: i18n.tr("Reload"),
+          // Not before the page holds its key (see TvHeadend.qml): the uid is
+          // injected after the page exists, and an ask with no name is dropped
+          // by the engine rather than served under a key shared with the other
+          // guide pages.
+          enabled: !tvGuide.loading && tvGuide.syncKey.length > 0,
+          activeColor: (tvGuide.loading || tvGuide.syncKey.length === 0)
+                       ? "#80AEA79F" : "#E95420",
           action: function() { launchermodular.dataSync.now(tvGuide.syncKey) } }
     ]
 
@@ -68,6 +80,19 @@ Item {
     property bool slimFailed: false
     property bool xmltvDownloading: false
     property string xmltvDownloadingUrl: ""
+    // Maximum age of the guide file on disk before a pass downloads a new one.
+    // The maintainer fixed this at one day on 27 December (D9), and it is the
+    // one remote source of the launcher that does NOT follow
+    // dataSync.periodMs. The engine keeps deciding *when* this page is asked to
+    // refresh — that part of the uniformisation stands — but a guide body is
+    // the opposite of every other source here: grids are published in advance,
+    // and one pass writes the whole decompressed file, several hundreds of
+    // megabytes. Following a one-hour period therefore meant 24 full downloads
+    // and 24 full writes to flash a day for a page kept next to the screen.
+    // A user who wants today's last-minute change has the "Reload" button, and
+    // any pass the engine makes while the user asked for one is forced: both
+    // bypass this age (see tvGuide.forced in loadXmltv()).
+    readonly property int guideMaxAgeSeconds: 24 * 60 * 60
     property var selectedChannel: null
     property var selectedProgram: null
     // Horloge de la page : rafraîchie chaque minute par nowTimer, elle place
@@ -193,20 +218,23 @@ Item {
     // XMLTV files may be served as plain XML, gzip or zip. XmlListModel cannot
     // open compressed files, so XmltvHelper decompresses to the cache and the
     // models read the resulting local XML. A cached file is shown immediately;
-    // it is refreshed in the background when it is older than six hours.
+    // it is refreshed in the background when it is older than
+    // guideMaxAgeSeconds.
     function loadXmltv() {
         if (XmltvHelper.hasCache(xmltvUrl, 0))
             requestWindow()
 
-        // Was a hard-coded six hours: the guide now follows the period of every
-        // remote source (settings.dataRefreshMinutes). A period of "never" is
-        // expressed as an age nothing reaches, so an existing file is kept and
-        // only the reload button below fetches a new one. With no file at all,
-        // the page would stay empty: it downloads in that case whatever the
-        // period says.
+        // A period of "never" is expressed as an age nothing reaches, so an
+        // existing file is kept and only the reload button below fetches a new
+        // one. With no file at all the page would stay empty: it downloads in
+        // that case whatever the period says.
+        //
+        // A forced pass always downloads: that is the reload button, and the
+        // pull-to-refresh — the one day below never stands between the user and
+        // the guide they just asked for.
         var maxAge = launchermodular.dataSync.periodMs === 0
                 ? 2147483647
-                : Math.floor(launchermodular.dataSync.periodMs / 1000)
+                : tvGuide.guideMaxAgeSeconds
         if (tvGuide.forced || !XmltvHelper.hasCache(xmltvUrl, maxAge))
             downloadXmltv()
     }
@@ -519,7 +547,7 @@ Item {
         if (UrlGuard.isStreamUrl(selectedChannel.stream))
             Qt.openUrlExternally(selectedChannel.stream)
         else
-            console.log("Stream URL refused: " + selectedChannel.stream)
+            console.warn("Stream URL refused: " + selectedChannel.stream)
     }
 
     // In-page card: a Dialog opened through PopupUtils would be painted by
@@ -647,7 +675,13 @@ Item {
     // guide pages apart. "loading" is what says a fetch is going on, so the
     // answer to the engine follows it wherever the flow ends (no guide
     // configured, download failure, models filled).
-    readonly property string syncKey: launchermodular.dataSync.tvGuideKey(pageUid)
+    // Inside onPageUidChanged the syncKey binding has not been re-evaluated
+    // yet (measured with qmlscene: the handler still reads ""): subscribe()
+    // rebuilds the key from pageUid instead of reading syncKey.
+    function currentSyncKey() {
+        return launchermodular.dataSync.tvGuideKey(tvGuide.pageUid)
+    }
+    readonly property string syncKey: currentSyncKey()
     property string subscribedKey: ""
     property bool forced: false
     property var syncFinir: null
@@ -674,16 +708,48 @@ Item {
         // a key the final page does not hold.
         if (tvGuide.pageUid.length === 0)
             return
-        if (tvGuide.subscribedKey.length > 0 && tvGuide.subscribedKey !== tvGuide.syncKey)
+        var key = tvGuide.currentSyncKey()
+        if (key.length === 0)
+            return
+        if (tvGuide.subscribedKey.length > 0 && tvGuide.subscribedKey !== key)
             launchermodular.dataSync.unregister(tvGuide.subscribedKey, tvGuide)
-        launchermodular.dataSync.register(tvGuide.syncKey, tvGuide,
+        launchermodular.dataSync.register(key, tvGuide,
                                           function (finir, isForced) {
+                                              // Asking for the guide, not reporting
+                                              // on it. Until now this handler closed
+                                              // the run when no request was going on,
+                                              // which made both the periodic pass and
+                                              // the "Reload" button a lie: the engine
+                                              // recorded a success at that instant, so
+                                              // the guide on screen kept its age and
+                                              // the next pass waited a full period.
+                                              //
+                                              // "forced" is set first: loadXmltv()
+                                              // reads it to decide whether a cached
+                                              // guide may answer (hasCache).
                                               tvGuide.forced = isForced === true
                                               tvGuide.syncFinir = finir
+                                              if (tvGuide.loading) {
+                                                  // A pass is already going on - the
+                                                  // page loaded itself on creation.
+                                                  // Adopt it: it will close this run
+                                                  // through onLoadingChanged, and a
+                                                  // second download of a guide that
+                                                  // can weigh hundreds of megabytes
+                                                  // is exactly what the launcher must
+                                                  // never do.
+                                                  return
+                                              }
+                                              tvGuide.load()
+                                              // Nothing was started (no XMLTV URL
+                                              // configured): no "loading" transition
+                                              // will ever come, so this page answers
+                                              // for itself instead of holding the
+                                              // queue until the watchdog fires.
                                               if (!tvGuide.loading)
                                                   tvGuide.finishSync()
                                           }, 0)
-        tvGuide.subscribedKey = tvGuide.syncKey
+        tvGuide.subscribedKey = key
     }
 
     Component.onCompleted: {
@@ -741,12 +807,23 @@ Item {
         return Qt.formatTime(new Date(windowStart + hour * 3600000), "HH:mm")
     }
 
+    // Pure local clock: it moves the "now" line and highlights the running
+    // programmes, it fetches nothing. The pager keeps neighbouring pages
+    // alive (Main.qml), so a timer running "always" wakes for a screen nobody
+    // looks at: bound to visible, it stops with the page and triggeredOnStart
+    // fires again the moment the page reappears, giving back a correct time
+    // on arrival (same hook as Clock.qml's onVisibleChanged).
     Timer {
         id: nowTimer
         interval: 60000
-        running: true
+        running: tvGuide.visible
         repeat: true
         triggeredOnStart: true
+        // Nothing else prints here, so this is the only way to see on a device
+        // that the timer really stops when the page is not the current entry
+        // (task 4.2 of docs/work/refacto-qualite). DEBUG_MODE only.
+        onRunningChanged: if (DEBUG_MODE)
+            console.log("TvGuide: minuteur maintenant " + (running ? "demarre" : "arrete"))
         onTriggered: tvGuide.nowTime = Date.now()
     }
 
@@ -776,7 +853,7 @@ Item {
                 // properties in Main.qml), kept behind the glyph.
                 Rectangle {
                     anchors.fill: parent
-                    color: launchermodular.settings.backgroundColor
+                    color: launchermodular.surfaceColor
                     opacity: launchermodular.entryBarWashOpacity
                     radius: launchermodular.entryBarRadius
                 }
@@ -811,7 +888,7 @@ Item {
                 // Same translucent wash as the entry bars, kept behind the glyph.
                 Rectangle {
                     anchors.fill: parent
-                    color: launchermodular.settings.backgroundColor
+                    color: launchermodular.surfaceColor
                     opacity: launchermodular.entryBarWashOpacity
                     radius: launchermodular.entryBarRadius
                 }
@@ -835,7 +912,7 @@ Item {
                 // Same translucent wash as the entry bars, kept behind the label.
                 Rectangle {
                     anchors.fill: parent
-                    color: launchermodular.settings.backgroundColor
+                    color: launchermodular.surfaceColor
                     opacity: launchermodular.entryBarWashOpacity
                     radius: launchermodular.entryBarRadius
                 }

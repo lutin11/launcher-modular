@@ -3,7 +3,7 @@
 Statut : **partiellement réalisé** — voir l'état d'avancement vérifié ci
 dessous (§ 0bis). Le détail besoin par besoin (§ 1) reste l'analyse d'origine.
 Date : décembre 2026, branche `ergonomie`. Source : retours du mainteneur
-(captures desktop validées par comptage de pixels, voir `DEBUG_README.md`).
+(captures desktop validées par comptage de pixels, voir `toolKit/docs/DEBUG_README.md`).
 
 Ce document analyse les besoins demandés, identifie les points bloquants et
 ordonne le travail. Il ne remplace pas `docs/LIGHT_DARK_WORK.md` (thème
@@ -16,7 +16,7 @@ ligne dit où regarder. « Validé desktop » ne veut pas dire validé sur appar
 
 | Besoin | État | Preuve dans l'arbre |
 |---|---|---|
-| **A** Deux environnements de test | **Non fait** (briques seulement) | `tools/debug/qsettings_variant.py`, `set-pages.py`, `seed-customicon.py` préparent un profil seedé ; aucune image Docker seedée ni vide construite |
+| **A** Deux environnements de test | **Fait côté toolKit** (conteneurs), variante `clickable desktop` non faite | `toolKit/demo/new-instance.sh full` crée `lm-demo-full` (profil `toolKit/demo/config/full.conf`, toutes les pages réglées sur les faux serveurs du conteneur, deux radios Hi-Fi comprises) ; `new-instance.sh empty` crée `lm-demo-empty`, aucun profil, sortie d'usine avec visite guidée. Faux serveurs : `toolKit/demo/fakes.py` (Nextcloud, météo, RSS, guide TV, TvHeadend, Kodi, deux radios fsapi), contrat vérifié par `toolKit/demo/smoke.sh`. Les outils de profil host-side restent `toolKit/profile/*` |
 | **B** Page Vidéos « rien ne remonte » | **Non résolu** | réponse du mainteneur reçue (§ 4.1) : la page affiche bien « No video to display » ; `qml/pages/Videos.qml` ne trace toujours que deux lignes en `DEBUG_MODE` (l. 110, 126), le dossier exploré n'est pas affiché |
 | **C** Barre de lecture Musique | **Fait** (05/12) | `qml/pages/music/MusicPlayer.qml` l. 25 : `anchors.bottom: parent.bottom`, la double réservation `bottomMargin` a été retirée (voir § C) |
 | **D** Motif « message + Add … » | **Partiel** | message centré généralisé : `components/EmptyStateMessage.qml` utilisé par 8 pages (Videos, Music, Folders, Todo, Kodi, TvHeadend, Calendar, NextcloudFolders) ; **le bouton d'action n'a pas été ajouté** et `qml/pages/Kodi.qml` l. 449-458 garde `+ Add a configuration` avec la couleur `#E95420` codée en dur |
@@ -62,6 +62,9 @@ RPM » de `.opencode/plan/ergonomie.md`).
 
 ### A. Deux environnements de test Clickable (données fictives / vide)
 
+> Fait depuis, côté toolKit et par les conteneurs de démo : voir la fin de
+> cette section (« Ce qui existe depuis ») pour l'état courant.
+
 **État vérifié** : `clickable desktop --help` expose `--docker-image
 DOCKER_IMAGE` (et `--skip-image-setup`) ; le conteneur desktop monte le HOME
 hôte `~/.clickable/home` sur `/home/phablet` (vu dans `docker inspect`) ;
@@ -83,6 +86,44 @@ hôte `~/.clickable/home` sur `/home/phablet` (vu dans `docker inspect`) ;
 identifiants manifestement fictifs (règle AGENTS : aucun secret) ; l'image
 dérivée doit être reconstruite à chaque changement de hash du framework ;
 les deux environnements ne remplacent pas le test appareil.
+
+**Ce qui existe depuis (01/01/2027, dépôt toolKit, `demo/`)** : le besoin est
+couvert par les conteneurs de démonstration, pas par
+`clickable desktop --docker-image`.
+
+- `demo/new-instance.sh full` → conteneur `lm-demo-full` : le profil
+  `demo/config/full.conf` est installé à froid (aucune page à régler à la
+  souris) et `demo/seed-localstorage.py` remplit les deux bases SQLite que
+  l'application utilise en plus du profil (adresses des flux RSS, liste des
+  tâches), l'application démarre sur l'accueil et ses pages réseau parlent aux
+  faux serveurs du conteneur — Nextcloud fichiers/Notes/agenda, météo, flux
+  RSS, guide TV, TvHeadend, Kodi, et les **deux radios Frontier Silicon
+  fictives** de la page Hi-Fi (`radio.demo.test`, `retro.demo.test`). Deux
+  nuances, ni l'une ni l'autre un défaut de l'application : la page Notes attend
+  un appui sur son bouton Rafraîchir (réglage de synchronisation lu au
+  démarrage, puis à l'heure du rafraîchissement), et la page Agenda (agenda
+  *téléphonique* local) reste vide, son fournisseur `QtOrganizer` n'étant
+  installé dans l'image que sous sa forme « memory », en mémoire de processus.
+  Voir `demo/README.md`.
+- `demo/new-instance.sh empty` → conteneur `lm-demo-empty` : aucun profil, vrai
+  premier lancement (journal des versions, puis visite guidée « Step 1 of 11 »).
+- Même image, mêmes faux serveurs : la seule différence est le fichier de
+  profil, ce qui est exactement le « deux jeux de données » de la voie 1.
+- Le contenu (photos, films, pistes, contacts, appels, SMS, agenda) est généré
+  par le kit ; les identifiants de démo sont publiés dans `demo/README.md` et
+  aucune clé de chiffrement ne voyage dans le dépôt (`demo/seed-config.py`
+  remet les secrets en clair de démo, que l'application re-chiffre elle-même).
+- Contrat des faux serveurs vérifié par `demo/smoke.sh` (61 tests, dont 17 sur
+  fsapi) ; vérification à l'écran faite sur `lm-demo-full` (fenêtre sur
+  l'affichage hôte, captures par `toolKit/x11`), avec la liste des pages
+  regardées et de celles qui ne l'ont pas été dans `demo/README.md`.
+
+Ce qui reste de la voie 1 : préparer le `~/.clickable/home` de
+`clickable desktop` avec le même profil (le fichier `demo/config/full.conf` est
+transposable, le media aussi), pour les cas où l'on veut l'application en
+desktop plutôt qu'en conteneur de démo. La voie 2 (image Docker dérivée pour la
+CI) n'est pas faite : la CI n'a pas besoin des faux serveurs, qui restent hors
+dépôt applicatif.
 
 ### B. Page Vidéos : « rien ne remonte » (anomalie)
 
@@ -145,9 +186,11 @@ focus et le nom accessible ; vérifier Tab/Entrée sur chaque page modifiée.
 ### E. TV guide et TVHeadend : grille non étirée sur page large
 
 **Défaut vérifié** : `timeWidth = Math.max(largeur utile, hours × hourWidth)`
-(`TvGuide.qml:59`, `TvHeadend.qml:50`) mais **l'en-tête d'heures et les
-cellules gardent une largeur fixe `hourWidth = gu(9)`** (Repeater
-`TvGuide.qml:706-719`) ; quand la page est plus large que `hours × 9gu`, les
+(`TvGuide.qml:108`, `TvHeadend.qml:77` ; les numéros cités le 27 décembre
+désignaient des commentaires, citation fausse dans la base, corrigée le 28 décembre) mais **l'en-tête d'heures et les
+cellules gardent une largeur fixe `hourWidth = gu(9)`** (`TvGuide.qml:105`,
+Repeater `TvGuide.qml:1024-1037`, délégué à `width: tvGuide.hourWidth` à
+`:1013`, lignes de programmes à `:1029`) ; quand la page est plus large que `hours × 9gu`, les
 programmes (positionnés à l'échelle `timeWidth`) se désalignent de la grille
 horaires et la droite paraît vide.
 
@@ -222,7 +265,7 @@ d'historique) **n'est pas vérifiée ici et ne doit pas être inventée**.
    **asynchrone**, aucun appel bloquant dans le fil UI — règle AGENTS),
    widget `widgets/Notifications.qml` + son `Settings.qml` (nombre max,
    toucher = action possible), Loader dans `Home.qml` **placé après le bloc
-   `Event.qml`** (`Home.qml:517`), réglage `widgetVisibleNotifications`
+   `Event.qml`** (`Home.qml:465`), réglage `widgetVisibleNotifications`
    (widget optionnel : défaut désactivé, position « sous Événements » dès
    l'activation) ;
 3. **si aucune API d'historique** : variante dégraissée (le launcher
@@ -239,7 +282,8 @@ desktop prouve le comportement) :
 
 1. **Faux positifs — ne pas toucher au code** :
    - « Duplicate label » dans `LomiriShape { source: Image { source: … } }`
-     (`PagesSetup.qml:364/465`, ancienne ligne 1917 citée plus bas) : deux
+     (`qml/PagesSetup.qml:387` et `qml/PagesSetup.qml:488`, ancienne ligne
+     1917 citée plus bas) : deux
      propriétés `source` dans des objets distincts ; correct en QML (vérifié
      `qmllint`). Dans `Main.qml`, l'`Image` est désormais déclarée à part
      (invisible) et passée à `LomiriShape.source`, comme dans
@@ -268,7 +312,7 @@ desktop prouve le comportement) :
      expected / Statement expected ») : fait ;
    - paramètres inutilisés (`body` tvheadend/Settings 89, `fileName`
      MusicPlayer 261) : préfixer `_` ou retirer ;
-   - `nextcloudfolders/Settings.qml:167` : balise HTML **obsolète** dans une
+   - `nextcloudfolders/Settings.qml:209` : balise HTML **obsolète** dans une
      chaîne — viole aussi la règle AGENTS « pas de HTML dans les chaînes
      traduites » → correction réelle ;
    - `fileIsDir ? true : false` → `!!fileIsDir` ; variable locale redondante
@@ -277,6 +321,31 @@ desktop prouve le comportement) :
    risque de régression). Corriger (2) dans un passage dédié à bas coût,
    qmllint + captures avant/après sur les pages concernées ; noter les faux
    positifs ici pour ne pas y revenir.
+
+### J. Guide TV et TVHeadend : le glissement vers la page voisine est avalé par la grille (mesuré appareil 2026-12-29)
+
+**Comportement mesuré sur l'appareil** (24.04, 1080 px) : un glissement horizontal
+qui commence au milieu de l'écran **ne change pas de page** sur ces deux pages.
+Le geste est pris par le `Flickable` de la grille (`TvGuide.qml:1009`,
+`flickableDirection: HorizontalFlick` à `TvGuide.qml:1015` ; `TvHeadend.qml:686`), dont le
+`contentWidth` est `timeWidth` : il a de la place à parcourir, il garde donc
+l'axe. Un glissement qui part de la colonne des chaînes (x ≈ 120) atteint le
+pager — prouvé par le journal : la page Flux s'est rechargée en arrière, puis
+les deux lignes du magasin d'instantanés sont apparues en tournant vers la
+gauche. Les quatre gestes partis au milieu de l'écran sur la Guide TV n'ont,
+eux, produit **aucun** changement d'abonnement `DataSync`.
+
+Ce n'est pas une régression du chantier `refacto-qualite` et ce n'est pas un
+plantage : pour la page, le geste sert à parcourir la grille. Mais l'utilisateur
+qui veut changer de page sans viser la colonne des chaînes a l'impression que le
+lanceur ne répond pas, et rien ne le lui dit.
+
+**Pistes, aucune correction engagée** : (a) ne réclamer l'axe horizontal au pager
+que quand la grille est à son bord (`atXBeginning` / `atXEnd`) ; (b) réserver une
+bande non défilante au-dessus de la grille ; (c) accepter et documenter. Le (a)
+est le plus proche de l'usage des autres pages, mais le pager a son propre
+historique de bugs de glissement (`docs/KNOWN_ISSUES.md`) : à traiter avec ses
+scénarios de regression, pas au passage.
 
 ## 2. Points bloquants résumés
 
@@ -366,7 +435,7 @@ page et ses réglages s'affichent, l'interrupteur écrit `rssAutoRefresh` dans l
 profil et grise/active la fréquence, le minuteur part à l'intervalle réglé
 (60 s avec 1 min) et déclenche le rechargement. Restent à valider **sur
 l'appareil** : le fetch réel derrière `Lomiri.Connectivity` (le conteneur
-annonce `Offline`, voir `DEBUG_README.md` §7) et le choix d'une fréquence au
+annonce `Offline`, voir `toolKit/docs/DEBUG_README.md` §7) et le choix d'une fréquence au
 tactile dans le pop-up de liste.
 
 ## 7. Livré en parallèle : encadré « Appearance » — aperçu, reset, mode clair (2026-12-05)

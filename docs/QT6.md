@@ -33,15 +33,43 @@ APIs or on a Qt 6-incompatible build system.
 | Area | Current use | Qt 6 situation | Work needed |
 |---|---|---|---|
 | Lomiri | `Lomiri.Components 1.3`, ListItems, Popups, Themes, Thumbnailer, Content, DownloadManager, Connectivity, History, Contacts | Qt 6 port in progress in lomiri-ui-toolkit | Wait for the Qt 6 imports, then port the import lines; this gates the whole application |
-| Graphical effects | `QtGraphicalEffects 1.12` (25 QML files, e.g. `qml/Main.qml` FastBlur) | Module removed; provided as `Qt5Compat.GraphicalEffects`, or replaced by `MultiEffect` | Add Qt5Compat and change imports, or replace the effects. A single file cannot import both names; do it with the Qt 6 build |
+| Graphical effects | `QtGraphicalEffects 1.12`: 27 files import it, with 18 instances in 10 files (`OpacityMask` 8, `ColorOverlay` 7, `FastBlur` 3) and 17 unused imports | Module removed; provided as `Qt5Compat.GraphicalEffects`, or replaced by `MultiEffect` | Add Qt5Compat and change imports, or replace the effects. A single file cannot import both names; do it with the Qt 6 build. Removing the 17 unused imports needs no Qt 6 |
 | Multimedia | `QtMultimedia 5.12`, `Audio` type (`qml/pages/music/MusicPlayer.qml`) | `Audio` removed; `MediaPlayer` + `AudioOutput`; playlist API removed | Rewrite the player against the Qt 6 multimedia API |
-| XML models | `QtQuick.XmlListModel 2.12` (RSS: 5 files, Weather widget) | Moved to `QtQml.XmlListModel` | Change the import and test the models |
-| PIM | `QtOrganizer 5.0`, `QtContacts 5.0` (Calendar page, contacts widgets, ContactHelper plugin) | No Qt 6 PIM module yet | Keep those pages optional (`PageRequirements.js`); `ContactHelper` is skipped when `QT_VERSION_MAJOR` is 6 |
-| System info | `QtSystemInfo 5.0` (screen saver in the music player) | Not in Qt 6 | Replace with the platform service (Lomiri) when porting |
+| XML models | `QtQuick.XmlListModel 2.12` (6 imports: `Rss.qml`, `TvGuide.qml`, the Weather widget and the three RSS components) | Moved to `QtQml.XmlListModel` | Change the import and test the models |
+| PIM | `QtOrganizer 5.0`, `QtContacts 5.0` (Calendar page, contacts widgets, ContactHelper plugin) | No Qt 6 PIM module yet | Keep those pages optional (`PageRequirements.js`); widgets are guarded in `Home.qml` and its settings; `ContactHelper` is skipped when `QT_VERSION_MAJOR` is 6 |
+| System info | `QtSystemInfo 5.0` (screen saver in `qml/Main.qml` for full screen and `qml/pages/Music.qml` while a track plays) | Not in Qt 6 | Replace with the platform service (Lomiri) when porting |
+| `Connections` handlers | `onSignale: { ... }` in **43 handlers across 25 files** (measured 2026-12-27 by brace counting) | Qt 5.15 already prints "Implicitly defined onFoo properties in Connections are deprecated" (measured in the 24.04 image). The 20.04 target is what forces the deprecated form today (`docs/ARCHITECTURE.md` §2) | Rewrite the 43 as `function onSignale()`, and delete the guard `tools/debug/connections-syntax-check.sh` with them. Whether Qt 6 warns or refuses is **not verified** — read it on the first Qt 6 build, do not assume |
 
-`QtQuick.Controls 2.2` is imported unaliased in `qml/Main.qml`, which shadows
-Lomiri types such as `Label` (`fontSize`). This is independent of Qt 6 but
-should be fixed during the port by importing it as `QControls`.
+`QtQuick.Controls 2.x` is imported **unaliased in 29 files** that also import
+`Lomiri.Components 1.3` (measured 2026-12-27: 37 mixed files, 8 already aliased
+with `as QControls`, e.g. `qml/components/LauncherTextField.qml:2`; on
+28 December `Rss.qml` dropped its unused Controls import and `Todo.qml` was
+aliased: 36 files, 28 unaliased, 8 aliased). In any of them the unaliased
+import shadows Lomiri types such as `Label` (`fontSize`) wherever a type name
+collides (`Label` appears in 58 files, `Dialog` in 17). This is independent of
+Qt 6, but the port must fix it file by file (import as `QControls`), with a
+visual check per page: in some files the `Controls` rendering is the one that
+is actually wanted.
+
+Two third-party dependencies carry a Qt 6 uncertainty of the same order as
+Lomiri itself and are **not** decided here: `U1db 1.0` (the HTTP cache; an
+UBports project, so its port does not depend on Qt) and
+`QtQuick.LocalStorage 2.0` (four local databases). The `Lomiri.* 0.1` modules
+(History, Contacts, Thumbnailer) are 0.x APIs, i.e. not frozen.
+
+## Graphical effects inventory (2026-12-28)
+
+Twenty-seven files import `QtGraphicalEffects 1.12`; only ten instantiate an
+effect (18 instances total) and 17 import it without using any type:
+
+| Effect | Instances | Files | Replacement to confirm on the first Qt 6 build |
+|---|---|---|---|
+| `OpacityMask` | 8 | `Home.qml`, `FavoriteApp.qml`, `FavoriteContact.qml`, `SearchContact.qml` | `Qt5Compat.GraphicalEffects.OpacityMask`; `MultiEffect` mask support to verify |
+| `ColorOverlay` | 7 | `Main.qml`, `home/Settings.qml`, `Lastcall.qml`, `Lastmessage.qml`, `Weather.qml` | `Qt5Compat.GraphicalEffects.ColorOverlay` |
+| `FastBlur` | 3 | `Main.qml`, `home/Settings.qml`, `SettingsPage.qml` | `Qt5Compat.GraphicalEffects.FastBlur`, or `MultiEffect` blur |
+
+The 17 unused imports can be removed without waiting for Qt 6; the
+instances themselves stay untouched until the port.
 
 ## Procedure when Lomiri Qt 6 is available
 
@@ -50,7 +78,8 @@ should be fixed during the port by importing it as `QControls`.
 2. Port the QML imports module by module, starting with the blockers above;
    keep the Qt 5 build green at every step.
 3. Test on a desktop Lomiri session first, then on a device: the QML modules
-   are resolved at runtime and CI only compiles.
+   are resolved at runtime, and the CI job `verify` (written, never run on
+   GitHub Actions yet) is the only configured check of their presence.
 4. Only then change the reference framework and `clickable.yaml`.
 
 ## Sources (consulted 2026-11-27)
