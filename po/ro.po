@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: launchermodular.lut11\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 22:30+0000\n"
+"POT-Creation-Date: 2027-01-01 21:30+0000\n"
 "PO-Revision-Date: 2025-11-23 09:41+0000\n"
 "Last-Translator: Anonymous <noreply@weblate.org>\n"
 "Language-Team: Romanian <https://hosted.weblate.org/projects/ubports/"
@@ -26,11 +26,12 @@ msgstr ""
 
 #: qml/Autostart.qml:19 qml/ChangeLogs.qml:18 qml/Help.qml:22
 #: qml/ImportPage.qml:17 qml/Pagemanagement.qml:36 qml/Translators.qml:19
-#: qml/components/SettingsPage.qml:31 qml/pages/Kodi.qml:35
-#: qml/pages/Kodi.qml:459 qml/pages/calendar/Settings.qml:28
-#: qml/pages/clock/Settings.qml:40 qml/pages/home/SelectBackgroundPage.qml:49
-#: qml/pages/nextcloudcalendar/Settings.qml:376
-#: qml/pages/nextcloudfolders/Settings.qml:142 qml/pages/notes/Settings.qml:114
+#: qml/components/SettingsPage.qml:31 qml/pages/HiFi.qml:48
+#: qml/pages/Kodi.qml:37 qml/pages/Kodi.qml:656
+#: qml/pages/calendar/Settings.qml:28 qml/pages/clock/Settings.qml:40
+#: qml/pages/home/SelectBackgroundPage.qml:49
+#: qml/pages/nextcloudcalendar/Settings.qml:358
+#: qml/pages/nextcloudfolders/Settings.qml:179 qml/pages/notes/Settings.qml:114
 #: qml/pages/picture/SelectFolderPage.qml:87 qml/widgets/event/Settings.qml:51
 #: qml/widgets/favoritecontact/Settings.qml:18
 #: qml/widgets/lastcall/Settings.qml:19 qml/widgets/lastmessage/Settings.qml:20
@@ -341,15 +342,15 @@ msgstr ""
 msgid " | Date: "
 msgstr ""
 
-#: qml/ChangeLogs.qml:380
+#: qml/ChangeLogs.qml:385
 msgid "If you like this app, please rank it on OpenStore"
 msgstr ""
 
-#: qml/ChangeLogs.qml:405
+#: qml/ChangeLogs.qml:410
 msgid "A modular launcher for Ubuntu Touch"
 msgstr ""
 
-#: qml/ChangeLogs.qml:419
+#: qml/ChangeLogs.qml:424
 msgid ""
 "This program is free software: you can redistribute it and/or modify it "
 "under the terms of the GNU General Public License as published by the Free "
@@ -361,23 +362,23 @@ msgid ""
 "License</a> for more details."
 msgstr ""
 
-#: qml/ChangeLogs.qml:434
+#: qml/ChangeLogs.qml:439
 msgid "SOURCE"
 msgstr ""
 
-#: qml/ChangeLogs.qml:434
+#: qml/ChangeLogs.qml:439
 msgid "ISSUES"
 msgstr ""
 
-#: qml/ChangeLogs.qml:449
+#: qml/ChangeLogs.qml:454
 msgid "Maintainer"
 msgstr ""
 
-#: qml/ChangeLogs.qml:463
+#: qml/ChangeLogs.qml:468
 msgid "Copyright"
 msgstr ""
 
-#: qml/ChangeLogs.qml:478
+#: qml/ChangeLogs.qml:483
 msgid "<a href='LAUNCHER MODULAR TRANSLATORS'>Modular Launcher-translators</a>"
 msgstr ""
 
@@ -408,11 +409,14 @@ msgstr ""
 msgid "Diagnostic"
 msgstr ""
 
-#: qml/Help.qml:148 qml/components/NoSettingsDialog.qml:37
-#: qml/components/PagesModal.qml:308 qml/pages/Home.qml:91
-#: qml/pages/Home.qml:120 qml/pages/Notes.qml:449 qml/pages/TvGuide.qml:573
-#: qml/pages/TvHeadend.qml:437 qml/pages/kodi/Settings.qml:648
-#: qml/pages/kodi/TvGrid.qml:232 qml/pages/nextcloudcalendar/Settings.qml:744
+#: qml/Help.qml:148 qml/components/ActionLauncher.qml:40
+#: qml/components/ActionLauncher.qml:69 qml/components/NoSettingsDialog.qml:37
+#: qml/components/PagesModal.qml:321 qml/pages/Notes.qml:449
+#: qml/pages/TvGuide.qml:611 qml/pages/TvHeadend.qml:454
+#: qml/pages/hifi/Settings.qml:331 qml/pages/hifi/Settings.qml:685
+#: qml/pages/kodi/Settings.qml:649 qml/pages/kodi/TvGrid.qml:232
+#: qml/pages/nextcloudcalendar/Settings.qml:726
+#: qml/pages/today/Settings.qml:322
 msgid "Close"
 msgstr ""
 
@@ -420,108 +424,110 @@ msgstr ""
 msgid "Choose"
 msgstr ""
 
-#: qml/Main.qml:1316 qml/components/PagesModal.qml:436 qml/pages/Home.qml:556
+#: qml/Main.qml:1594 qml/components/PagesModal.qml:449 qml/pages/Home.qml:505
 msgid "Page settings"
 msgstr ""
 
-#: qml/Main.qml:1318 qml/components/PagesModal.qml:438 qml/pages/Home.qml:557
+#: qml/Main.qml:1596 qml/components/PagesModal.qml:451 qml/pages/Home.qml:506
 msgid "Open the configuration of this page"
 msgstr ""
 
-#: qml/Main.qml:1319 qml/components/PagesModal.qml:439
+#: qml/Main.qml:1597 qml/components/PagesModal.qml:452
 msgid "This page has no configuration yet"
 msgstr ""
 
-#: qml/Main.qml:1842
+#: qml/Main.qml:2449
 msgid "Swipe up to configure the launcher"
 msgstr ""
 
-#: qml/Main.qml:1843
+#: qml/Main.qml:2450
 msgid "Drag up on the bottom bar to configure the launcher"
 msgstr ""
 
-#: qml/Main.qml:1876 qml/Main.qml:2059 qml/components/PagesModal.qml:296
+#: qml/Main.qml:2483 qml/Main.qml:2666 qml/components/PagesModal.qml:309
 msgid "Manage pages"
 msgstr ""
 
-#: qml/Main.qml:2024
+#: qml/Main.qml:2631
 msgid "Add custom icon"
 msgstr ""
 
-#: qml/Main.qml:2100
+#: qml/Main.qml:2707
 msgid "Autostart"
 msgstr ""
 
-#: qml/Main.qml:2135
+#: qml/Main.qml:2742
 msgid "Help"
 msgstr ""
 
-#: qml/Main.qml:2170
+#: qml/Main.qml:2777
 msgid "About"
 msgstr ""
 
-#: qml/Main.qml:2253
+#: qml/Main.qml:2860
 msgid "Website"
 msgstr ""
 
-#: qml/Main.qml:2253
+#: qml/Main.qml:2860
 msgid "Open this URL in the web browser"
 msgstr ""
 
-#: qml/Main.qml:2254
+#: qml/Main.qml:2861
 msgid "Terminal command"
 msgstr ""
 
-#: qml/Main.qml:2254
+#: qml/Main.qml:2861
 msgid "Run a command in a terminal"
 msgstr ""
 
-#: qml/Main.qml:2255
+#: qml/Main.qml:2862
 msgid "Launch app"
 msgstr ""
 
-#: qml/Main.qml:2255
+#: qml/Main.qml:2862
 msgid "Launch an app"
 msgstr ""
 
-#: qml/Main.qml:2289
+#: qml/Main.qml:2896
 msgid "SVG or PNG icon. 1:1 ratio"
 msgstr ""
 
-#: qml/Main.qml:2307
+#: qml/Main.qml:2914
 msgid "The title to be shown in the app list"
 msgstr ""
 
-#: qml/Main.qml:2330 qml/Main.qml:2331 qml/Main.qml:2332
+#: qml/Main.qml:2937 qml/Main.qml:2938 qml/Main.qml:2939
 msgid "Action, for example "
 msgstr ""
 
-#: qml/Main.qml:2355
+#: qml/Main.qml:2962
 msgid "Create icon"
 msgstr ""
 
-#: qml/Main.qml:2382
+#: qml/Main.qml:2989
 msgid "Enter a web address starting with http:// or https://"
 msgstr ""
 
-#: qml/Main.qml:2392
+#: qml/Main.qml:2999
 msgid ""
 "Only simple commands are allowed without developer mode. Enable developer "
 "mode in the settings to run custom commands."
 msgstr ""
 
-#: qml/Main.qml:2419 qml/Pagemanagement.qml:222 qml/Pagemanagement.qml:260
-#: qml/Pagemanagement.qml:308 qml/components/PagesModal.qml:200
-#: qml/components/PagesModal.qml:258 qml/pages/Home.qml:64
-#: qml/pages/Home.qml:933 qml/pages/Kodi.qml:159
-#: qml/pages/NextcloudCalendar.qml:1373 qml/pages/NextcloudCalendar.qml:1453
-#: qml/pages/NextcloudCalendar.qml:1482 qml/pages/home/Settings.qml:199
-#: qml/pages/kodi/Settings.qml:292 qml/pages/notes/NoteEditor.qml:445
-#: qml/pages/notes/Settings.qml:370
+#: qml/Main.qml:3026 qml/Pagemanagement.qml:222 qml/Pagemanagement.qml:260
+#: qml/Pagemanagement.qml:308 qml/components/PagesModal.qml:213
+#: qml/components/PagesModal.qml:271 qml/pages/HiFi.qml:1254
+#: qml/pages/HiFi.qml:1855 qml/pages/Home.qml:61 qml/pages/Home.qml:815
+#: qml/pages/Kodi.qml:171 qml/pages/NextcloudCalendar.qml:1359
+#: qml/pages/NextcloudCalendar.qml:1439 qml/pages/NextcloudCalendar.qml:1468
+#: qml/pages/Todo.qml:265 qml/pages/hifi/Settings.qml:307
+#: qml/pages/home/Settings.qml:258 qml/pages/kodi/Settings.qml:293
+#: qml/pages/notes/NoteEditor.qml:445 qml/pages/notes/Settings.qml:370
+#: qml/pages/rss/Settings.qml:110
 msgid "Cancel"
 msgstr ""
 
-#: qml/Main.qml:2541 launchermodular.desktop.in.h:1
+#: qml/Main.qml:3147 launchermodular.desktop.in.h:1
 msgid "Launcher Modular"
 msgstr ""
 
@@ -530,7 +536,7 @@ msgid "Page management"
 msgstr ""
 
 #: qml/Pagemanagement.qml:47 qml/Pagemanagement.qml:242
-#: qml/components/PagesModal.qml:187 qml/pages/rss/Settings.qml:113
+#: qml/components/PagesModal.qml:200 qml/pages/rss/Settings.qml:173
 msgid "Add"
 msgstr ""
 
@@ -538,56 +544,58 @@ msgstr ""
 msgid "Choose a page"
 msgstr ""
 
-#: qml/Pagemanagement.qml:235 qml/components/PagesModal.qml:177
+#: qml/Pagemanagement.qml:235 qml/components/PagesModal.qml:190
 msgid "Add this page?"
 msgstr ""
 
-#: qml/Pagemanagement.qml:236 qml/components/PagesModal.qml:178
+#: qml/Pagemanagement.qml:236 qml/components/PagesModal.qml:191
 msgid ""
 "A personal page is a program: it runs with the same rights as the launcher "
 "and can do anything the launcher can do. Only add pages you trust."
 msgstr ""
 
-#: qml/Pagemanagement.qml:276 qml/components/PagesModal.qml:225
-#: qml/components/PagesModal.qml:513
+#: qml/Pagemanagement.qml:276 qml/components/PagesModal.qml:238
+#: qml/components/PagesModal.qml:526
 msgid "Delete page"
 msgstr ""
 
-#: qml/Pagemanagement.qml:279 qml/components/PagesModal.qml:228
+#: qml/Pagemanagement.qml:279 qml/components/PagesModal.qml:241
 msgid "Remove %1 from the launcher?"
 msgstr ""
 
-#: qml/Pagemanagement.qml:282 qml/components/PagesModal.qml:231
+#: qml/Pagemanagement.qml:282 qml/components/PagesModal.qml:244
 msgid "Remove this page from the launcher?"
 msgstr ""
 
-#: qml/Pagemanagement.qml:286 qml/components/PagesModal.qml:244
-#: qml/pages/Kodi.qml:147 qml/pages/NextcloudCalendar.qml:1368
-#: qml/pages/NextcloudCalendar.qml:1467 qml/pages/Todo.qml:29
-#: qml/pages/home/Settings.qml:96 qml/pages/home/Settings.qml:278
-#: qml/pages/home/Settings.qml:595 qml/pages/kodi/InstanceList.qml:103
-#: qml/pages/kodi/Settings.qml:278 qml/pages/music/PlaylistsView.qml:28
-#: qml/pages/notes/NoteEditor.qml:438
+#: qml/Pagemanagement.qml:286 qml/components/PagesModal.qml:257
+#: qml/pages/HiFi.qml:1242 qml/pages/Kodi.qml:159
+#: qml/pages/NextcloudCalendar.qml:1354 qml/pages/NextcloudCalendar.qml:1453
+#: qml/pages/Todo.qml:75 qml/pages/hifi/InstanceList.qml:100
+#: qml/pages/hifi/Settings.qml:293 qml/pages/home/Settings.qml:155
+#: qml/pages/home/Settings.qml:337 qml/pages/home/Settings.qml:654
+#: qml/pages/kodi/InstanceList.qml:103 qml/pages/kodi/Settings.qml:279
+#: qml/pages/music/PlaylistsView.qml:28 qml/pages/notes/NoteEditor.qml:438
 msgid "Delete"
 msgstr ""
 
-#: qml/Pagemanagement.qml:374
+#: qml/Pagemanagement.qml:378
 msgid "Long press a page to move it"
 msgstr ""
 
-#: qml/Pagemanagement.qml:390
+#: qml/Pagemanagement.qml:394
 msgid "Move page left"
 msgstr ""
 
-#: qml/Pagemanagement.qml:405
+#: qml/Pagemanagement.qml:409
 msgid "Move page"
 msgstr ""
 
-#: qml/Pagemanagement.qml:420
+#: qml/Pagemanagement.qml:424
 msgid "Move page right"
 msgstr ""
 
 #: qml/PagesSetup.qml:40 qml/pages/Calendar.qml:13
+#: qml/pages/home/Settings.qml:91
 msgid "Calendar"
 msgstr ""
 
@@ -595,7 +603,7 @@ msgstr ""
 msgid "Day, week and month views."
 msgstr ""
 
-#: qml/PagesSetup.qml:46 qml/pages/Clock.qml:16
+#: qml/PagesSetup.qml:46 qml/pages/Clock.qml:15
 #: qml/widgets/clock/Settings.qml:12
 msgid "Clock"
 msgstr ""
@@ -604,7 +612,7 @@ msgstr ""
 msgid "A large clock and full screen."
 msgstr ""
 
-#: qml/PagesSetup.qml:52 qml/pages/Picture.qml:17
+#: qml/PagesSetup.qml:52 qml/pages/Picture.qml:18
 msgid "Pictures"
 msgstr ""
 
@@ -612,7 +620,7 @@ msgstr ""
 msgid "Browse your pictures."
 msgstr ""
 
-#: qml/PagesSetup.qml:58 qml/pages/Music.qml:19
+#: qml/PagesSetup.qml:58 qml/pages/Music.qml:18
 msgid "Music"
 msgstr ""
 
@@ -620,7 +628,7 @@ msgstr ""
 msgid "Play your music."
 msgstr ""
 
-#: qml/PagesSetup.qml:64 qml/pages/Videos.qml:20
+#: qml/PagesSetup.qml:64 qml/pages/Videos.qml:19
 msgid "Videos"
 msgstr ""
 
@@ -645,125 +653,141 @@ msgstr ""
 msgid "Keep a list of tasks."
 msgstr ""
 
-#: qml/PagesSetup.qml:82 qml/pages/Rss.qml:23
-msgid "News feeds"
+#: qml/PagesSetup.qml:82 qml/pages/Today.qml:48
+msgid "Today"
 msgstr ""
 
 #: qml/PagesSetup.qml:83
-msgid "Follow your news feeds."
+msgid "Agenda, weather, last calls and messages."
 msgstr ""
 
-#: qml/PagesSetup.qml:88 qml/pages/Folders.qml:20
-msgid "Files"
+#: qml/PagesSetup.qml:88 qml/pages/Rss.qml:22
+msgid "News feeds"
 msgstr ""
 
 #: qml/PagesSetup.qml:89
-msgid "Browse your files."
+msgid "Follow your news feeds."
 msgstr ""
 
-#: qml/PagesSetup.qml:94 qml/pages/Kodi.qml:37 qml/pages/TvGuide.qml:33
-msgid "TV guide"
+#: qml/PagesSetup.qml:94 qml/pages/Folders.qml:19
+msgid "Files"
 msgstr ""
 
 #: qml/PagesSetup.qml:95
-msgid "Internet TV guide from XMLTV and IPTV."
+msgid "Browse your files."
 msgstr ""
 
-#: qml/PagesSetup.qml:100 qml/pages/Kodi.qml:30 qml/pages/Kodi.qml:395
-#: qml/pages/kodi/Settings.qml:401
-msgid "Kodi"
+#: qml/PagesSetup.qml:100 qml/pages/Kodi.qml:39 qml/pages/TvGuide.qml:38
+msgid "TV guide"
 msgstr ""
 
 #: qml/PagesSetup.qml:101
-msgid "Kodi remote and PVR guide."
+msgid "Internet TV guide from XMLTV and IPTV."
 msgstr ""
 
-#: qml/PagesSetup.qml:106 qml/pages/TvHeadend.qml:29
-msgid "TVHeadend"
+#: qml/PagesSetup.qml:106 qml/pages/Kodi.qml:32 qml/pages/Kodi.qml:531
+#: qml/pages/kodi/Settings.qml:402
+msgid "Kodi"
 msgstr ""
 
 #: qml/PagesSetup.qml:107
-msgid "TVHeadend guide and recordings."
+msgid "Kodi remote and PVR guide."
 msgstr ""
 
-#: qml/PagesSetup.qml:112 qml/pages/NextcloudFolders.qml:36
-msgid "Nextcloud files"
+#: qml/PagesSetup.qml:112 qml/pages/TvHeadend.qml:35
+msgid "TVHeadend"
 msgstr ""
 
 #: qml/PagesSetup.qml:113
+msgid "TVHeadend guide and recordings."
+msgstr ""
+
+#: qml/PagesSetup.qml:121 qml/pages/HiFi.qml:43
+msgid "Hi-Fi"
+msgstr ""
+
+#: qml/PagesSetup.qml:122
+msgid "Control the radios of the room."
+msgstr ""
+
+#: qml/PagesSetup.qml:127 qml/pages/NextcloudFolders.qml:39
+msgid "Nextcloud files"
+msgstr ""
+
+#: qml/PagesSetup.qml:128
 msgid "Browse a Nextcloud account."
 msgstr ""
 
-#: qml/PagesSetup.qml:118 qml/pages/NextcloudCalendar.qml:19
+#: qml/PagesSetup.qml:133 qml/pages/NextcloudCalendar.qml:21
 msgid "Nextcloud calendar"
 msgstr ""
 
-#: qml/PagesSetup.qml:119
+#: qml/PagesSetup.qml:134
 msgid "Events from Nextcloud calendars."
 msgstr ""
 
-#: qml/PagesSetup.qml:124
+#: qml/PagesSetup.qml:139
 msgid "Choose your pages"
 msgstr ""
 
-#: qml/PagesSetup.qml:125
+#: qml/PagesSetup.qml:140
 msgid "Configure your pages"
 msgstr ""
 
-#: qml/PagesSetup.qml:333
+#: qml/PagesSetup.qml:347
 msgid "Your launcher, your pages"
 msgstr ""
 
-#: qml/PagesSetup.qml:334
+#: qml/PagesSetup.qml:348
 msgid ""
 "Choose the pages to add now. You can change them at any time from Manage "
 "pages."
 msgstr ""
 
-#: qml/PagesSetup.qml:390
+#: qml/PagesSetup.qml:404
 msgid "Every available page is already in your launcher."
 msgstr ""
 
-#: qml/PagesSetup.qml:405
+#: qml/PagesSetup.qml:419
 msgid "%1 page(s) selected"
 msgstr ""
 
-#: qml/PagesSetup.qml:410
+#: qml/PagesSetup.qml:424
 msgid "Add selected pages"
 msgstr ""
 
-#: qml/PagesSetup.qml:419
+#: qml/PagesSetup.qml:433
 msgid "Not now"
 msgstr ""
 
-#: qml/PagesSetup.qml:420
+#: qml/PagesSetup.qml:434
 msgid "Finish"
 msgstr ""
 
-#: qml/PagesSetup.qml:430
+#: qml/PagesSetup.qml:444
 msgid "Complete the configuration"
 msgstr ""
 
-#: qml/PagesSetup.qml:431
+#: qml/PagesSetup.qml:445
 msgid ""
 "These pages need a Nextcloud account before they can show their content. "
 "Touch a page to open its settings. You can also do this later from Manage "
 "pages."
 msgstr ""
 
-#: qml/PagesSetup.qml:455
+#: qml/PagesSetup.qml:469
 msgid "Configured"
 msgstr ""
 
-#: qml/PagesSetup.qml:456
+#: qml/PagesSetup.qml:470
 msgid "Nextcloud account required"
 msgstr ""
 
-#: qml/PagesSetup.qml:488
+#: qml/PagesSetup.qml:502
 msgid "Done"
 msgstr ""
 
-#: qml/PagesSetup.qml:495
+#: qml/PagesSetup.qml:509
 msgid "Add more pages"
 msgstr ""
 
@@ -813,6 +837,43 @@ msgid ""
 "ubports/launcher-modular/'>Hosted Weblate</a>."
 msgstr ""
 
+#: qml/components/ActionLauncher.qml:33
+msgid "Action refused"
+msgstr ""
+
+#: qml/components/ActionLauncher.qml:48
+msgid ""
+"This command is not allowed. Enable developer mode in the settings to run "
+"custom terminal commands."
+msgstr ""
+
+#: qml/components/ActionLauncher.qml:50
+msgid ""
+"This address uses an unsafe protocol. Only web addresses (http and https) "
+"can be opened."
+msgstr ""
+
+#: qml/components/ActionLauncher.qml:51
+msgid ""
+"This internal page cannot be opened. Only pages of this launcher and of the "
+"personal pages directory can be linked."
+msgstr ""
+
+#: qml/components/ActionLauncher.qml:60 qml/components/ActionLauncher.qml:91
+#: qml/components/ActionLauncher.qml:103
+msgid "Cannot start"
+msgstr ""
+
+#: qml/components/ActionLauncher.qml:92
+msgid ""
+"This application runs in a Libertine container. lomiri-app-launch or the "
+"container is not available on this system."
+msgstr ""
+
+#: qml/components/ActionLauncher.qml:104
+msgid "The application could not be started."
+msgstr ""
+
 #: qml/components/NoSettingsDialog.qml:11
 msgid "No configuration"
 msgstr ""
@@ -839,15 +900,15 @@ msgstr ""
 msgid "You can remove this page in the configuration bar."
 msgstr ""
 
-#: qml/components/PagesModal.qml:411
+#: qml/components/PagesModal.qml:424 qml/pages/today/Settings.qml:412
 msgid "Move up"
 msgstr ""
 
-#: qml/components/PagesModal.qml:412
+#: qml/components/PagesModal.qml:425 qml/pages/today/Settings.qml:443
 msgid "Move down"
 msgstr ""
 
-#: qml/components/PagesModal.qml:533
+#: qml/components/PagesModal.qml:546
 msgid "Available pages"
 msgstr ""
 
@@ -863,114 +924,167 @@ msgstr ""
 msgid "Folder not found"
 msgstr ""
 
-#: qml/components/Tutorial.qml:151
+#: qml/components/Tutorial.qml:145
 msgid "Welcome to Modular Launcher"
 msgstr ""
 
-#: qml/components/Tutorial.qml:152
+#: qml/components/Tutorial.qml:146
 msgid ""
 "Every screen of this launcher is a page you add and configure yourself. This "
-"tour shows the parts of the Home page. You can leave it at any time and find "
-"it again in the help."
+"tour shows the parts of the Home page, then the day's summary. You can leave "
+"it at any time and find it again in the help."
 msgstr ""
 
-#: qml/components/Tutorial.qml:156
+#: qml/components/Tutorial.qml:150
 msgid "The search bar"
 msgstr ""
 
-#: qml/components/Tutorial.qml:157
+#: qml/components/Tutorial.qml:151
 msgid ""
 "Type to filter the applications of this page. The same field finds your "
 "contacts and calculates an expression. The icon on its right opens a web "
 "search, with the engine chosen in the settings of this page."
 msgstr ""
 
-#: qml/components/Tutorial.qml:161
+#: qml/components/Tutorial.qml:155
 msgid "The widgets"
 msgstr ""
 
-#: qml/components/Tutorial.qml:162
+#: qml/components/Tutorial.qml:156
 msgid ""
 "The clock, the weather, the alarms, the last calls, the last messages and "
 "the events live here. Press and hold a widget to open its own settings, and "
 "choose the ones to show in the settings of this page."
 msgstr ""
 
-#: qml/components/Tutorial.qml:166
+#: qml/components/Tutorial.qml:160
 msgid "The favorite applications"
 msgstr ""
 
-#: qml/components/Tutorial.qml:167
+#: qml/components/Tutorial.qml:161
 msgid ""
 "The applications you choose stay at the top of this page, above the others. "
 "Add, remove and reorder them in the settings of this page."
 msgstr ""
 
-#: qml/components/Tutorial.qml:171
+#: qml/components/Tutorial.qml:165
 msgid "The applications"
 msgstr ""
 
-#: qml/components/Tutorial.qml:172
+#: qml/components/Tutorial.qml:166
 msgid ""
 "All the applications installed on the device, and the custom icons you "
 "create. Touch one to launch it, press and hold it to uninstall it or to take "
 "a custom icon off, and pull down to refresh the list."
 msgstr ""
 
-#: qml/components/Tutorial.qml:177
+#: qml/components/Tutorial.qml:180
+msgid "The day you are reading"
+msgstr ""
+
+#: qml/components/Tutorial.qml:181
+msgid ""
+"This page reads the day together: the events of the calendars you checked, "
+"the weather, the last calls and the last messages. The arrows beside the "
+"date move it one day back or forward, and that date says which day is shown. "
+"The agenda and the weather follow the move; the calls and the messages stay "
+"the recent history they are."
+msgstr ""
+
+#: qml/components/Tutorial.qml:186
+msgid "One list of events"
+msgstr ""
+
+#: qml/components/Tutorial.qml:187
+msgid ""
+"The events of the phone calendars and of the Nextcloud calendars you "
+"checked, in one list sorted by time, without the same event twice. Choose "
+"the calendars and how many days the list covers in the settings of this "
+"page, behind the gear of the header."
+msgstr ""
+
+#: qml/components/Tutorial.qml:192
+msgid "The weather, hour by hour"
+msgstr ""
+
+#: qml/components/Tutorial.qml:193
+msgid ""
+"One column per slice of the day: the sky, the temperature, the strongest "
+"wind of the slice and the direction it comes from, and the humidity. The "
+"number of columns, the hours shown and the week view are chosen in the same "
+"settings."
+msgstr ""
+
+#: qml/components/Tutorial.qml:198
 msgid "Moving between pages"
 msgstr ""
 
-#: qml/components/Tutorial.qml:178
+#: qml/components/Tutorial.qml:199
 msgid ""
-"The bar at the bottom shows one icon per page of the launcher. Touch an icon "
-"to jump to that page, or swipe left and right, on this bar or on the page "
-"itself, to go from one page to the next."
+"The bar at the bottom shows one icon per page of the launcher: touch an icon "
+"to jump to that page. Swipe left and right on a page to go from one page to "
+"the next — the row of icons turns with them. When all the icons fit, a swipe "
+"on this bar does the same; when the screen cannot show them all, a swipe on "
+"this bar turns the icons in a circle, to bring a cut-off icon under your "
+"finger."
 msgstr ""
 
-#: qml/components/Tutorial.qml:183
+#: qml/components/Tutorial.qml:204
 msgid "The configuration bar"
 msgstr ""
 
-#: qml/components/Tutorial.qml:184
+#: qml/components/Tutorial.qml:205
 msgid ""
 "Swipe up from the bottom of the screen to open it: add a custom icon, manage "
 "the pages, configure the launcher and its autostart, open the help and the "
 "about page."
 msgstr ""
 
-#: qml/components/Tutorial.qml:188
+#: qml/components/Tutorial.qml:209
 msgid "Configuring the pages"
 msgstr ""
 
-#: qml/components/Tutorial.qml:189
+#: qml/components/Tutorial.qml:210
 msgid ""
 "In that bar, Manage pages opens the list of your pages. The next screen lets "
 "you choose the pages to add and, when one needs an account, complete its "
 "settings. Enjoy your launcher."
 msgstr ""
 
-#: qml/components/Tutorial.qml:562
+#: qml/components/Tutorial.qml:612
 msgid "Step %1 of %2"
 msgstr ""
 
-#: qml/components/Tutorial.qml:572
+#: qml/components/Tutorial.qml:622
 msgid "Skip"
 msgstr ""
 
-#: qml/components/Tutorial.qml:579
+#: qml/components/Tutorial.qml:629 qml/pages/Kodi.qml:696
 msgid "Previous"
 msgstr ""
 
-#: qml/components/Tutorial.qml:585
+#: qml/components/Tutorial.qml:635
 msgid "Get started"
 msgstr ""
 
-#: qml/components/Tutorial.qml:585
+#: qml/components/Tutorial.qml:635 qml/pages/Kodi.qml:711
 msgid "Next"
 msgstr ""
 
-#: qml/pages/Calendar.qml:118
+#: qml/helpers/DataSync.qml:469
+msgid "The server did not answer in time"
+msgstr ""
+
+#: qml/helpers/WeatherSource.qml:52
+msgid "Paris"
+msgstr ""
+
+#: qml/helpers/WeatherSource.qml:181
+msgid "The weather service did not answer"
+msgstr ""
+
+#: qml/pages/Calendar.qml:118 qml/pages/today/AgendaSection.qml:89
+#: qml/pages/today/Settings.qml:105
 msgid "Agenda"
 msgstr ""
 
@@ -983,420 +1097,616 @@ msgstr ""
 msgid "No event in the next days."
 msgstr ""
 
-#: qml/pages/Folders.qml:679
+#: qml/pages/Folders.qml:207
 msgid "Search a file"
 msgstr ""
 
-#: qml/pages/Folders.qml:902
+#: qml/pages/Folders.qml:433 qml/pages/Music.qml:468 qml/pages/Videos.qml:255
+msgid "Folder not found: %1"
+msgstr ""
+
+#: qml/pages/Folders.qml:435
 msgid "No file matching the search."
 msgstr ""
 
-#: qml/pages/Folders.qml:903
+#: qml/pages/Folders.qml:436
 msgid "No file to display."
 msgstr ""
 
-#: qml/pages/Home.qml:29
+#: qml/pages/HiFi.qml:50 qml/pages/Kodi.qml:41
+#: qml/pages/NextcloudCalendar.qml:25 qml/pages/NextcloudFolders.qml:41
+#: qml/pages/Rss.qml:24 qml/pages/Rss.qml:457 qml/pages/Today.qml:50
+#: qml/pages/TvGuide.qml:40 qml/pages/TvHeadend.qml:37
+msgid "Reload"
+msgstr ""
+
+#: qml/pages/HiFi.qml:183
+msgid "%1 playing"
+msgstr ""
+
+#: qml/pages/HiFi.qml:184
+msgid "Playing"
+msgstr ""
+
+#: qml/pages/HiFi.qml:190
+msgid "Power"
+msgstr ""
+
+#: qml/pages/HiFi.qml:191 qml/pages/HiFi.qml:1116
+msgid "Off"
+msgstr ""
+
+#: qml/pages/HiFi.qml:192
+msgid "On"
+msgstr ""
+
+#: qml/pages/HiFi.qml:384
+msgid "This device has no usable address. Check its settings."
+msgstr ""
+
+#: qml/pages/HiFi.qml:388 qml/pages/Kodi.qml:372
+msgid "Connecting…"
+msgstr ""
+
+#: qml/pages/HiFi.qml:399
+msgid "That address does not serve a controllable radio."
+msgstr ""
+
+#: qml/pages/HiFi.qml:743 qml/pages/HiFi.qml:844
+msgid "Memories"
+msgstr ""
+
+#: qml/pages/HiFi.qml:798
+msgid "Selecting memory…"
+msgstr ""
+
+#: qml/pages/HiFi.qml:818 qml/pages/HiFi.qml:1520
+msgid "Source"
+msgstr ""
+
+#: qml/pages/HiFi.qml:871
+msgid "The device refused this command."
+msgstr ""
+
+#: qml/pages/HiFi.qml:883
+msgid "Switching on…"
+msgstr ""
+
+#: qml/pages/HiFi.qml:883
+msgid "Switching off…"
+msgstr ""
+
+#: qml/pages/HiFi.qml:888
+msgid "Mute…"
+msgstr ""
+
+#: qml/pages/HiFi.qml:899
+msgid "Stopping…"
+msgstr ""
+
+#: qml/pages/HiFi.qml:900
+msgid "Playing…"
+msgstr ""
+
+#: qml/pages/HiFi.qml:909
+msgid "Switching source…"
+msgstr ""
+
+#: qml/pages/HiFi.qml:915
+msgid "The device stayed on %1."
+msgstr ""
+
+#: qml/pages/HiFi.qml:916
+msgid "The device did not change source."
+msgstr ""
+
+#: qml/pages/HiFi.qml:1013
+msgid "Setting volume…"
+msgstr ""
+
+#: qml/pages/HiFi.qml:1046 qml/pages/Kodi.qml:240 qml/pages/Kodi.qml:358
+msgid "Connected"
+msgstr ""
+
+#: qml/pages/HiFi.qml:1094
+msgid "Disconnected"
+msgstr ""
+
+#: qml/pages/HiFi.qml:1099
+msgid "The device refused this code."
+msgstr ""
+
+#: qml/pages/HiFi.qml:1111
+msgid "Unreachable"
+msgstr ""
+
+#: qml/pages/HiFi.qml:1113
+msgid "Last seen at %1"
+msgstr ""
+
+#: qml/pages/HiFi.qml:1122 qml/pages/HiFi.qml:1504 qml/pages/Kodi.qml:860
+msgid "Muted"
+msgstr ""
+
+#: qml/pages/HiFi.qml:1181
+msgid "Choose which device to control:"
+msgstr ""
+
+#: qml/pages/HiFi.qml:1188 qml/pages/hifi/Settings.qml:436
+msgid "Radio"
+msgstr ""
+
+#: qml/pages/HiFi.qml:1202 qml/pages/hifi/Settings.qml:390
+msgid "No radio configured yet. Add one to control it from this page."
+msgstr ""
+
+#: qml/pages/HiFi.qml:1213
+msgid "+ Add a device"
+msgstr ""
+
+#: qml/pages/HiFi.qml:1224 qml/pages/hifi/Settings.qml:275
+msgid "Delete device"
+msgstr ""
+
+#: qml/pages/HiFi.qml:1228 qml/pages/Kodi.qml:145
+#: qml/pages/hifi/Settings.qml:279 qml/pages/kodi/Settings.qml:265
+msgid "Remove %1?"
+msgstr ""
+
+#: qml/pages/HiFi.qml:1229 qml/pages/hifi/Settings.qml:280
+msgid "Remove this device?"
+msgstr ""
+
+#: qml/pages/HiFi.qml:1341
+msgid "Standby"
+msgstr ""
+
+#: qml/pages/HiFi.qml:1385 qml/pages/HiFi.qml:1395 qml/pages/HiFi.qml:1739
+#: qml/pages/HiFi.qml:1757 qml/pages/Kodi.qml:749 qml/pages/Kodi.qml:759
+msgid "Mute"
+msgstr ""
+
+#: qml/pages/HiFi.qml:1408
+msgid "Volume down"
+msgstr ""
+
+#: qml/pages/HiFi.qml:1495
+msgid "Volume up"
+msgstr ""
+
+#: qml/pages/HiFi.qml:1519
+msgid "Source: %1"
+msgstr ""
+
+#: qml/pages/HiFi.qml:1540 qml/pages/Kodi.qml:702
+msgid "Stop"
+msgstr ""
+
+#: qml/pages/HiFi.qml:1542
+msgid "Play"
+msgstr ""
+
+#: qml/pages/HiFi.qml:1629
+msgid ""
+"This remote has ten keys; the device holds memories the pad cannot reach."
+msgstr ""
+
+#: qml/pages/HiFi.qml:1645
+msgid "The device has no memory on this source."
+msgstr ""
+
+#: qml/pages/HiFi.qml:1738 qml/pages/HiFi.qml:1757
+msgid "Unmute"
+msgstr ""
+
+#: qml/pages/HiFi.qml:1782
+msgid "The device refuses this code. Its settings hold the code of the device."
+msgstr ""
+
+#: qml/pages/HiFi.qml:1790
+msgid "Open the settings of this device"
+msgstr ""
+
+#: qml/pages/HiFi.qml:1801
+msgid "Read at %1"
+msgstr ""
+
+#: qml/pages/HiFi.qml:1891
+msgid "%1 (not available now)"
+msgstr ""
+
+#: qml/pages/Home.qml:26
 msgid "Authentication needed"
 msgstr ""
 
-#: qml/pages/Home.qml:34
+#: qml/pages/Home.qml:31
 msgid "Enter password"
 msgstr ""
 
-#: qml/pages/Home.qml:48
+#: qml/pages/Home.qml:45
 msgid "ok"
 msgstr ""
 
-#: qml/pages/Home.qml:84
-msgid "Action refused"
-msgstr ""
-
-#: qml/pages/Home.qml:99
-msgid ""
-"This command is not allowed. Enable developer mode in the settings to run "
-"custom terminal commands."
-msgstr ""
-
-#: qml/pages/Home.qml:101
-msgid ""
-"This address uses an unsafe protocol. Only web addresses (http and https) "
-"can be opened."
-msgstr ""
-
-#: qml/pages/Home.qml:102
-msgid ""
-"This internal page cannot be opened. Only pages of this launcher and of the "
-"personal pages directory can be linked."
-msgstr ""
-
-#: qml/pages/Home.qml:111
-msgid "Cannot start"
-msgstr ""
-
-#: qml/pages/Home.qml:159
+#: qml/pages/Home.qml:107
 msgid "Internet"
 msgstr ""
 
-#: qml/pages/Home.qml:163
+#: qml/pages/Home.qml:111
 msgid "Office"
 msgstr ""
 
-#: qml/pages/Home.qml:167
+#: qml/pages/Home.qml:115
 msgid "Graphics"
 msgstr ""
 
-#: qml/pages/Home.qml:171
+#: qml/pages/Home.qml:119
 msgid "Sound & Video"
 msgstr ""
 
-#: qml/pages/Home.qml:175
+#: qml/pages/Home.qml:123
 msgid "Development"
 msgstr ""
 
-#: qml/pages/Home.qml:179
+#: qml/pages/Home.qml:127
 msgid "Science"
 msgstr ""
 
-#: qml/pages/Home.qml:184
+#: qml/pages/Home.qml:132
 msgid "Education"
 msgstr ""
 
-#: qml/pages/Home.qml:186
+#: qml/pages/Home.qml:134
 msgid "Documentation"
 msgstr ""
 
-#: qml/pages/Home.qml:188
+#: qml/pages/Home.qml:136
 msgid "Utilities"
 msgstr ""
 
-#: qml/pages/Home.qml:193
+#: qml/pages/Home.qml:141
 msgid "Other"
 msgstr ""
 
-#: qml/pages/Home.qml:491
+#: qml/pages/Home.qml:440
 msgid "Search your phone and online sources"
 msgstr ""
 
-#: qml/pages/Home.qml:728
-msgid ""
-"This application runs in a Libertine container. lomiri-app-launch or the "
-"container is not available on this system."
-msgstr ""
-
-#: qml/pages/Home.qml:740
-msgid "The application could not be started."
-msgstr ""
-
-#: qml/pages/Home.qml:869
+#: qml/pages/Home.qml:751
 msgid "Uninstall"
 msgstr ""
 
-#: qml/pages/Home.qml:869
+#: qml/pages/Home.qml:751
 msgid "Remove"
 msgstr ""
 
-#: qml/pages/Home.qml:905 qml/pages/Home.qml:911
+#: qml/pages/Home.qml:787 qml/pages/Home.qml:793
 msgid "Cannot uninstall"
 msgstr ""
 
-#: qml/pages/Home.qml:906
+#: qml/pages/Home.qml:788
 msgid ""
 "The package name of this application is invalid, uninstalling it was refused."
 msgstr ""
 
-#: qml/pages/Home.qml:912
+#: qml/pages/Home.qml:794
 msgid ""
 "Uninstalling applications is only possible on Ubuntu Touch (the click tool "
 "is not available here)."
 msgstr ""
 
-#: qml/pages/Kodi.qml:39 qml/pages/NextcloudCalendar.qml:23
-#: qml/pages/NextcloudFolders.qml:38 qml/pages/Rss.qml:25
-#: qml/pages/TvGuide.qml:35 qml/pages/TvHeadend.qml:31
-msgid "Reload"
-msgstr ""
-
-#: qml/pages/Kodi.qml:129 qml/pages/kodi/Settings.qml:260
+#: qml/pages/Kodi.qml:141 qml/pages/kodi/Settings.qml:261
 msgid "Delete configuration"
 msgstr ""
 
-#: qml/pages/Kodi.qml:133 qml/pages/kodi/Settings.qml:264
-msgid "Remove %1?"
-msgstr ""
-
-#: qml/pages/Kodi.qml:134 qml/pages/kodi/Settings.qml:265
+#: qml/pages/Kodi.qml:146 qml/pages/kodi/Settings.qml:266
 msgid "Remove this Kodi configuration?"
 msgstr ""
 
-#: qml/pages/Kodi.qml:189
+#: qml/pages/Kodi.qml:201
 msgid "Add a Kodi configuration first."
 msgstr ""
 
-#: qml/pages/Kodi.qml:217 qml/pages/Kodi.qml:245 qml/pages/TvHeadend.qml:149
-#: qml/pages/TvHeadend.qml:302 qml/pages/kodi/Settings.qml:228
-#: qml/pages/tvheadend/Settings.qml:94
+#: qml/pages/Kodi.qml:234 qml/pages/Kodi.qml:379 qml/pages/TvHeadend.qml:162
+#: qml/pages/TvHeadend.qml:315 qml/pages/kodi/Settings.qml:229
+#: qml/pages/tvheadend/Settings.qml:95
 msgid "Authentication failed"
 msgstr ""
 
-#: qml/pages/Kodi.qml:218 qml/pages/Kodi.qml:246 qml/pages/TvGuide.qml:256
-#: qml/pages/TvHeadend.qml:150 qml/pages/TvHeadend.qml:304
-#: qml/pages/kodi/Settings.qml:230 qml/pages/tvheadend/Settings.qml:96
+#: qml/pages/Kodi.qml:235 qml/pages/Kodi.qml:380 qml/pages/TvGuide.qml:294
+#: qml/pages/TvHeadend.qml:163 qml/pages/TvHeadend.qml:317
+#: qml/pages/kodi/Settings.qml:231 qml/pages/tvheadend/Settings.qml:97
 msgid "Network error"
 msgstr ""
 
-#: qml/pages/Kodi.qml:219
+#: qml/pages/Kodi.qml:236
 msgid "Kodi did not answer"
 msgstr ""
 
-#: qml/pages/Kodi.qml:225 qml/pages/Kodi.qml:275
-msgid "Connected"
+#: qml/pages/Kodi.qml:264
+msgid "Kodi refused this jump"
 msgstr ""
 
-#: qml/pages/Kodi.qml:238
-msgid "Connecting…"
+#: qml/pages/Kodi.qml:306 qml/pages/Kodi.qml:930
+msgid "Nothing is playing"
 msgstr ""
 
-#: qml/pages/Kodi.qml:247
-msgid "Could not reach Kodi. Check the address and the web server."
-msgstr ""
-
-#: qml/pages/Kodi.qml:260
-msgid "Connected, nothing playing"
-msgstr ""
-
-#: qml/pages/Kodi.qml:274
+#: qml/pages/Kodi.qml:357
 msgid "Playing: %1"
 msgstr ""
 
-#: qml/pages/Kodi.qml:388
+#: qml/pages/Kodi.qml:381
+msgid "Could not reach Kodi. Check the address and the web server."
+msgstr ""
+
+#: qml/pages/Kodi.qml:395
+msgid "Connected, nothing playing"
+msgstr ""
+
+#: qml/pages/Kodi.qml:524
 msgid "Choose which Kodi to connect to:"
 msgstr ""
 
-#: qml/pages/Kodi.qml:410 qml/pages/kodi/Settings.qml:355
+#: qml/pages/Kodi.qml:546 qml/pages/kodi/Settings.qml:356
 msgid "No Kodi configured yet. Add one to control it from this page."
 msgstr ""
 
-#: qml/pages/Kodi.qml:422
+#: qml/pages/Kodi.qml:558
 msgid "+ Add a configuration"
 msgstr ""
 
-#: qml/pages/Kodi.qml:461
+#: qml/pages/Kodi.qml:606
+msgid "Up"
+msgstr ""
+
+#: qml/pages/Kodi.qml:611
+msgid "Left"
+msgstr ""
+
+#: qml/pages/Kodi.qml:613
+msgid "OK"
+msgstr ""
+
+#: qml/pages/Kodi.qml:615
+msgid "Right"
+msgstr ""
+
+#: qml/pages/Kodi.qml:620
+msgid "Down"
+msgstr ""
+
+#: qml/pages/Kodi.qml:654
 msgid "Home"
 msgstr ""
 
-#: qml/pages/Kodi.qml:566 qml/pages/Kodi.qml:576
-msgid "Mute"
+#: qml/pages/Kodi.qml:699
+msgid "Rewind"
 msgstr ""
 
-#: qml/pages/Kodi.qml:621
+#: qml/pages/Kodi.qml:705
+msgid "Play or pause"
+msgstr ""
+
+#: qml/pages/Kodi.qml:708
+msgid "Fast forward"
+msgstr ""
+
+#: qml/pages/Kodi.qml:804
 msgid "Volume"
 msgstr ""
 
-#: qml/pages/Kodi.qml:677
-msgid "Muted"
+#: qml/pages/Kodi.qml:929
+msgid "No information available about this content."
 msgstr ""
 
-#: qml/pages/Music.qml:344
+#: qml/pages/Music.qml:252
 msgid "Search your music"
 msgstr ""
 
-#: qml/pages/Music.qml:435
+#: qml/pages/Music.qml:343
 msgid "Deselect all"
 msgstr ""
 
-#: qml/pages/Music.qml:435 qml/pages/tvguide/Settings.qml:437
+#: qml/pages/Music.qml:343 qml/pages/tvguide/Settings.qml:437
 msgid "Select all"
 msgstr ""
 
-#: qml/pages/Music.qml:551
+#: qml/pages/Music.qml:470
 msgid "No music matching the search."
 msgstr ""
 
-#: qml/pages/Music.qml:552
+#: qml/pages/Music.qml:471
 msgid "No music to display."
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:21 qml/pages/NextcloudCalendar.qml:1185
+#: qml/pages/NextcloudCalendar.qml:23 qml/pages/NextcloudCalendar.qml:1171
 msgid "New event"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:98
+#: qml/pages/NextcloudCalendar.qml:104
 msgid "Mon"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:98
+#: qml/pages/NextcloudCalendar.qml:104
 msgid "Tue"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:98
+#: qml/pages/NextcloudCalendar.qml:104
 msgid "Wed"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:98
+#: qml/pages/NextcloudCalendar.qml:104
 msgid "Thu"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:99
+#: qml/pages/NextcloudCalendar.qml:105
 msgid "Fri"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:99
+#: qml/pages/NextcloudCalendar.qml:105
 msgid "Sat"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:99
+#: qml/pages/NextcloudCalendar.qml:105
 msgid "Sun"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:544
+#: qml/pages/NextcloudCalendar.qml:528
 msgid "The title is required"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:548 qml/pages/NextcloudCalendar.qml:581
+#: qml/pages/NextcloudCalendar.qml:532 qml/pages/NextcloudCalendar.qml:565
 msgid "Choose a duration"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:553 qml/pages/NextcloudCalendar.qml:566
+#: qml/pages/NextcloudCalendar.qml:537 qml/pages/NextcloudCalendar.qml:550
 msgid "Invalid date or time"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:589
+#: qml/pages/NextcloudCalendar.qml:573
 msgid "The end must be after the start"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:603
+#: qml/pages/NextcloudCalendar.qml:587
 msgid "The server refused the change (HTTP %1)"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:693
+#: qml/pages/NextcloudCalendar.qml:679
 msgid "Day"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:693
+#: qml/pages/NextcloudCalendar.qml:679
 msgid "Week"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:693
+#: qml/pages/NextcloudCalendar.qml:679
 msgid "Month"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:693
+#: qml/pages/NextcloudCalendar.qml:679
 msgid "Year"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:732
+#: qml/pages/NextcloudCalendar.qml:718
 msgid "Configure the Nextcloud account in the page settings."
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:736 qml/pages/Notes.qml:78
+#: qml/pages/NextcloudCalendar.qml:722 qml/pages/Notes.qml:78
 #: qml/pages/notes/Settings.qml:78
 msgid "Synchronising…"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:919 qml/pages/NextcloudCalendar.qml:1085
-#: qml/pages/NextcloudCalendar.qml:1277 qml/widgets/Event.qml:308
+#: qml/pages/NextcloudCalendar.qml:905 qml/pages/NextcloudCalendar.qml:1071
+#: qml/pages/NextcloudCalendar.qml:1263 qml/pages/today/AgendaSection.qml:168
+#: qml/widgets/Event.qml:105
 msgid "All day"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:1125
+#: qml/pages/NextcloudCalendar.qml:1111
 msgid "No events for this day"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:1185
+#: qml/pages/NextcloudCalendar.qml:1171
 msgid "Edit event"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:1214 qml/pages/NextcloudCalendar.qml:1221
+#: qml/pages/NextcloudCalendar.qml:1200 qml/pages/NextcloudCalendar.qml:1207
 #: qml/pages/Notes.qml:199 qml/pages/Notes.qml:201
 msgid "Title"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:1228
+#: qml/pages/NextcloudCalendar.qml:1214
 msgid "Location"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:1236
+#: qml/pages/NextcloudCalendar.qml:1222
 msgid "Description"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:1242
+#: qml/pages/NextcloudCalendar.qml:1228
 msgid "Duration"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:1278
+#: qml/pages/NextcloudCalendar.qml:1264
 msgid "Custom"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:1279
+#: qml/pages/NextcloudCalendar.qml:1265
 msgid "min"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:1316 qml/pages/NextcloudCalendar.qml:1336
+#: qml/pages/NextcloudCalendar.qml:1302 qml/pages/NextcloudCalendar.qml:1322
 #: qml/pages/picture/Settings.qml:27
 msgid "Time"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:1364 qml/pages/kodi/Settings.qml:640
-#: qml/pages/tvguide/Settings.qml:457 qml/pages/tvheadend/Settings.qml:196
+#: qml/pages/NextcloudCalendar.qml:1350 qml/pages/Todo.qml:260
+#: qml/pages/hifi/Settings.qml:675 qml/pages/kodi/Settings.qml:641
+#: qml/pages/rss/Settings.qml:104 qml/pages/tvguide/Settings.qml:457
+#: qml/pages/tvheadend/Settings.qml:197
 msgid "Save"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:1386
+#: qml/pages/NextcloudCalendar.qml:1372
 msgid "Choose a date"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:1464
+#: qml/pages/NextcloudCalendar.qml:1450
 msgid "Delete event"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:1465
+#: qml/pages/NextcloudCalendar.qml:1451
 msgid "The event will be removed from Nextcloud. Continue?"
 msgstr ""
 
-#: qml/pages/NextcloudCalendar.qml:1471
+#: qml/pages/NextcloudCalendar.qml:1457
 msgid "The server refused the deletion (HTTP %1)"
 msgstr ""
 
-#: qml/pages/NextcloudFolders.qml:218
-#: qml/pages/nextcloudfolders/Settings.qml:117
+#: qml/pages/NextcloudFolders.qml:450
+#: qml/pages/nextcloudfolders/Settings.qml:153
+msgid "The server sent an unreadable answer."
+msgstr ""
+
+#: qml/pages/NextcloudFolders.qml:454
+#: qml/pages/nextcloudfolders/Settings.qml:155
 msgid "Authentication failed. Check username/app password."
 msgstr ""
 
-#: qml/pages/NextcloudFolders.qml:220
-#: qml/pages/nextcloudfolders/Settings.qml:119
+#: qml/pages/NextcloudFolders.qml:460
+#: qml/pages/nextcloudfolders/Settings.qml:157
 msgid "Network error. Check server URL and connectivity."
 msgstr ""
 
-#: qml/pages/NextcloudFolders.qml:222
-#: qml/pages/nextcloudfolders/Settings.qml:121
+#: qml/pages/NextcloudFolders.qml:464
+#: qml/pages/nextcloudfolders/Settings.qml:159
 msgid "Error %1 while loading folder."
 msgstr ""
 
-#: qml/pages/NextcloudFolders.qml:298
+#: qml/pages/NextcloudFolders.qml:536
 msgid "Downloading 1/%1..."
 msgstr ""
 
-#: qml/pages/NextcloudFolders.qml:330
+#: qml/pages/NextcloudFolders.qml:579
 msgid "Failed to save %1 locally."
 msgstr ""
 
-#: qml/pages/NextcloudFolders.qml:333
+#: qml/pages/NextcloudFolders.qml:582
 msgid "Failed to download %1 (error %2)."
 msgstr ""
 
-#: qml/pages/NextcloudFolders.qml:336
+#: qml/pages/NextcloudFolders.qml:585
 msgid "Downloading %1/%2..."
 msgstr ""
 
-#: qml/pages/NextcloudFolders.qml:417 qml/pages/notes/Settings.qml:164
+#: qml/pages/NextcloudFolders.qml:666 qml/pages/notes/Settings.qml:164
 msgid "Nextcloud"
 msgstr ""
 
-#: qml/pages/NextcloudFolders.qml:443
+#: qml/pages/NextcloudFolders.qml:692
 msgid "Configure your Nextcloud server in this page's settings first."
 msgstr ""
 
-#: qml/pages/NextcloudFolders.qml:571
+#: qml/pages/NextcloudFolders.qml:828
 msgid "This folder is empty"
 msgstr ""
 
@@ -1538,8 +1848,8 @@ msgstr ""
 msgid "code block"
 msgstr ""
 
-#: qml/pages/Notes.qml:288 qml/pages/Notes.qml:315 qml/pages/TvGuide.qml:353
-#: qml/pages/TvHeadend.qml:258 qml/pages/TvHeadend.qml:348
+#: qml/pages/Notes.qml:288 qml/pages/Notes.qml:315 qml/pages/TvGuide.qml:391
+#: qml/pages/TvHeadend.qml:271 qml/pages/TvHeadend.qml:361
 #: qml/pages/kodi/TvGrid.qml:120
 msgid "Untitled"
 msgstr ""
@@ -1558,194 +1868,249 @@ msgid ""
 "rendering below:"
 msgstr ""
 
-#: qml/pages/Picture.qml:83
-msgid "Previous image"
-msgstr ""
-
-#: qml/pages/Picture.qml:104
-msgid "Next image"
-msgstr ""
-
-#: qml/pages/Picture.qml:123
-msgid "No images found in %1"
-msgstr ""
-
-#: qml/pages/Picture.qml:183
+#: qml/pages/Picture.qml:92 qml/pages/Picture.qml:220
 msgid "Picture unavailable"
 msgstr ""
 
-#: qml/pages/Rss.qml:381
-msgid "Loading feeds…"
+#: qml/pages/Picture.qml:110
+msgid "Previous image"
 msgstr ""
 
-#: qml/pages/Rss.qml:382
+#: qml/pages/Picture.qml:131
+msgid "Next image"
+msgstr ""
+
+#: qml/pages/Picture.qml:160
+msgid "No images found in %1"
+msgstr ""
+
+#: qml/pages/Rss.qml:351
+msgid "No network connection"
+msgstr ""
+
+#: qml/pages/Rss.qml:353
+msgid "%1 feed(s) could not be loaded"
+msgstr ""
+
+#: qml/pages/Rss.qml:427
 msgid ""
 "No feed configured yet. Add the address of an RSS feed to see its articles "
 "here."
 msgstr ""
 
-#: qml/pages/Rss.qml:407
+#: qml/pages/Rss.qml:430
+msgid "No article to display."
+msgstr ""
+
+#: qml/pages/Rss.qml:456
 msgid "Add a feed"
 msgstr ""
 
-#: qml/pages/Todo.qml:126
+#: qml/pages/Today.qml:265
+msgid "%1 events"
+msgstr ""
+
+#: qml/pages/Today.qml:267
+msgid "%1 alarms"
+msgstr ""
+
+#: qml/pages/Today.qml:269
+msgid "%1 calls"
+msgstr ""
+
+#: qml/pages/Today.qml:271
+msgid "%1 messages"
+msgstr ""
+
+#: qml/pages/Today.qml:415
+msgid "Back to today"
+msgstr ""
+
+#: qml/pages/Today.qml:437
+msgid ""
+"Every section of this page is turned off. Turn one on in the settings, "
+"behind the gear."
+msgstr ""
+
+#: qml/pages/Todo.qml:36
+msgid "The task name cannot be empty"
+msgstr ""
+
+#: qml/pages/Todo.qml:42
+msgid "That task could not be saved"
+msgstr ""
+
+#: qml/pages/Todo.qml:53 qml/pages/hifi/InstanceList.qml:74
+#: qml/pages/kodi/InstanceList.qml:77
+msgid "Edit"
+msgstr ""
+
+#: qml/pages/Todo.qml:172
 msgid "New todo"
 msgstr ""
 
-#: qml/pages/Todo.qml:182
+#: qml/pages/Todo.qml:228
 msgid "No todo yet. Write one in the field above."
 msgstr ""
 
-#: qml/pages/TvGuide.qml:124 qml/pages/TvHeadend.qml:130
+#: qml/pages/Todo.qml:233
+msgid "Edit task"
+msgstr ""
+
+#: qml/pages/Todo.qml:245
+msgid "Task name"
+msgstr ""
+
+#: qml/pages/TvGuide.qml:150 qml/pages/TvHeadend.qml:143
 msgid "Loading the TV guide…"
 msgstr ""
 
-#: qml/pages/TvGuide.qml:129
+#: qml/pages/TvGuide.qml:155
 msgid "Configure an XMLTV guide URL in this page's settings."
 msgstr ""
 
-#: qml/pages/TvGuide.qml:238
+#: qml/pages/TvGuide.qml:276
 msgid "Cannot download the XMLTV guide: %1"
 msgstr ""
 
-#: qml/pages/TvGuide.qml:239
+#: qml/pages/TvGuide.qml:277
 msgid "Cannot download the XMLTV guide (HTTP %1)."
 msgstr ""
 
-#: qml/pages/TvGuide.qml:257
+#: qml/pages/TvGuide.qml:295
 msgid "Cannot load the IPTV playlist (HTTP %1)"
 msgstr ""
 
-#: qml/pages/TvGuide.qml:390 qml/pages/TvHeadend.qml:247
+#: qml/pages/TvGuide.qml:428 qml/pages/TvHeadend.qml:260
 #: qml/pages/kodi/TvGrid.qml:132
 msgid "Channel"
 msgstr ""
 
-#: qml/pages/TvGuide.qml:443
+#: qml/pages/TvGuide.qml:481
 msgid ""
 "No channel selected. Open the settings to choose the channels to follow."
 msgstr ""
 
-#: qml/pages/TvGuide.qml:444 qml/pages/kodi/TvGrid.qml:140
+#: qml/pages/TvGuide.qml:482 qml/pages/kodi/TvGrid.qml:140
 msgid "No channel found."
 msgstr ""
 
-#: qml/pages/TvGuide.qml:447
+#: qml/pages/TvGuide.qml:485
 msgid "No programme for this period."
 msgstr ""
 
-#: qml/pages/TvGuide.qml:450 qml/pages/TvHeadend.qml:291
+#: qml/pages/TvGuide.qml:488 qml/pages/TvHeadend.qml:304
 #: qml/pages/kodi/TvGrid.qml:141
 msgid "%1 channel(s)"
 msgstr ""
 
-#: qml/pages/TvGuide.qml:469 qml/pages/TvGuide.qml:617
+#: qml/pages/TvGuide.qml:507 qml/pages/TvGuide.qml:655
 msgid "Cannot read the XMLTV guide."
 msgstr ""
 
-#: qml/pages/TvGuide.qml:521
+#: qml/pages/TvGuide.qml:559
 msgid "Programme"
 msgstr ""
 
-#: qml/pages/TvGuide.qml:553 qml/pages/TvHeadend.qml:418
+#: qml/pages/TvGuide.qml:591 qml/pages/TvHeadend.qml:435
 #: qml/pages/kodi/TvGrid.qml:211
 msgid "No description"
 msgstr ""
 
-#: qml/pages/TvGuide.qml:563 qml/pages/TvHeadend.qml:421
+#: qml/pages/TvGuide.qml:601 qml/pages/TvHeadend.qml:438
 #: qml/pages/kodi/TvGrid.qml:215
 msgid "Watch"
 msgstr ""
 
-#: qml/pages/TvGuide.qml:751
+#: qml/pages/TvGuide.qml:922
 msgid "Now"
 msgstr ""
 
-#: qml/pages/TvGuide.qml:959
+#: qml/pages/TvGuide.qml:1130
 msgid ""
 "No channel to display. Open the settings to choose the channels to follow "
 "and configure the XMLTV source."
 msgstr ""
 
-#: qml/pages/TvGuide.qml:969
+#: qml/pages/TvGuide.qml:1140
 msgid ""
 "No programme for this period. Use the arrows to move to another time window."
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:112
+#: qml/pages/TvHeadend.qml:125
 msgid "Configure the TVHeadend server in this page's settings."
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:151 qml/pages/TvHeadend.qml:305
-#: qml/pages/kodi/Settings.qml:234 qml/pages/tvheadend/Settings.qml:98
+#: qml/pages/TvHeadend.qml:164 qml/pages/TvHeadend.qml:318
+#: qml/pages/kodi/Settings.qml:235 qml/pages/tvheadend/Settings.qml:99
 msgid "Server answered HTTP %1"
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:225
+#: qml/pages/TvHeadend.qml:238
 msgid "The server returned an unexpected response."
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:290 qml/pages/TvHeadend.qml:519
+#: qml/pages/TvHeadend.qml:303 qml/pages/TvHeadend.qml:626
 msgid "No programme found for this period."
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:297
+#: qml/pages/TvHeadend.qml:310
 msgid "Loading recordings…"
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:303
+#: qml/pages/TvHeadend.qml:316
 msgid "The server refused: this user cannot access recordings."
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:324 qml/pages/TvHeadend.qml:520
+#: qml/pages/TvHeadend.qml:337 qml/pages/TvHeadend.qml:627
 msgid "No recording found."
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:325
+#: qml/pages/TvHeadend.qml:338
 msgid "%1 recording(s)"
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:360
+#: qml/pages/TvHeadend.qml:373
 msgid "This programme cannot be recorded: missing event id."
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:368
+#: qml/pages/TvHeadend.qml:381
 msgid "Recording scheduled: %1"
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:369
+#: qml/pages/TvHeadend.qml:382
 msgid "Cannot schedule the recording (HTTP %1)."
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:381
+#: qml/pages/TvHeadend.qml:394
 msgid "Recording deleted"
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:382
+#: qml/pages/TvHeadend.qml:395
 msgid "Cannot delete the recording (HTTP %1)."
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:429 qml/pages/kodi/TvGrid.qml:224
+#: qml/pages/TvHeadend.qml:446 qml/pages/kodi/TvGrid.qml:224
 msgid "Record"
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:482
+#: qml/pages/TvHeadend.qml:589
 msgid "Guide"
 msgstr ""
 
-#: qml/pages/TvHeadend.qml:488
+#: qml/pages/TvHeadend.qml:595
 msgid "Recordings"
 msgstr ""
 
-#: qml/pages/Videos.qml:221
+#: qml/pages/Videos.qml:124
 msgid "Search your video"
 msgstr ""
 
-#: qml/pages/Videos.qml:345
+#: qml/pages/Videos.qml:257
 msgid "No video matching the search."
 msgstr ""
 
-#: qml/pages/Videos.qml:346
+#: qml/pages/Videos.qml:258
 msgid "No video to display."
 msgstr ""
 
@@ -1754,7 +2119,7 @@ msgid "calendar"
 msgstr ""
 
 #: qml/pages/calendar/Settings.qml:24 qml/pages/clock/Settings.qml:36
-#: qml/pages/nextcloudfolders/Settings.qml:138
+#: qml/pages/nextcloudfolders/Settings.qml:175
 msgid "Settings Page"
 msgstr ""
 
@@ -1767,13 +2132,13 @@ msgid "By default 60 days"
 msgstr ""
 
 #: qml/pages/calendar/Settings.qml:144
-#: qml/pages/nextcloudcalendar/Settings.qml:768
+#: qml/pages/nextcloudcalendar/Settings.qml:750
 #: qml/widgets/event/Settings.qml:178
 msgid "Calendars"
 msgstr ""
 
 #: qml/pages/calendar/Settings.qml:157
-#: qml/pages/nextcloudcalendar/Settings.qml:288
+#: qml/pages/nextcloudcalendar/Settings.qml:270
 #: qml/widgets/event/Settings.qml:191
 msgid "No calendar found"
 msgstr ""
@@ -1782,7 +2147,7 @@ msgstr ""
 msgid "clock"
 msgstr ""
 
-#: qml/pages/clock/Settings.qml:67
+#: qml/pages/clock/Settings.qml:68
 msgid "Settings for 'Clock' page"
 msgstr ""
 
@@ -1814,7 +2179,7 @@ msgstr ""
 msgid "Font type : "
 msgstr ""
 
-#: qml/pages/clock/Settings.qml:245
+#: qml/pages/clock/Settings.qml:243
 msgid "Format : "
 msgstr ""
 
@@ -1826,7 +2191,7 @@ msgstr ""
 msgid "Folder settings"
 msgstr ""
 
-#: qml/pages/folders/Settings.qml:20 qml/pages/home/Settings.qml:408
+#: qml/pages/folders/Settings.qml:20 qml/pages/home/Settings.qml:467
 #: qml/pages/music/Settings.qml:37 qml/pages/videos/Settings.qml:37
 msgid "Appearance"
 msgstr ""
@@ -1845,9 +2210,152 @@ msgstr ""
 msgid "Font size"
 msgstr ""
 
-#: qml/pages/folders/Settings.qml:53 qml/pages/home/Settings.qml:611
+#: qml/pages/folders/Settings.qml:53 qml/pages/home/Settings.qml:670
 #: qml/pages/music/Settings.qml:70 qml/pages/videos/Settings.qml:70
 msgid "Colour"
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:89
+msgid "Secrets cannot be encrypted on this device. The code was not saved."
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:165
+msgid "Give this device a name."
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:170
+msgid "Enter the address of the radio, such as 192.168.1.32."
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:175
+msgid ""
+"The address holds characters a radio address cannot hold. Write only the "
+"number or the name of the device, without http://."
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:204 qml/pages/kodi/Settings.qml:218
+#: qml/pages/tvheadend/Settings.qml:86
+msgid "Testing…"
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:208
+msgid "Nothing answers at that address. Check it is on the same network."
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:213
+msgid "That address answers, but not as a controllable radio."
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:218
+msgid "The radio refuses this code."
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:222
+msgid "The radio answered %1 to a command."
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:227
+msgid "The radio does not accept commands: %1"
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:233
+msgid "This radio accepts commands. Firmware %1."
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:247
+msgid "This address cannot be used."
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:317 qml/pages/hifi/Settings.qml:560
+msgid "Hi-Fi settings"
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:325 qml/pages/hifi/Settings.qml:517
+#: qml/pages/today/Settings.qml:154 qml/pages/today/Settings.qml:466
+#: qml/pages/today/Settings.qml:483
+msgid "About this page"
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:326
+msgid ""
+"This page sends commands to a radio on your local network: power, volume, "
+"mute, and the source the radio itself lists."
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:327
+msgid ""
+"While the page is on screen it also reads the radio back, so a change made "
+"with the radio's own remote appears here without pressing anything."
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:328
+msgid ""
+"The code you store here is the code the radio asks for remote control. It is "
+"encrypted before it is saved, and it is sent only to that address."
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:353
+msgid "Devices"
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:365
+msgid ""
+"Radios this page can control. Choose one to edit its address or its code, or "
+"add a new one."
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:378
+msgid ""
+"The radio answers commands from the network only when it allows them, and "
+"the code is the one it asks for that. Nothing here can read it off the "
+"radio: type what the radio shows, or what you chose for it."
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:445 qml/pages/kodi/Settings.qml:412
+msgid "active"
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:477
+msgid "Add a device"
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:560
+msgid "New radio"
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:584 qml/pages/kodi/Settings.qml:507
+#: qml/pages/picture/Settings.qml:26
+msgid "Name"
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:591
+msgid "Salon"
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:596
+msgid "Address of the radio"
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:608
+msgid "Code of the web remote"
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:633
+msgid ""
+"A radio that was never given a code answers the same way as a wrong one. If "
+"you are sure this radio has no code, leave the field empty and test again."
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:645
+msgid "Secrets cannot be encrypted on this device: leave the code empty."
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:660
+msgid "Test"
+msgstr ""
+
+#: qml/pages/hifi/Settings.qml:699
+msgid "Remove this device"
 msgstr ""
 
 #: qml/pages/home/SelectBackgroundPage.qml:75
@@ -1905,297 +2413,356 @@ msgstr ""
 msgid "Rounded icons"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:74
+#: qml/pages/home/Settings.qml:55
+msgid "15 minutes"
+msgstr ""
+
+#: qml/pages/home/Settings.qml:56
+msgid "30 minutes"
+msgstr ""
+
+#: qml/pages/home/Settings.qml:57
+msgid "1 hour"
+msgstr ""
+
+#: qml/pages/home/Settings.qml:58
+msgid "3 hours"
+msgstr ""
+
+#: qml/pages/home/Settings.qml:59
+msgid "6 hours"
+msgstr ""
+
+#: qml/pages/home/Settings.qml:60
+msgid "Never"
+msgstr ""
+
+#: qml/pages/home/Settings.qml:75
+msgid "never"
+msgstr ""
+
+#: qml/pages/home/Settings.qml:78
+msgid "less than a minute ago"
+msgstr ""
+
+#: qml/pages/home/Settings.qml:80
+msgid "%1 minutes ago"
+msgstr ""
+
+#: qml/pages/home/Settings.qml:81
+msgid "%1 hours ago"
+msgstr ""
+
+#: qml/pages/home/Settings.qml:92
+msgid "News"
+msgstr ""
+
+#: qml/pages/home/Settings.qml:93 qml/pages/today/Settings.qml:107
+#: qml/pages/today/WeatherSection.qml:336
+msgid "Weather"
+msgstr ""
+
+#: qml/pages/home/Settings.qml:105
+msgid "Nothing has been fetched since the launcher started."
+msgstr ""
+
+#: qml/pages/home/Settings.qml:133
 msgid "Home settings"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:206
+#: qml/pages/home/Settings.qml:265
 msgid "Applications"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:207
+#: qml/pages/home/Settings.qml:266
 msgid "Favorites and visibility of the application grid."
 msgstr ""
 
-#: qml/pages/home/Settings.qml:216
+#: qml/pages/home/Settings.qml:275
 msgid "Add a favorite application"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:327
+#: qml/pages/home/Settings.qml:386
 msgid "Only show applications with an icon"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:350
+#: qml/pages/home/Settings.qml:409
 msgid "Group applications by type"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:369
+#: qml/pages/home/Settings.qml:428
 msgid "Search"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:370
+#: qml/pages/home/Settings.qml:429
 msgid "Search engine used by the Home page."
 msgstr ""
 
-#: qml/pages/home/Settings.qml:378
+#: qml/pages/home/Settings.qml:437
 msgid "Search engine"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:409
+#: qml/pages/home/Settings.qml:468
 msgid "Icon style, wallpaper and overlay."
 msgstr ""
 
-#: qml/pages/home/Settings.qml:500
+#: qml/pages/home/Settings.qml:559
 msgid "Preview"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:536
+#: qml/pages/home/Settings.qml:595
 msgid "Icon style"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:565
+#: qml/pages/home/Settings.qml:624
 msgid "Wallpaper"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:575
+#: qml/pages/home/Settings.qml:634
 msgid "Photo, colour or default theme, applied to all screens."
 msgstr ""
 
-#: qml/pages/home/Settings.qml:584
+#: qml/pages/home/Settings.qml:643
 msgid "Choose an image"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:681
+#: qml/pages/home/Settings.qml:740
 msgid "Colour opacity"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:682
+#: qml/pages/home/Settings.qml:741
 msgid "Wallpaper opacity"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:707
+#: qml/pages/home/Settings.qml:766
 msgid "Wallpaper blur"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:728
+#: qml/pages/home/Settings.qml:787
 msgid "Background opacity"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:729
+#: qml/pages/home/Settings.qml:788
 msgid "Overlay opacity"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:757
+#: qml/pages/home/Settings.qml:816
 msgid "How much of the desktop shows through the colour."
 msgstr ""
 
-#: qml/pages/home/Settings.qml:758
+#: qml/pages/home/Settings.qml:817
 msgid ""
 "Wallpaper opacity fades the picture itself, overlay opacity the colour layer "
 "above it."
 msgstr ""
 
-#: qml/pages/home/Settings.qml:775 qml/pages/home/Settings.qml:793
+#: qml/pages/home/Settings.qml:834 qml/pages/home/Settings.qml:852
 msgid "Light overlay"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:785
+#: qml/pages/home/Settings.qml:844
 msgid ""
 "Draws a light colour layer over the wallpaper instead of a dark one, and "
 "switches the text to dark."
 msgstr ""
 
-#: qml/pages/home/Settings.qml:795
+#: qml/pages/home/Settings.qml:854
 msgid ""
 "The layer above the wallpaper is white and the text of the pages is dark."
 msgstr ""
 
-#: qml/pages/home/Settings.qml:796
+#: qml/pages/home/Settings.qml:855
 msgid ""
 "The layer above the wallpaper is dark and the text of the pages is white."
 msgstr ""
 
-#: qml/pages/home/Settings.qml:815 qml/pages/home/Settings.qml:818
+#: qml/pages/home/Settings.qml:874 qml/pages/home/Settings.qml:877
 msgid "Reset appearance"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:819
+#: qml/pages/home/Settings.qml:878
 msgid "Restores the default wallpaper, the blur at 50 and the overlay at 10 %."
 msgstr ""
 
-#: qml/pages/home/Settings.qml:841
+#: qml/pages/home/Settings.qml:900
 msgid "Default wallpaper, blur 50, overlay 10 %."
 msgstr ""
 
-#: qml/pages/home/Settings.qml:848
+#: qml/pages/home/Settings.qml:907
 msgid "Widgets"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:849
+#: qml/pages/home/Settings.qml:908
 msgid "Widgets shown on the Home page."
 msgstr ""
 
-#: qml/pages/home/Settings.qml:860
+#: qml/pages/home/Settings.qml:919
 msgid "Show clock"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:878
+#: qml/pages/home/Settings.qml:937
 msgid "Show weather"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:896
+#: qml/pages/home/Settings.qml:955
 msgid "Show alarms"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:915
+#: qml/pages/home/Settings.qml:974
 msgid "Show last calls"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:934
+#: qml/pages/home/Settings.qml:993
 msgid "Show last message"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:953
+#: qml/pages/home/Settings.qml:1012
 msgid "Show last events"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:973
+#: qml/pages/home/Settings.qml:1032
 msgid "Advanced"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:984
+#: qml/pages/home/Settings.qml:1043
 msgid "Developer mode"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:1002
+#: qml/pages/home/Settings.qml:1061
 msgid ""
 "Allows custom icons to run any terminal command. Only enable this for "
 "commands you trust."
 msgstr ""
 
-#: qml/pages/home/Settings.qml:1019
+#: qml/pages/home/Settings.qml:1078
 msgid "Debug logging"
 msgstr ""
 
-#: qml/pages/home/Settings.qml:1037
+#: qml/pages/home/Settings.qml:1096
 msgid ""
 "Writes what the pages do to the application log. Stays on until it is "
 "switched off again, and can slow the pages down."
 msgstr ""
 
-#: qml/pages/kodi/InstanceList.qml:77
-msgid "Edit"
+#: qml/pages/home/Settings.qml:1107
+msgid "Remote data"
 msgstr ""
 
-#: qml/pages/kodi/Settings.qml:23
+#: qml/pages/home/Settings.qml:1108
+msgid ""
+"Calendar, files, news and weather come from a server. Turning to a page "
+"never asks for anything: this says how often the launcher asks by itself."
+msgstr ""
+
+#: qml/pages/home/Settings.qml:1118
+msgid "Update at most every"
+msgstr ""
+
+#: qml/pages/home/Settings.qml:1130
+msgid "Update period"
+msgstr ""
+
+#: qml/pages/home/Settings.qml:1131
+msgid "How often the launcher asks a server for new data by itself."
+msgstr ""
+
+#: qml/pages/kodi/Settings.qml:24
 msgid "kodi"
 msgstr ""
 
-#: qml/pages/kodi/Settings.qml:82 qml/pages/nextcloudcalendar/Settings.qml:210
-#: qml/pages/nextcloudfolders/Settings.qml:63
-#: qml/pages/tvheadend/Settings.qml:61
+#: qml/pages/kodi/Settings.qml:83 qml/pages/nextcloudcalendar/Settings.qml:183
+#: qml/pages/nextcloudfolders/Settings.qml:66
+#: qml/pages/tvheadend/Settings.qml:62
 msgid "Secrets cannot be encrypted on this device. The password was not saved."
 msgstr ""
 
-#: qml/pages/kodi/Settings.qml:173
+#: qml/pages/kodi/Settings.qml:174
 msgid "Enter a name for this Kodi."
 msgstr ""
 
-#: qml/pages/kodi/Settings.qml:178 qml/pages/kodi/Settings.qml:212
+#: qml/pages/kodi/Settings.qml:179 qml/pages/kodi/Settings.qml:213
 msgid "Enter the address or IP of Kodi."
 msgstr ""
 
-#: qml/pages/kodi/Settings.qml:184
+#: qml/pages/kodi/Settings.qml:185
 msgid "The port must be a number between 1 and 65535."
 msgstr ""
 
-#: qml/pages/kodi/Settings.qml:217 qml/pages/tvheadend/Settings.qml:85
-msgid "Testing…"
-msgstr ""
-
-#: qml/pages/kodi/Settings.qml:226 qml/pages/tvheadend/Settings.qml:92
+#: qml/pages/kodi/Settings.qml:227 qml/pages/tvheadend/Settings.qml:93
 msgid "Connection successful"
 msgstr ""
 
-#: qml/pages/kodi/Settings.qml:232
+#: qml/pages/kodi/Settings.qml:233
 msgid "Kodi refused the request"
 msgstr ""
 
-#: qml/pages/kodi/Settings.qml:302 qml/pages/kodi/Settings.qml:482
+#: qml/pages/kodi/Settings.qml:303 qml/pages/kodi/Settings.qml:483
 msgid "Kodi settings"
 msgstr ""
 
-#: qml/pages/kodi/Settings.qml:323
+#: qml/pages/kodi/Settings.qml:324
 msgid "Configurations"
 msgstr ""
 
-#: qml/pages/kodi/Settings.qml:335
+#: qml/pages/kodi/Settings.qml:336
 msgid ""
 "Kodi this page can control. Choose a configuration to edit its connection, "
 "or add a new one."
 msgstr ""
 
-#: qml/pages/kodi/Settings.qml:345
+#: qml/pages/kodi/Settings.qml:346
 msgid ""
 "In Kodi, enable Settings → Services → Control → Allow remote control via "
 "HTTP."
 msgstr ""
 
-#: qml/pages/kodi/Settings.qml:411
-msgid "active"
-msgstr ""
-
-#: qml/pages/kodi/Settings.qml:443
+#: qml/pages/kodi/Settings.qml:444
 msgid "Add a configuration"
 msgstr ""
 
-#: qml/pages/kodi/Settings.qml:482
+#: qml/pages/kodi/Settings.qml:483
 msgid "New Kodi configuration"
 msgstr ""
 
-#: qml/pages/kodi/Settings.qml:506 qml/pages/picture/Settings.qml:26
-msgid "Name"
-msgstr ""
-
-#: qml/pages/kodi/Settings.qml:513
+#: qml/pages/kodi/Settings.qml:514
 msgid "Living room"
 msgstr ""
 
-#: qml/pages/kodi/Settings.qml:518
+#: qml/pages/kodi/Settings.qml:519
 msgid "Host or IP address"
 msgstr ""
 
-#: qml/pages/kodi/Settings.qml:540
+#: qml/pages/kodi/Settings.qml:541
 msgid "Port"
 msgstr ""
 
-#: qml/pages/kodi/Settings.qml:569 qml/pages/nextcloudcalendar/Settings.qml:612
-#: qml/pages/nextcloudfolders/Settings.qml:200
+#: qml/pages/kodi/Settings.qml:570 qml/pages/nextcloudcalendar/Settings.qml:594
+#: qml/pages/nextcloudfolders/Settings.qml:237
 msgid "Username"
 msgstr ""
 
-#: qml/pages/kodi/Settings.qml:580
+#: qml/pages/kodi/Settings.qml:581
 msgid "Password"
 msgstr ""
 
-#: qml/pages/kodi/Settings.qml:601
+#: qml/pages/kodi/Settings.qml:602
 msgid ""
 "The HTTP connection is not encrypted. Use it only on your local network."
 msgstr ""
 
-#: qml/pages/kodi/Settings.qml:610
+#: qml/pages/kodi/Settings.qml:611
 msgid "Secrets cannot be encrypted on this device: leave the password empty."
 msgstr ""
 
-#: qml/pages/kodi/Settings.qml:625 qml/pages/tvheadend/Settings.qml:189
+#: qml/pages/kodi/Settings.qml:626 qml/pages/tvheadend/Settings.qml:190
 msgid "Test connection"
 msgstr ""
 
-#: qml/pages/kodi/Settings.qml:662
+#: qml/pages/kodi/Settings.qml:663
 msgid "Remove this configuration"
 msgstr ""
 
-#: qml/pages/kodi/TvGrid.qml:59
+#: qml/pages/kodi/TvGrid.qml:60
 msgid "Configure the Kodi server in the settings."
 msgstr ""
 
@@ -2227,7 +2794,7 @@ msgstr ""
 msgid "Kodi TV guide"
 msgstr ""
 
-#: qml/pages/music/MusicPlayer.qml:548
+#: qml/pages/music/MusicPlayer.qml:584
 msgid "(%1)"
 msgstr ""
 
@@ -2268,214 +2835,214 @@ msgstr ""
 msgid "Text style of the music page."
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:169
+#: qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:186
 msgid "The server did not answer (timeout or connection error)"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:224
-#: qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:307
+#: qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:270
+#: qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:353
 msgid "Cannot list the calendars (HTTP %1)"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:230
+#: qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:276
 msgid "No calendar found on this account"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:258
+#: qml/pages/nextcloudcalendar/NextcloudCalendarModel.qml:304
 msgid "Cannot read the calendar (HTTP %1)"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:18
+#: qml/pages/nextcloudcalendar/Settings.qml:19
 msgid "nextcloud calendar"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:253
+#: qml/pages/nextcloudcalendar/Settings.qml:235
 msgid "Complete the server URL, the username and the app password"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:275
+#: qml/pages/nextcloudcalendar/Settings.qml:257
 msgid "Loading the calendars…"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:287
+#: qml/pages/nextcloudcalendar/Settings.qml:269
 msgid "%1 calendar(s) found"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:333
+#: qml/pages/nextcloudcalendar/Settings.qml:315
 msgid "%1 calendar(s) selected"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:334
+#: qml/pages/nextcloudcalendar/Settings.qml:316
 msgid "No calendar selected"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:352
+#: qml/pages/nextcloudcalendar/Settings.qml:334
 msgid "The last account cannot be removed"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:372
+#: qml/pages/nextcloudcalendar/Settings.qml:354
 msgid "Calendar settings"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:411
+#: qml/pages/nextcloudcalendar/Settings.qml:393
 msgid "Accounts"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:423
+#: qml/pages/nextcloudcalendar/Settings.qml:405
 msgid "Choose an account to edit its connection, or add a new one."
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:463
+#: qml/pages/nextcloudcalendar/Settings.qml:445
 msgid "New account"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:471
+#: qml/pages/nextcloudcalendar/Settings.qml:453
 msgid "Not configured"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:497
+#: qml/pages/nextcloudcalendar/Settings.qml:479
 msgid "Add an account"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:512
+#: qml/pages/nextcloudcalendar/Settings.qml:494
 msgid "Connection"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:542
+#: qml/pages/nextcloudcalendar/Settings.qml:524
 msgid "Account %1"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:564
+#: qml/pages/nextcloudcalendar/Settings.qml:546
 msgid "Server URL or CalDAV address"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:592
-#: qml/pages/nextcloudcalendar/Settings.qml:639
-#: qml/pages/nextcloudcalendar/Settings.qml:691
+#: qml/pages/nextcloudcalendar/Settings.qml:574
+#: qml/pages/nextcloudcalendar/Settings.qml:621
+#: qml/pages/nextcloudcalendar/Settings.qml:673
 msgid "Paste"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:659
-#: qml/pages/nextcloudfolders/Settings.qml:216
+#: qml/pages/nextcloudcalendar/Settings.qml:641
+#: qml/pages/nextcloudfolders/Settings.qml:253
 msgid "App password"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:715
+#: qml/pages/nextcloudcalendar/Settings.qml:697
 msgid ""
 "Use an app password (Nextcloud → Settings → Security → Devices & sessions), "
 "not your main account password."
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:726
+#: qml/pages/nextcloudcalendar/Settings.qml:708
 msgid ""
 "This server is reached over unencrypted http: the credentials would be "
 "readable in transit. Use an https address."
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:738
+#: qml/pages/nextcloudcalendar/Settings.qml:720
 msgid "Save and load calendars"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:756
+#: qml/pages/nextcloudcalendar/Settings.qml:738
 msgid "Remove this account"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:780
+#: qml/pages/nextcloudcalendar/Settings.qml:762
 msgid ""
 "Calendars shown by this page. Load them from the server, then select one or "
 "more."
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:787
+#: qml/pages/nextcloudcalendar/Settings.qml:769
 msgid "Load calendars"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:872
+#: qml/pages/nextcloudcalendar/Settings.qml:854
 msgid "No calendar loaded yet. Use “Load calendars” above."
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:881 qml/widgets/Event.qml:250
+#: qml/pages/nextcloudcalendar/Settings.qml:863 qml/widgets/Event.qml:51
 msgid "Events"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:891
+#: qml/pages/nextcloudcalendar/Settings.qml:873
 #: qml/pages/notes/Settings.qml:316
 msgid "Synchronise now"
 msgstr ""
 
-#: qml/pages/nextcloudcalendar/Settings.qml:901
+#: qml/pages/nextcloudcalendar/Settings.qml:884
 msgid "%1 events loaded"
 msgstr ""
 
-#: qml/pages/nextcloudfolders/Settings.qml:22
+#: qml/pages/nextcloudfolders/Settings.qml:25
 msgid "nextcloudFolders"
 msgstr ""
 
-#: qml/pages/nextcloudfolders/Settings.qml:28
+#: qml/pages/nextcloudfolders/Settings.qml:31
 msgid "Test it !"
 msgstr ""
 
-#: qml/pages/nextcloudfolders/Settings.qml:115
+#: qml/pages/nextcloudfolders/Settings.qml:149
 msgid "Success !"
 msgstr ""
 
-#: qml/pages/nextcloudfolders/Settings.qml:124
+#: qml/pages/nextcloudfolders/Settings.qml:162
 msgid "Failed"
 msgstr ""
 
-#: qml/pages/nextcloudfolders/Settings.qml:173
+#: qml/pages/nextcloudfolders/Settings.qml:210
 msgid "Settings for 'Nextcloud folders' page"
 msgstr ""
 
-#: qml/pages/nextcloudfolders/Settings.qml:183
-#: qml/pages/tvheadend/Settings.qml:136
+#: qml/pages/nextcloudfolders/Settings.qml:220
+#: qml/pages/tvheadend/Settings.qml:137
 msgid "Server URL"
 msgstr ""
 
-#: qml/pages/nextcloudfolders/Settings.qml:232
+#: qml/pages/nextcloudfolders/Settings.qml:269
 msgid ""
 "Use a dedicated app password (Nextcloud Settings → Security → Devices & "
 "sessions), not your main account password. It can be revoked independently "
 "at any time."
 msgstr ""
 
-#: qml/pages/nextcloudfolders/Settings.qml:240
+#: qml/pages/nextcloudfolders/Settings.qml:277
 msgid ""
 "This server is reached over unencrypted http: the credentials and the files "
 "would be readable in transit. Use an https address."
 msgstr ""
 
-#: qml/pages/nextcloudfolders/Settings.qml:250
+#: qml/pages/nextcloudfolders/Settings.qml:287
 msgid "Starting folder"
 msgstr ""
 
-#: qml/pages/nextcloudfolders/Settings.qml:271
+#: qml/pages/nextcloudfolders/Settings.qml:308
 msgid "Save and test"
 msgstr ""
 
-#: qml/pages/notes/NextcloudNotes.qml:103
+#: qml/pages/notes/NextcloudNotes.qml:106
 msgid "Global account"
 msgstr ""
 
-#: qml/pages/notes/NextcloudNotes.qml:446
+#: qml/pages/notes/NextcloudNotes.qml:429
 msgid "Network error. Check the server URL and the connection."
 msgstr ""
 
-#: qml/pages/notes/NextcloudNotes.qml:448
+#: qml/pages/notes/NextcloudNotes.qml:431
 msgid "Authentication failed. Check the username and the app password."
 msgstr ""
 
-#: qml/pages/notes/NextcloudNotes.qml:450
+#: qml/pages/notes/NextcloudNotes.qml:433
 msgid ""
 "The note or folder is locked on the server (HTTP 423). Close it in Nextcloud "
 "(Text/Office or Notes), then synchronise again."
 msgstr ""
 
-#: qml/pages/notes/NextcloudNotes.qml:452
+#: qml/pages/notes/NextcloudNotes.qml:435
 msgid "The destination folder could not be created (HTTP 409)."
 msgstr ""
 
-#: qml/pages/notes/NextcloudNotes.qml:453
+#: qml/pages/notes/NextcloudNotes.qml:436
 msgid "Nextcloud error (HTTP %1)."
 msgstr ""
 
@@ -2653,120 +3220,332 @@ msgstr ""
 msgid "rss"
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:24
+#: qml/pages/rss/Settings.qml:31
 msgid "News feeds settings"
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:30
-msgid "5 minutes"
+#: qml/pages/rss/Settings.qml:50 qml/pages/rss/Settings.qml:155
+msgid "Invalid URL format"
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:31
-msgid "15 minutes"
+#: qml/pages/rss/Settings.qml:66
+msgid "Edit feed"
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:32
-msgid "30 minutes"
+#: qml/pages/rss/Settings.qml:84 qml/pages/rss/Settings.qml:140
+msgid "ex: https://omgubuntu.co.uk/feed"
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:33
-msgid "1 hour"
+#: qml/pages/rss/Settings.qml:85 qml/pages/rss/Settings.qml:141
+msgid "Feed address"
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:48
+#: qml/pages/rss/Settings.qml:86
+msgid "Change the address of this RSS feed."
+msgstr ""
+
+#: qml/pages/rss/Settings.qml:117
 msgid "Feeds"
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:49
+#: qml/pages/rss/Settings.qml:118
 msgid ""
 "Addresses read by the news feeds page. Type an address and press Enter or "
 "Add."
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:71
-msgid "ex: https://omgubuntu.co.uk/feed"
-msgstr ""
-
-#: qml/pages/rss/Settings.qml:72
-msgid "Feed address"
-msgstr ""
-
-#: qml/pages/rss/Settings.qml:73
+#: qml/pages/rss/Settings.qml:142
 msgid "Type the address of an RSS feed and press Enter to add it."
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:97
-msgid "Invalid URL format"
-msgstr ""
-
-#: qml/pages/rss/Settings.qml:118
+#: qml/pages/rss/Settings.qml:178
 msgid "Add this feed"
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:119
+#: qml/pages/rss/Settings.qml:179
 msgid "Checks the address and adds the feed to the list."
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:155
+#: qml/pages/rss/Settings.qml:221 qml/pages/rss/Settings.qml:243
+msgid "That address could not be saved"
+msgstr ""
+
+#: qml/pages/rss/Settings.qml:224 qml/pages/rss/Settings.qml:249
 msgid "That address is reachable but is not an RSS feed"
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:160
+#: qml/pages/rss/Settings.qml:226 qml/pages/rss/Settings.qml:254
 msgid "That address is not reachable"
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:170
+#: qml/pages/rss/Settings.qml:264
 msgid "No feed added yet."
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:225
+#: qml/pages/rss/Settings.qml:317
+msgid "Edit this feed"
+msgstr ""
+
+#: qml/pages/rss/Settings.qml:318
+msgid "Change the address of %1."
+msgstr ""
+
+#: qml/pages/rss/Settings.qml:343
 msgid "Delete this feed"
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:226
+#: qml/pages/rss/Settings.qml:344
 msgid "%1 will no longer be read."
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:244 qml/pages/tvguide/Settings.qml:325
-msgid "Refresh"
+#: qml/pages/rss/Settings.qml:362
+msgid "Articles"
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:245
-msgid "How the page gets new articles."
+#: qml/pages/rss/Settings.qml:363
+msgid "Maximum number of articles loaded from each feed."
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:264 qml/pages/rss/Settings.qml:288
-msgid "Auto refresh"
+#: qml/pages/today/AgendaSection.qml:112
+msgid "Refreshing the calendars…"
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:275
-msgid "New articles are loaded on a timer."
+#: qml/pages/today/AgendaSection.qml:118
+msgid "Calendars last answered at %1"
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:276
-msgid "Articles are loaded only when you reload the page."
+#: qml/pages/today/AgendaSection.qml:188
+msgid "(untitled event)"
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:289
+#: qml/pages/today/AgendaSection.qml:220
 msgid ""
-"Loads new articles every so often. When off, only the reload button of the "
-"news feeds page fetches anything."
+"No calendar is set up: add one on the phone, or a Nextcloud account in the "
+"settings of the Nextcloud calendar page."
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:307
-msgid "Every"
+#: qml/pages/today/AgendaSection.qml:221
+msgid "Nothing scheduled on this day."
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:319
-msgid "Refresh interval"
+#: qml/pages/today/AlarmsSection.qml:138 qml/pages/today/Settings.qml:109
+#: qml/widgets/Alarm.qml:28
+msgid "Alarms"
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:321
-msgid "How often the news feeds page loads new articles."
+#: qml/pages/today/AlarmsSection.qml:182
+msgid "Alarm"
 msgstr ""
 
-#: qml/pages/rss/Settings.qml:322
-msgid "Available when Auto refresh is on."
+#: qml/pages/today/AlarmsSection.qml:200
+msgid "No alarm is set on this phone."
+msgstr ""
+
+#: qml/pages/today/AlarmsSection.qml:201
+msgid "No alarm rings on this day."
+msgstr ""
+
+#: qml/pages/today/PhoneCalendars.qml:70
+msgid "No calendar on this phone"
+msgstr ""
+
+#: qml/pages/today/Settings.qml:68
+msgid "%1 columns"
+msgstr ""
+
+#: qml/pages/today/Settings.qml:95
+msgid "Today settings"
+msgstr ""
+
+#: qml/pages/today/Settings.qml:111
+msgid "Last calls"
+msgstr ""
+
+#: qml/pages/today/Settings.qml:113
+msgid "Last messages"
+msgstr ""
+
+#: qml/pages/today/Settings.qml:120
+msgid ""
+"Events from the phone calendars and Nextcloud calendars checked below. "
+"Nextcloud calendars follow the launcher refresh period."
+msgstr ""
+
+#: qml/pages/today/Settings.qml:122
+msgid ""
+"The city and key already configured for the weather widget, refreshed at the "
+"launcher refresh period."
+msgstr ""
+
+#: qml/pages/today/Settings.qml:124
+msgid ""
+"The alarms of the clock app on this phone. Only those which ring on the day "
+"you chose are listed; set them in the clock app."
+msgstr ""
+
+#: qml/pages/today/Settings.qml:126
+msgid "Your local call history, read on the device; no network."
+msgstr ""
+
+#: qml/pages/today/Settings.qml:128
+msgid "Your local message history, read on the device; no network."
+msgstr ""
+
+#: qml/pages/today/Settings.qml:139 qml/pages/today/Settings.qml:496
+msgid "Weather day"
+msgstr ""
+
+#: qml/pages/today/Settings.qml:140
+msgid ""
+"The window chooses which hours of the day are shown. It does not invent a "
+"reading the weather service did not give."
+msgstr ""
+
+#: qml/pages/today/Settings.qml:141
+msgid ""
+"The service answers only for the hours it covers, often every three hours "
+"starting at 06:00. An hour inside the window with no answer is not drawn, so "
+"a day may show fewer columns than the window asks for."
+msgstr ""
+
+#: qml/pages/today/Settings.qml:155
+msgid ""
+"This page only reads: it shows what your calendars, the weather service, the "
+"alarm clock, the call log and the message log already hold. It never "
+"creates, sends or deletes anything."
+msgstr ""
+
+#: qml/pages/today/Settings.qml:156
+msgid ""
+"A section missing from the list below is one this device cannot provide, "
+"because the module it needs is not installed. It is not one you turned off."
+msgstr ""
+
+#: qml/pages/today/Settings.qml:157
+msgid ""
+"The agenda and the weather may be a copy of an earlier answer: they are "
+"refreshed at the refresh period you chose for the launcher, and an older "
+"copy stays on screen when nothing answers."
+msgstr ""
+
+#: qml/pages/today/Settings.qml:329
+msgid "Sections"
+msgstr ""
+
+#: qml/pages/today/Settings.qml:330
+msgid "Choose which sections are shown and in which order."
+msgstr ""
+
+#: qml/pages/today/Settings.qml:364
+msgid "Help about this section"
+msgstr ""
+
+#: qml/pages/today/Settings.qml:385
+msgid "Show %1"
+msgstr ""
+
+#: qml/pages/today/Settings.qml:497
+msgid ""
+"How the day is cut in the weather section, and from what hour to what hour "
+"it is shown."
+msgstr ""
+
+#: qml/pages/today/Settings.qml:505
+msgid "Slices of the day"
+msgstr ""
+
+#: qml/pages/today/Settings.qml:551
+msgid ""
+"The weather service answers every %1 minutes, so a column covers at least "
+"that much."
+msgstr ""
+
+#: qml/pages/today/Settings.qml:552
+msgid "No weather answer yet: the usual three-hour precision is proposed."
+msgstr ""
+
+#: qml/pages/today/Settings.qml:564 qml/pages/today/Settings.qml:572
+msgid "From hour"
+msgstr ""
+
+#: qml/pages/today/Settings.qml:589 qml/pages/today/Settings.qml:597
+msgid "To hour"
+msgstr ""
+
+#: qml/pages/today/Settings.qml:627
+msgid ""
+"From 0 to 24, midnight to midnight by default. Only the hours the service "
+"answers are drawn: an answer starting at 06:00 shows no column at 03:00."
+msgstr ""
+
+#: qml/pages/today/Settings.qml:638
+msgid "Why some hours are not drawn"
+msgstr ""
+
+#: qml/pages/today/Settings.qml:659
+msgid "Calendars on the phone (Ubuntu Touch)"
+msgstr ""
+
+#: qml/pages/today/Settings.qml:660
+msgid ""
+"Phone calendars read by the Today page. This selection is proper to the "
+"Today page and does not change the other pages or widgets."
+msgstr ""
+
+#: qml/pages/today/Settings.qml:687
+msgid "System calendars are not available on this device."
+msgstr ""
+
+#: qml/pages/today/Settings.qml:694
+msgid "Nextcloud calendars"
+msgstr ""
+
+#: qml/pages/today/Settings.qml:695
+msgid ""
+"Calendars configured in the Nextcloud calendar page, filtered here without "
+"changing what that page shows."
+msgstr ""
+
+#: qml/pages/today/Settings.qml:708
+msgid "No Nextcloud calendar page is added."
+msgstr ""
+
+#: qml/pages/today/Settings.qml:718
+msgid "No Nextcloud account is configured."
+msgstr ""
+
+#: qml/pages/today/Settings.qml:724
+msgid "Open Nextcloud calendar settings"
+msgstr ""
+
+#: qml/pages/today/Settings.qml:761
+msgid ""
+"This selection is proper to the Today page and does not change the other "
+"pages or widgets."
+msgstr ""
+
+#: qml/pages/today/WeatherSection.qml:371
+msgid "Set a city and an OpenWeatherMap key to see the weather here."
+msgstr ""
+
+#: qml/pages/today/WeatherSection.qml:375
+msgid "Loading the weather…"
+msgstr ""
+
+#: qml/pages/today/WeatherSection.qml:377
+msgid "The weather service did not answer."
+msgstr ""
+
+#: qml/pages/today/WeatherSection.qml:378
+msgid "No weather yet for %1."
+msgstr ""
+
+#: qml/pages/today/WeatherSection.qml:386
+msgid "The forecast does not cover that day."
+msgstr ""
+
+#: qml/pages/today/WeatherSection.qml:400
+msgid "Open the weather settings"
 msgstr ""
 
 #: qml/pages/todo/Settings.qml:14
@@ -2895,6 +3674,10 @@ msgstr ""
 msgid "Load channels"
 msgstr ""
 
+#: qml/pages/tvguide/Settings.qml:325
+msgid "Refresh"
+msgstr ""
+
 #: qml/pages/tvguide/Settings.qml:335
 msgid "Search a channel"
 msgstr ""
@@ -2911,47 +3694,47 @@ msgstr ""
 msgid "Select none"
 msgstr ""
 
-#: qml/pages/tvguide/Settings.qml:461 qml/pages/tvheadend/Settings.qml:199
+#: qml/pages/tvguide/Settings.qml:461 qml/pages/tvheadend/Settings.qml:200
 msgid "Saved"
 msgstr ""
 
-#: qml/pages/tvheadend/Settings.qml:17
+#: qml/pages/tvheadend/Settings.qml:18
 msgid "tvheadend"
 msgstr ""
 
-#: qml/pages/tvheadend/Settings.qml:119
+#: qml/pages/tvheadend/Settings.qml:120
 msgid "TVHeadend settings"
 msgstr ""
 
-#: qml/pages/tvheadend/Settings.qml:128
+#: qml/pages/tvheadend/Settings.qml:129
 msgid "TVHeadend 4.3"
 msgstr ""
 
-#: qml/pages/tvheadend/Settings.qml:129
+#: qml/pages/tvheadend/Settings.qml:130
 msgid ""
 "Server URL and EPG window. The guide uses /api/epg/events/grid; recordings "
 "use the DVR API."
 msgstr ""
 
-#: qml/pages/tvheadend/Settings.qml:144
+#: qml/pages/tvheadend/Settings.qml:145
 msgid "Username (optional)"
 msgstr ""
 
-#: qml/pages/tvheadend/Settings.qml:151
+#: qml/pages/tvheadend/Settings.qml:152
 msgid "Password (optional)"
 msgstr ""
 
-#: qml/pages/tvheadend/Settings.qml:167
+#: qml/pages/tvheadend/Settings.qml:168
 msgid ""
 "Credentials would be sent unencrypted. Use an https address, or a password "
 "dedicated to this device."
 msgstr ""
 
-#: qml/pages/tvheadend/Settings.qml:170
+#: qml/pages/tvheadend/Settings.qml:171
 msgid "Hours shown"
 msgstr ""
 
-#: qml/pages/tvheadend/Settings.qml:177
+#: qml/pages/tvheadend/Settings.qml:178
 msgid "Maximum channels"
 msgstr ""
 
@@ -2979,10 +3762,6 @@ msgstr ""
 msgid "Text style of the video page."
 msgstr ""
 
-#: qml/widgets/Alarm.qml:28
-msgid "Alarms"
-msgstr ""
-
 #: qml/widgets/Alarm.qml:39
 msgid "No active alarm"
 msgstr ""
@@ -2995,11 +3774,11 @@ msgstr ""
 msgid "Calcul result:"
 msgstr ""
 
-#: qml/widgets/Event.qml:264
+#: qml/widgets/Event.qml:61
 msgid "No events"
 msgstr ""
 
-#: qml/widgets/FavoriteApp.qml:38
+#: qml/widgets/FavoriteApp.qml:41
 msgid "Favorite Apps"
 msgstr ""
 
@@ -3007,27 +3786,35 @@ msgstr ""
 msgid "Favorite Contacts"
 msgstr ""
 
-#: qml/widgets/Lastcall.qml:132
+#: qml/widgets/Lastcall.qml:207
 msgid "Last Calls"
 msgstr ""
 
-#: qml/widgets/Lastcall.qml:132
+#: qml/widgets/Lastcall.qml:207
 msgid "Last Call"
 msgstr ""
 
-#: qml/widgets/Lastcall.qml:216
+#: qml/widgets/Lastcall.qml:338
+msgid "No calls on this day"
+msgstr ""
+
+#: qml/widgets/Lastcall.qml:339
 msgid "No recent calls"
 msgstr ""
 
-#: qml/widgets/Lastmessage.qml:141
+#: qml/widgets/Lastmessage.qml:208
 msgid "Last Messages"
 msgstr ""
 
-#: qml/widgets/Lastmessage.qml:141
+#: qml/widgets/Lastmessage.qml:208
 msgid "Last Message"
 msgstr ""
 
-#: qml/widgets/Lastmessage.qml:247
+#: qml/widgets/Lastmessage.qml:352
+msgid "No messages on this day"
+msgstr ""
+
+#: qml/widgets/Lastmessage.qml:353
 msgid "No recent messages"
 msgstr ""
 
@@ -3035,142 +3822,138 @@ msgstr ""
 msgid "Search Contacts"
 msgstr ""
 
-#: qml/widgets/Weather.qml:38
-msgid "Paris"
-msgstr ""
-
-#: qml/widgets/Weather.qml:57
+#: qml/widgets/Weather.qml:43
 msgid "Please long press here to configure"
 msgstr ""
 
-#: qml/widgets/Weather.qml:211 qml/widgets/Weather.qml:239
+#: qml/widgets/Weather.qml:185 qml/widgets/Weather.qml:213
 msgid "Calm"
 msgstr ""
 
-#: qml/widgets/Weather.qml:213 qml/widgets/Weather.qml:241
+#: qml/widgets/Weather.qml:187 qml/widgets/Weather.qml:215
 msgid "Light Air"
 msgstr ""
 
-#: qml/widgets/Weather.qml:215 qml/widgets/Weather.qml:243
+#: qml/widgets/Weather.qml:189 qml/widgets/Weather.qml:217
 msgid "Light Breeze"
 msgstr ""
 
-#: qml/widgets/Weather.qml:217 qml/widgets/Weather.qml:245
+#: qml/widgets/Weather.qml:191 qml/widgets/Weather.qml:219
 msgid "Gentle Breeze"
 msgstr ""
 
-#: qml/widgets/Weather.qml:219 qml/widgets/Weather.qml:247
+#: qml/widgets/Weather.qml:193 qml/widgets/Weather.qml:221
 msgid "Moderate Breeze"
 msgstr ""
 
-#: qml/widgets/Weather.qml:221 qml/widgets/Weather.qml:249
+#: qml/widgets/Weather.qml:195 qml/widgets/Weather.qml:223
 msgid "Fresh Breeze"
 msgstr ""
 
-#: qml/widgets/Weather.qml:223 qml/widgets/Weather.qml:251
+#: qml/widgets/Weather.qml:197 qml/widgets/Weather.qml:225
 msgid "Strong Breeze"
 msgstr ""
 
-#: qml/widgets/Weather.qml:225 qml/widgets/Weather.qml:253
+#: qml/widgets/Weather.qml:199 qml/widgets/Weather.qml:227
 msgid "Near Gale"
 msgstr ""
 
-#: qml/widgets/Weather.qml:227 qml/widgets/Weather.qml:255
+#: qml/widgets/Weather.qml:201 qml/widgets/Weather.qml:229
 msgid "Gale"
 msgstr ""
 
-#: qml/widgets/Weather.qml:229 qml/widgets/Weather.qml:257
+#: qml/widgets/Weather.qml:203 qml/widgets/Weather.qml:231
 msgid "Severe Gale"
 msgstr ""
 
-#: qml/widgets/Weather.qml:231 qml/widgets/Weather.qml:259
+#: qml/widgets/Weather.qml:205 qml/widgets/Weather.qml:233
 msgid "Storm"
 msgstr ""
 
-#: qml/widgets/Weather.qml:233 qml/widgets/Weather.qml:261
+#: qml/widgets/Weather.qml:207 qml/widgets/Weather.qml:235
 msgid "Violent Storm"
 msgstr ""
 
-#: qml/widgets/Weather.qml:235 qml/widgets/Weather.qml:263
+#: qml/widgets/Weather.qml:209 qml/widgets/Weather.qml:237
 msgid "Hurricane"
 msgstr ""
 
-#: qml/widgets/Weather.qml:276 qml/widgets/Weather.qml:278
-#: qml/widgets/Weather.qml:280 qml/widgets/Weather.qml:282
-#: qml/widgets/Weather.qml:284 qml/widgets/Weather.qml:286
-#: qml/widgets/Weather.qml:288 qml/widgets/Weather.qml:290
-#: qml/widgets/Weather.qml:292 qml/widgets/Weather.qml:294
-#: qml/widgets/Weather.qml:296 qml/widgets/Weather.qml:298
-#: qml/widgets/Weather.qml:300 qml/widgets/Weather.qml:302
-#: qml/widgets/Weather.qml:304 qml/widgets/Weather.qml:306
+#: qml/widgets/Weather.qml:251 qml/widgets/Weather.qml:253
+#: qml/widgets/Weather.qml:255 qml/widgets/Weather.qml:257
+#: qml/widgets/Weather.qml:259 qml/widgets/Weather.qml:261
+#: qml/widgets/Weather.qml:263 qml/widgets/Weather.qml:265
+#: qml/widgets/Weather.qml:267 qml/widgets/Weather.qml:269
+#: qml/widgets/Weather.qml:271 qml/widgets/Weather.qml:273
+#: qml/widgets/Weather.qml:275 qml/widgets/Weather.qml:277
+#: qml/widgets/Weather.qml:279 qml/widgets/Weather.qml:281
 msgid "of"
 msgstr ""
 
-#: qml/widgets/Weather.qml:276
+#: qml/widgets/Weather.qml:251
 msgid "North"
 msgstr ""
 
-#: qml/widgets/Weather.qml:278
+#: qml/widgets/Weather.qml:253
 msgid "North-Northeast"
 msgstr ""
 
-#: qml/widgets/Weather.qml:280
+#: qml/widgets/Weather.qml:255
 msgid "Northeast"
 msgstr ""
 
-#: qml/widgets/Weather.qml:282
+#: qml/widgets/Weather.qml:257
 msgid "East-Northeast"
 msgstr ""
 
-#: qml/widgets/Weather.qml:284
+#: qml/widgets/Weather.qml:259
 msgid "East"
 msgstr ""
 
-#: qml/widgets/Weather.qml:286
+#: qml/widgets/Weather.qml:261
 msgid "East-Southeast"
 msgstr ""
 
-#: qml/widgets/Weather.qml:288
+#: qml/widgets/Weather.qml:263
 msgid "Southeast"
 msgstr ""
 
-#: qml/widgets/Weather.qml:290
+#: qml/widgets/Weather.qml:265
 msgid "South-Southeast"
 msgstr ""
 
-#: qml/widgets/Weather.qml:292
+#: qml/widgets/Weather.qml:267
 msgid "South"
 msgstr ""
 
-#: qml/widgets/Weather.qml:294
+#: qml/widgets/Weather.qml:269
 msgid "South-Southwest"
 msgstr ""
 
-#: qml/widgets/Weather.qml:296
+#: qml/widgets/Weather.qml:271
 msgid "Southwest"
 msgstr ""
 
-#: qml/widgets/Weather.qml:298
+#: qml/widgets/Weather.qml:273
 msgid "West-Southwest"
 msgstr ""
 
-#: qml/widgets/Weather.qml:300
+#: qml/widgets/Weather.qml:275
 msgid "West"
 msgstr ""
 
-#: qml/widgets/Weather.qml:302
+#: qml/widgets/Weather.qml:277
 msgid "West-Northwest"
 msgstr ""
 
-#: qml/widgets/Weather.qml:304
+#: qml/widgets/Weather.qml:279
 msgid "Northwest"
 msgstr ""
 
-#: qml/widgets/Weather.qml:306
+#: qml/widgets/Weather.qml:281
 msgid "North-Northwest"
 msgstr ""
 
-#: qml/widgets/Weather.qml:317
+#: qml/widgets/Weather.qml:292
 msgid "humidity"
 msgstr ""
 
@@ -3184,6 +3967,10 @@ msgstr ""
 
 #: qml/widgets/clock/Settings.qml:22
 msgid "Show analog clock with digits"
+msgstr ""
+
+#: qml/widgets/clock/Settings.qml:48
+msgid "Use 12-hour clock"
 msgstr ""
 
 #: qml/widgets/event/Settings.qml:47

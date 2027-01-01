@@ -77,7 +77,7 @@ font used: https://www.keshikan.net/fonts-e.html
 Regarding the version you want to build on, apply one of the following commands:
 ```
 CLICKABLE_FRAMEWORK=ubuntu-touch-24.04-1.x clickable
-CLICKABLE_FRAMEWORK=ubuntu-touch-20.04 clickable
+CLICKABLE_FRAMEWORK=ubuntu-sdk-20.04 clickable
 CLICKABLE_FRAMEWORK=ubuntu-sdk-16.04 clickable
 ```
 
@@ -118,10 +118,12 @@ From the repository root:
 
 2. AppImage. It needs three packaging tools (download once into a folder,
    e.g. `../appimage-tools`):
-   - [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage)
-   - [linuxdeploy-plugin-qt](https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage)
-   - [appimagetool](https://github.com/probonopd/go-appimage/releases/download/continuous/appimagetool-954-x86_64.AppImage)
-     (build 954, renamed to `appimagetool-x86_64.AppImage`)
+   - [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage)
+     (release `1-alpha-20251107-1`)
+   - [linuxdeploy-plugin-qt](https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-qt-x86_64.AppImage)
+     (release `1-alpha-20250213-1`)
+   - [appimagetool](https://github.com/probonopd/go-appimage/releases/download/832/appimagetool-823-x86_64.AppImage)
+     (release tag 832, asset build 823, renamed to `appimagetool-x86_64.AppImage`)
 
    then:
    ```

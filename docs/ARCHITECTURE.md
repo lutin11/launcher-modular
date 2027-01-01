@@ -29,7 +29,7 @@ vidéos, Nextcloud, tâches, horloge…) et des widgets sur la page d'accueil.
 | QML (QtQuick 2.12, Lomiri.Components 1.3) | Interface et l'essentiel de la logique | `qml/` |
 | JavaScript | Workers (HTTP, parsing RSS), helpers | `qml/**/*.js` |
 | C++ / Qt 5 | Binaire principal, plugins d'extension QML | `main.cpp`, `windowcontroller.*`, `plugins/` |
-| CMake | Build (builder `cmake` de Clickable) | `CMakeLists.txt`, `plugins/*/`, `po/` |
+| CMake | Build (builder `cmake` de Clickable) | `CMakeLists.txt`, `cmake/`, `plugins/*/`, `po/` |
 | gettext / intltool | Traductions, fusion du `.desktop` | `po/` |
 | Clickable + Docker | Build, desktop, déploiement | `clickable.yaml` |
 
@@ -127,6 +127,7 @@ Principes :
 .
 ├── main.cpp, windowcontroller.{h,cpp}   # binaire natif
 ├── CMakeLists.txt                       # exécutable, ressources, i18n, install
+├── cmake/                               # SetDesktopIcon, LauncherModularPlugin
 ├── clickable.yaml                       # config Clickable
 ├── manifest.json.in                     # manifeste click (généré par CMake)
 ├── launchermodular.apparmor             # profil AppArmor
@@ -152,19 +153,21 @@ Principes :
 ## 5. Plugins C++ (`plugins/`)
 
 Gabarit commun : un `QQmlExtensionPlugin` (`plugin.cpp/h`), un `qmldir`, un
-`CMakeLists.txt` propre ; installation dans `/lib/<triplet>/<Plugin>/`. **Les
-plugins sont indépendants entre eux** et ne communiquent que par QML.
+`CMakeLists.txt` qui appelle `launchermodular_add_plugin` de
+`cmake/LauncherModularPlugin.cmake` ; installation dans
+`/lib/<triplet>/<Plugin>/`. **Les plugins sont indépendants entre eux** et ne
+communiquent que par QML.
 
 | Plugin | Rôle | Qt | Utilisé par |
 |---|---|---|---|
-| `AppHandler` | Inventaire des apps (dossiers XDG `.desktop`, conteneurs Libertine), résolution des icônes de thème, filtres, favoris, désinstallation, lancement `gio`/`gtk-launch` hors Ubuntu Touch | Core, Qml, Quick, DBus | `Main`, `Home`, `home/Settings`, `components/Tutorial`, `components/ActionLauncher` (`FavoriteApp` n'en a que l'import, aucun usage) |
-| `MySettings` | Locales utilisateur, fond d'écran via D-Bus AccountsService puis, hors Ubuntu Touch, fond de la session de bureau (KDE/Plasma, Xfce, LXQt, GNOME/Cinnamon/MATE) | Core, Qml, Quick, DBus | `Main`, Musique, Vidéos, Dossiers, Nextcloud, RSS settings, `FavoriteApp`, `Pagemanagement` |
-| `Terminalaccess` | Exécution de commandes (`QProcess`, `sh -c`), helpers fichiers (copie, lien dur, écriture), détection de l'invite `sudo` | Core, Qml, Quick, DBus | `Home`, `MusicPlayer`, `NextcloudFolders`, `components/ActionLauncher` |
-| `NetworkHelper` | Teste une URL et détecte un flux RSS/Atom ; transporte aussi les requêtes HTTP des pages (CalDAV, TVHeadend, Kodi), les défis Digest étant résolus avec les identifiants du bandeau Basic (`AuthNetworkAccessManager`) ; toute requête est abandonnée au bout de 30 s et remontée en statut 0 (une connexion gelée ne laisse pas un écran bloqué sur « chargement ») | Core, Qml, Quick, DBus | `Rss`, `rss/Settings`, `TvHeadend`, `Kodi`, `HiFi`, calendrier et notes Nextcloud |
-| `ContactHelper` | Nom d'un contact depuis son id (backend `galera` codé en dur) | Qml, Quick, DBus, Contacts | `Lastcall`, `Lastmessage` |
-| `LibertineLauncher` | Lance une app Libertine via `lomiri-app-launch` | Core, Qml, Quick, DBus | `components/ActionLauncher` (seul import depuis l'extraction du lancement hors de `Home`, lot « Aujourd'hui » 29 décembre) |
-| `CalculatorHelper` | Mini-calculatrice (regex puis `QJSEngine`) | Core, Qml, Quick, DBus | `Home`, `widgets/Calculator` |
-| `Platform` | Dépendances réellement présentes (fichiers, binaires du `PATH`, providers, modules QML dont `QtQuick/XmlListModel`, un seul service D-Bus évalué paresseusement) et texte de diagnostic | Core, Qml, Quick, DBus | `Main`, `Home`, `Help`, `Pagemanagement`, `home/Settings`, `SearchContact`, `FavoriteContact` |
+| `AppHandler` | Inventaire des apps (dossiers XDG `.desktop`, conteneurs Libertine), résolution des icônes de thème, filtres, favoris, désinstallation, lancement `gio`/`gtk-launch` hors Ubuntu Touch | Core, Qml | `Main`, `Home`, `home/Settings`, `components/Tutorial`, `components/ActionLauncher` (`FavoriteApp` n'en a que l'import, aucun usage) |
+| `MySettings` | Locales utilisateur, fond d'écran via D-Bus AccountsService puis, hors Ubuntu Touch, fond de la session de bureau (KDE/Plasma, Xfce, LXQt, GNOME/Cinnamon/MATE) | Core, Qml, DBus | `Main`, Musique, Vidéos, Dossiers, Nextcloud, RSS settings, `FavoriteApp`, `Pagemanagement` |
+| `Terminalaccess` | Exécution de commandes (`QProcess`, `sh -c`), helpers fichiers (copie, lien dur, écriture), détection de l'invite `sudo` | Core, Qml | `Home`, `MusicPlayer`, `NextcloudFolders`, `components/ActionLauncher` |
+| `NetworkHelper` | Teste une URL et détecte un flux RSS/Atom ; transporte aussi les requêtes HTTP des pages (CalDAV, TVHeadend, Kodi), les défis Digest étant résolus avec les identifiants du bandeau Basic (`AuthNetworkAccessManager`) ; toute requête est abandonnée au bout de 30 s et remontée en statut 0 (une connexion gelée ne laisse pas un écran bloqué sur « chargement ») | Core, Qml, Network | `Rss`, `rss/Settings`, `TvHeadend`, `Kodi`, `HiFi`, calendrier et notes Nextcloud |
+| `ContactHelper` | Nom d'un contact depuis son id (backend `galera` codé en dur) | Core, Qml, Contacts | `Lastcall`, `Lastmessage` |
+| `LibertineLauncher` | Lance une app Libertine via `lomiri-app-launch` | Core, Qml | `components/ActionLauncher` (seul import depuis l'extraction du lancement hors de `Home`, lot « Aujourd'hui » 29 décembre) |
+| `CalculatorHelper` | Mini-calculatrice (regex puis `QJSEngine`) | Core, Qml | `Home`, `widgets/Calculator` |
+| `Platform` | Dépendances réellement présentes (fichiers, binaires du `PATH`, providers, modules QML dont `QtQuick/XmlListModel`, un seul service D-Bus évalué paresseusement) et texte de diagnostic | Core, Qml, Gui, DBus | `Main`, `Home`, `Help`, `Pagemanagement`, `home/Settings`, `SearchContact`, `FavoriteContact` |
 | `SecureStore` | Chiffrement AES-256-GCM des mots de passe persistés, clé locale 0600 séparée de la configuration | Core, Qml, OpenSSL | `Main`, pages Kodi/TVHeadend/HiFi, réglages Nextcloud |
 | `XmltvHelper` | Téléchargement XMLTV, décompression gzip/zip vers le cache, extraction de la liste des chaînes ; `slim()` produit en arrière-plan (QtConcurrent) une copie filtrée sur une fenêtre horaire pour les gros flux nationaux ; `requestIcon()` télécharge les icônes distantes une par une dans le cache (User-Agent descriptif, réessai sur 429/5xx) pour que les `Image` lisent des fichiers locaux. Fonctions pures dans `xmltvcore.cpp`, couvertes par `tests/xmltvhelper` | Core, Qml, Network, Concurrent, zlib | `TvGuide`, `tvguide/Settings` |
 
@@ -535,8 +538,10 @@ revérifié sur l'appareil.
 
 ## 7. Dépendances
 
-**Qt C++** : Core/Gui/Qml/Quick (binaire) ; DBus (AppHandler, MySettings,
-LibertineLauncher…) ; Contacts (ContactHelper) ; Network (NetworkHelper).
+**Qt C++** : Core/Gui/Qml/Quick (binaire) ; Core/Qml plus, selon le plugin,
+DBus (MySettings, Platform), Gui (Platform), Network (NetworkHelper,
+XmltvHelper), Concurrent
+et zlib (XmltvHelper), Contacts (ContactHelper), OpenSSL::Crypto (SecureStore).
 **À l'exécution** : bus D-Bus (AccountsService, Plasma pour le fond d'écran),
 `sh`, `lomiri-app-launch`, `click` (Ubuntu Touch) ; `gsettings` sur les
 bureaux GNOME/Cinnamon/MATE (facultatif) ; `gio` ou, à défaut, `gtk-launch`
@@ -720,7 +725,10 @@ La vue (`qml/widgets/Weather.qml`) ne contient plus que de l'affichage.
   dpkg-architecture ; `@CLICK_FRAMEWORK@` n'est défini nulle part dans le
   CMake et dépend du système de build — Clickable — pour être substitué),
   installation de `qml/`, `assets/`, manifeste, AppArmor, desktop, contenthub,
-  `.mo`, plugins.
+  `.mo`, plugins. Les `plugins/*/CMakeLists.txt` délèguent à
+  `cmake/LauncherModularPlugin.cmake` (`launchermodular_add_plugin`) le
+  C++17, les modules Qt, la sortie `build/plugins/<Plugin>` et l'installation
+  avec le `qmldir`.
 - AppArmor : template `unconfined` avec `policy_groups` calendar, networking,
   history, contacts, connectivity. **Décision délibérée, pas un défaut** : le
   launcher exécute des commandes shell (`Terminalaccess`, icônes
@@ -891,16 +899,22 @@ add_subdirectory(AppHandler)
 #      LibertineLauncher, CalculatorHelper, Platform, SecureStore)
 ```
 
-Chaque plugin s'installe avec son propre `CMakeLists.txt` (le modèle à
-copier) :
+Chaque plugin déclare ses sources et ses dépendances dans son propre
+`CMakeLists.txt` ; la fonction `launchermodular_add_plugin`
+(`cmake/LauncherModularPlugin.cmake`) gère le C++17, `Core`/`Qml`, la sortie
+`build/plugins/<Plugin>` et l'installation avec le `qmldir` :
 
 ```cmake
-find_package(Qt5 REQUIRED COMPONENTS Core Qml Quick DBus)
-add_library(${PLUGIN} MODULE ${SRC})
-target_link_libraries(${PLUGIN} Qt5::Core Qt5::Qml Qt5::Quick Qt5::DBus)
-set(QT_IMPORTS_DIR "/lib/${ARCH_TRIPLET}")   # via dpkg-architecture
-install(TARGETS ${PLUGIN} DESTINATION ${QT_IMPORTS_DIR}/${PLUGIN}/)
-install(FILES qmldir DESTINATION ${QT_IMPORTS_DIR}/${PLUGIN}/)
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../../cmake")
+include(LauncherModularPlugin)
+
+launchermodular_add_plugin(MyPlugin
+    SOURCES
+        plugin.cpp
+        myplugin.cpp
+    # QT_MODULES <modules Qt supplémentaires : DBus, Network, Contacts…>
+    # LIBRARIES <cibles importées : OpenSSL::Crypto, ZLIB::ZLIB…>
+)
 ```
 
 Le `qmldir` contient `module <Nom>` + `plugin <Nom>` ; l'import QML

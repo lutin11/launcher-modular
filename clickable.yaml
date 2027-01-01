@@ -1,13 +1,8 @@
 clickable_minimum_required:
-    "8.4.0"
-skip_review: true  
+    "8.10.0"
+skip_review: true
 builder:
     "cmake"
 kill:
     "launchermodular.lut11"
-dependencies_target: [
-    "libpam0g-dev",
-    "libgsettings-qt-dev",
-    "libssl-dev",
-    "zlib1g-dev"
-    ]
+dependencies_target: []

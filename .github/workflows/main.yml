@@ -2,28 +2,31 @@ name: Clickable Build
 
 on: [push, pull_request]
 
+env:
+  CLICKABLE_VERSION: "8.10.0"
+
 jobs:
   build:
     strategy:
       matrix:
         arch: [amd64, arm64, armhf]
         framework: [ubuntu-touch-24.04-1.x, ubuntu-sdk-20.04]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: recursive
 
       - name: Install clickable
-        run: python3 -m pip install clickable-ut --upgrade
+        run: python3 -m pip install "clickable-ut==${CLICKABLE_VERSION}"
 
       - name: Build
         run: |
           CLICKABLE_FRAMEWORK=${{ matrix.framework }} clickable build --libs --app --arch ${{ matrix.arch }}
 
       - name: Upload Artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Launcher-modular_${{ matrix.framework }}_${{ matrix.arch }}
           path: build/*/app/*.click
@@ -52,10 +55,10 @@ jobs:
             image: clickable/amd64-ut24.04-1.x-amd64
           - framework: ubuntu-sdk-20.04
             image: clickable/amd64-20.04-amd64
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: recursive
 
@@ -68,7 +71,7 @@ jobs:
         run: sh tools/debug/connections-syntax-check.sh
 
       - name: Install clickable
-        run: python3 -m pip install clickable-ut --upgrade
+        run: python3 -m pip install "clickable-ut==${CLICKABLE_VERSION}"
 
       # 1. Pure JavaScript used by the QML at runtime (UrlGuard, CachePolicy,
       # CalDav, Duration, HttpAuth). No Docker, no build tree: the cheapest
