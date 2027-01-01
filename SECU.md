@@ -182,6 +182,18 @@ Nouveau facteur commun `qml/helpers/UrlGuard.js` :
   gestionnaire « galera » dans l'image Clickable) et l'affichage des widgets
   qui utilisent ce plugin — cela reste à valider sur téléphone.
 
+### S12. Faible — traces QML visibles en release — CORRIGÉ
+- Les `console.log` de déroulé (recherche de dossiers, actionneur, accueil,
+  météo, cached-HTTP, pages) s'écrivaient au journal quel que soit le build,
+  y compris des noms de fichiers et de dossiers parcourus. Ils sont
+  maintenant gardés par `if (DEBUG_MODE)` — la propriété de contexte déjà en
+  place (`debugflags.cpp`, bascule « Réglages »), même intention que §S8 et
+  §S11 côté C++. Les vraies erreurs sont passées en `console.warn` et restent
+  visibles. Les `.js` de `WorkerScript` ne peuvent pas lire cette propriété
+  (mesuré, `worker-capabilities-check.sh`) ; leurs journaux sont des erreurs
+  et restent tels quels. Détail du lot :
+  `docs/work/refacto-qualite/avancement-refacto-qualite.md` (1er janvier).
+
 ## Données personnelles
 
 - Locaux : `Lomiri.History` (Lastcall/Lastmessage), `QtContacts`

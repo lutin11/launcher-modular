@@ -238,7 +238,7 @@ MainView {
         // fallback): leave the stored values untouched rather than replacing
         // them by nothing.
         if (!SecureStore.keyReady()) {
-            console.log("Credential migration skipped: encryption key unavailable")
+            console.warn("Credential migration skipped: encryption key unavailable")
             return
         }
         var password = launchermodular.settings.nextcloudPassword
@@ -2884,7 +2884,7 @@ MainView {
                                         if (Platform.hasContentModule) {
                                             pageStack.push(Qt.resolvedUrl("ImportPage.qml"));
                                         } else {
-                                            console.log("Icon picker unavailable: Lomiri.Content module missing")
+                                            console.warn("Icon picker unavailable: Lomiri.Content module missing")
                                         }
                                     }
                                 }

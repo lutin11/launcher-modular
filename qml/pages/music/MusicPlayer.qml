@@ -340,7 +340,7 @@ Rectangle {
         currentCacheFile = cachedPath
 
         if (cachedPath.length === 0) {
-            console.log("MusicPlayer: could not cache", path)
+            console.warn("MusicPlayer: could not cache", path)
             return
         }
         currentPosition = 0

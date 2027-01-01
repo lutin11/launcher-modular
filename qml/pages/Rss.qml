@@ -219,7 +219,7 @@ Item {
                     feedList.model.append(item)
                 }
             } catch (e) {
-                console.log("Feed item append failed:", e)
+                console.warn("Feed item append failed:", e)
             }
         }
     }
@@ -713,7 +713,7 @@ Item {
                 channel.xml = response
 
             } catch (e) {
-                console.log(
+                console.warn(
                     "Failed to load channel:",
                     e
                 )
@@ -818,7 +818,7 @@ Item {
                         }
 
                     } catch (e) {
-                        console.log(
+                        console.warn(
                             "Couldn't parse item:",
                             i,
                             "for:",

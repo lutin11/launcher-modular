@@ -547,7 +547,7 @@ Item {
         if (UrlGuard.isStreamUrl(selectedChannel.stream))
             Qt.openUrlExternally(selectedChannel.stream)
         else
-            console.log("Stream URL refused: " + selectedChannel.stream)
+            console.warn("Stream URL refused: " + selectedChannel.stream)
     }
 
     // In-page card: a Dialog opened through PopupUtils would be painted by

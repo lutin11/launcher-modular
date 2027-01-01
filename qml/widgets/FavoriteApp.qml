@@ -129,7 +129,8 @@ Column {
                          && launchermodular.pageIconExists(icon)) ? icon : placeholder
                 onStatusChanged:
                     if (status === Image.Error)
-                        console.log("FavoriteApps: icon not readable " + icon)
+                        if (DEBUG_MODE)
+                            console.log("FavoriteApps: icon not readable " + icon)
                 visible: if (launchermodular.settings.iconStyle == "none") { true;}else{ false;}
             }
 

@@ -1113,7 +1113,7 @@ le signal déclare.
 
 Le même fichier rendait un second service : une copie périmée servie depuis le
 magasin émet `responseDataUpdated` **et** rend 1, « au-delà de la fenêtre, va
-donc aussi sur le réseau » (`qml/helpers/CachedHttpRequest.qml:242`). Le succès
+donc aussi sur le réseau » (`qml/helpers/CachedHttpRequest.qml:243`). Le succès
 réseau est volontairement tu quand une copie a déjà répondu (`:102`), mais les
 **deux chemins d'erreur ne l'étaient pas** : la retente ratée émettait
 `requestError` pour une requête déjà répondue. Or `qml/pages/Rss.qml:358` compte
@@ -2966,3 +2966,40 @@ fichiers (`rc=0`) puis sur l'arbre entier ; `qml-compile-check.sh` sous `bash` s
 fichiers des deux images. **Ce qui reste dû** : un run **vert** du workflow, ce qui
 suppose de pousser la branche — sans push, ni cette correction ni celles de la page
 « Aujourd'hui » ne peuvent être vues par CI.
+
+## 1er janvier — les traces QML ne sortent plus qu'en mode debug
+
+Sur la demande du mainteneur : un `console.log` s'exécutait à chaque appel,
+release comprise, quel que soit le chemin (les `### …` de la recherche de
+dossiers noyaient le journal à chaque frappe). La règle appliquée est celle du
+§S8/§S11 côté C++, dans sa forme QML : `if (DEBUG_MODE) console.log(...)` —
+la propriété de contexte déjà en place (`debugflags.cpp`, écrite par la page
+« Réglages »), donc la valeur est reprise dès la trace suivante sans
+redémarrer l'application.
+
+- **Traces de déroulé** (recherche de dossiers, actionneur, accueil, horloge,
+  météo, cached-HTTP, pages) : gardées par `DEBUG_MODE`. Les blocs déjà gardés
+  ne l'ont pas été deux fois : ceux de `FolderSearch.qml` l'étaient déjà par
+  sa propriété `debugMode` (fausse par défaut), ceux de `Home.qml:949-950` par
+  leur `if (DEBUG_MODE) {` englobant, et le « Not caching » de
+  `CachedHttpRequest.qml` par l'option `isLoggingEnabled` du demandeur.
+- **Vraies erreurs** (bases LocalStorage impossibles à ouvrir, actions
+  refusées par un garde, réponses illisibles) : basculées en `console.warn`,
+  visibles même en release, comme les `qWarning` du §S8.
+- **Fichiers hors garde, décidés et non subis** : les trois `.js` de worker
+  (`qml/Jslibs/Processing/…`, `qml/helpers/CachedHttpRequest.js`) tournent
+  dans un thread `WorkerScript` sans propriété de contexte — `DEBUG_MODE` n'y
+  existe pas (mesuré par `worker-capabilities-check.sh`) ; leurs journaux sont
+  de toute façon des erreurs, laissées telles quelles.
+
+Vérifications réellement faites : inventaire occurrence par occurrence des
+`console.log` non gardés (55, puis 0 hors blocs déjà gardés et workers) ;
+`node tools/tests/run.mjs` 288/288 ; `connections-syntax-check.sh` vert ;
+`doc-line-check.sh` vert sur 716 références ; `doc-line-drift.py --apply` a
+repositionné les citations déplacées par les lignes insérées. **Reste dû** :
+`qml-compile-check.sh` et les sondes qui chargent ces fichiers (Docker +
+arbre de build), donc la preuve sur les deux images appartient au prochain
+run CI ; trois citations de blocs (`NotesModel.qml:31-51`,
+`Main.qml:141-253`, `MusicPlayer.qml:331-352`) restent signalées par le
+drift-tool parce que le texte cité a changé (`log`→`warn`) alors que
+l'adresse reste juste — le pointeur désigne toujours la bonne fonction.

@@ -87,7 +87,7 @@ Item {
             if (Platform.canLaunchLibertine) {
                 LibertineLauncher.launchLibertineApp(container, action);
             } else {
-                console.log("Libertine launch skipped: lomiri-app-launch or container missing")
+                console.warn("Libertine launch skipped: lomiri-app-launch or container missing")
                 failed(i18n.tr("Cannot start"),
                        i18n.tr("This application runs in a Libertine container. lomiri-app-launch or the container is not available on this system."))
             }
@@ -99,7 +99,7 @@ Item {
             if (Platform.isTouch) {
                 Qt.openUrlExternally(action);
             } else if (!AppHandler.launchApp(action)) {
-                console.log("Launch failed for " + action);
+                console.warn("Launch failed for " + action);
                 failed(i18n.tr("Cannot start"),
                        i18n.tr("The application could not be started."))
             }
@@ -111,7 +111,7 @@ Item {
             // simple allow-listed commands are run.
             if (!launchermodular.settings.developerModeEnabled
                     && !Terminalaccess.isCommandAllowed(actionsudo)) {
-                console.log("Terminal action refused: " + actionsudo)
+                console.warn("Terminal action refused: " + actionsudo)
                 PopupUtils.open(actionBlockedDialog,
                                 {"blockedText": blockedMessage("command")})
             } else {
@@ -122,7 +122,7 @@ Item {
             if (UrlGuard.isHttpUrl(actionUrl)) {
                 Qt.openUrlExternally(actionUrl);
             } else {
-                console.log("Browser action refused: " + actionUrl)
+                console.warn("Browser action refused: " + actionUrl)
                 PopupUtils.open(actionBlockedDialog,
                                 {"blockedText": blockedMessage("url")})
             }
@@ -147,7 +147,7 @@ Item {
             if (internalUrl.length > 0) {
                 pageStack.push(internalUrl)
             } else {
-                console.log("Internal action refused: " + internalPath)
+                console.warn("Internal action refused: " + internalPath)
                 PopupUtils.open(actionBlockedDialog,
                                 {"blockedText": blockedMessage("internal")})
             }

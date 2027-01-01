@@ -782,13 +782,13 @@ Item {
                                                         if (/^[A-Za-z0-9._+-]+$/.test(packageName)) {
                                                             Terminalaccess.run("sudo -S click unregister --user=phablet " + packageName)
                                                         } else {
-                                                            console.log("Uninstall refused for invalid package name")
+                                                            console.warn("Uninstall refused for invalid package name")
                                                             launchermodular.actionLauncher.failed(
                                                                                 i18n.tr("Cannot uninstall"),
                                                                                 i18n.tr("The package name of this application is invalid, uninstalling it was refused."))
                                                         }
                                                     } else {
-                                                        console.log("Uninstall skipped: click tool not available")
+                                                        console.warn("Uninstall skipped: click tool not available")
                                                         launchermodular.actionLauncher.failed(
                                                                             i18n.tr("Cannot uninstall"),
                                                                             i18n.tr("Uninstalling applications is only possible on Ubuntu Touch (the click tool is not available here)."))

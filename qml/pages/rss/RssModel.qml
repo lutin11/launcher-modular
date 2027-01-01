@@ -19,7 +19,7 @@ QtObject {
             })
             dbInitialized()
         } catch (err) {
-            console.log("Error creating table in database: " + err)
+            console.warn("Error creating table in database: " + err)
         };
     }
 
@@ -76,7 +76,7 @@ QtObject {
         if (!UrlGuard.hasHttpHost(rss_uri_)) {
             // Not DEBUG-gated: a caller that reaches this line skipped the
             // check the settings page does, which is worth seeing in a log.
-            console.log("RssModel: refused a feed without a host:",
+            console.warn("RssModel: refused a feed without a host:",
                         JSON.stringify(rss_uri_))
             return false
         }
@@ -107,7 +107,7 @@ QtObject {
     {
         var value = String(rss_uri_ || "").trim()
         if (!UrlGuard.hasHttpHost(value)) {
-            console.log("RssModel: refused a feed without a host:",
+            console.warn("RssModel: refused a feed without a host:",
                         JSON.stringify(value))
             return false
         }

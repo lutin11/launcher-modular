@@ -18,7 +18,7 @@ QtObject {
 
             })
         } catch (err) {
-            console.log("Error creating table in database: " + err)
+            console.warn("Error creating table in database: " + err)
         };
     }
 

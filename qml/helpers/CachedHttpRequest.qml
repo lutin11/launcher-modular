@@ -103,7 +103,7 @@ Item {
                         responseDataUpdated(response, message.id);
                     }
                 } catch (error) {
-                    console.log("CachedHttpRequest: Error processing response from:", message.requestURL, "id:", message.id, "Error:", error);
+                    console.warn("CachedHttpRequest: Error processing response from:", message.requestURL, "id:", message.id, "Error:", error);
                     // Guarded exactly like the success above, for the same
                     // reason seen from the other side: a caller which already
                     // received the stored copy has its answer for this send(),
