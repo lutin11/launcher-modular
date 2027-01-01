@@ -4,6 +4,13 @@ on: [push, pull_request]
 
 env:
   CLICKABLE_VERSION: "8.10.0"
+  # Clickable 8.10 prefers podman when it is installed, and the ubuntu-24.04
+  # runner now ships it. Clickable then passes `--uidmap` mappings that only
+  # cover container uids 0..1001, so pulling the Clickable images fails on
+  # their files owned by uid 32011 ("container ID 32011 cannot be mapped to a
+  # host ID"). Docker is preinstalled and already used by desktop.yml, so force
+  # it instead of removing podman.
+  CLICKABLE_DOCKER_COMMAND: "docker"
 
 jobs:
   build:
