@@ -16,7 +16,7 @@ ligne dit où regarder. « Validé desktop » ne veut pas dire validé sur appar
 
 | Besoin | État | Preuve dans l'arbre |
 |---|---|---|
-| **A** Deux environnements de test | **Non fait** (briques seulement) | `toolKit/profile/qsettings_variant.py`, `toolKit/profile/set-pages.py`, `toolKit/profile/seed-customicon.py` préparent un profil seedé ; les serveurs factices (faux Nextcloud, fausse radio ; faux Kodi et faux RSS à reposer) vivent dans `toolKit/mocks/` ; aucune image Docker seedée ni vide construite |
+| **A** Deux environnements de test | **Fait côté toolKit** (conteneurs), variante `clickable desktop` non faite | `toolKit/demo/new-instance.sh full` crée `lm-demo-full` (profil `toolKit/demo/config/full.conf`, toutes les pages réglées sur les faux serveurs du conteneur, deux radios Hi-Fi comprises) ; `new-instance.sh empty` crée `lm-demo-empty`, aucun profil, sortie d'usine avec visite guidée. Faux serveurs : `toolKit/demo/fakes.py` (Nextcloud, météo, RSS, guide TV, TvHeadend, Kodi, deux radios fsapi), contrat vérifié par `toolKit/demo/smoke.sh`. Les outils de profil host-side restent `toolKit/profile/*` |
 | **B** Page Vidéos « rien ne remonte » | **Non résolu** | réponse du mainteneur reçue (§ 4.1) : la page affiche bien « No video to display » ; `qml/pages/Videos.qml` ne trace toujours que deux lignes en `DEBUG_MODE` (l. 110, 126), le dossier exploré n'est pas affiché |
 | **C** Barre de lecture Musique | **Fait** (05/12) | `qml/pages/music/MusicPlayer.qml` l. 25 : `anchors.bottom: parent.bottom`, la double réservation `bottomMargin` a été retirée (voir § C) |
 | **D** Motif « message + Add … » | **Partiel** | message centré généralisé : `components/EmptyStateMessage.qml` utilisé par 8 pages (Videos, Music, Folders, Todo, Kodi, TvHeadend, Calendar, NextcloudFolders) ; **le bouton d'action n'a pas été ajouté** et `qml/pages/Kodi.qml` l. 449-458 garde `+ Add a configuration` avec la couleur `#E95420` codée en dur |
@@ -62,6 +62,9 @@ RPM » de `.opencode/plan/ergonomie.md`).
 
 ### A. Deux environnements de test Clickable (données fictives / vide)
 
+> Fait depuis, côté toolKit et par les conteneurs de démo : voir la fin de
+> cette section (« Ce qui existe depuis ») pour l'état courant.
+
 **État vérifié** : `clickable desktop --help` expose `--docker-image
 DOCKER_IMAGE` (et `--skip-image-setup`) ; le conteneur desktop monte le HOME
 hôte `~/.clickable/home` sur `/home/phablet` (vu dans `docker inspect`) ;
@@ -83,6 +86,44 @@ hôte `~/.clickable/home` sur `/home/phablet` (vu dans `docker inspect`) ;
 identifiants manifestement fictifs (règle AGENTS : aucun secret) ; l'image
 dérivée doit être reconstruite à chaque changement de hash du framework ;
 les deux environnements ne remplacent pas le test appareil.
+
+**Ce qui existe depuis (01/01/2027, dépôt toolKit, `demo/`)** : le besoin est
+couvert par les conteneurs de démonstration, pas par
+`clickable desktop --docker-image`.
+
+- `demo/new-instance.sh full` → conteneur `lm-demo-full` : le profil
+  `demo/config/full.conf` est installé à froid (aucune page à régler à la
+  souris) et `demo/seed-localstorage.py` remplit les deux bases SQLite que
+  l'application utilise en plus du profil (adresses des flux RSS, liste des
+  tâches), l'application démarre sur l'accueil et ses pages réseau parlent aux
+  faux serveurs du conteneur — Nextcloud fichiers/Notes/agenda, météo, flux
+  RSS, guide TV, TvHeadend, Kodi, et les **deux radios Frontier Silicon
+  fictives** de la page Hi-Fi (`radio.demo.test`, `retro.demo.test`). Deux
+  nuances, ni l'une ni l'autre un défaut de l'application : la page Notes attend
+  un appui sur son bouton Rafraîchir (réglage de synchronisation lu au
+  démarrage, puis à l'heure du rafraîchissement), et la page Agenda (agenda
+  *téléphonique* local) reste vide, son fournisseur `QtOrganizer` n'étant
+  installé dans l'image que sous sa forme « memory », en mémoire de processus.
+  Voir `demo/README.md`.
+- `demo/new-instance.sh empty` → conteneur `lm-demo-empty` : aucun profil, vrai
+  premier lancement (journal des versions, puis visite guidée « Step 1 of 11 »).
+- Même image, mêmes faux serveurs : la seule différence est le fichier de
+  profil, ce qui est exactement le « deux jeux de données » de la voie 1.
+- Le contenu (photos, films, pistes, contacts, appels, SMS, agenda) est généré
+  par le kit ; les identifiants de démo sont publiés dans `demo/README.md` et
+  aucune clé de chiffrement ne voyage dans le dépôt (`demo/seed-config.py`
+  remet les secrets en clair de démo, que l'application re-chiffre elle-même).
+- Contrat des faux serveurs vérifié par `demo/smoke.sh` (61 tests, dont 17 sur
+  fsapi) ; vérification à l'écran faite sur `lm-demo-full` (fenêtre sur
+  l'affichage hôte, captures par `toolKit/x11`), avec la liste des pages
+  regardées et de celles qui ne l'ont pas été dans `demo/README.md`.
+
+Ce qui reste de la voie 1 : préparer le `~/.clickable/home` de
+`clickable desktop` avec le même profil (le fichier `demo/config/full.conf` est
+transposable, le media aussi), pour les cas où l'on veut l'application en
+desktop plutôt qu'en conteneur de démo. La voie 2 (image Docker dérivée pour la
+CI) n'est pas faite : la CI n'a pas besoin des faux serveurs, qui restent hors
+dépôt applicatif.
 
 ### B. Page Vidéos : « rien ne remonte » (anomalie)
 
