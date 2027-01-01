@@ -108,6 +108,14 @@ Nouveau facteur commun `qml/helpers/UrlGuard.js` :
   entre ses crochets (`docs/KNOWN_ISSUES.md` §4.14, corrigé le 27 décembre). La
   règle est tenue par `tools/tests/urlguard.test.mjs`, **montrée en échec sur le
   code d'avant**.
+- `hostOf()` coupait l'autorité au premier `/` seulement : un « @ » placé dans
+  le fragment ou la requete (`http://evil.com#@127.0.0.1`) etait lu comme un
+  usager et laissait `127.0.0.1` comme hote — l'avertissement « http non
+  chiffre » se taisait pour un hote public. Il coupe desormais a `/`, `?` ou
+  `#` (RFC 3986), et `isPrivateIpAddress()` refuse les octets a zero initial
+  que les resolveurs lisent en octal (`010` = 8, public). Test
+  `hostOf: la requete et le fragment ne sont pas l'autorite`, rouge avant
+  correction (revue PR #37, 1er janvier 2027).
 - `hostOf()` / `hasHttpHost()` (ajoutés le 27 décembre) ne sont **pas** une
   frontière de sécurité : ils disent si une adresse nomme un hôte, pour que la
   boucle d'envoi des flux (`qml/pages/Rss.qml`) n'envoie pas une requête qui ne

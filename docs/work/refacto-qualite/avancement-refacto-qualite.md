@@ -3003,3 +3003,34 @@ run CI ; trois citations de blocs (`NotesModel.qml:31-51`,
 `Main.qml:141-253`, `MusicPlayer.qml:331-352`) restent signalées par le
 drift-tool parce que le texte cité a changé (`log`→`warn`) alors que
 l'adresse reste juste — le pointeur désigne toujours la bonne fonction.
+
+## 1er janvier — revue de la PR #37 : deux défauts corrigés avant merge
+
+La relecture de la PR « feature/refacto » a trouvé deux défauts que la CI
+verte ne voyait pas (aucun test ne les traverse). Les deux sont corrigés ici.
+
+- **`UrlGuard.hostOf` contournable par le fragment ou la requête.**
+  L'autorité se coupait au premier `/` et le premier « @ » trouvé derrière
+  passait pour un usager : `http://evil.com#@127.0.0.1` rendait l'hôte
+  « 127.0.0.1 » et la règle du réseau local taisait l'avertissement
+  « http non chiffré » pour un serveur public. Le découpe est maintenant
+  `/ ? #` (RFC 3986) ; le même correctif ferme `http://#@1.2.3.4`, qui
+  inventait un hôte là où QUrl n'en voit pas. Et `isPrivateIpAddress` refuse
+  les octets à zéro initial : `010.1.1.1` est lu en octal (donc public) par
+  les resolveurs de type `inet_aton`, il était classé privé.
+- **`WeatherSource.modelAnswered` comptait les transitions intermédiaires.**
+  `reload()` fait transiter chaque modèle par `Loading` avant
+  `Ready`/`Error`, et le compteur `pendingModels` (à 2) décrémentait sur
+  tout `statusChanged` : les deux « Loading » épuisaient le compteur,
+  `finir(true, "")` partait **avant les données**, le message « The weather
+  service did not answer » était inatteignable, et `DataSync` enregistrant
+  un succès faisait reposer la clé météo une période entière après un vrai
+  échec. Seuls les statuts terminaux comptent désormais.
+
+Preuves réellement faites : test `hostOf: la requete et le fragment ne sont
+pas l'autorite` **rouge avant le correctif** (287/289) et vert après
+(289/289) ; `node tools/tests/run.mjs` complet vert ; `doc-line-check.sh`
+vert. **Non testé ici** : `WeatherSource` n'a pas de sonde (ses modèles
+touchent le réseau) — la correction est une lecture de la sémantique
+`XmlListModel.reload()` ; la preuve appartient à un journal d'appareil ou de
+desktop, consignée comme reste dû.

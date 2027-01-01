@@ -136,6 +136,11 @@ export default {
         // real LAN address still gets the warning. Telling it from a name an
         // attacker chose would mean resolving DNS, which this file does not.
         assert.equal(UrlGuard.isLocalHostUrl("http://192.168.1.50.nip.io/"), false)
+        // Un octet a zero initial n'est pas l'octet ecrit: les resolveurs de
+        // type inet_aton lisent « 010 » en octal (= 8, public). Le refuser ici
+        // laisse l'avertissement se montrer, le sens sur.
+        assert.equal(UrlGuard.isLocalHostUrl("http://010.1.1.1/"), false)
+        assert.equal(UrlGuard.isLocalHostUrl("http://0177.0.0.1/"), false)
     },
 
     // hostOf existe pour que la regne du reseau local et la regne « cette ligne
@@ -169,6 +174,24 @@ export default {
         assert.equal(UrlGuard.hostOf("ftp://a.example/feed.xml"), "")
         assert.equal(UrlGuard.hostOf("rtsp://a.example:554/stream"), "")
         assert.equal(UrlGuard.hostOf("internal:///Rss.qml"), "")
+    },
+
+    // Le fragment et la requete viennent APRIS l'autorite (RFC 3986): un « @ »
+    // qu'ils contiennent ne designe pas un usager. Decoupe d'abord sur « / »,
+    // une URL comme « http://evil.com#@127.0.0.1 » rendait « 127.0.0.1 », et
+    // la regne du reseau local taisait l'avertissement « http non chiffre »
+    // pour un hote public (revue du 1er janvier 2027, PR #37).
+    "hostOf: la requete et le fragment ne sont pas l'autorite": () => {
+        assert.equal(UrlGuard.hostOf("http://evil.com#@127.0.0.1"), "evil.com")
+        assert.equal(UrlGuard.hostOf("http://evil.com?@127.0.0.1/"), "evil.com")
+        assert.equal(UrlGuard.hostOf("http://evil.com:8080/?x=http://10.0.0.1"), "evil.com")
+        assert.equal(UrlGuard.isLocalHostUrl("http://evil.com#@127.0.0.1"), false)
+        assert.equal(UrlGuard.isLocalHostUrl("http://evil.com?@10.0.0.1/"), false)
+        // Le vrai format « autorite puis requete » reste juge sur son hote.
+        assert.equal(UrlGuard.hostOf("http://10.0.0.5/x?a=1#frag"), "10.0.0.5")
+        assert.equal(UrlGuard.isLocalHostUrl("http://10.0.0.5/x?a=1#frag"), true)
+        // Pas d'hote du tout: un fragment devant un « @ » n'en invente pas un.
+        assert.equal(UrlGuard.hostOf("http://#@1.2.3.4"), "")
     },
 
     "hasHttpHost: ce qu'une requete peut realmente viser": () => {

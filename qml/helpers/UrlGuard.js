@@ -79,7 +79,12 @@ function hostOf(url) {
         // it names no host, so a request cannot be aimed at it.
         return ""
 
-    var host = rest.split("/")[0].split("@").pop()
+    // The authority ends at the first "/", "?" or "#" (RFC 3986): a "@" found
+    // behind one of them belongs to the query or the fragment, not to a user
+    // info. Cutting on "/" alone read "http://evil.com#@127.0.0.1" as the host
+    // "127.0.0.1", and the local-network rule then silenced the « unencrypted
+    // http » warning for a public host (review 1 January 2027).
+    var host = rest.split(/[/?#]/)[0].split("@").pop()
     if (host.charAt(0) === "[") {
         // An IPv6 literal keeps its brackets and its colons ([::1]:8080), so
         // the port cannot be cut with split(":") here: doing so used to leave
@@ -122,6 +127,11 @@ function isPrivateIpAddress(host) {
     var octets = []
     for (var i = 0; i < 4; i++) {
         if (!/^[0-9]{1,3}$/.test(labels[i]))
+            return false
+        // A label with a leading zero is not the number it spells: inet_aton
+        // and friends read "010" as octal (= 8, a public address). Refusing it
+        // here keeps the warning visible, the safe direction.
+        if (labels[i].length > 1 && labels[i].charAt(0) === "0")
             return false
         octets.push(parseInt(labels[i], 10))
     }

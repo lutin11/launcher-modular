@@ -155,13 +155,20 @@ Item {
         modelWeatherNext.reload()
     }
 
-    // One of the two models answered. The signal also fires for the load that
-    // starts when the URL appears: counting only begins when the engine asks,
-    // which is what the "pendingModels" guard is for.
-    function modelAnswered(failed) {
+    // One of the two models answered. Only the terminal statuses count:
+    // reload() makes a model transit (Loading, then Ready or Error), and
+    // counting every change drained the counter on the two « Loading »
+    // transitions — finir(true) then ran before any data arrived, the error
+    // message was unreachable, and DataSync rested a full period after a real
+    // failure (review 1 January 2027). The signal also fires for the load
+    // that starts when the URL appears: counting only begins when the engine
+    // asks, which is what the "pendingModels" guard is for.
+    function modelAnswered(status) {
         if (weatherSource.pendingModels === 0)
             return
-        if (failed)
+        if (status !== XmlListModel.Ready && status !== XmlListModel.Error)
+            return
+        if (status === XmlListModel.Error)
             weatherSource.failedModels += 1
         weatherSource.pendingModels -= 1
         if (weatherSource.pendingModels > 0)
@@ -181,14 +188,14 @@ Item {
         target: modelWeather
 
         onStatusChanged:
-            weatherSource.modelAnswered(modelWeather.status === XmlListModel.Error)
+            weatherSource.modelAnswered(modelWeather.status)
     }
 
     Connections {
         target: modelWeatherNext
 
         onStatusChanged:
-            weatherSource.modelAnswered(modelWeatherNext.status === XmlListModel.Error)
+            weatherSource.modelAnswered(modelWeatherNext.status)
     }
 
     XmlListModel {
